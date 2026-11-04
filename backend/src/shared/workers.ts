@@ -2,10 +2,10 @@
 // for travel eligibility, ranking and the "pick for me" choice. No UI, no storage.
 // All people, numbers and social handles below are invented demo data.
 
-import { DEFAULT_AREA, areasOf, cityDistanceKm, haversineKm } from "./geo";
-import { distanceDecay, etaLabel, workerPoint } from "./ranking";
-import type { Flow } from "./flow";
-import { type ArtKey, matchesQuery } from "./sabkaam";
+import { DEFAULT_AREA, areasOf, cityDistanceKm, haversineKm } from "./geo.js";
+import { distanceDecay, etaLabel, workerPoint } from "./ranking.js";
+import type { Flow } from "./flow.js";
+import { type ArtKey, matchesQuery } from "./sabkaam.js";
 
 // ---------- Trades ----------
 export type TradeKey =
