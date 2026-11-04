@@ -1,3 +1,4 @@
+import Fastify from "fastify";
 import { buildApp } from "./app-builder.js";
 import { config } from "./config.js";
 import { Core } from "./core.js";
@@ -6,8 +7,6 @@ import { MemoryStore } from "./store/memory.js";
 import { connectFirestore } from "./store/firestore.js";
 import type { Store } from "./store/types.js";
 
-// Vercel detects src/app.ts as the application entrypoint.
-// Export the Fastify instance; do not call listen() in a serverless function.
 async function openStore(): Promise<Store> {
   if (config.store === "firestore") return connectFirestore();
   console.log("Using the in-memory store. Data is lost on restart. Set STORE=firestore for Firebase.");
@@ -25,5 +24,6 @@ if (config.authProvider === "firebase") {
   };
 }
 
-const app = buildApp(core);
+const app = Fastify({ logger: false, bodyLimit: 200_000, trustProxy: true });
+buildApp(core, undefined, app);
 export default app;
