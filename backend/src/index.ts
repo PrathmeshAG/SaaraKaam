@@ -30,7 +30,7 @@ if (config.authProvider === "firebase")
 const app = buildApp(core);
 const timer = setInterval(() => void core.sweep().catch((e) => reportError(e, { where: "sweep" })), 60_000);
 timer.unref();
-await app.listen({ port: config.port, host: process.env["HOST"] ?? "127.0.0.1" });
+await app.listen({ port: config.port, host: process.env["HOST"] ?? "0.0.0.0" });
 console.log(`SaaraKaam backend on port ${config.port} (${config.store} store)`);
 for (const sig of ["SIGTERM", "SIGINT"] as const)
   process.on(sig, () => {
