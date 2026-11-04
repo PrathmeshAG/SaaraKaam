@@ -1,7 +1,7 @@
 // Safe builders and validators for the ways a person can reach a worker or an employer.
 // Every external link is rebuilt from validated pieces; user-typed text is never dropped into a URL as-is.
 
-import { normalizeIndianMobile } from "./sabkaam";
+import { normalizeIndianMobile } from "./sabkaam.js";
 
 export const telUrl = (phone: string) => {
   const digits = normalizeIndianMobile(phone);
