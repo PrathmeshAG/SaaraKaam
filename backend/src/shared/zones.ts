@@ -1,7 +1,7 @@
 // Where each service is switched on or off. Staff set the rules; the booking rules read them.
 // A rule names a place (state, city, area; empty means "any") and a service ("*" means all services).
 // The most specific rule wins; if two rules are equally specific, "off" wins, so a pause is never missed.
-import { findCity } from "./geo";
+import { findCity } from "./geo.js";
 
 export type ZoneRule = {
   id: string;
