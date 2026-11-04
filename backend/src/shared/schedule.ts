@@ -1,7 +1,7 @@
 // Dates, working hours and reply windows. Pure functions on local time (the app is for India, one time zone).
 // `now` is always passed in so everything here can be tested without a real clock.
 
-import type { Worker } from "./workers";
+import type { Worker } from "./workers.js";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const isoDate = (d: Date) =>
