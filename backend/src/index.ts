@@ -1,4 +1,4 @@
-import { buildApp } from "./app.js";
+import { buildApp } from "./app-builder.js";
 import { config } from "./config.js";
 import { Core } from "./core.js";
 import { flushMonitoring, initMonitoring, reportError } from "./monitoring.js";
