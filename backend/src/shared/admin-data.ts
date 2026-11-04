@@ -1,5 +1,5 @@
 // Seed records for the admin prototype. All people and numbers are invented.
-import { type JobExtras, type JobType, categories, jobs, seededRandom } from "./sabkaam";
+import { type JobExtras, type JobType, categories, jobs, seededRandom } from  "./sabkaam.js";
 import {
   DEFAULT_FIRST_LISTING_OFF_PCT,
   DEFAULT_JOB_PLANS,
