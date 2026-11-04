@@ -1,5 +1,5 @@
 // The basic resume a job seeker keeps once and attaches to every application. Pure helpers.
-import { cleanText, containsPhoneNumber } from "./contact";
+import { cleanText, containsPhoneNumber } from "./contact.js";
 
 export type Resume = {
   fullName: string;
