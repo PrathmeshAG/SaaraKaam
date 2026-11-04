@@ -5,8 +5,9 @@ import {
   DEFAULT_JOB_PLANS,
   DEFAULT_PRICING,
   type JobPlan,
-} from "./payments";
-import type { ZoneRule } from "./zones";
+} from "./payments.js";
+
+import type { ZoneRule } from "./zones.js";
 
 export type UserRole = "Job seeker" | "Employer" | "Service provider" | "Business";
 export type UserStatus = "Active" | "Pending" | "Suspended";
