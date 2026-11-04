@@ -26,4 +26,6 @@ if (config.authProvider === "firebase") {
 
 const app = Fastify({ logger: false, bodyLimit: 200_000, trustProxy: true });
 buildApp(core, undefined, app);
-export default app;
+
+// Vercel's Fastify integration detects this entrypoint and adapts the listening server.
+await app.listen({ port: Number(process.env["PORT"] ?? 3000), host: "0.0.0.0" });
