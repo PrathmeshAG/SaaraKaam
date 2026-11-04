@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import cors from "@fastify/cors";
-import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import { config } from "./config.js";
 import { type Actor, type Core, HttpError, publicUser } from "./core.js";
@@ -117,9 +117,10 @@ const same = (a: string, b: string) => {
   return timingSafeEqual(x, y);
 };
 
-export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifier()) {
+export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifier(), instance: FastifyInstance = Fastify()) {
   const adminFails = new Map<string, number[]>();
-  const app = Fastify({ logger: false, bodyLimit: 200_000, trustProxy: true });
+  const app = instance;
+
   void app.register(cors, { origin: config.corsOrigins, methods: ["GET", "POST", "PATCH", "PUT", "DELETE"] });
 
   // Razorpay signs the exact bytes it sends, so keep them for the webhook route.
