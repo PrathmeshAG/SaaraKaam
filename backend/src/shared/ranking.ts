@@ -6,7 +6,7 @@
 //  - Bayesian average rating (see workers.ts) so one 5-star review does not beat 120 good ones.
 //  - Fair exposure: a few places in every list for newer workers (see fairOrder in workers.ts).
 //  - Dispatch order: best few workers are offered the job one by one, each with a short time to say yes.
-import { type GeoPoint, findCity, haversineKm } from "./geo";
+import { type GeoPoint, findCity, haversineKm } from "./geo.js";
 
 const BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz";
 
