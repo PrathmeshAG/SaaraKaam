@@ -1,0 +1,1081 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { PageFrame } from "@/components/sabkaam-shell";
+import { VoiceRecorder } from "@/components/workers/worker-tools";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { WorkerCard } from "@/components/workers/worker-ui";
+import { nowIso, useDemoState } from "@/lib/demo-state";
+import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
+import { CITY_NAMES, areasOf } from "@/lib/geo";
+import { compressImage, imageProblem } from "@/lib/image";
+import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
+import { uid } from "@/lib/store";
+import {
+  DEFAULT_NOTIFY,
+  DEFAULT_TRAVEL,
+  HOURS_OPTIONS,
+  LANGUAGES,
+  TRADES,
+  type TravelMode,
+  type TradeKey,
+  type Worker,
+  WEEKDAY_OPTIONS,
+  isTradeKey,
+  profileChecks,
+  profilePercent,
+  tradeOf,
+} from "@/lib/workers";
+import { EmptyState } from "./shared";
+
+const STEPS = [
+  "About you",
+  "Where you work",
+  "Price & time",
+  "Contact & links",
+  "Photos",
+  "Review",
+] as const;
+const TRIPS = [50, 100, 150, 250, 400];
+const MODES: { key: TravelMode; title: string; text: string }[] = [
+  { key: "local", title: "Only in my city", text: "I do not go to other cities." },
+  {
+    key: "nearby",
+    title: "Nearby cities for bigger jobs",
+    text: "Within a distance I choose, above a minimum order.",
+  },
+  {
+    key: "anywhere",
+    title: "Anywhere for big orders",
+    text: "Any city, if the order is big enough to cover travel.",
+  },
+];
+
+type Form = Omit<
+  Worker,
+  | "id"
+  | "ownerId"
+  | "rating"
+  | "reviews"
+  | "jobsDone"
+  | "leadCredits"
+  | "status"
+  | "reason"
+  | "createdAt"
+  | "source"
+  | "verified"
+  | "responseMins"
+  | "dayRate"
+> & {
+  dayRate: string;
+  priceText: string;
+  visitFeeText: string;
+  minOrderText: string;
+};
+
+function formFrom(
+  worker: Worker | undefined,
+  phone: string,
+  city: string,
+  area: string,
+  accountName = "",
+): Form {
+  const trade = worker?.trade ?? "plumber";
+  return {
+    // A new worker starts with the name from their Google / sign-in account, so it is not typed twice.
+    name: worker?.name ?? accountName,
+    trade,
+    headline: worker?.headline ?? "",
+    bio: worker?.bio ?? "",
+    city: worker?.city ?? city,
+    area: worker?.area ?? area,
+    experienceYears: worker?.experienceYears ?? 1,
+    languages: worker?.languages ?? ["Hindi"],
+    skills: worker?.skills ?? [],
+    price: worker?.price ?? tradeOf(trade)?.from ?? 300,
+    priceText: String(worker?.price ?? tradeOf(trade)?.from ?? 300),
+    dayRate: worker?.dayRate ? String(worker.dayRate) : "",
+    visitFeeText: typeof worker?.visitFee === "number" ? String(worker.visitFee) : "",
+    accepting: worker?.accepting ?? true,
+    availableToday: worker?.availableToday ?? true,
+    workingDays: worker?.workingDays ?? "Mon – Sat",
+    hours: worker?.hours ?? "9 AM – 6 PM",
+    travel: worker?.travel ?? { ...DEFAULT_TRAVEL },
+    minOrderText: String(worker?.travel.minOutstationOrder || ""),
+    contact: worker?.contact ?? {
+      phone,
+      whatsapp: phone,
+      instagram: "",
+      facebook: "",
+      allowCall: true,
+      allowSms: true,
+      allowWhatsapp: true,
+    },
+    notify: worker?.notify ?? { ...DEFAULT_NOTIFY },
+    portfolio: worker?.portfolio ?? [],
+    photo: worker?.photo ?? "",
+    busyDates: worker?.busyDates ?? [],
+    busyUntil: worker?.busyUntil ?? "",
+    serviceAreas: worker?.serviceAreas ?? [],
+    proUntil: worker?.proUntil ?? "",
+    voiceIntro: worker?.voiceIntro ?? "",
+    acceptsUrgent: worker?.acceptsUrgent ?? false,
+  };
+}
+
+export function WorkerSetupPage() {
+  const { state, me, dispatch } = useDemoState();
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState<Form>(() =>
+    formFrom(
+      me,
+      state.profile.phone,
+      state.profile.city,
+      state.profile.locality,
+      state.signedIn ? state.profile.name.trim() : "",
+    ),
+  );
+  const accountName = state.signedIn ? state.profile.name.trim() : "";
+  // The account can finish loading after this page opens: fill the name in then, if still empty.
+  useEffect(() => {
+    if (!me && accountName) setForm((f) => (f.name ? f : { ...f, name: accountName }));
+  }, [me, accountName]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [agree, setAgree] = useState(Boolean(me));
+  const [busy, setBusy] = useState(false);
+  const newId = useRef(uid("worker"));
+  const photoRef = useRef<HTMLInputElement>(null);
+  const workRef = useRef<HTMLInputElement>(null);
+  const patch = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
+  const trade = tradeOf(form.trade);
+
+  if (!state.signedIn)
+    return (
+      <PageFrame
+        eyebrow="For workers"
+        title="Become a worker on SaaraKaam"
+        description="Get bookings from people near you. Free to join."
+      >
+        <EmptyState
+          title="Sign in with your mobile number first."
+          text="Customers reach you on this number once you accept their booking."
+          action={
+            <Button asChild>
+              <Link to="/welcome" search={{ next: "/worker/setup" }}>
+                Sign in <ArrowRight size={15} />
+              </Link>
+            </Button>
+          }
+        />
+      </PageFrame>
+    );
+
+  const validate = (i: number) => {
+    const e: Record<string, string> = {};
+    if (i === 0) {
+      if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
+      if (form.headline.trim().length < 8)
+        e["headline"] = "Write a short line about your work (8+ characters).";
+      if (form.bio.trim().length < 20)
+        e["bio"] = "Tell customers about your work (20+ characters).";
+      if (form.skills.length < 1) e["skills"] = "Pick at least one skill.";
+      if (form.languages.length < 1) e["languages"] = "Pick at least one language.";
+    }
+    if (i === 1) {
+      if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
+        e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
+      if (form.travel.mode === "nearby" && form.travel.maxTripKm < 20)
+        e["trip"] = "Choose how far you will travel.";
+    }
+    if (i === 2) {
+      if (!(Number(form.priceText) >= 50 && Number(form.priceText) <= 500000))
+        e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
+      if (form.dayRate && !(Number(form.dayRate) >= 100))
+        e["dayRate"] = "Day rate must be at least ₹100, or leave it empty.";
+    }
+    if (i === 3) {
+      if (!normalizeIndianMobile(form.contact.phone))
+        e["phone"] = "Enter a 10-digit mobile number starting with 6–9.";
+      if (form.contact.whatsapp && !normalizeIndianMobile(form.contact.whatsapp))
+        e["whatsapp"] = "Enter a valid WhatsApp number or leave it empty.";
+      if (form.contact.instagram && !parseInstagram(form.contact.instagram))
+        e["instagram"] = "Use your Instagram username or profile link.";
+      if (form.contact.facebook && !parseFacebook(form.contact.facebook))
+        e["facebook"] = "Use your Facebook page name or link.";
+    }
+    if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+  const next = () => validate(step) && setStep((s) => Math.min(STEPS.length - 1, s + 1));
+
+  const addPhoto = async (files: FileList | null, kind: "profile" | "work") => {
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      if (kind === "profile") {
+        const f = files[0];
+        const problem = f && imageProblem(f);
+        if (!f || problem) return void toast.error(problem || "Pick a photo");
+        patch({ photo: await compressImage(f, 320, 0.8, true) });
+      } else {
+        const room = 4 - form.portfolio.length;
+        const picked: string[] = [];
+        for (const f of Array.from(files).slice(0, room)) {
+          const problem = imageProblem(f);
+          if (problem) {
+            toast.error(problem);
+            continue;
+          }
+          picked.push(await compressImage(f, 720, 0.72));
+        }
+        if (picked.length) patch({ portfolio: [...form.portfolio, ...picked] });
+        if (files.length > room) toast("You can add up to 4 work photos");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not add the photo");
+    } finally {
+      setBusy(false);
+      if (photoRef.current) photoRef.current.value = "";
+      if (workRef.current) workRef.current.value = "";
+    }
+  };
+
+  const toWorker = (): Worker => ({
+    id: me?.id ?? newId.current,
+    ownerId: "u-you",
+    name: form.name.trim().replace(/\s+/g, " ").slice(0, 60),
+    trade: form.trade,
+    headline: form.headline.trim().slice(0, 90),
+    bio: form.bio.trim().slice(0, 500),
+    city: form.city,
+    area: form.area,
+    experienceYears: Math.max(0, Math.min(60, Math.round(form.experienceYears))),
+    languages: form.languages,
+    skills: form.skills,
+    price: Math.round(Number(form.priceText)),
+    dayRate: form.dayRate ? Math.round(Number(form.dayRate)) : 0,
+    ...(form.visitFeeText !== ""
+      ? { visitFee: Math.min(2000, Math.round(Number(form.visitFeeText))) }
+      : {}),
+    rating: me?.rating ?? 0,
+    reviews: me?.reviews ?? 0,
+    jobsDone: me?.jobsDone ?? 0,
+    leadCredits: me?.leadCredits ?? 0,
+    responseMins: me?.responseMins ?? 15,
+    verified: me?.verified ?? false,
+    accepting: form.accepting,
+    availableToday: form.availableToday,
+    workingDays: form.workingDays,
+    hours: form.hours,
+    busyDates: form.busyDates,
+    busyUntil: form.busyUntil,
+    serviceAreas: form.serviceAreas,
+    proUntil: form.proUntil,
+    voiceIntro: form.voiceIntro,
+    acceptsUrgent: form.acceptsUrgent,
+    travel: {
+      ...form.travel,
+      minOutstationOrder:
+        form.travel.mode === "local" ? 0 : Math.round(Number(form.minOrderText) || 0),
+      maxTripKm: form.travel.mode === "nearby" ? form.travel.maxTripKm : 0,
+    },
+    contact: {
+      ...form.contact,
+      phone: normalizeIndianMobile(form.contact.phone) ?? "",
+      whatsapp: normalizeIndianMobile(form.contact.whatsapp) ?? "",
+      instagram: parseInstagram(form.contact.instagram) ?? "",
+      facebook: parseFacebook(form.contact.facebook) ?? "",
+    },
+    notify: form.notify,
+    portfolio: form.portfolio,
+    photo: form.photo,
+    status: me?.status ?? "Pending review",
+    reason: me?.reason ?? "",
+    createdAt: me?.createdAt ?? nowIso(),
+    source: "user",
+  });
+
+  const submit = () => {
+    for (let i = 0; i <= 5; i += 1)
+      if (!validate(i)) {
+        setStep(i);
+        toast.error("Please fix the highlighted fields");
+        return;
+      }
+    dispatch({ type: "saveWorker", worker: toWorker(), at: nowIso() });
+    toast.success(me ? "Profile saved" : "Profile submitted for review");
+    navigate({ to: "/worker" });
+  };
+
+  const err = (k: string) =>
+    errors[k] ? (
+      <p className="form-error" role="alert">
+        {errors[k]}
+      </p>
+    ) : null;
+  const toggle = <T,>(list: T[], v: T) =>
+    list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+  const preview = toWorker();
+  const completeness = profilePercent(preview);
+
+  return (
+    <PageFrame
+      eyebrow="For workers"
+      title={me ? "Edit your worker profile" : "Become a worker"}
+      description="Takes about 3 minutes. Free to join. Customers see this profile when they choose who to book."
+      action={
+        <Button asChild variant="outline">
+          <Link to="/worker">
+            <ArrowLeft size={15} /> {me ? "Dashboard" : "Cancel"}
+          </Link>
+        </Button>
+      }
+    >
+      <ol className="mb-5 flex gap-1.5 overflow-x-auto" aria-label="Steps">
+        {STEPS.map((label, i) => (
+          <li key={label} className="flex-1">
+            <button
+              type="button"
+              onClick={() => (i <= step || validate(step) ? setStep(i) : undefined)}
+              aria-current={i === step ? "step" : undefined}
+              className={`w-full whitespace-nowrap rounded-lg border px-2 py-2 text-xs font-medium ${
+                i === step
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : i < step
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                    : "border-border text-muted-foreground"
+              }`}
+            >
+              {i < step ? <Check size={12} className="mr-1 inline" /> : `${i + 1}. `}
+              {label}
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <form
+          className="grid content-start gap-4 rounded-xl border border-border bg-card p-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (step === STEPS.length - 1) submit();
+            else next();
+          }}
+          noValidate
+        >
+          {step === 0 && (
+            <>
+              <label className="grid gap-1 text-sm font-medium">
+                Your name
+                <Input
+                  value={form.name}
+                  maxLength={60}
+                  onChange={(e) => patch({ name: e.target.value })}
+                  aria-invalid={Boolean(errors["name"])}
+                  autoComplete="name"
+                />
+                {err("name")}
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Your work
+                <select
+                  className="full-select"
+                  value={form.trade}
+                  onChange={(e) => {
+                    const key = e.target.value;
+                    if (!isTradeKey(key)) return;
+                    patch({
+                      trade: key as TradeKey,
+                      skills: [],
+                      priceText: String(tradeOf(key)?.from ?? 300),
+                    });
+                  }}
+                >
+                  {TRADES.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                One line about you
+                <Input
+                  value={form.headline}
+                  maxLength={90}
+                  placeholder="e.g. 10 years in home wiring, same-day visits"
+                  onChange={(e) => patch({ headline: e.target.value })}
+                  aria-invalid={Boolean(errors["headline"])}
+                />
+                {err("headline")}
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                About your work
+                <Textarea
+                  rows={4}
+                  maxLength={500}
+                  value={form.bio}
+                  onChange={(e) => patch({ bio: e.target.value })}
+                  aria-invalid={Boolean(errors["bio"])}
+                />
+                <span className="text-xs font-normal text-muted-foreground">
+                  {form.bio.length}/500
+                </span>
+                {err("bio")}
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Years of experience: {form.experienceYears}
+                <input
+                  type="range"
+                  min={0}
+                  max={40}
+                  value={form.experienceYears}
+                  onChange={(e) => patch({ experienceYears: Number(e.target.value) })}
+                />
+              </label>
+              <fieldset>
+                <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {[...new Set([...(trade?.problems ?? []), ...form.skills])].map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={form.skills.includes(s)}
+                      onClick={() => patch({ skills: toggle(form.skills, s) })}
+                      className={`rounded-full border px-3 py-1 text-xs ${form.skills.includes(s) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <Input
+                  className="mt-2"
+                  placeholder="Add your own skill and press Enter"
+                  maxLength={30}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    const v = e.currentTarget.value.trim();
+                    if (v && form.skills.length < 10 && !form.skills.includes(v))
+                      patch({ skills: [...form.skills, v] });
+                    e.currentTarget.value = "";
+                  }}
+                />
+                {err("skills")}
+              </fieldset>
+              <fieldset>
+                <legend className="mb-1.5 text-sm font-medium">Languages you speak</legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      aria-pressed={form.languages.includes(l)}
+                      onClick={() => patch({ languages: toggle(form.languages, l) })}
+                      className={`rounded-full border px-3 py-1 text-xs ${form.languages.includes(l) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+                {err("languages")}
+              </fieldset>
+            </>
+          )}
+
+          {step === 1 && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid gap-1 text-sm font-medium">
+                  City
+                  <input
+                    className="full-select"
+                    value={form.city}
+                    onChange={(e) =>
+                      patch({ city: e.target.value, area: areasOf(e.target.value)[0] ?? "" })
+                    }
+                    list="sk-city-list"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  Your area
+                  <input
+                    className="full-select"
+                    value={form.area}
+                    onChange={(e) => patch({ area: e.target.value })}
+                    list="sk-area-list"
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
+              <label className="grid gap-1 text-sm font-medium">
+                How far do you go inside {form.city}? {form.travel.localRadiusKm} km
+                <input
+                  type="range"
+                  min={2}
+                  max={40}
+                  value={form.travel.localRadiusKm}
+                  onChange={(e) =>
+                    patch({ travel: { ...form.travel, localRadiusKm: Number(e.target.value) } })
+                  }
+                />
+              </label>
+              <fieldset>
+                <legend className="mb-1.5 text-sm font-medium">Do you go to other cities?</legend>
+                <div className="grid gap-2">
+                  {MODES.map((m) => (
+                    <label
+                      key={m.key}
+                      className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${form.travel.mode === m.key ? "border-primary bg-muted/60" : "border-border"}`}
+                    >
+                      <input
+                        type="radio"
+                        name="travel"
+                        checked={form.travel.mode === m.key}
+                        onChange={() =>
+                          patch({
+                            travel: {
+                              ...form.travel,
+                              mode: m.key,
+                              maxTripKm: m.key === "nearby" ? form.travel.maxTripKm || 150 : 0,
+                            },
+                          })
+                        }
+                      />
+                      <span>
+                        <strong className="block text-sm">{m.title}</strong>
+                        <small className="text-muted-foreground">{m.text}</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {form.travel.mode !== "local" && (
+                <div className="grid gap-3 rounded-lg bg-muted/40 p-3">
+                  {form.travel.mode === "nearby" && (
+                    <label className="grid gap-1 text-sm font-medium">
+                      Farthest city (straight-line distance)
+                      <select
+                        className="full-select"
+                        value={form.travel.maxTripKm}
+                        onChange={(e) =>
+                          patch({ travel: { ...form.travel, maxTripKm: Number(e.target.value) } })
+                        }
+                      >
+                        {TRIPS.map((t) => (
+                          <option key={t} value={t}>
+                            up to {t} km
+                          </option>
+                        ))}
+                      </select>
+                      {err("trip")}
+                    </label>
+                  )}
+                  <label className="grid gap-1 text-sm font-medium">
+                    Smallest order you will travel for (₹)
+                    <Input
+                      inputMode="numeric"
+                      value={form.minOrderText}
+                      onChange={(e) => patch({ minOrderText: digitsOnly(e.target.value, 7) })}
+                      placeholder="e.g. 15000"
+                      aria-invalid={Boolean(errors["minOrder"])}
+                    />
+                    <span className="text-xs font-normal text-muted-foreground">
+                      Small jobs in other cities will not be offered to you.
+                    </span>
+                    {err("minOrder")}
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium">
+                    Travel and stay note{" "}
+                    <span className="font-normal text-muted-foreground">optional</span>
+                    <Input
+                      maxLength={120}
+                      value={form.travel.outstationNote}
+                      onChange={(e) =>
+                        patch({ travel: { ...form.travel, outstationNote: e.target.value } })
+                      }
+                      placeholder="e.g. Travel and stay paid by customer"
+                    />
+                  </label>
+                </div>
+              )}
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid gap-1 text-sm font-medium">
+                  Starting price (₹){" "}
+                  <span className="font-normal text-muted-foreground">{trade?.unit}</span>
+                  <Input
+                    inputMode="numeric"
+                    value={form.priceText}
+                    onChange={(e) => patch({ priceText: digitsOnly(e.target.value, 6) })}
+                    aria-invalid={Boolean(errors["price"])}
+                  />
+                  {err("price")}
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  Full-day rate (₹){" "}
+                  <span className="font-normal text-muted-foreground">optional</span>
+                  <Input
+                    inputMode="numeric"
+                    value={form.dayRate}
+                    onChange={(e) => patch({ dayRate: digitsOnly(e.target.value, 6) })}
+                    aria-invalid={Boolean(errors["dayRate"])}
+                  />
+                  {err("dayRate")}
+                </label>
+              </div>
+              <label className="grid gap-1 text-sm font-medium">
+                Visit charge (₹){" "}
+                <span className="font-normal text-muted-foreground">
+                  your choice, 0 = free visit, up to ₹2,000
+                </span>
+                <Input
+                  inputMode="numeric"
+                  placeholder="Leave empty for an automatic amount"
+                  value={form.visitFeeText}
+                  onChange={(e) => patch({ visitFeeText: digitsOnly(e.target.value, 4) })}
+                />
+                <small className="font-normal text-muted-foreground">
+                  The customer pays this when booking. It reaches your wallet after you enter their
+                  visit code, and is adjusted in the final price.
+                </small>
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Customers see “from {formatINR(Number(form.priceText) || 0)}”. You get a visit
+                charge when you reach (new workers: free visits at first). The work price is agreed
+                and paid directly with the customer. No commission.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="grid gap-1 text-sm font-medium">
+                  Working days
+                  <select
+                    className="full-select"
+                    value={form.workingDays}
+                    onChange={(e) => patch({ workingDays: e.target.value })}
+                  >
+                    {WEEKDAY_OPTIONS.map((o) => (
+                      <option key={o}>{o}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  Hours
+                  <select
+                    className="full-select"
+                    value={form.hours}
+                    onChange={(e) => patch({ hours: e.target.value })}
+                  >
+                    {HOURS_OPTIONS.map((o) => (
+                      <option key={o}>{o}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div>
+                <span className="text-sm font-medium">Mohallas you go to in {form.city}</span>
+                <p className="text-xs text-muted-foreground">
+                  Choose none to go anywhere in the city.
+                </p>
+                <div
+                  className="mt-1.5 flex flex-wrap gap-1.5"
+                  role="group"
+                  aria-label="Neighbourhoods you go to"
+                >
+                  {[...new Set([...areasOf(form.city), ...form.serviceAreas])].map((a) => {
+                    const on = form.serviceAreas.includes(a);
+                    return (
+                      <button
+                        key={a}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() =>
+                          patch({
+                            serviceAreas: on
+                              ? form.serviceAreas.filter((x) => x !== a)
+                              : [...form.serviceAreas, a],
+                          })
+                        }
+                        className={`slot-chip ${on ? "is-active" : ""}`}
+                      >
+                        {a}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <label className="grid gap-1 text-sm font-medium">
+                Add your own mohalla or area
+                <Input
+                  placeholder="Type a name and press Enter"
+                  list="sk-area-list"
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    const v = e.currentTarget.value.trim().slice(0, 30);
+                    if (v && !form.serviceAreas.includes(v))
+                      patch({ serviceAreas: [...form.serviceAreas, v].slice(0, 15) });
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </label>
+              <div>
+                <span className="text-sm font-medium">Voice introduction</span>
+                <VoiceRecorder value={form.voiceIntro} onChange={(v) => patch({ voiceIntro: v })} />
+              </div>
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+                <span>
+                  <strong className="block">Take “Abhi chahiye” (urgent) jobs</strong>
+                  <small className="text-muted-foreground">Only while you are on duty.</small>
+                </span>
+                <Switch
+                  checked={form.acceptsUrgent}
+                  onCheckedChange={(v) => patch({ acceptsUrgent: v })}
+                  aria-label="Take urgent jobs"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+                <span>
+                  <strong className="block">Taking bookings</strong>
+                  <small className="text-muted-foreground">
+                    Turn off when you are on leave. You will not be listed.
+                  </small>
+                </span>
+                <Switch
+                  checked={form.accepting}
+                  onCheckedChange={(v) => patch({ accepting: v })}
+                  aria-label="Taking bookings"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+                <span>
+                  <strong className="block">Free today</strong>
+                  <small className="text-muted-foreground">
+                    Shows a green “Free today” tag and ranks you higher.
+                  </small>
+                </span>
+                <Switch
+                  checked={form.availableToday}
+                  onCheckedChange={(v) => patch({ availableToday: v })}
+                  aria-label="Free today"
+                />
+              </label>
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+                <label className="grid gap-1 text-sm font-medium">
+                  Mobile number
+                  <div className="phone-input">
+                    <span>+91</span>
+                    <Input
+                      inputMode="numeric"
+                      value={form.contact.phone}
+                      onChange={(e) =>
+                        patch({ contact: { ...form.contact, phone: digitsOnly(e.target.value) } })
+                      }
+                      aria-invalid={Boolean(errors["phone"])}
+                      autoComplete="tel-national"
+                    />
+                  </div>
+                  {err("phone")}
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  WhatsApp number
+                  <div className="phone-input">
+                    <span>+91</span>
+                    <Input
+                      inputMode="numeric"
+                      value={form.contact.whatsapp}
+                      onChange={(e) =>
+                        patch({
+                          contact: { ...form.contact, whatsapp: digitsOnly(e.target.value) },
+                        })
+                      }
+                      aria-invalid={Boolean(errors["whatsapp"])}
+                    />
+                  </div>
+                  {err("whatsapp")}
+                </label>
+              </div>
+              <fieldset className="grid gap-2">
+                <legend className="mb-1 text-sm font-medium">
+                  How customers can reach you after you accept
+                </legend>
+                {(
+                  [
+                    ["allowCall", "Phone call"],
+                    ["allowSms", "SMS"],
+                    ["allowWhatsapp", "WhatsApp"],
+                  ] as const
+                ).map(([k, label]) => (
+                  <label
+                    key={k}
+                    className="flex items-center justify-between rounded-lg border border-border p-2.5 text-sm"
+                  >
+                    {label}
+                    <Switch
+                      checked={form.contact[k]}
+                      onCheckedChange={(v) => patch({ contact: { ...form.contact, [k]: v } })}
+                      aria-label={label}
+                    />
+                  </label>
+                ))}
+                <p className="text-xs text-muted-foreground">
+                  Your number stays hidden until you accept a booking.
+                </p>
+              </fieldset>
+              <label className="grid gap-1 text-sm font-medium">
+                Instagram{" "}
+                <span className="font-normal text-muted-foreground">
+                  optional · username or link
+                </span>
+                <Input
+                  value={form.contact.instagram}
+                  maxLength={80}
+                  placeholder="@yourname"
+                  onChange={(e) =>
+                    patch({ contact: { ...form.contact, instagram: e.target.value } })
+                  }
+                  aria-invalid={Boolean(errors["instagram"])}
+                />
+                {err("instagram")}
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Facebook{" "}
+                <span className="font-normal text-muted-foreground">
+                  optional · page name or link
+                </span>
+                <Input
+                  value={form.contact.facebook}
+                  maxLength={80}
+                  placeholder="facebook.com/yourpage"
+                  onChange={(e) =>
+                    patch({ contact: { ...form.contact, facebook: e.target.value } })
+                  }
+                  aria-invalid={Boolean(errors["facebook"])}
+                />
+                {err("facebook")}
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Photographers, painters and carpenters: add your page so customers can see your work
+                before booking.
+              </p>
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <div>
+                <p className="mb-2 text-sm font-medium">Your photo</p>
+                <div className="flex items-center gap-4">
+                  {form.photo ? (
+                    <img
+                      src={form.photo}
+                      alt="Your profile"
+                      className="h-20 w-20 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="grid h-20 w-20 place-items-center rounded-full bg-muted text-muted-foreground">
+                      <Camera />
+                    </span>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      ref={photoRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      capture="user"
+                      className="sr-only"
+                      id="photo-input"
+                      onChange={(e) => addPhoto(e.target.files, "profile")}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => photoRef.current?.click()}
+                    >
+                      <Camera size={14} /> {form.photo ? "Change" : "Add photo"}
+                    </Button>
+                    {form.photo && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => patch({ photo: "" })}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div>
+                <p className="mb-2 text-sm font-medium">
+                  Photos of your work{" "}
+                  <span className="font-normal text-muted-foreground">up to 4</span>
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {form.portfolio.map((src, i) => (
+                    <div key={i} className="relative">
+                      <img
+                        src={src}
+                        alt={`Work ${i + 1}`}
+                        className="aspect-square w-full rounded-lg object-cover"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Remove work photo ${i + 1}`}
+                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white"
+                        onClick={() =>
+                          patch({ portfolio: form.portfolio.filter((_, j) => j !== i) })
+                        }
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                  {form.portfolio.length < 4 && (
+                    <>
+                      <input
+                        ref={workRef}
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        onChange={(e) => addPhoto(e.target.files, "work")}
+                      />
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => workRef.current?.click()}
+                        className="grid aspect-square place-items-center rounded-lg border-2 border-dashed border-border text-xs text-muted-foreground hover:bg-muted/50"
+                      >
+                        <span className="grid justify-items-center gap-1">
+                          <ImagePlus size={20} /> Add
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Photos are shrunk on your phone and location data is removed before saving.
+                </p>
+              </div>
+            </>
+          )}
+
+          {step === 5 && (
+            <>
+              <div>
+                <p className="mb-2 text-sm font-medium">
+                  How should we tell you about a new booking?
+                </p>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Pick all that suit you. The app does not need to be open.
+                </p>
+                {(
+                  [
+                    ["push", "Phone alert (install SaaraKaam on your home screen)", "Free"],
+                    ["whatsapp", "WhatsApp message", "Free"],
+                    ["telegram", "Telegram message", "Free"],
+                    ["sms", "SMS", "Backup if you do not answer"],
+                  ] as const
+                ).map(([k, label, tag]) => (
+                  <label
+                    key={k}
+                    className="mb-1.5 flex items-center justify-between gap-3 rounded-lg border border-border p-2.5 text-sm"
+                  >
+                    <span>
+                      {label} <small className="text-muted-foreground">· {tag}</small>
+                    </span>
+                    <Switch
+                      checked={form.notify[k]}
+                      onCheckedChange={(v) => patch({ notify: { ...form.notify, [k]: v } })}
+                      aria-label={label}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div>
+                <p className="mb-1.5 text-sm font-medium">Profile strength: {completeness}%</p>
+                <div
+                  className="h-2 overflow-hidden rounded-full bg-muted"
+                  role="progressbar"
+                  aria-valuenow={completeness}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="h-full bg-emerald-600 transition-all"
+                    style={{ width: `${completeness}%` }}
+                  />
+                </div>
+                <ul className="mt-2 grid gap-1 text-xs text-muted-foreground">
+                  {profileChecks(preview)
+                    .filter((c) => !c.done)
+                    .map((c) => (
+                      <li key={c.key}>
+                        • {c.label}: {c.hint}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={agree}
+                  onChange={(e) => setAgree(e.target.checked)}
+                />
+                <span>
+                  I confirm the details are true. I agree to a verification call, to arrive on time,
+                  and not to ask customers to pay outside SaaraKaam.
+                </span>
+              </label>
+              {err("agree")}
+            </>
+          )}
+
+          <div className="flex justify-between gap-2 border-t border-border pt-4">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={step === 0}
+              onClick={() => setStep((s) => Math.max(0, s - 1))}
+            >
+              <ArrowLeft size={14} /> Back
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {step === STEPS.length - 1 ? (me ? "Save profile" : "Submit for review") : "Next"}{" "}
+              <ArrowRight size={14} />
+            </Button>
+          </div>
+        </form>
+
+        <aside className="grid content-start gap-3">
+          <p className="text-sm font-semibold">How customers will see you</p>
+          <WorkerCard worker={preview} ctx={{ city: form.city, area: form.area }} />
+          <p className="text-xs text-muted-foreground">
+            New profiles are checked by the SaaraKaam team, usually within a day. Verified workers
+            rank higher.
+          </p>
+        </aside>
+      </div>
+    </PageFrame>
+  );
+}

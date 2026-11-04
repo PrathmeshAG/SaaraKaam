@@ -1,0 +1,170 @@
+import { useState } from "react";
+import { api } from "@/lib/api";
+import { apiEnabled } from "@/lib/api";
+import { toast } from "sonner";
+import { Time } from "@/components/pages/shared";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { nowIso, useDemoState } from "@/lib/demo-state";
+import { YOU_ID } from "@/lib/admin-data";
+import type { VerificationRow } from "@/lib/store";
+
+type OpenedWorker = {
+  name: string;
+  trade: string;
+  city: string;
+  area: string;
+  rating: number;
+  reviews: number;
+  jobsDone: number;
+  bookings: number;
+};
+type Opened = {
+  idType: string;
+  idLast4: string;
+  nameOnId: string;
+  phone: string;
+  nameMatches: boolean;
+  worker?: OpenedWorker | null;
+};
+
+function Row({ row }: { row: VerificationRow }) {
+  const { dispatch } = useDemoState();
+  const [note, setNote] = useState("");
+  const [open, setOpen] = useState<null | Opened>(
+    row.idLast4 && !apiEnabled
+      ? {
+          idType: row.idType,
+          idLast4: row.idLast4,
+          nameOnId: row.nameOnId ?? "",
+          phone: row.phone ?? "",
+          nameMatches: true,
+        }
+      : null,
+  );
+  const [busy, setBusy] = useState(false);
+  const reveal = async () => {
+    if (!apiEnabled) return;
+    setBusy(true);
+    try {
+      const r = await api<{ details: Opened; worker: OpenedWorker | null }>(
+        `/admin/verifications/${row.id}/open`,
+        { body: {}, admin: true },
+      );
+      setOpen({ ...r.details, worker: r.worker });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not open");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const decide = (decision: "approve" | "reject") => {
+    if (decision === "reject" && note.trim().length < 3)
+      return void toast.error("Write the reason first so the worker knows what to fix");
+    dispatch({ type: "decideVerification", id: row.id, decision, note: note.trim(), at: nowIso() });
+    toast.success(decision === "approve" ? `${row.workerName} is ID verified` : "Check rejected");
+    setNote("");
+  };
+  return (
+    <article className="moderation-card">
+      <header>
+        <strong>{row.workerName}</strong>
+        <small>
+          <Time iso={row.submittedAt} mode="ago" />
+        </small>
+      </header>
+      {!open ? (
+        <div className="flex items-center gap-3">
+          <p className="text-sm">
+            {row.idType} check. Details stay hidden until you open them (your name is saved as the
+            reviewer).
+          </p>
+          <Button size="sm" onClick={reveal} disabled={busy}>
+            {busy ? "Opening…" : "Review details"}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <p>
+            {open.idType} ending <strong>{open.idLast4}</strong> · name on ID: {open.nameOnId}{" "}
+            {open.nameMatches ? (
+              "(matches profile)"
+            ) : (
+              <strong className="text-red-700">(does NOT match profile)</strong>
+            )}
+          </p>
+          {open.worker && (
+            <p className="text-sm">
+              Profile: {open.worker.name} · {open.worker.trade} · {open.worker.area},{" "}
+              {open.worker.city} · {open.worker.bookings} bookings · rating {open.worker.rating} (
+              {open.worker.reviews}) · {open.worker.jobsDone} jobs done
+            </p>
+          )}
+          <p>
+            Call: <strong>{open.phone || "no number on profile"}</strong>. Ask them to show the
+            original ID on a video call and check that the name, photo and last digits match.
+          </p>
+        </>
+      )}
+      <div className="moderation-actions">
+        <Input
+          aria-label={`Reason for ${row.workerName}`}
+          placeholder="Reason (needed to reject)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <Button size="sm" disabled={!open} onClick={() => decide("approve")}>
+          Approve
+        </Button>
+        <Button size="sm" variant="outline" disabled={!open} onClick={() => decide("reject")}>
+          Reject
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+/** ID checks waiting for staff. */
+export function IdChecks() {
+  const { state } = useDemoState();
+  const own = state.verification;
+  const demoRows: VerificationRow[] =
+    own?.status === "Submitted"
+      ? [
+          {
+            ...own,
+            id: YOU_ID,
+            workerId: YOU_ID,
+            workerName: state.workers.find((w) => w.ownerId === YOU_ID)?.name ?? "You",
+            phone: state.workers.find((w) => w.ownerId === YOU_ID)?.contact.phone ?? "",
+          },
+        ]
+      : [];
+  const rows = (state.adminLive ? state.adminVerifications : demoRows).filter(
+    (r) => r.status === "Submitted",
+  );
+  const decided = (state.adminLive ? state.adminVerifications : [])
+    .filter((r) => r.status !== "Submitted")
+    .slice(0, 10);
+  if (rows.length === 0 && decided.length === 0) return null;
+  return (
+    <section className="admin-card">
+      <h2>ID checks waiting ({rows.length})</h2>
+      <div className="moderation-list">
+        {rows.map((r) => (
+          <Row key={r.id} row={r} />
+        ))}
+      </div>
+      {decided.length > 0 && (
+        <ul className="mt-3 text-sm">
+          {decided.map((r) => (
+            <li key={r.id}>
+              {r.workerName}: {r.status} by <strong>{r.decidedBy || "admin"}</strong>
+              {r.note ? ` (${r.note})` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

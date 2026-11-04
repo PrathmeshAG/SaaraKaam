@@ -1,0 +1,183 @@
+import { BadgeCheck, Search } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { IdChecks } from "@/components/admin/id-checks";
+import { StatusChip } from "@/components/pages/shared";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { nowIso, useDemoState } from "@/lib/demo-state";
+import { type WorkerStatus, tradeOf } from "@/lib/workers";
+
+const STATUSES: ("All" | WorkerStatus)[] = [
+  "All",
+  "Pending review",
+  "Live",
+  "Rejected",
+  "Suspended",
+];
+
+export function AdminWorkers() {
+  const { state, dispatch } = useDemoState();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<(typeof STATUSES)[number]>("All");
+  const rows = (state.adminLive ? state.adminWorkers : state.workers).filter(
+    (w) =>
+      `${w.name} ${w.city} ${w.area} ${tradeOf(w.trade)?.label ?? w.trade}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()) &&
+      (status === "All" || w.status === status),
+  );
+  const moderate = (id: string, name: string, next: WorkerStatus, reason = "") => {
+    dispatch({ type: "moderateWorker", id, status: next, reason, at: nowIso() });
+    toast.success(`${name}: ${next}`);
+  };
+  return (
+    <>
+      <IdChecks />
+      <section className="admin-card">
+        <div className="admin-toolbar">
+          <label className="search-field">
+            <Search size={16} />
+            <Input
+              aria-label="Search workers"
+              placeholder="Search name, trade or city"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <select
+            aria-label="Filter by status"
+            className="settings-select"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as typeof status)}
+          >
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s === "All" ? "All statuses" : s}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Worker</th>
+                <th>Trade</th>
+                <th>Where</th>
+                <th>Jobs · rating</th>
+                <th>Status</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((w) => (
+                <tr key={w.id}>
+                  <td>
+                    <strong>{w.name}</strong>
+                    {w.verified && (
+                      <BadgeCheck
+                        size={14}
+                        className="ml-1 inline text-emerald-600"
+                        aria-label="Verified"
+                      />
+                    )}
+                    {w.ownerId === "you" && <span className="you-tag">you</span>}
+                  </td>
+                  <td>{tradeOf(w.trade)?.label ?? w.trade}</td>
+                  <td>
+                    {w.area}, {w.city}
+                  </td>
+                  <td>
+                    {w.jobsDone} · {w.rating.toFixed(1)}
+                  </td>
+                  <td>
+                    <StatusChip status={w.status} />
+                  </td>
+                  <td className="row-actions">
+                    {w.status === "Pending review" && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => moderate(w.id, w.name, "Live")}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            moderate(
+                              w.id,
+                              w.name,
+                              "Rejected",
+                              "Please add a clear photo and correct details, then resubmit.",
+                            )
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
+                    {w.status === "Live" && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            dispatch({
+                              type: "setWorkerVerified",
+                              id: w.id,
+                              verified: !w.verified,
+                              at: nowIso(),
+                            });
+                            toast.success(w.verified ? "Verification removed" : "Marked verified");
+                          }}
+                        >
+                          {w.verified ? "Unverify" : "Verify"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            moderate(
+                              w.id,
+                              w.name,
+                              "Suspended",
+                              "Paused after a report. Contact support.",
+                            )
+                          }
+                        >
+                          Suspend
+                        </Button>
+                      </>
+                    )}
+                    {(w.status === "Suspended" || w.status === "Rejected") && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => moderate(w.id, w.name, "Live")}
+                      >
+                        Restore
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="table-empty">
+                    No workers match these filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}

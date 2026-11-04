@@ -1,0 +1,744 @@
+// The booking rules, as pure functions. Nothing here reads or writes a database.
+import { containsPhoneNumber, cleanText, findContactLeak } from "../shared/contact.js";
+import { type AdminSettings } from "../shared/admin-data.js";
+import {
+  addEvent,
+  daysBetween,
+  emptyFlow,
+  MAX_PROOF_PHOTOS,
+  plusHours,
+  quoteProblem,
+} from "../shared/flow.js";
+import { visitQuote } from "../shared/payments.js";
+import { zoneDecision, zoneMessage } from "../shared/zones.js";
+import {
+  appointmentDate,
+  isReachableNow,
+  isoDate,
+  parseIsoDate,
+  replyPlan,
+  slotsFor,
+  worksOn,
+} from "../shared/schedule.js";
+import {
+  type Worker,
+  isFreeVisit,
+  serveability,
+  tradeOf,
+  visitCharge,
+  visitFor,
+} from "../shared/workers.js";
+import type { BookingDoc, BookingStatus } from "./docs.js";
+
+export const addMinutes = (iso: string, minutes: number) =>
+  new Date(Date.parse(iso) + minutes * 60000).toISOString();
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+// ---------- effects the caller must apply together with the new booking ----------
+export type Notice = {
+  userId: string;
+  kind: "booking" | "payment" | "worker" | "system" | "job" | "admin" | "message";
+  title: string;
+  text: string;
+  to: string;
+};
+export type Effects = {
+  notices: Notice[];
+  /** Money back to the customer. */
+  refunds: { amount: number; why: string }[];
+  /** Referral credit given back to the customer. */
+  creditBack: number;
+  /** Changes to the worker's counters. */
+  worker: { jobsDone?: number; leadCredits?: number; rating?: { value: number }; responseMins?: number };
+  /** Other bookings sent together that are now closed. */
+  closeSiblings: string;
+};
+export const noEffects = (): Effects => ({
+  notices: [],
+  refunds: [],
+  creditBack: 0,
+  worker: {},
+  closeSiblings: "",
+});
+export type Outcome =
+  | { ok: true; booking: BookingDoc; effects: Effects }
+  | { ok: false; error: string };
+const fail = (error: string): Outcome => ({ ok: false, error });
+
+const withEvent = (b: BookingDoc, at: string, label: string, patch: Partial<BookingDoc> = {}) =>
+  addEvent({ ...b, ...patch, updatedAt: at }, at, label);
+
+const toCustomer = (b: BookingDoc, title: string, text: string): Notice => ({
+  userId: b.customerId,
+  kind: "booking",
+  title,
+  text,
+  to: `/bookings/${b.id}`,
+});
+const toWorker = (b: BookingDoc, title: string, text: string): Notice => ({
+  userId: b.workerOwnerId,
+  kind: "worker",
+  title,
+  text,
+  to: "/worker?tab=requests",
+});
+
+/** Time the sweep must look at this booking again: the earliest deadline that applies to its status. */
+export function watchTime(b: BookingDoc): string {
+  switch (b.status) {
+    case "Requested":
+      return b.expiresAt;
+    case "Awaiting payment":
+      return b.payBy;
+    case "Awaiting confirmation":
+      return b.confirmBy;
+    case "Quote sent":
+      return b.quoteAt ? plusHours(b.quoteAt, 72) : "";
+    case "Confirmed":
+      return b.remindAt;
+    default:
+      return "";
+  }
+}
+const settled = (b: BookingDoc): BookingDoc => ({ ...b, watchAt: watchTime(b) });
+
+// ---------- creating ----------
+/** Why this day and time cannot be booked with this worker, or null. */
+export function scheduleProblem(
+  w: Worker,
+  i: { date: string; time: string; urgent: boolean; at: string },
+): string | null {
+  const first = w.name.split(" ")[0];
+  const now = new Date(i.at);
+  if (i.urgent) {
+    if (!w.acceptsUrgent) return `${first} does not take urgent jobs.`;
+    if (!isReachableNow(w, now))
+      return `${first} is not on duty right now. Choose a day and time instead.`;
+    return null;
+  }
+  const day = parseIsoDate(i.date);
+  if (!day) return "Pick a date for the work.";
+  if (i.date < isoDate(now)) return "That date has already passed.";
+  if (i.date > isoDate(new Date(now.getTime() + 60 * 86_400_000)))
+    return "Bookings open up to 60 days ahead.";
+  if (!worksOn(w, day) || w.busyDates.includes(i.date)) return `${first} is not free on that day.`;
+  if (i.date === isoDate(now) && !w.availableToday) return `${first} is not free today.`;
+  if (!slotsFor(w, i.date, now).includes(i.time))
+    return "Pick a time slot inside the working hours.";
+  return null;
+}
+
+export type CreateInput = {
+  id: string;
+  at: string;
+  city: string;
+  area: string;
+  address: string;
+  mapsUrl: string;
+  /** The customer's own mobile number (the worker sees it only after payment). */
+  phone?: string;
+  date: string;
+  time: string;
+  estimate: number;
+  kind: "fixed" | "visit";
+  urgent: boolean;
+  sizeLabel: string;
+  problem: string;
+  note: string;
+};
+export type Customer = { id: string; name: string; phone: string };
+
+/** Why this one worker cannot be booked, or null. `freeVisitUsed` is true if the customer already has a free-visit booking this week. */
+export function bookingProblem(
+  worker: Worker | undefined,
+  customerId: string,
+  input: Pick<CreateInput, "city" | "estimate" | "address" | "area">,
+  settings: AdminSettings,
+  freeVisitUsed: boolean,
+): string | null {
+  if (!worker || worker.status !== "Live") return "This worker is not available right now.";
+  if (worker.ownerId === customerId) return "You cannot book your own profile.";
+  if (worker.leadCredits < 1) return "This worker is not taking new customers right now.";
+  if (!worker.accepting) return `${worker.name.split(" ")[0]} is not taking bookings right now.`;
+  if (input.address.trim().length < 5) return "Add the address where the work is needed.";
+  const fit = serveability(worker, input.city, Math.max(input.estimate, worker.price), input.area);
+  if (!fit.ok || fit.needsBudget) return fit.message;
+  // A customer can make as many bookings as they like. They pay the platform charge on each.
+  void freeVisitUsed;
+  return null;
+}
+
+/** One booking for one worker, or an error. The first worker's error stops everything; extra workers that do not fit are skipped. */
+export function buildBooking(
+  worker: Worker,
+  customer: Customer,
+  input: CreateInput,
+  settings: AdminSettings,
+  bookingId: string,
+  groupId: string,
+): { booking: BookingDoc; notice: Notice } | { error: string } {
+  const schedule = scheduleProblem(worker, input);
+  if (schedule) return { error: schedule };
+  if (containsPhoneNumber(`${input.problem} ${input.note}`))
+    return { error: "Please do not write phone numbers. Use the app to talk to the worker." };
+  for (const [where, place] of [
+    [input.area || input.city, { city: input.city, area: input.area }],
+    [worker.area || worker.city, { city: worker.city, area: worker.area }],
+  ] as const) {
+    const zone = zoneDecision(settings.zones ?? [], settings.openByDefault ?? true, place, worker.trade);
+    if (!zone.open) return { error: zoneMessage(zone, where) };
+  }
+  const visit = input.kind === "visit";
+  const estimate = visit ? visitCharge(worker) : Math.max(Math.round(input.estimate), worker.price);
+  const fit = serveability(
+    worker,
+    input.city,
+    Math.max(estimate, Math.round(input.estimate)),
+    input.area,
+  );
+  if (!fit.ok || (visit && fit.kind === "outstation"))
+    return { error: fit.ok ? "Visit-first jobs are for the same city only." : fit.message };
+  const quote = visitQuote(visitFor(worker, settings.newWorkerVisits), settings.platformCharge);
+  const plan = replyPlan(worker, new Date(input.at), {
+    urgent: input.urgent,
+    urgentMins: settings.workerResponseMins,
+    plannedMins: settings.scheduledResponseMins,
+    appointment: appointmentDate(input.date, input.time),
+    typicalMins: worker.responseMins,
+  });
+  const booking: BookingDoc = settled({
+    ...emptyFlow({
+      kind: input.kind,
+      urgent: input.urgent,
+      sizeLabel: cleanText(input.sizeLabel, 60),
+      groupId,
+      events: [{ at: input.at, label: "Request sent. Nothing is charged yet." }],
+    }),
+    id: bookingId,
+    customerId: customer.id,
+    customerName: customer.name,
+    customerPhone: customer.phone,
+    workerId: worker.id,
+    workerOwnerId: worker.ownerId,
+    trade: worker.trade,
+    service: tradeOf(worker.trade)?.label ?? "Worker",
+    provider: worker.name,
+    date: input.urgent ? isoDate(new Date(input.at)) : input.date,
+    time: input.urgent ? "ASAP" : input.time,
+    servicePrice: estimate,
+    fee: quote.fee,
+    advance: quote.advance,
+    total: quote.payNow,
+    balance: 0,
+    status: "Requested",
+    createdAt: input.at,
+    updatedAt: input.at,
+    txn: "",
+    orderId: "",
+    method: "",
+    rating: 0,
+    problem: cleanText(input.problem, 400),
+    note: cleanText(input.note, 300),
+    city: input.city,
+    area: input.area,
+    address: input.address.trim(),
+    mapsUrl: input.mapsUrl,
+    outstation: fit.kind === "outstation",
+    expiresAt: plan.deadline.toISOString(),
+    creditUsed: 0,
+    proofBeforeCount: 0,
+    proofAfterCount: 0,
+    watchAt: "",
+  });
+  return {
+    booking: settled(booking),
+    notice: toWorker(
+      booking,
+      "New booking request",
+      `${booking.area} · ${booking.date} ${booking.time === "ASAP" ? "as soon as possible" : booking.time}. Answer within the time shown.`,
+    ),
+  };
+}
+
+/** The four digits the customer shows when the worker arrives. */
+export function visitCodeFor(id: string, at: string): string {
+  let h = 17;
+  for (const ch of `${id}|${at}`) h = (h * 33 + ch.charCodeAt(0)) >>> 0;
+  return String(1000 + (h % 9000));
+}
+
+// ---------- the worker answers ----------
+export function respond(
+  b: BookingDoc,
+  response: "accept" | "decline",
+  worker: Worker,
+  openLeads: number,
+  customerCredit: number,
+  settings: AdminSettings,
+  at: string,
+): Outcome {
+  if (b.status !== "Requested") return fail("This request is no longer open.");
+  if (b.expiresAt && b.expiresAt <= at) return fail("The time to answer has passed.");
+  const fx = noEffects();
+  // Learn how fast this worker really answers (a moving average), so the next customer sees an honest wait.
+  const took = Math.max(1, Math.round((Date.parse(at) - Date.parse(b.createdAt)) / 60000));
+  fx.worker.responseMins = Math.min(60, Math.max(1, Math.round(worker.responseMins * 0.7 + took * 0.3)));
+  if (response === "decline") {
+    fx.notices.push(
+      toCustomer(b, `${b.provider} could not take this job`, "Nothing was charged. Pick another worker for the same time."),
+    );
+    return { ok: true, booking: settled(withEvent(b, at, "Worker declined", { status: "Declined" })), effects: fx };
+  }
+  if (Math.max(0, worker.leadCredits - openLeads) < 1)
+    return fail("You have no customers left. Add a pack to accept new requests.");
+  const payBy = addMinutes(at, settings.payWindowMins);
+  const creditUsed = Math.min(customerCredit, b.fee, Math.max(0, b.fee + b.advance - 1));
+  fx.closeSiblings = b.groupId;
+  fx.notices.push(
+    toCustomer(b, `${b.provider} accepted`, `Pay within ${settings.payWindowMins} minutes to confirm the booking.`),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, "Worker accepted. Waiting for your payment", {
+        status: "Awaiting payment",
+        acceptedAt: at,
+        payBy,
+        expiresAt: payBy,
+        creditUsed,
+        total: b.fee + b.advance - creditUsed,
+      }),
+    ),
+    effects: { ...fx, creditBack: -creditUsed },
+  };
+}
+
+/** Closes a sibling that lost the race. */
+export const closeSibling = (b: BookingDoc, at: string): BookingDoc =>
+  settled(withEvent(b, at, "Taken by another worker", { status: "Expired" }));
+
+/** One hour before the appointment, if that is still ahead. Empty for urgent jobs (the worker is already coming). */
+export function reminderTime(b: BookingDoc, at: string): string {
+  if (b.urgent) return "";
+  const when = appointmentDate(b.date, b.time)?.getTime();
+  if (!when) return "";
+  const t = when - 3_600_000;
+  return t > Date.parse(at) ? new Date(t).toISOString() : "";
+}
+
+/** The one-hour reminder, sent to both sides. Safe to run twice: it clears itself. */
+export function remind(b: BookingDoc, at: string): Outcome | null {
+  if (!b.remindAt || b.remindAt > at) return null;
+  const fx = noEffects();
+  if (b.status === "Confirmed" && !b.visitedAt) {
+    fx.notices.push(
+      toCustomer(b, "Visit in about an hour", `${b.provider} is due at ${b.time}. Keep the visit code ${b.visitCode} ready.`),
+      toWorker(b, "Visit in about an hour", `${b.customerName || "Your customer"} · ${b.date} ${b.time}. Tap "I have left" when you start.`),
+    );
+  }
+  return { ok: true, booking: settled({ ...b, remindAt: "" }), effects: fx };
+}
+
+/** The worker taps "I have left": the customer is told, with the map and the visit code reminder. */
+export function leftForVisit(b: BookingDoc, at: string): Outcome {
+  if (b.status !== "Confirmed" || b.visitedAt) return fail("This visit is not waiting for you.");
+  if (b.leftAt) return fail("You already told the customer you are on the way.");
+  const fx = noEffects();
+  fx.notices.push(
+    toCustomer(b, `${b.provider.split(" ")[0]} has left for your place`, "Keep the 4-digit visit code ready and tell it only when they reach."),
+  );
+  return { ok: true, booking: settled(withEvent(b, at, "Worker is on the way", { leftAt: at })), effects: fx };
+}
+
+// ---------- the customer pays ----------
+export function pay(
+  b: BookingDoc,
+  payment: { method: BookingDoc["method"]; orderId: string; paymentId: string },
+  at: string,
+): Outcome {
+  if (b.status !== "Awaiting payment") return fail("There is nothing to pay for on this booking.");
+  if (b.payBy && b.payBy <= at) return fail("The payment time has passed. Please book again.");
+  const code = visitCodeFor(b.id, at);
+  const fx = noEffects();
+  fx.notices.push(
+    toCustomer(b, "Booking confirmed", `Show the visit code ${code} to ${b.provider.split(" ")[0]} when they arrive.`),
+    toWorker(b, "Customer paid", `${b.customerName || "The customer"} paid. Ask for their 4-digit visit code when you reach.`),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, "Paid. Booking confirmed. Visit code created", {
+        status: "Confirmed",
+        txn: payment.paymentId,
+        orderId: payment.orderId,
+        method: payment.method,
+        expiresAt: "",
+        payBy: "",
+        visitCode: code,
+        remindAt: reminderTime(b, at),
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+// ---------- the sweep: deadlines that passed ----------
+export function expire(b: BookingDoc, at: string): Outcome | null {
+  const fx = noEffects();
+  if (b.status === "Requested" && b.expiresAt && b.expiresAt <= at) {
+    fx.notices.push(toCustomer(b, `${b.provider} did not respond`, "Nothing was charged. Try another worker."));
+    return { ok: true, booking: settled(withEvent(b, at, "No reply from the worker", { status: "Expired" })), effects: fx };
+  }
+  if (b.status === "Awaiting payment" && b.payBy && b.payBy <= at) {
+    fx.creditBack = b.creditUsed;
+    fx.notices.push(
+      toCustomer(b, "Booking expired", "You did not pay in time, so the worker was released. Nothing was charged."),
+    );
+    return { ok: true, booking: settled(withEvent(b, at, "Not paid in time. The slot was released", { status: "Expired" })), effects: fx };
+  }
+  if (b.status === "Quote sent" && b.quoteStatus === "Sent" && b.quoteAt && plusHours(b.quoteAt, 72) <= at)
+    return respondQuote(b, false, at);
+  if (b.status === "Awaiting confirmation" && b.confirmBy && b.confirmBy <= at)
+    return finish(b, at, "Confirmed automatically: no reply in time");
+  return null;
+}
+
+// ---------- cancel ----------
+export function cancel(
+  b: BookingDoc,
+  actor: "customer" | "admin",
+  settings: AdminSettings,
+  at: string,
+): Outcome {
+  const open: BookingStatus[] = ["Awaiting payment", "Requested", "Confirmed"];
+  if (actor === "admin") {
+    if (["Cancelled", "Declined", "Expired", "Completed", "Disputed"].includes(b.status))
+      return fail("This booking is already closed.");
+  } else {
+    if (!open.includes(b.status)) return fail("This booking can no longer be cancelled.");
+    if (b.visitedAt || (b.kind === "visit" && b.quoteStatus === "Accepted"))
+      return fail("The visit code was entered, so this booking can no longer be cancelled and the visit charge is not refunded. Use “Report a problem” if the work has an issue.");
+  }
+  const fx = noEffects();
+  if (b.status === "Awaiting payment") fx.creditBack = b.creditUsed;
+  if (b.status === "Confirmed" || (actor === "admin" && b.txn)) {
+    const hours = settings.freeCancelHours;
+    const early = b.urgent
+      ? Date.parse(at) - Date.parse(b.acceptedAt || b.createdAt) <= 10 * 60000
+      : (appointmentDate(b.date, b.time)?.getTime() ?? 0) - Date.parse(at) >= hours * 3_600_000;
+    const back = actor === "admin" ? b.total : early ? b.advance : 0;
+    if (back > 0)
+      fx.refunds.push({
+        amount: back,
+        why:
+          actor === "admin"
+            ? "The SaaraKaam team cancelled this booking."
+            : "You cancelled in time. The platform charge is not refunded.",
+      });
+    else if (actor !== "admin")
+      fx.notices.push({
+        userId: b.customerId,
+        kind: "payment",
+        title: "No refund on this cancel",
+        text:
+          b.advance > 0
+            ? `Cancels less than ${hours} hours before the visit keep the visit charge for the worker.`
+            : "The platform charge is not refunded after payment.",
+        to: "/payments",
+      });
+  }
+  if (actor === "admin")
+    fx.notices.push(toCustomer(b, "Booking cancelled", `${b.service} was cancelled by the SaaraKaam team.`));
+  else
+    fx.notices.push(toWorker(b, "Booking cancelled", `${b.customerName || "The customer"} cancelled.`));
+  return {
+    ok: true,
+    booking: settled(withEvent(b, at, "Booking cancelled", { status: "Cancelled" })),
+    effects: fx,
+  };
+}
+
+export function reschedule(
+  b: BookingDoc,
+  worker: Worker,
+  date: string,
+  time: string,
+  at: string,
+): Outcome {
+  if (!(["Awaiting payment", "Requested", "Confirmed"] as BookingStatus[]).includes(b.status))
+    return fail("This booking can no longer be moved.");
+  if (b.visitedAt) return fail("The worker has already visited.");
+  const problem = scheduleProblem(worker, { date, time, urgent: false, at });
+  if (problem) return fail(problem);
+  return {
+    ok: true,
+    booking: settled(withEvent(b, at, "Time changed", { date, time, urgent: false })),
+    effects: noEffects(),
+  };
+}
+
+// ---------- the visit ----------
+export function verifyVisit(b: BookingDoc, code: string, at: string): Outcome {
+  if (b.status !== "Confirmed" || b.visitedAt) return fail("This visit cannot be confirmed.");
+  if (!/^\d{4}$/.test(code) || code !== b.visitCode) return fail("That code does not match. Ask the customer again.");
+  const fx = noEffects();
+  fx.worker.leadCredits = -1;
+  fx.notices.push(
+    toCustomer(b, "Visit confirmed", `${b.provider} reached and the code matched. Next: the price for the work.`),
+  );
+  if (b.advance > 0)
+    fx.notices.push({
+      userId: b.workerOwnerId,
+      kind: "payment",
+      title: "Visit confirmed",
+      text: `Your visit charge of ₹${b.advance} is added to your wallet when the job is finished.`,
+      to: "/worker?tab=requests",
+    });
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, "Visit confirmed with the code. The visit charge is held until the job is finished", {
+        visitedAt: at,
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+// ---------- quote, work, proof, confirmation ----------
+export function sendQuote(
+  b: BookingDoc,
+  amount: number,
+  days: number,
+  note: string,
+  at: string,
+): Outcome {
+  if (b.kind !== "visit" || !b.visitedAt || b.quoteStatus === "Accepted")
+    return fail("A price can be sent only after the visit of a visit-first job.");
+  if (!(b.status === "Confirmed" || b.status === "Quote sent")) return fail("This booking is not open.");
+  amount = Math.round(amount);
+  const problem = quoteProblem(amount, days);
+  if (problem) return fail(problem);
+  if (containsPhoneNumber(note)) return fail("Do not write phone numbers in the note.");
+  const fx = noEffects();
+  fx.notices.push(
+    toCustomer(b, "Quote received", `${rupees(amount)} for ${days} day${days > 1 ? "s" : ""}. Accept it to start the work.`),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, `Quote sent: ${rupees(amount)}, ${days} day${days > 1 ? "s" : ""}`, {
+        status: "Quote sent",
+        quoteAmount: amount,
+        quoteDays: days,
+        quoteNote: cleanText(note, 300),
+        quoteAt: at,
+        quoteStatus: "Sent",
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+export function respondQuote(b: BookingDoc, accept: boolean, at: string): Outcome {
+  if (b.status !== "Quote sent" || b.quoteStatus !== "Sent") return fail("There is no price waiting.");
+  const fx = noEffects();
+  if (accept) {
+    fx.notices.push(toWorker(b, "Quote accepted", `${rupees(b.quoteAmount)} agreed. You can start the work.`));
+    return {
+      ok: true,
+      booking: settled(
+        withEvent(b, at, `Quote accepted: ${rupees(b.quoteAmount)}`, {
+          status: "Confirmed",
+          quoteStatus: "Accepted",
+          finalAmount: b.quoteAmount,
+        }),
+      ),
+      effects: fx,
+    };
+  }
+  return closeAfterVisit({ ...b, quoteStatus: "Declined" }, at, "The customer did not take the quote");
+}
+
+/**
+ * The worker came, the meeting happened, but the customer does not want to go ahead.
+ * This is not a cancellation: SaaraKaam only brings the two people together. The customer keeps no refund
+ * (visit charge and platform charge), and the visit charge goes to the worker's wallet.
+ */
+export function closeAfterVisit(b: BookingDoc, at: string, why: string): Outcome {
+  if (!b.visitedAt) return fail("The worker has not visited yet.");
+  if (!(["Confirmed", "Quote sent"] as BookingStatus[]).includes(b.status)) return fail("This booking cannot be closed this way now.");
+  if (b.startedAt) return fail("The work has already started. Report a problem instead.");
+  const fx = noEffects();
+  fx.notices.push(
+    toWorker(b, "Meeting done, customer did not hire", `${why}. Your visit charge${b.advance > 0 ? ` of ₹${b.advance}` : ""} is added to your wallet.`),
+    toCustomer(b, "Booking closed", "The visit is done and the booking is closed. The visit and platform charges are not refunded."),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, `Meeting done. ${why}. The visit charge goes to the worker`, {
+        status: "Completed",
+        metOnly: true,
+        confirmedAt: at,
+        released: b.advance,
+        commission: 0,
+        owed: 0,
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+export function startWork(b: BookingDoc, photoCount: number, at: string): Outcome {
+  if (b.status !== "Confirmed" || !b.visitedAt) return fail("Confirm the visit with the code first.");
+  if (b.kind === "visit" && b.quoteStatus !== "Accepted") return fail("The customer has not accepted a price yet.");
+  const fx = noEffects();
+  fx.notices.push(toCustomer(b, "Work started", "The worker has started."));
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, "Work started", {
+        status: "In progress",
+        startedAt: at,
+        proofBeforeCount: Math.min(MAX_PROOF_PHOTOS, Math.max(0, photoCount)),
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+export function markDone(
+  b: BookingDoc,
+  input: { finalAmount: number; receivedAmount: number; note: string; photoCount: number },
+  settings: AdminSettings,
+  at: string,
+): Outcome {
+  if (!(b.status === "In progress" || (b.status === "Confirmed" && b.kind === "fixed")) || !b.visitedAt)
+    return fail("This job is not ready to be marked done.");
+  if (input.photoCount < 1) return fail("Add at least one photo of the finished work.");
+  if (containsPhoneNumber(input.note)) return fail("Do not write phone numbers in the note.");
+  const base = b.servicePrice;
+  const final = b.kind === "visit" ? b.quoteAmount : Math.round(input.finalAmount);
+  if (quoteProblem(final, 1) && final !== base) return fail("Check the final price.");
+  const received = Math.min(Math.max(0, Math.round(input.receivedAmount) || 0), final);
+  const days = daysBetween(b.startedAt || b.acceptedAt || b.createdAt, at);
+  const fx = noEffects();
+  fx.notices.push(
+    toCustomer(b, "Work marked done", `Please check the work. If you do nothing it is accepted in ${settings.confirmHours} hours.`),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, `Worker marked the work done (${days} day${days > 1 ? "s" : ""}, ${rupees(final)})`, {
+        status: "Awaiting confirmation",
+        doneAt: at,
+        confirmBy: plusHours(at, settings.confirmHours),
+        proofAfterCount: Math.min(MAX_PROOF_PHOTOS, input.photoCount),
+        finalAmount: final,
+        receivedAmount: received,
+        daysTaken: days,
+        workerNote: cleanText(input.note, 300),
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+/** The job is finished and accepted: by the customer, by silence, or by the team. */
+export function finish(b: BookingDoc, at: string, how: string): Outcome {
+  const final = b.finalAmount || b.servicePrice;
+  const fx = noEffects();
+  fx.worker.jobsDone = 1;
+  fx.notices.push(
+    toCustomer(b, "Job completed", `${b.provider} · ${rupees(final)}. The visit charge is adjusted in this price. Please rate the work.`),
+    toWorker(b, "Job completed", `${b.customerName || "Customer"} · job price ${rupees(final)}, settled directly with the customer.${b.advance > 0 ? ` Your visit charge of ₹${b.advance} is now in your wallet.` : ""}`),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, how, {
+        status: "Completed",
+        confirmedAt: at,
+        finalAmount: final,
+        released: b.advance,
+        commission: 0,
+        owed: 0,
+        issueStatus: b.issueStatus === "Open" ? "Resolved" : b.issueStatus,
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+export function confirmDone(b: BookingDoc, actor: "customer" | "admin", at: string): Outcome {
+  if (b.status !== "Awaiting confirmation") return fail("There is nothing to confirm.");
+  return finish(b, at, actor === "customer" ? "Customer confirmed the work" : "Confirmed by the SaaraKaam team");
+}
+
+export function raiseIssue(b: BookingDoc, reason: string, at: string): Outcome {
+  reason = cleanText(reason, 400);
+  if (reason.length < 10) return fail("Please write a little more (at least 10 letters).");
+  if (containsPhoneNumber(reason)) return fail("Do not write phone numbers.");
+  if (!(["Confirmed", "In progress", "Awaiting confirmation"] as BookingStatus[]).includes(b.status))
+    return fail("A problem can be reported only on a confirmed booking.");
+  const fx = noEffects();
+  fx.notices.push(toWorker(b, "Problem reported", "The SaaraKaam team will look at the photos and both sides."));
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, "Problem reported", {
+        status: "Disputed",
+        issueReason: reason,
+        issueAt: at,
+        issueStatus: "Open",
+      }),
+    ),
+    effects: { ...fx, notices: [...fx.notices, toCustomer(b, "Problem reported", "The SaaraKaam team will reply within 2 working days.")] },
+  };
+}
+
+export function resolveDispute(
+  b: BookingDoc,
+  outcome: "refund" | "release",
+  note: string,
+  at: string,
+): Outcome {
+  if (b.status !== "Disputed" || b.issueStatus !== "Open") return fail("There is no open complaint.");
+  if (outcome === "release") {
+    const done = finish(b, at, "Team decision: work accepted");
+    if (!done.ok) return done;
+    return {
+      ...done,
+      booking: settled(withEvent({ ...done.booking, issueStatus: "Resolved" }, at, cleanText(note, 200) || "Dispute closed")),
+    };
+  }
+  const fx = noEffects();
+  fx.refunds.push({ amount: b.total, why: "The team refunded this booking after a complaint." });
+  fx.notices.push(
+    toCustomer(b, "Complaint decided", "The team decided in favour of a refund."),
+    toWorker(b, "Complaint decided", "The team decided in favour of a refund."),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, `Team decision: refund. ${cleanText(note, 200)}`.trim(), {
+        status: "Cancelled",
+        issueStatus: "Refunded",
+        released: 0,
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+export function rate(b: BookingDoc, rating: number, feedback = ""): Outcome {
+  if (b.status !== "Completed" || b.rating) return fail("You can rate a completed job once.");
+  const value = Math.min(5, Math.max(1, Math.round(rating)));
+  const note = cleanText(feedback, 300);
+  if (note && findContactLeak(note)) return fail("Please do not write phone numbers, links or social handles in feedback.");
+  const fx = noEffects();
+  fx.worker.rating = { value };
+  fx.notices.push(toWorker(b, `New ${value}★ rating`, note ? `“${note}”` : `${b.customerName || "A customer"} rated your work.`));
+  return { ok: true, booking: { ...b, rating: value, feedback: note, updatedAt: new Date().toISOString() }, effects: fx };
+}

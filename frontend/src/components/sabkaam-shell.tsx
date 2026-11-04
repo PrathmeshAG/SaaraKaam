@@ -1,0 +1,604 @@
+import { apiEnabled } from "@/lib/api";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  Bell,
+  History,
+  BriefcaseBusiness,
+  Check,
+  ChevronDown,
+  Compass,
+  Home,
+  LifeBuoy,
+  LocateFixed,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Plus,
+  Search,
+  Settings,
+  HardHat,
+  Wallet,
+  UserRound,
+  Wrench,
+  X,
+} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { cleanText } from "@/lib/contact";
+import { locate, placeFromPosition } from "@/lib/place";
+import { BrandLogo } from "@/components/brand";
+import { LiveStatus } from "@/components/live-status";
+import { startReveal } from "@/lib/reveal";
+import { motion, MotionConfig } from "motion/react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useDemoState } from "@/lib/demo-state";
+import { useT } from "@/lib/i18n";
+import { CITY_NAMES, areasOf } from "@/lib/geo";
+
+const navItems = [
+  { to: "/", label: "Home", icon: Home },
+  { to: "/workers", label: "Book a worker", icon: Wrench },
+  { to: "/jobs", label: "Find work", icon: BriefcaseBusiness },
+  { to: "/explore", label: "Explore", icon: Compass },
+  { to: "/activity", label: "Activity", icon: Bell },
+];
+// Everyone sees these. A customer who only books never sees worker or business tools mixed in.
+const accountItems = [
+  { to: "/history", label: "Booking history", icon: History },
+  { to: "/messages", label: "Messages", icon: MessageCircle },
+  { to: "/payments", label: "Payments", icon: Wallet },
+  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/support", label: "Help & support", icon: LifeBuoy },
+];
+const HEADER_LABEL: Record<string, string> = { "Book a worker": "Services", "Find work": "Jobs" };
+const bottomItems = [
+  { to: "/", label: "Home", icon: Home },
+  { to: "/jobs", label: "Work", icon: BriefcaseBusiness },
+  { to: "/workers", label: "Workers", icon: Wrench },
+  { to: "/activity", label: "Activity", icon: Bell },
+  { to: "/profile", label: "Profile", icon: UserRound },
+];
+
+export const isActivePath = (pathname: string, to: string) =>
+  to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+
+/** "Use my live location" and "type your area" in one place, used by the header and the first-visit prompt. */
+function PlaceActions({ onDone }: { onDone: () => void }) {
+  const { state, dispatch } = useDemoState();
+  const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [other, setOther] = useState("");
+  const useLive = async () => {
+    setBusy(true);
+    try {
+      const p = placeFromPosition(await locate(), state.profile);
+      dispatch({
+        type: "updateProfile",
+        patch: { city: p.city, locality: p.locality, lat: p.lat, lng: p.lng, placeSet: true },
+      });
+      if (p.known) toast.success(`Showing workers near you in ${p.city}`);
+      else
+        toast("SaaraKaam is not open in your city yet", {
+          description: "You can still browse. Type your city and area below to set it.",
+        });
+      onDone();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not get your location.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = () => {
+    const area = cleanText(typed, 40);
+    const city = cleanText(other, 40);
+    if (!area && !city) return;
+    dispatch({
+      type: "updateProfile",
+      patch: {
+        ...(city ? { city } : {}),
+        ...(area ? { locality: area } : city ? { locality: "" } : {}),
+        lat: undefined,
+        lng: undefined,
+        placeSet: true,
+      },
+    });
+    toast.success("Address set", {
+      description: [area, city || state.profile.city].filter(Boolean).join(", "),
+    });
+    onDone();
+  };
+  return (
+    <div className="grid gap-2 px-1 pb-2">
+      <Button type="button" onClick={useLive} disabled={busy} className="w-full">
+        <LocateFixed size={15} /> {busy ? "Finding you…" : "Use my live location"}
+      </Button>
+      <p className="text-center text-[11px] text-muted-foreground">
+        Used only to show who is closest. Not shared with anyone.
+      </p>
+      <p className="mt-1 text-xs font-medium">Or set your address</p>
+      <Input
+        aria-label="Your area, colony or pincode"
+        placeholder="Area, colony or pincode"
+        value={typed}
+        maxLength={40}
+        onChange={(e) => setTyped(e.target.value)}
+      />
+      <Input
+        aria-label="Your city if it is not in the list"
+        placeholder="City (only if different)"
+        value={other}
+        maxLength={40}
+        onChange={(e) => setOther(e.target.value)}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        onClick={save}
+        disabled={!typed.trim() && !other.trim()}
+      >
+        <MapPin size={14} /> Set this address
+      </Button>
+    </div>
+  );
+}
+
+/** Asked once, on the first visit. "Not now" keeps the default city and does not ask again. */
+function LocationPrompt() {
+  const { state, dispatch } = useDemoState();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const skip =
+    pathname.startsWith("/admin") || pathname.startsWith("/staff") || pathname === "/welcome";
+  const open = ready && !skip && state.profile.placeSet !== true;
+  const close = () => dispatch({ type: "updateProfile", patch: { placeSet: true } });
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Where do you need help?</DialogTitle>
+          <DialogDescription>
+            Set your place so we show workers and jobs close to you. Right now we are starting in
+            Nagpur and growing across India.
+          </DialogDescription>
+        </DialogHeader>
+        <PlaceActions onDone={close} />
+        <Button variant="ghost" size="sm" onClick={close}>
+          Not now, show {state.profile.city}
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LocalityPicker() {
+  const { state, dispatch } = useDemoState();
+  const [open, setOpen] = useState(false);
+  const { locality, city } = state.profile;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5"
+          aria-label={`Change locality. Currently ${locality}, ${city}`}
+        >
+          <span className="location-dot" />
+          <span className="location-text">
+            <strong>{city}</strong>
+            <small>{locality}</small>
+          </span>
+          <ChevronDown size={14} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="locality-popover">
+        <p className="popover-title">Where are you looking?</p>
+        <PlaceActions onDone={() => setOpen(false)} />
+        <p className="popover-title">Or pick from the list</p>
+        <label className="grid gap-1 px-1 pb-2 text-xs font-medium">
+          City
+          <input
+            className="full-select"
+            value={city}
+            onChange={(e) =>
+              dispatch({
+                type: "updateProfile",
+                patch: {
+                  city: e.target.value,
+                  locality: areasOf(e.target.value)[0] ?? "",
+                  lat: undefined,
+                  lng: undefined,
+                  placeSet: true,
+                },
+              })
+            }
+            list="sk-city-list"
+            autoComplete="off"
+          />
+        </label>
+        {areasOf(city).map((place) => (
+          <button
+            key={place}
+            type="button"
+            className={`locality-option ${place === locality ? "is-selected" : ""}`}
+            onClick={() => {
+              dispatch({
+                type: "updateProfile",
+                patch: { locality: place, lat: undefined, lng: undefined, placeSet: true },
+              });
+              setOpen(false);
+            }}
+          >
+            {place}
+            {place === locality && <Check size={14} />}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function SaaraKaamShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const { state, blocked, unreadNotifications, unreadMessages } = useDemoState();
+  const t = useT();
+  useEffect(() => startReveal(), [pathname]);
+  const firstName = state.profile.name.split(" ")[0] || "You";
+  const hasWorker = state.workers.some((w) => w.ownerId === "u-you");
+  const hasBusiness = state.business.ready === true;
+  const activityCount =
+    state.applications.filter((a) => !["Withdrawn", "Not selected"].includes(a.status)).length +
+    state.bookings.filter(
+      (b) =>
+        b.status === "Awaiting payment" || b.status === "Requested" || b.status === "Confirmed",
+    ).length +
+    state.listings.filter(
+      (l) => l.source === "user" && (l.status === "Pending review" || l.status === "Flagged"),
+    ).length;
+  const { bannerEnabled, bannerText } = state.adminSettings;
+  // Staff screens get their own clean frame: no customer menu, worker links, notifications or bottom bar.
+  const staffArea = pathname.startsWith("/admin") || pathname.startsWith("/staff");
+  if (staffArea)
+    return (
+      <div className="app-frame admin-frame min-h-screen bg-background text-foreground">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        <main id="main-content" className="main-content mx-auto min-w-0 max-w-[1440px] pb-10">
+          {children}
+        </main>
+      </div>
+    );
+
+  return (
+    <div className="app-frame min-h-screen bg-background text-foreground">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      {bannerEnabled && (
+        <div className="status-banner banner-info" role="status">
+          <span>{bannerText}</span>
+        </div>
+      )}
+      {blocked && (
+        <div className="status-banner banner-warn" role="alert">
+          <span>
+            Your demo account is suspended. You can browse, but applying, posting and booking are
+            paused.
+          </span>
+          <Link to="/support">Get help</Link>
+        </div>
+      )}
+      <header className="v2-header">
+        <div className="v2-header-inner">
+          <Link
+            to="/"
+            className="v2-logo"
+            aria-label="SaaraKaam home"
+            onClick={() => setMenuOpen(false)}
+          >
+            <BrandLogo size={34} />
+          </Link>
+          <LocalityPicker />
+          <LocationPrompt />
+          <form
+            className="v2-search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = cleanText(search, 80);
+              navigate({ to: "/workers", search: q ? { q } : {} });
+            }}
+          >
+            <Search size={17} aria-hidden="true" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search “plumber”, “bijli”, “photographer”…"
+              aria-label="Search for a service"
+              maxLength={80}
+            />
+          </form>
+          <nav className="v2-nav" aria-label="Main navigation">
+            {navItems.slice(1, 5).map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`v2-nav-link ${isActivePath(pathname, item.to) ? "is-active" : ""}`}
+              >
+                {isActivePath(pathname, item.to) && (
+                  <motion.span
+                    layoutId="top-nav-pill"
+                    className="nav-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span className="nav-label">{t(HEADER_LABEL[item.label] ?? item.label)}</span>
+                {item.to === "/activity" && activityCount > 0 && (
+                  <span className="v2-count nav-label">{activityCount}</span>
+                )}
+              </Link>
+            ))}
+          </nav>
+          <div className="v2-actions">
+            <Link
+              to="/notifications"
+              aria-label={
+                unreadNotifications
+                  ? `Notifications, ${unreadNotifications} unread`
+                  : "Notifications"
+              }
+              className="v2-icon-btn"
+            >
+              <Bell size={19} />
+              {unreadNotifications > 0 && <span className="unread-dot" />}
+            </Link>
+            <Link
+              to="/messages"
+              aria-label={unreadMessages ? `Messages, ${unreadMessages} unread` : "Messages"}
+              className="v2-icon-btn v2-hide-sm"
+            >
+              <MessageCircle size={19} />
+              {unreadMessages > 0 && <span className="unread-dot" />}
+            </Link>
+            {state.signedIn ? (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" className="v2-profile" aria-label="Your account menu">
+                    <span className="profile-avatar">{firstName.charAt(0)}</span>
+                    <span className="v2-hide-sm">{firstName}</span>
+                    <ChevronDown size={14} className="v2-hide-sm" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="v2-menu">
+                  <p className="v2-menu-name">{state.profile.name}</p>
+                  <Link to="/profile" className="v2-menu-link is-strong-top">
+                    <UserRound size={16} /> My profile
+                  </Link>
+                  {accountItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link key={item.to} to={item.to} className="v2-menu-link">
+                        <Icon size={16} />
+                        {t(item.label)}
+                      </Link>
+                    );
+                  })}
+                  <div className="v2-menu-sep" role="separator" />
+                  <p className="v2-menu-group">{hasWorker || hasBusiness ? "Your spaces" : "Earn or hire"}</p>
+                  {hasWorker ? (
+                    <Link to="/worker" className="v2-menu-link">
+                      <HardHat size={16} /> Worker space
+                    </Link>
+                  ) : (
+                    <Link to="/worker/setup" className="v2-menu-link is-quiet">
+                      <HardHat size={16} /> Become a worker
+                    </Link>
+                  )}
+                  {hasBusiness ? (
+                    <>
+                      <Link to="/business" className="v2-menu-link">
+                        <BriefcaseBusiness size={16} /> Business space
+                      </Link>
+                      <Link to="/post-job" className="v2-menu-link">
+                        <Plus size={16} /> Post a job
+                      </Link>
+                    </>
+                  ) : (
+                    <Link to="/business" className="v2-menu-link is-quiet">
+                      <BriefcaseBusiness size={16} /> Hire for your shop
+                    </Link>
+                  )}
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <Button
+                size="sm"
+                className="header-signin"
+                onClick={() => navigate({ to: "/welcome" })}
+              >
+                {t("Sign in")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+      <main id="main-content" className="v2-main">
+        <MotionConfig reducedMotion="user">
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {children}
+          </motion.div>
+        </MotionConfig>
+      </main>
+      <footer className="v2-footer">
+        <div className="v2-footer-inner">
+          <div className="v2-footer-brand">
+            <BrandLogo size={30} />
+            <p>Local people, good work. Book trusted workers and find jobs near you.</p>
+            <small>{apiEnabled ? "Payments are in demo mode." : "Demo mode: sample data."}</small>
+          </div>
+          <nav aria-label="Book and work">
+            <h3>SaaraKaam</h3>
+            <Link to="/workers" search={{}}>
+              Book a worker
+            </Link>
+            {/* //<Link to="/services">All services</Link> */}
+            <Link to="/jobs">Find work</Link>
+            <Link to="/explore">Explore</Link>
+          </nav>
+          <nav aria-label="Workers and businesses">
+            <h3>Work with us</h3>
+            <Link to="/worker/setup">Become a worker</Link>
+            <Link to="/business">For businesses</Link>
+            <Link to="/post-job">Post a job</Link>
+            <Link to="/careers">Careers</Link>
+          </nav>
+          <nav aria-label="Policies">
+            <h3>Policies</h3>
+            <Link to="/legal/$slug" params={{ slug: "terms" }}>
+              Terms & Conditions
+            </Link>
+            <Link to="/legal/$slug" params={{ slug: "privacy" }}>
+              Privacy Policy
+            </Link>
+            <Link to="/legal/$slug" params={{ slug: "refund" }}>
+              Refund & Cancellation
+            </Link>
+            <Link to="/legal/$slug" params={{ slug: "disclaimer" }}>
+              Disclaimer
+            </Link>
+            <Link to="/legal/$slug" params={{ slug: "rules" }}>
+              Platform Rules
+            </Link>
+            <Link to="/legal/$slug" params={{ slug: "grievance" }}>
+              Grievance Redressal
+            </Link>
+          </nav>
+          <nav aria-label="Help">
+            <h3>Help</h3>
+            <Link to="/support">Help & support</Link>
+            <Link to="/history">Booking history</Link>
+            <Link to="/settings">Settings</Link>
+          </nav>
+        </div>
+        <div className="v2-footer-base">
+          <span>© {new Date().getFullYear()} SaaraKaam. All rights reserved.</span>
+          <span>Made for local work, in India.</span>
+        </div>
+      </footer>
+      <LiveStatus />
+      <nav className="mobile-bottom-nav lg:hidden" aria-label="Bottom navigation">
+        {bottomItems.map((item) => {
+          const Icon = item.icon;
+          const active = isActivePath(pathname, item.to);
+          return (
+            <Link key={item.to} to={item.to} className={active ? "is-active" : ""}>
+              {active && (
+                <motion.span
+                  layoutId="bottom-nav-pill"
+                  className="nav-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                />
+              )}
+              <motion.span
+                className="nav-label bottom-icon"
+                animate={{ y: active ? -2 : 0, scale: active ? 1.12 : 1 }}
+                transition={{ type: "spring", stiffness: 500, damping: 22 }}
+              >
+                <Icon size={20} strokeWidth={active ? 2.3 : 1.8} />
+              </motion.span>
+              <span className="nav-label">{t(item.label)}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+export function PageFrame({
+  eyebrow,
+  title,
+  description,
+  action,
+  children,
+  wide = false,
+}: {
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  return (
+    <div className={`page-container ${wide ? "page-wide" : ""}`}>
+      <div className="page-heading">
+        <div>
+          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+          <h1>{title}</h1>
+          {description && <p className="page-description">{description}</p>}
+        </div>
+        {action && <div className="page-heading-action">{action}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function SectionHeading({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <div className="section-heading">
+      <h2>{title}</h2>
+      {action}
+    </div>
+  );
+}
+
+export function DemoNotice({
+  children = "You’re exploring a demo. No real account or payment is involved.",
+  live,
+}: {
+  children?: ReactNode;
+  /** What to show instead when the app is connected to the server. `null` hides the notice there. */
+  live?: ReactNode;
+}) {
+  if (apiEnabled && live === null) return null;
+  if (apiEnabled && live !== undefined) children = live;
+  return (
+    <div className="demo-notice">
+      <span className="demo-notice-icon">i</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+export function pageHead(title: string, description: string) {
+  return {
+    meta: [
+      { title },
+      { name: "description", content: description },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  };
+}

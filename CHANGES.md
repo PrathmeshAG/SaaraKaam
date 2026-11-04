@@ -1,0 +1,59 @@
+# What changed in this version
+
+**Booking and payments**
+- New "Booking is processing" screen. A booking no longer shows "not found" while it travels to the server.
+- Every action button (Accept, Decline, Left for visit, Start work, Confirm visit, Accept price, Pay, Cancel, Withdraw, Apply)
+  shows a spinner and cannot be tapped twice.
+- Payment (still demo): laptop shows a UPI QR; phone shows UPI app buttons and checks the payment when you come back.
+  After paying, a "Confirming your booking" screen stays until the booking is updated.
+- Server sync runs every 3 seconds while a booking is moving (8 seconds otherwise) and again when you return to the tab.
+- Booking form is now 3 steps: Work, When & where, Review.
+
+**Status and notifications**
+- A small live status card sticks to the corner of every customer page: waiting, accepted (pay now), on the way,
+  price received, work done, declined/expired.
+
+**Money**
+- Visit charge goes to the worker's wallet after the job is finished (or when the customer closes it after the visit code).
+  The wallet now shows "On hold until the job is finished". Texts in the app and the legal pages now say this.
+- Why no money came for the first visits: a new worker's first jobs have a free visit (visit charge Rs 0). The worker now sees
+  this before accepting.
+- Refund texts now say "usually within 2 to 24 hours (some banks up to 5 working days)". The cancel dialog says clearly when there
+  is nothing to refund (free visit) and that the platform charge is not refunded.
+
+**Admin**
+- /admin and /staff use their own clean frame. No customer menu, worker links, notifications or bottom bar.
+
+**Workers, jobs, hiring**
+- Worker signup starts with the name from the Google / sign-in account.
+- Job apply remembers phone, start date and expected pay. Posting a job has "Post like my last job".
+
+**Look**
+- New premium style layer at the end of `frontend/src/styles.css`, page transition animation, animated step bar,
+  new cards and chips. Photos are optional: see `IMAGE_PROMPTS.md`, put files in `frontend/public/img/`.
+
+**Round 2**
+- Admin sidebar is now grouped: Overview, Operations, People, Money, Content, System (a scrolling strip on phones).
+- Animated navigation: one pill slides between items in the top bar, the side rail and the phone bottom bar.
+- Cards and sections rise into place as you scroll. Premium hero on Home, hover lift on cards, sticky "Book" bar on phone
+  worker pages (it hides itself once the booking form is on screen).
+- Fixed an older test that failed only in some time zones (it now builds the cancel time from the visit time).
+- Checked in a real browser (Chromium): booking steps, live status card, UPI QR (laptop), UPI app buttons (phone),
+  payment, admin sidebar, processing screen. No page errors.
+
+**Round 3 (new look and fixes)**
+- New layout: no left sidebar. Clean top header (logo, place, search, Services / Jobs / Explore / Activity, bell, messages,
+  account menu), phone bottom bar, footer. New font (Plus Jakarta Sans), cards, spacing and colours across the site.
+- New Home (hero with search, service tiles, three paths, top workers, how it works, jobs, shop band).
+- New worker card, job card, worker profile header, and a Porter-style booking tracker (big status, progress bar, visit code).
+- SaaraKaam loader (the S mark with a ring and tools circling it) replaces the grey shimmer boxes.
+- Every Button now shows a spinner by itself whenever its click starts a request (feedback, work done, confirm, etc.).
+- Average price removed: size ranges, "About Rs ..." and "The price is a guide" are gone. Customers see visit charge and platform
+  charge; the worker tells the work price after the visit.
+- Withdraw button: the amount is filled with the full balance, the UPI id is remembered, "Withdraw all" shortcut, and a clear
+  reason is shown when it cannot be used.
+- Reports: a worker report is now filed as a Worker report, and staff can suspend that worker from the report. Admin data
+  refreshes by itself every 30 seconds, so new reports show up without pressing Sync.
+- Admin has a new Businesses page (each business and its jobs, with Take down).
+- Job posts by businesses go live straight away (no approval step). Posts with flagged words are still held.
+- Images: files go in frontend/public/img/ with the names in IMAGE_PROMPTS.md (webp).

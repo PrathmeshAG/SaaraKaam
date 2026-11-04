@@ -1,0 +1,495 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import cors from "@fastify/cors";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import { z } from "zod";
+import { config } from "./config.js";
+import { type Actor, type Core, HttpError, publicUser } from "./core.js";
+import { ADMIN_RANK, type AdminRole } from "./domain/docs.js";
+import type { Helpers } from "./modules/index.js";
+import { type IdentityVerifier, defaultVerifier } from "./auth.js";
+import { reportError } from "./monitoring.js";
+import { signToken, verifyToken } from "./security.js";
+import { RateLimit } from "./domain/social.js";
+import { defaultAdminSettings } from "./shared/admin-data.js";
+
+const phone = z.string().regex(/^([6-9]\d{9})?$/, "Enter a 10-digit Indian mobile number.");
+const method = z.enum(["UPI", "Card", "Netbanking", "Wallet"]).default("UPI");
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal(""));
+const money = z.number().finite().min(0).max(10_000_000);
+
+const bookingInput = z.object({
+  workerIds: z.array(z.string().min(1).max(60)).min(1).max(3),
+  id: z.string().max(40).optional(),
+  city: z.string().min(1).max(40),
+  area: z.string().max(60).default(""),
+  address: z.string().max(300),
+  mapsUrl: z.string().max(300).default(""),
+  phone: z.string().max(20).default(""),
+  date: isoDay.default(""),
+  time: z.string().max(10).default(""),
+  estimate: money.default(0),
+  kind: z.enum(["fixed", "visit"]).default("fixed"),
+  urgent: z.boolean().default(false),
+  sizeLabel: z.string().max(60).default(""),
+  problem: z.string().max(400).default(""),
+  note: z.string().max(300).default(""),
+});
+
+const workerBody = z
+  .object({
+    name: z.string().max(60),
+    trade: z.string().max(30),
+    headline: z.string().max(100),
+    bio: z.string().max(600),
+    city: z.string().max(40),
+    area: z.string().max(60),
+    experienceYears: z.number(),
+    languages: z.array(z.string().max(30)).max(8),
+    skills: z.array(z.string().max(40)).max(12),
+    price: money,
+    dayRate: money,
+    visitFee: z.number().int().min(0).max(2000),
+    responseMins: z.number(),
+    accepting: z.boolean(),
+    availableToday: z.boolean(),
+    workingDays: z.string().max(40),
+    hours: z.string().max(40),
+    busyDates: z.array(z.string().max(10)).max(120),
+    busyUntil: z.string().max(40),
+    serviceAreas: z.array(z.string().max(30)).max(15),
+    acceptsUrgent: z.boolean(),
+    travel: z.object({ mode: z.enum(["local", "nearby", "anywhere"]) }).passthrough(),
+    contact: z
+      .object({
+        phone: z.string().max(20),
+        whatsapp: z.string().max(20),
+        instagram: z.string().max(80),
+        facebook: z.string().max(80),
+        allowCall: z.boolean(),
+        allowSms: z.boolean(),
+        allowWhatsapp: z.boolean(),
+      })
+      .partial(),
+    notify: z.object({ push: z.boolean(), whatsapp: z.boolean(), telegram: z.boolean(), sms: z.boolean() }).partial(),
+  })
+  .partial();
+
+const num = (min: number, max: number) => z.number().finite().min(min).max(max);
+const text = (max: number) => z.string().max(max);
+const settingsPatch = z
+  .object({
+    platformFeePct: num(0, 50), platformCharge: num(0, 1000), leadPackPrice: num(0, 10000),
+    leadPackCredits: num(1, 100), freeLeads: num(0, 50), newWorkerVisits: num(0, 50),
+    payWindowMins: num(1, 120), freeCancelHours: num(0, 72), advancePct: num(0, 100),
+    minAdvance: num(0, 5000), commissionPct: num(0, 50),
+    contactVisibility: z.enum(["after-booking", "always"]),
+    workerResponseMins: num(1, 30), scheduledResponseMins: num(1, 30), confirmHours: num(1, 168),
+    proPrice: num(0, 100000), proWeekPrice: num(0, 100000), referralCredit: num(0, 5000),
+    requireListingReview: z.boolean(), requireWorkerReview: z.boolean(), allowCategorySuggestions: z.boolean(),
+    autoFlagKeywords: text(500), supportEmail: text(120), supportPhone: text(20),
+    bannerEnabled: z.boolean(), bannerText: text(200), firstListingOffPct: num(0, 100),
+    openByDefault: z.boolean(),
+    companyName: text(120), companyAddress: text(300), gstin: text(20), jurisdiction: text(60),
+    grievanceName: text(80), grievanceEmail: text(120), grievancePhone: text(20),
+    minWithdrawal: num(1, 100000), payoutFee: num(0, 1000), payoutGstPct: num(0, 40),
+    zones: z
+      .array(
+        z.object({
+          id: text(40), state: text(60), city: text(60), area: text(60), trade: text(30), open: z.boolean(), note: text(160),
+        }).strict(),
+      )
+      .max(400),
+    jobPlans: z
+      .array(
+        z.object({
+          id: text(30), name: text(40), price: num(0, 100000), days: num(1, 365), posts: num(1, 1000),
+          tagline: text(120), features: z.array(text(120)).max(10), highlight: z.boolean(),
+        }).strict(),
+      )
+      .max(6),
+  })
+  .partial()
+  .strict();
+
+const same = (a: string, b: string) => {
+  const x = createHash("sha256").update(a).digest();
+  const y = createHash("sha256").update(b).digest();
+  return timingSafeEqual(x, y);
+};
+
+export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifier()) {
+  const adminFails = new Map<string, number[]>();
+  const app = Fastify({ logger: false, bodyLimit: 200_000, trustProxy: true });
+  void app.register(cors, { origin: config.corsOrigins, methods: ["GET", "POST", "PATCH", "PUT", "DELETE"] });
+
+  // Razorpay signs the exact bytes it sends, so keep them for the webhook route.
+  app.addContentTypeParser("application/json", { parseAs: "string" }, (req, body, done) => {
+    try {
+      if (req.url.startsWith("/webhooks/")) (req as unknown as { rawBody: string }).rawBody = body as string;
+      done(null, body ? JSON.parse(body as string) : {});
+    } catch (e) {
+      (e as { statusCode?: number }).statusCode = 400;
+      done(e as Error, undefined);
+    }
+  });
+  app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof HttpError) return reply.code(err.status).send({ error: err.message });
+    if (err instanceof z.ZodError) return reply.code(400).send({ error: err.issues[0]?.message ?? "Invalid input." });
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status < 500) return reply.code(status).send({ error: "Bad request." });
+    reportError(err);
+    return reply.code(500).send({ error: "Something went wrong on our side. Try again." });
+  });
+
+  const claims = (req: FastifyRequest) => {
+    const h = req.headers.authorization;
+    const t = h?.startsWith("Bearer ") ? verifyToken(h.slice(7), config.jwtSecret) : null;
+    return t as { sub?: string; role?: string } | null;
+  };
+  const user = async (req: FastifyRequest): Promise<Actor> => {
+    const c = claims(req);
+    if (!c || c.role !== "user" || typeof c.sub !== "string") throw new HttpError(401, "Please sign in.");
+    const u = await core.mustUser(c.sub);
+    if (u.status === "Deleted") throw new HttpError(401, "Please sign in again.");
+    if (u.status !== "Active") throw new HttpError(403, "Your account is paused. Contact support.");
+    return { userId: u.id };
+  };
+  const admin = (req: FastifyRequest, min: AdminRole = "reviewer"): Actor => {
+    const c = claims(req) as { sub?: string; role?: string; email?: string } | null;
+    if (!c || c.role !== "admin") throw new HttpError(401, "Admin sign-in needed.");
+    let who: { label: string; role: AdminRole };
+    if (c.sub === "passcode") {
+      // The shared passcode is for testing only and is refused in production.
+      if (config.production || !config.adminPasscode) throw new HttpError(401, "Admin sign-in needed.");
+      who = { label: "Test admin (passcode)", role: "owner" };
+    } else {
+      const a = typeof c.email === "string" ? core.adminFor(c.email) : undefined;
+      if (!a) throw new HttpError(401, "Admin sign-in needed.");
+      who = { label: `${a.name} <${a.email}>`, role: a.role };
+    }
+    if (ADMIN_RANK[who.role] < ADMIN_RANK[min])
+      throw new HttpError(403, `This needs the ${min} role. You are signed in as ${who.role}.`);
+    return { userId: "admin", admin: true, label: who.label, role: who.role };
+  };
+  const optionalUser = (req: FastifyRequest) => {
+    const c = claims(req);
+    return c?.role === "user" && typeof c.sub === "string" ? c.sub : null;
+  };
+  const parse = <T extends z.ZodTypeAny>(s: T, v: unknown): z.infer<T> => s.parse(v);
+  const idParam = (req: FastifyRequest, name = "id") => (req.params as Record<string, string>)[name] ?? "";
+
+  // ---------- abuse limits (per address) ----------
+  const readLimit = new RateLimit(config.limits.readsPerMin, 60_000);
+  const writeLimit = new RateLimit(config.limits.writesPerMin, 60_000);
+  const authLimit = new RateLimit(config.limits.signInsPer10Min, 600_000);
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.method === "OPTIONS" || req.url === "/health") return;
+    const path = req.url.split("?")[0] ?? "";
+    const ok = path.startsWith("/auth/")
+      ? authLimit.allow(req.ip) && writeLimit.allow(req.ip)
+      : req.method === "GET"
+        ? readLimit.allow(req.ip)
+        : writeLimit.allow(req.ip);
+    if (!ok) return reply.code(429).header("retry-after", "30").send({ error: "Too many requests. Please slow down." });
+  });
+
+  // Safe defaults on every answer. Private data is never kept by a browser cache or a shared proxy.
+  app.addHook("onSend", async (req, reply) => {
+    void reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer").header("cross-origin-resource-policy", "same-site");
+    const path = req.url.split("?")[0] ?? "";
+    if (/^\/(auth|admin|sync|me|bookings|notifications|applications|conversations|reports|tickets)/.test(path)) void reply.header("cache-control", "no-store");
+  });
+
+  // ---------- uptime checks ----------
+  app.get("/health", async () => ({ ok: true, uptimeSec: Math.round(process.uptime()) }));
+  let readyAt = 0;
+  let readyOk = true;
+  app.get("/ready", async (_req, reply) => {
+    // One cheap read a minute at most, so a monitor pinging every minute stays free.
+    if (Date.now() - readyAt > 60_000) {
+      readyAt = Date.now();
+      try {
+        await core.store.get("meta", "settings");
+        readyOk = true;
+      } catch (e) {
+        readyOk = false;
+        reportError(e, { check: "ready" });
+      }
+    }
+    return reply.code(readyOk ? 200 : 503).send({ ok: readyOk });
+  });
+  const clientErrors = new RateLimit(10, 60_000);
+  app.post("/client-error", async (req, reply) => {
+    if (!clientErrors.allow(req.ip)) return reply.code(204).send();
+    const b = parse(z.object({ message: z.string().max(300), stack: z.string().max(1500).default(""), page: z.string().max(200).default("") }), req.body);
+    reportError(new Error(`[browser] ${b.message}`), { page: b.page, stack: b.stack });
+    return reply.code(204).send();
+  });
+  const helpers: Helpers = { user, admin, optionalUser, parse, idParam };
+  for (const m of core.modules) m.register(app, core, helpers);
+
+  // ---------- sign in ----------
+  app.post("/auth/firebase", async (req, reply) => {
+    const { idToken } = parse(z.object({ idToken: z.string().min(10).max(4000) }), req.body);
+    const who = await verifier.verify(idToken);
+    if (!who) return reply.code(401).send({ error: "Sign-in could not be checked. Try again." });
+    if (!who.emailVerified)
+      return reply.code(403).send({ error: "Verify your email first. We sent you a link." });
+    const u = await core.loginIdentity(who);
+    if (u.status !== "Active") return reply.code(403).send({ error: "Your account is paused. Contact support." });
+    const token = signToken({ sub: u.id, role: "user" }, config.jwtSecret, config.sessionDays * 86400);
+    return { token, user: publicUser(u) };
+  });
+  app.post("/auth/admin", async (req, reply) => {
+    const { passcode } = parse(z.object({ passcode: z.string().max(100) }), req.body);
+    const now = Date.now();
+    const recent = (adminFails.get(req.ip) ?? []).filter((t) => t > now - 10 * 60_000);
+    if (recent.length >= 5)
+      return reply.code(429).send({ error: "Too many tries. Wait 10 minutes." });
+    if (config.production || !config.adminPasscode || !same(passcode, config.adminPasscode)) {
+      adminFails.set(req.ip, [...recent, now]);
+      return reply.code(401).send({ error: "That passcode is not right." });
+    }
+    adminFails.delete(req.ip);
+    return {
+      token: signToken({ sub: "passcode", role: "admin" }, config.jwtSecret, 8 * 3600),
+      admin: { email: "", name: "Test admin (passcode)", role: "owner" },
+    };
+  });
+  app.post("/auth/admin-google", async (req, reply) => {
+    const { idToken } = parse(z.object({ idToken: z.string().min(10).max(4000) }), req.body);
+    const now = Date.now();
+    const recent = (adminFails.get(req.ip) ?? []).filter((t) => t > now - 10 * 60_000);
+    if (recent.length >= 5) return reply.code(429).send({ error: "Too many tries. Wait 10 minutes." });
+    const who = await verifier.verify(idToken);
+    if (!who || !who.emailVerified) {
+      adminFails.set(req.ip, [...recent, now]);
+      return reply.code(401).send({ error: "Sign-in could not be checked. Try again." });
+    }
+    const a = core.adminFor(who.email);
+    if (!a) {
+      adminFails.set(req.ip, [...recent, now]);
+      await core.audit(`${who.name || who.email} <${who.email}>`, "Tried to sign in to the admin area without access");
+      return reply.code(403).send({ error: "This Google account is not on the staff list." });
+    }
+    await core.adminSignedIn(who.email, a.name !== a.email ? a.name : who.name);
+    const fresh = core.adminFor(who.email) ?? a;
+    return {
+      token: signToken({ sub: `admin:${fresh.email}`, role: "admin", email: fresh.email }, config.jwtSecret, 8 * 3600),
+      admin: { email: fresh.email, name: fresh.name, role: fresh.role },
+    };
+  });
+
+  // ---------- public, cached ----------
+  app.get("/settings", async (_req, reply) => {
+    void reply.header("cache-control", "public, max-age=30");
+    return { settings: await core.settings() };
+  });
+  app.get("/workers", async (req, reply) => {
+    const q = parse(z.object({ city: z.string().max(40).optional(), trade: z.string().max(30).optional() }), req.query);
+    const { version, items } = await core.listWorkers(q);
+    const etag = `W/"w${version}-${items.length}-${q.city ?? ""}-${q.trade ?? ""}"`;
+    void reply.header("etag", etag).header("cache-control", "public, max-age=15");
+    if (req.headers["if-none-match"] === etag) return reply.code(304).send();
+    return { workers: items };
+  });
+  app.get("/workers/:id", async (req, reply) => {
+    const w = await core.workerFor(idParam(req), optionalUser(req));
+    if (!w) return reply.code(404).send({ error: "Worker not found." });
+    return { worker: w };
+  });
+
+  // ---------- me ----------
+  app.get("/me", async (req) => {
+    const a = await user(req);
+    const u = await core.mustUser(a.userId);
+    return { user: publicUser(u), rev: u.rev };
+  });
+  app.patch("/me", async (req) => {
+    const a = await user(req);
+    const body = parse(z.object({ name: z.string().max(60), city: z.string().max(40), locality: z.string().max(60), phone }).partial(), req.body);
+    return { user: await core.updateProfile(a.userId, body) };
+  });
+  app.get("/sync", async (req, reply) => {
+    const a = await user(req);
+    const { since } = parse(z.object({ since: z.coerce.number().default(0) }), req.query);
+    void reply.header("cache-control", "no-store");
+    return core.syncFor(a.userId, since);
+  });
+  app.post("/me/referral", async (req) => {
+    const a = await user(req);
+    const { code } = parse(z.object({ code: z.string().max(12) }), req.body);
+    await core.applyReferral(a.userId, code);
+    return { ok: true };
+  });
+  app.post("/notifications/read", async (req) => {
+    const a = await user(req);
+    const { ids } = parse(z.object({ ids: z.union([z.literal("all"), z.array(z.string()).max(100)]) }), req.body);
+    await core.markRead(a.userId, ids);
+    return { ok: true };
+  });
+
+  // ---------- my worker profile ----------
+  app.put("/me/worker", async (req) => {
+    const a = await user(req);
+    const body = parse(workerBody, req.body);
+    return { worker: await core.saveWorker(a.userId, body as never) };
+  });
+  app.post("/me/worker/lead-pack", async (req) => {
+    const a = await user(req);
+    await core.buyLeadPack(a.userId, parse(z.object({ method }), req.body ?? {}).method);
+    return { ok: true };
+  });
+  app.post("/me/worker/pro", async (req) => {
+    const a = await user(req);
+    const b = parse(z.object({ days: z.union([z.literal(7), z.literal(30)]), method }), req.body);
+    await core.subscribePro(a.userId, b.days, b.method);
+    return { ok: true };
+  });
+
+  // ---------- bookings ----------
+  app.post("/bookings", async (req) => {
+    const a = await user(req);
+    const { workerIds, id, ...input } = parse(bookingInput, req.body);
+    return core.createBookings(a.userId, { workerIds, ...(id ? { id } : {}), input });
+  });
+  const book = <S extends z.ZodTypeAny>(path: string, schema: S, run: (id: string, a: Actor, b: z.infer<S>) => Promise<unknown>) =>
+    app.post(`/bookings/:id/${path}`, async (req) => {
+      const a = await user(req);
+      return { booking: await run(idParam(req), a, parse(schema, req.body ?? {})) };
+    });
+  const none = z.object({});
+  book("accept", none, (id, a) => core.respond(id, a, true));
+  book("decline", none, (id, a) => core.respond(id, a, false));
+  book(
+    "pay",
+    z.object({ method, razorpay_order_id: z.string().max(60).optional(), razorpay_payment_id: z.string().max(60).optional(), razorpay_signature: z.string().max(200).optional() }),
+    (id, a, b) =>
+      core.pay(id, a, b.method, b.razorpay_order_id && b.razorpay_payment_id && b.razorpay_signature ? { orderId: b.razorpay_order_id, paymentId: b.razorpay_payment_id, signature: b.razorpay_signature } : undefined),
+  );
+  app.post("/bookings/:id/order", async (req) => core.createOrder(idParam(req), await user(req)));
+  book("left", none, (id, a) => core.leftForVisit(id, a));
+  book("cancel", none, (id, a) => core.cancel(id, a));
+  book("reschedule", z.object({ date: isoDay, time: z.string().max(10) }), (id, a, b) => core.reschedule(id, a, b.date, b.time));
+  book("verify", z.object({ code: z.string().max(4) }), (id, a, b) => core.verifyVisit(id, a, b.code));
+  book("quote", z.object({ amount: money, days: z.number().int().min(1).max(60), note: z.string().max(300).default("") }), (id, a, b) => core.sendQuote(id, a, b.amount, b.days, b.note));
+  book("reject-visit", z.object({ reason: z.string().max(120).default("") }), (id, a, b) => core.rejectAfterVisit(id, a, b.reason));
+  book("quote/accept", none, (id, a) => core.respondQuote(id, a, true));
+  book("quote/decline", none, (id, a) => core.respondQuote(id, a, false));
+  book("start", z.object({ photoCount: z.number().int().min(0).max(6).default(0) }), (id, a, b) => core.startWork(id, a, b.photoCount));
+  book("done", z.object({ finalAmount: money.default(0), receivedAmount: money.default(0), note: z.string().max(300).default(""), photoCount: z.number().int().min(0).max(6) }), (id, a, b) => core.markDone(id, a, b));
+  book("confirm", none, (id, a) => core.confirmDone(id, a));
+  book("issue", z.object({ reason: z.string().max(400) }), (id, a, b) => core.raiseIssue(id, a, b.reason));
+  book("rate", z.object({ rating: z.number().min(1).max(5), feedback: z.string().max(400).default("") }), (id, a, b) => core.rate(id, a, b.rating, b.feedback));
+
+  // ---------- gateway: what the browser needs, and Razorpay's own calls ----------
+  app.get("/config", async () => ({
+    payments: { mode: core.gateway.mode, keyId: core.gateway.keyId },
+    push: { publicKey: config.push.publicKey },
+    channels: { sms: core.channels.smsOn, whatsapp: core.channels.whatsappOn, push: core.channels.pushOn },
+  }));
+  app.post("/webhooks/razorpay", async (req) => {
+    const raw = (req as unknown as { rawBody?: string }).rawBody ?? "";
+    const sig = String(req.headers["x-razorpay-signature"] ?? "");
+    const id = String(req.headers["x-razorpay-event-id"] ?? "");
+    return core.handleWebhook(raw, sig, id);
+  });
+  app.post("/me/push", async (req) => {
+    const a = await user(req);
+    const b = parse(z.object({ subscription: z.object({ endpoint: z.string().url().max(600), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }) }), req.body);
+    await core.addPushSub(a.userId, JSON.stringify(b.subscription));
+    return { ok: true };
+  });
+  app.put("/me/channels", async (req) => {
+    const a = await user(req);
+    const b = parse(z.object({ sms: z.boolean(), whatsapp: z.boolean() }), req.body);
+    await core.setChannels(a.userId, b);
+    return { ok: true };
+  });
+
+  // ---------- admin ----------
+  app.get("/admin/data", async (req) => (admin(req), core.adminData()));
+  app.get("/admin/overview", async (req) => (admin(req), core.adminOverview()));
+  app.get("/admin/users", async (req) => (admin(req), { users: await core.adminUsers() }));
+  app.get("/admin/workers", async (req) => (admin(req), { workers: await core.adminWorkers() }));
+  app.get("/admin/bookings", async (req) => (admin(req), { bookings: await core.adminBookings() }));
+  app.get("/admin/audit", async (req) => (admin(req), { audit: await core.auditLog() }));
+  app.get("/admin/reconcile", async (req) => (admin(req, "admin"), core.reconcile()));
+  app.get("/admin/analytics", async (req) => {
+    admin(req);
+    const days = Number((req.query as { days?: string }).days ?? 30);
+    return core.analytics(Number.isFinite(days) ? days : 30);
+  });
+  app.get("/admin/me", async (req) => {
+    const a = admin(req);
+    return { label: a.label, role: a.role };
+  });
+  app.put("/admin/settings", async (req) => {
+    const a = admin(req, "admin");
+    const patch = parse(settingsPatch, req.body);
+    if (Object.keys(patch).length === 0) throw new HttpError(400, "Nothing to change.");
+    return { settings: await core.saveSettings(patch as never, a.label ?? "admin") };
+  });
+  app.post("/admin/workers/:id/status", async (req) => {
+    const a = admin(req);
+    const b = parse(z.object({ status: z.enum(["Live", "Rejected", "Suspended", "Pending review"]), reason: z.string().max(200).default("") }), req.body);
+    await core.setWorkerStatus(idParam(req), b.status, b.reason, a.label ?? "admin");
+    return { ok: true };
+  });
+  app.post("/admin/users/:id/status", async (req) => {
+    const a = admin(req, "admin");
+    const b = parse(z.object({ status: z.enum(["Active", "Suspended"]) }), req.body);
+    await core.setUserStatus(idParam(req), b.status, a.label ?? "admin");
+    return { ok: true };
+  });
+  app.post("/admin/users/:id/flags", async (req) => {
+    const a = admin(req, "admin");
+    const b = parse(z.object({ verified: z.boolean(), roleLabel: z.string().max(40), note: z.string().max(300) }).partial(), req.body);
+    await core.setUserFlags(idParam(req), b as never, a.label ?? "admin");
+    return { ok: true };
+  });
+  app.post("/admin/workers/:id/verify", async (req) => {
+    const a = admin(req);
+    const b = parse(z.object({ verified: z.boolean() }), req.body);
+    await core.setWorkerVerified(idParam(req), b.verified, a.label ?? "admin");
+    return { ok: true };
+  });
+  app.post("/admin/bookings/:id/cancel", async (req) => {
+    const a = admin(req, "admin");
+    const booking = await core.cancel(idParam(req), a);
+    await core.audit(a.label ?? "admin", `Booking ${booking.id} cancelled by staff`);
+    return { booking };
+  });
+  app.post("/admin/bookings/:id/confirm", async (req) => {
+    const a = admin(req, "admin");
+    const booking = await core.confirmDone(idParam(req), a);
+    await core.audit(a.label ?? "admin", `Booking ${booking.id} marked done by staff`);
+    return { booking };
+  });
+  app.post("/admin/bookings/:id/resolve", async (req) => {
+    const a = admin(req, "admin");
+    const b = parse(z.object({ outcome: z.enum(["refund", "release"]), note: z.string().max(200).default("") }), req.body);
+    const booking = await core.resolveDispute(idParam(req), a, b.outcome, b.note);
+    await core.audit(a.label ?? "admin", `Dispute ${booking.id} decided: ${b.outcome}${b.note ? ` (${b.note})` : ""}`);
+    return { booking };
+  });
+  // ----- staff accounts -----
+  app.get("/admin/admins", async (req) => (admin(req), { admins: core.adminList() }));
+  app.post("/admin/admins", async (req) => {
+    const a = admin(req, "owner");
+    const b = parse(z.object({ email: z.string().email().max(120), name: z.string().max(60).default(""), role: z.enum(["owner", "admin", "reviewer"]) }), req.body);
+    await core.addAdmin(b.email, b.name, b.role, a.label ?? "owner");
+    return { admins: core.adminList() };
+  });
+  app.post("/admin/admins/:id/active", async (req) => {
+    const a = admin(req, "owner");
+    const b = parse(z.object({ active: z.boolean() }), req.body);
+    const target = decodeURIComponent(idParam(req)).toLowerCase();
+    if (a.label?.includes(`<${target}>`) && !b.active) throw new HttpError(409, "You cannot remove yourself.");
+    await core.setAdminActive(target, b.active, a.label ?? "owner");
+    return { admins: core.adminList() };
+  });
+
+  return app;
+}
+export type { FastifyReply };

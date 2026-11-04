@@ -1,0 +1,264 @@
+// Money rules and payment helpers for the Razorpay-style checkout. Pure functions only.
+// Nothing here talks to a payment gateway: the checkout screen simulates one, and `lib/gateway.ts`
+// documents the single place to plug the real Razorpay Checkout in later.
+
+export const GST_RATE = 0.18;
+export const gstOn = (amount: number) => Math.round(amount * GST_RATE);
+/** Price shown before GST, plus the GST and the total the customer is charged. */
+export function withGst(base: number) {
+  const gst = gstOn(base);
+  return { base, gst, total: base + gst };
+}
+
+// ---------- Booking quote ----------
+export type PricingSettings = {
+  /** Platform fee charged to the customer, as a % of the estimate (includes GST). */
+  platformFeePct: number;
+  /** Share of the estimate collected online as a booking advance. */
+  advancePct: number;
+  /** The advance is never lower than this (so a ₹250 visit still locks the worker). */
+  minAdvance: number;
+  /** Commission kept from the worker's earnings, as a %. */
+  commissionPct: number;
+};
+export const DEFAULT_PRICING: PricingSettings = {
+  platformFeePct: 5,
+  advancePct: 20,
+  minAdvance: 99,
+  commissionPct: 10,
+};
+
+export type BookingQuote = {
+  estimate: number;
+  advance: number;
+  fee: number;
+  /** Charged online now. */
+  payNow: number;
+  /** Paid to the worker after the work (cash or UPI). */
+  balance: number;
+  /** What the worker keeps from the estimate after commission. */
+  workerPayout: number;
+};
+export function bookingQuote(
+  estimate: number,
+  pricing: PricingSettings = DEFAULT_PRICING,
+): BookingQuote {
+  const safe = Math.max(0, Math.round(estimate));
+  const advance = Math.min(
+    safe,
+    Math.max(pricing.minAdvance, Math.round((safe * pricing.advancePct) / 100)),
+  );
+  const fee =
+    pricing.platformFeePct > 0
+      ? Math.max(10, Math.round((safe * pricing.platformFeePct) / 100))
+      : 0;
+  return {
+    estimate: safe,
+    advance,
+    fee,
+    payNow: advance + fee,
+    balance: safe - advance,
+    workerPayout: Math.round(safe * (1 - pricing.commissionPct / 100)),
+  };
+}
+
+/** What the customer pays after a worker accepts: the visit charge (held until the visit) plus the platform charge. */
+export function visitQuote(visitCharge: number, platformCharge: number, credit = 0) {
+  const visit = Math.max(0, Math.round(visitCharge));
+  const fee = Math.max(0, Math.round(platformCharge));
+  const credited = Math.min(Math.max(0, credit), fee);
+  return { advance: visit, fee, credit: credited, payNow: visit + fee - credited };
+}
+
+/** Where the platform charge goes: GST, the payment gateway and what is left for server, marketing and the team. */
+export function platformChargeBreakdown(charge: number, gatewayPct = 2) {
+  const gross = Math.max(0, charge);
+  const gst = Math.round((gross * GST_RATE) / (1 + GST_RATE));
+  const gateway = Math.round(gross * (gatewayPct / 100) * (1 + GST_RATE));
+  return { gross, gst, gateway, left: Math.max(0, gross - gst - gateway) };
+}
+
+// ---------- Job listing plans ----------
+export type JobPlan = {
+  id: string;
+  name: string;
+  /** Price before GST. */
+  price: number;
+  days: number;
+  /** How many job posts the plan covers. */
+  posts: number;
+  tagline: string;
+  features: string[];
+  highlight: boolean;
+};
+/**
+ * Starting prices for a new local market: low enough for a single shop owner to say yes without
+ * asking anyone, high enough that fake and spam posts stop. Editable by admin.
+ */
+export const DEFAULT_JOB_PLANS: JobPlan[] = [
+  {
+    id: "starter",
+    name: "Starter",
+    price: 199,
+    days: 15,
+    posts: 1,
+    tagline: "One helper role, fast.",
+    features: [
+      "1 job post for 15 days",
+      "Up to 30 applications",
+      "Interview invite with your shop's map pin",
+      "Part-time and helper roles",
+    ],
+    highlight: false,
+  },
+  {
+    id: "growth",
+    name: "Growth",
+    price: 499,
+    days: 30,
+    posts: 1,
+    tagline: "More people, more often.",
+    features: [
+      "1 job post for 30 days",
+      "Unlimited applications",
+      "“Hiring now” tag and top of your area for 7 days",
+      "WhatsApp alert to matching candidates nearby",
+    ],
+    highlight: true,
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    price: 999,
+    days: 30,
+    posts: 5,
+    tagline: "For chains and busy outlets.",
+    features: [
+      "Up to 5 job posts for 30 days",
+      "Unlimited applications",
+      "“Urgent hiring” tag on every post",
+      "Priority help from the SaaraKaam team",
+    ],
+    highlight: false,
+  },
+];
+export const DEFAULT_FIRST_LISTING_OFF_PCT = 50;
+
+/** Quote for a plan: launch discount (first listing only) is applied before GST. */
+export function planQuote(plan: JobPlan, firstListing: boolean, offPct: number) {
+  const discount = firstListing
+    ? Math.round((plan.price * Math.min(100, Math.max(0, offPct))) / 100)
+    : 0;
+  const net = plan.price - discount;
+  return { price: plan.price, discount, ...withGst(net) };
+}
+
+// ---------- Payment records ----------
+export type PaymentMethod = "UPI" | "Card" | "Netbanking" | "Wallet";
+export type PaymentKind = "booking" | "job-listing" | "worker-pro" | "lead-pack" | "refund";
+export type PaymentStatus = "Paid" | "Failed" | "Refunded";
+export type Payment = {
+  id: string;
+  kind: PaymentKind;
+  /** Booking id or listing id this payment belongs to. */
+  ref: string;
+  label: string;
+  /** Total charged (positive) or refunded (positive, kind "refund"). */
+  amount: number;
+  /** GST included in `amount`, for invoices. */
+  gst: number;
+  method: PaymentMethod | "";
+  status: PaymentStatus;
+  at: string;
+  /** Razorpay-style identifiers, so reconciliation works the same when the real gateway is live. */
+  orderId: string;
+  paymentId: string;
+  note: string;
+};
+
+const ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+export function randomId(prefix: string, length = 14, rand: () => number = Math.random) {
+  let out = "";
+  for (let i = 0; i < length; i += 1)
+    out += ID_ALPHABET[Math.floor(rand() * ID_ALPHABET.length)] ?? "x";
+  return `${prefix}_${out}`;
+}
+export const makeOrderId = () => randomId("order");
+export const makePaymentId = () => randomId("pay");
+
+// ---------- Input validation (UPI, cards) ----------
+export const UPI_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,255}@[a-zA-Z][a-zA-Z0-9]{1,63}$/;
+export const isValidUpiId = (value: string) => UPI_ID.test(value.trim());
+
+export const cardDigits = (value: string) => value.replace(/\D/g, "").slice(0, 19);
+export const formatCardNumber = (value: string) =>
+  cardDigits(value)
+    .replace(/(.{4})/g, "$1 ")
+    .trim();
+export function luhnValid(number: string): boolean {
+  const digits = cardDigits(number);
+  if (digits.length < 12) return false;
+  let sum = 0;
+  let double = false;
+  for (let i = digits.length - 1; i >= 0; i -= 1) {
+    let n = Number(digits[i]);
+    if (double) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
+    sum += n;
+    double = !double;
+  }
+  return sum % 10 === 0;
+}
+export type CardBrand = "Visa" | "Mastercard" | "RuPay" | "Amex" | "Card";
+export function cardBrand(number: string): CardBrand {
+  const d = cardDigits(number);
+  if (/^3[47]/.test(d)) return "Amex";
+  if (/^4/.test(d)) return "Visa";
+  if (/^(5[1-5]|2[2-7])/.test(d)) return "Mastercard";
+  if (/^(60|65|81|82|508)/.test(d)) return "RuPay";
+  return "Card";
+}
+export const formatExpiry = (value: string) => {
+  const d = value.replace(/\D/g, "").slice(0, 4);
+  return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+};
+export function validExpiry(value: string, now = new Date()): boolean {
+  const m = /^(\d{2})\/(\d{2})$/.exec(value);
+  if (!m) return false;
+  const month = Number(m[1]);
+  const year = 2000 + Number(m[2]);
+  if (month < 1 || month > 12) return false;
+  // A card is valid through the last day of its expiry month.
+  return new Date(year, month, 0, 23, 59, 59).getTime() >= now.getTime();
+}
+export const validCvv = (value: string, brand: CardBrand) =>
+  new RegExp(`^\\d{${brand === "Amex" ? 4 : 3}}$`).test(value);
+
+export const BANKS = [
+  "State Bank of India",
+  "HDFC Bank",
+  "ICICI Bank",
+  "Axis Bank",
+  "Kotak Mahindra Bank",
+  "Bank of Maharashtra",
+  "Punjab National Bank",
+  "Bank of Baroda",
+] as const;
+export const WALLETS = ["Paytm", "PhonePe", "Amazon Pay", "Mobikwik"] as const;
+export const UPI_APPS = ["Google Pay", "PhonePe", "Paytm", "BHIM"] as const;
+
+/** Razorpay's documented test values, reused so the same numbers work when the real gateway is plugged in. */
+export const TEST_HINTS = {
+  upiSuccess: "success@razorpay",
+  upiFail: "failure@razorpay",
+  cardSuccess: "4111 1111 1111 1111",
+  cardFail: "4000 0000 0000 0002",
+} as const;
+export const isTestFailure = (method: PaymentMethod, value: string) =>
+  method === "UPI"
+    ? value.trim().toLowerCase() === TEST_HINTS.upiFail
+    : method === "Card"
+      ? cardDigits(value) === cardDigits(TEST_HINTS.cardFail)
+      : false;

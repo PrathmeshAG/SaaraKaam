@@ -1,0 +1,1043 @@
+import { BookingProcessing } from "@/components/processing";
+import { refCode } from "@/lib/sabkaam";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BellRing,
+  Check,
+  Circle,
+  MessageCircle,
+  Receipt,
+  Repeat,
+  Star,
+  Timer,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { AnimatedCheck } from "@/components/motion";
+import { PageFrame } from "@/components/sabkaam-shell";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { ProofGallery, Timeline } from "@/components/workers/lifecycle";
+import {
+  ContactActions,
+  MapLinks,
+  SocialLinks,
+  WorkerAvatar,
+} from "@/components/workers/worker-ui";
+import { whatsappUrl } from "@/lib/contact";
+import { nowIso, useDemoState } from "@/lib/demo-state";
+import { appointmentDate, formatDay } from "@/lib/schedule";
+import { formatINR, isDemoPhone } from "@/lib/sabkaam";
+import { formatCountdown, useNow } from "@/lib/use-now";
+import { ConfirmDialog, EmptyState, StatusChip } from "./shared";
+
+/** A plain grey placeholder so the demo worker can "upload" proof. Real workers use the camera. */
+export const SAMPLE_PHOTO =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"><rect width="240" height="180" fill="#dbe7e2"/><text x="120" y="96" font-size="16" text-anchor="middle" fill="#2d4a40" font-family="sans-serif">Sample photo</text></svg>',
+  );
+
+export function BookingDetailPage({ bookingId }: { bookingId: string }) {
+  const { state, dispatch, openConversation, isBusy, busyFor } = useDemoState();
+  const navigate = useNavigate();
+  const now = useNow(1000);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const busy = busyFor(bookingId);
+  useEffect(() => {
+    if (cancelling && !busy) {
+      setCancelling(false);
+      setCancelOpen(false);
+      toast("Booking cancelled");
+      navigate({ to: "/activity" });
+    }
+  }, [cancelling, busy, navigate]);
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [issue, setIssue] = useState("");
+  const booking = state.bookings.find((b) => b.id === bookingId);
+  const worker = booking ? state.workers.find((w) => w.id === booking.workerId) : undefined;
+
+  if (!booking && isBusy("createBooking", bookingId)) return <BookingProcessing />;
+  if (!booking)
+    return (
+      <PageFrame title="Booking not found">
+        <EmptyState
+          title="We couldn’t find that booking."
+          text="It may belong to another browser or was cleared."
+          action={
+            <Button asChild>
+              <Link to="/activity">Open activity</Link>
+            </Button>
+          }
+        />
+      </PageFrame>
+    );
+
+  const first = booking.provider.split(" ")[0];
+  const visit = booking.kind === "visit";
+  const steps = [
+    "Request sent",
+    "Worker accepts",
+    "You pay",
+    "Worker visits",
+    ...(visit ? ["Price"] : []),
+    "Work",
+    "You confirm",
+    "Rated",
+  ];
+  const workAt = visit ? 5 : 4;
+  const visited = booking.visitedAt !== "";
+  const stage =
+    booking.status === "Requested"
+      ? 1
+      : booking.status === "Awaiting payment"
+        ? 2
+        : booking.status === "Quote sent"
+          ? 4
+          : booking.status === "Confirmed"
+            ? !visited
+              ? 3
+              : visit && booking.quoteStatus !== "Accepted"
+                ? 4
+                : workAt
+            : booking.status === "In progress"
+              ? workAt
+              : booking.status === "Awaiting confirmation" || booking.status === "Disputed"
+                ? workAt + 1
+                : booking.status === "Completed"
+                  ? booking.rating
+                    ? steps.length
+                    : steps.length - 1
+                  : 0;
+  const closed = ["Cancelled", "Declined", "Expired"].includes(booking.status);
+  const live = [
+    "Confirmed",
+    "Quote sent",
+    "In progress",
+    "Awaiting confirmation",
+    "Disputed",
+    "Completed",
+  ].includes(booking.status);
+  const unlocked = live || (state.adminSettings.contactVisibility === "always" && !closed);
+  const msLeft = booking.expiresAt && now ? Date.parse(booking.expiresAt) - now : 0;
+  const payLeft = booking.payBy && now ? Date.parse(booking.payBy) - now : 0;
+  const lostToOther = booking.events.some((e) => e.label === "Taken by another worker");
+  const earlyCancel = (() => {
+    if (booking.status !== "Confirmed") return true;
+    if (booking.urgent)
+      return now - Date.parse(booking.acceptedAt || booking.createdAt) <= 10 * 60000;
+    const when = appointmentDate(booking.date, booking.time)?.getTime() ?? 0;
+    return when - now >= state.adminSettings.freeCancelHours * 3_600_000;
+  })();
+  const confirmLeft = booking.confirmBy && now ? Date.parse(booking.confirmBy) - now : 0;
+  const at = () => nowIso();
+  const day = formatDay(booking.date, new Date());
+  const message = `Hi ${first}, I booked you on SaaraKaam for ${day}, ${booking.time}. Address: ${booking.address}, ${booking.area}. Map: ${booking.mapsUrl || "—"}`;
+  const demoWorker = worker ? isDemoPhone(worker.contact.phone) : true;
+  const finalAmount = booking.finalAmount || (visit ? booking.quoteAmount : booking.servicePrice);
+  const dueToWorker = Math.max(0, finalAmount - booking.advance - booking.receivedAmount);
+
+  const chat = () => {
+    const id = openConversation(
+      booking.provider,
+      `${booking.service} · ${booking.city}`,
+      `${booking.service}, ${day}`,
+      worker?.ownerId,
+    );
+    navigate({ to: "/messages", search: { c: id } });
+  };
+  const send = (action: Parameters<typeof dispatch>[0]) => dispatch(action);
+
+  return (
+    <PageFrame
+      eyebrow="Your booking"
+      title={`${booking.service} with ${booking.provider}`}
+      description={`${day}, ${booking.time === "ASAP" ? "as soon as possible" : booking.time} · ${booking.area}, ${booking.city}`}
+      action={
+        <Button asChild variant="outline">
+          <Link to="/activity">
+            <ArrowLeft size={15} /> Activity
+          </Link>
+        </Button>
+      }
+    >
+      <div
+        className={`track-hero is-${closed ? "closed" : booking.status === "Completed" ? "done" : booking.status === "Awaiting payment" || booking.status === "Quote sent" || booking.status === "Awaiting confirmation" ? "action" : "live"}`}
+      >
+        <div className="track-hero-top">
+          <span className="track-icon">
+            {closed ? (
+              <Circle size={20} />
+            ) : booking.status === "Completed" ? (
+              <Check size={22} />
+            ) : (
+              <Timer size={22} />
+            )}
+          </span>
+          <div>
+            <p className="track-kicker">{booking.status}</p>
+            <h2>
+              {booking.status === "Requested" && `Waiting for ${first} to accept`}
+              {booking.status === "Awaiting payment" && `${first} said yes. Pay to confirm`}
+              {booking.status === "Confirmed" &&
+                (booking.visitedAt
+                  ? "Visit done"
+                  : booking.leftAt
+                    ? `${first} is on the way`
+                    : "Booking confirmed")}
+              {booking.status === "Quote sent" && `${first} sent a price`}
+              {booking.status === "In progress" && "Work in progress"}
+              {booking.status === "Awaiting confirmation" && "Work is done. Please confirm"}
+              {booking.status === "Disputed" && "We are looking into your issue"}
+              {booking.status === "Completed" && "All done"}
+              {booking.status === "Cancelled" && "Booking cancelled"}
+              {booking.status === "Declined" && `${first} could not take this`}
+              {booking.status === "Expired" && "Request expired"}
+            </h2>
+            <p>
+              {booking.status === "Requested" &&
+                (msLeft > 0
+                  ? `They have about ${formatCountdown(msLeft)} to reply. Nothing is charged yet.`
+                  : "Nothing is charged yet.")}
+              {booking.status === "Awaiting payment" &&
+                (payLeft > 0
+                  ? `Time left: ${formatCountdown(payLeft)}`
+                  : "Pay now to keep your slot.")}
+              {booking.status === "Confirmed" &&
+                `${day}, ${booking.time === "ASAP" ? "as soon as possible" : booking.time}`}
+              {booking.status === "Quote sent" && "Review the price and accept or say no."}
+              {booking.status === "In progress" &&
+                `${first} has started. You will be asked to confirm when done.`}
+              {booking.status === "Awaiting confirmation" &&
+                "Check the work, then confirm so the worker is paid."}
+              {closed && "Nothing more is due unless it says so below."}
+            </p>
+          </div>
+        </div>
+        {!closed && (
+          <div className="track-bar" aria-hidden="true">
+            <span
+              style={{ width: `${Math.min(100, Math.round(((stage + 1) / steps.length) * 100))}%` }}
+            />
+          </div>
+        )}
+        {booking.status === "Awaiting payment" && (
+          <Button asChild size="lg" className="track-cta">
+            <Link to="/checkout" search={{ booking: booking.id }}>
+              Pay {formatINR(booking.total)} <ArrowRight size={16} />
+            </Link>
+          </Button>
+        )}
+        {booking.status === "Confirmed" && !booking.visitedAt && (
+          <div
+            className="track-code"
+            aria-label={`Visit code ${booking.visitCode.split("").join(" ")}`}
+          >
+            <small>Share this code with {first} when they arrive</small>
+            <div>
+              {booking.visitCode.split("").map((d, i) => (
+                <b key={i}>{d}</b>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="detail-grid">
+        <div className="detail-main">
+          <section className="detail-section">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="!m-0">Status</h3>
+              <StatusChip status={booking.status} />
+            </div>
+            {booking.urgent && (
+              <p className="mt-2 text-xs font-medium text-amber-800">
+                Abhi chahiye · urgent booking
+              </p>
+            )}
+            {closed ? (
+              <div className="mt-3 rounded-lg bg-muted/60 p-3 text-sm">
+                {booking.status === "Cancelled" &&
+                  (booking.quoteStatus === "Declined"
+                    ? "You said no to the price. The visit charge stays with the worker and nothing more is due. "
+                    : booking.issueStatus === "Refunded"
+                      ? "The SaaraKaam team decided in your favour. A full refund has started. "
+                      : "You cancelled this booking. ")}
+                {booking.status === "Declined" && `${first} could not take this job. `}
+                {booking.status === "Expired" &&
+                  (lostToOther
+                    ? "Another worker accepted first. "
+                    : booking.acceptedAt && !booking.txn
+                      ? `You did not pay within ${state.adminSettings.payWindowMins} minutes, so ${first} was released. `
+                      : `${first} did not reply in time. `)}
+                {booking.quoteStatus === "Declined"
+                  ? "Only the platform charge and visit charge you paid are used."
+                  : booking.txn
+                    ? booking.advance === 0
+                      ? "This booking had a free visit, so there was no visit charge to return. The platform charge is not refunded."
+                      : "If the cancel was early enough, the visit charge goes back to your original payment method, usually within 2 to 24 hours (some banks take up to 5 working days). The platform charge is not refunded."
+                    : "Nothing was charged."}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button asChild size="sm">
+                    <Link to="/workers" search={{ trade: booking.trade }}>
+                      Pick another {booking.service.toLowerCase()} <ArrowRight size={13} />
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/payments">See payments</Link>
+                  </Button>
+                </div>
+              </div>
+            ) : booking.status === "Awaiting payment" ? (
+              <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                <strong>{first} said yes.</strong> Pay to confirm the booking and get your visit
+                code.{" "}
+                {now &&
+                  (payLeft > 0 ? (
+                    <>
+                      Time left:{" "}
+                      <strong className="tabular-nums">{formatCountdown(payLeft)}</strong>
+                    </>
+                  ) : (
+                    "Checking…"
+                  ))}
+                <div className="mt-2">
+                  <Button asChild size="sm">
+                    <Link to="/checkout" search={{ booking: booking.id }}>
+                      Pay {formatINR(booking.total)} <ArrowRight size={13} />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <ol className="mt-4 grid gap-3" aria-label="Booking progress">
+                {steps.map((label, i) => {
+                  const done = stage > i;
+                  const current = stage === i;
+                  return (
+                    <li key={label} className="flex items-center gap-3 text-sm">
+                      <span
+                        className={`grid h-6 w-6 place-items-center rounded-full ${done ? "bg-emerald-600 text-white" : current ? "border-2 border-primary" : "border border-border text-muted-foreground"}`}
+                      >
+                        {done ? <Check size={14} /> : <Circle size={8} />}
+                      </span>
+                      <span className={done || current ? "font-medium" : "text-muted-foreground"}>
+                        {label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
+            {booking.status === "Requested" && (
+              <div
+                className="mt-4 flex items-center gap-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900"
+                role="status"
+              >
+                <Timer size={16} /> Waiting for {first} to accept. Nothing is charged yet.{" "}
+                {now ? (
+                  msLeft > 0 ? (
+                    <>
+                      Reply expected in{" "}
+                      <strong className="tabular-nums">{formatCountdown(msLeft)}</strong>.
+                    </>
+                  ) : (
+                    "Checking…"
+                  )
+                ) : null}
+              </div>
+            )}
+            {booking.status === "Confirmed" && !visited && (
+              <div className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+                <div className="flex items-center gap-3">
+                  <AnimatedCheck size={34} />
+                  <span>
+                    Booking confirmed. When {first} arrives, tell them this code. Do not share it
+                    before.
+                  </span>
+                </div>
+                <div
+                  className="visit-code"
+                  role="img"
+                  aria-label={`Visit code ${booking.visitCode.split("").join(" ")}`}
+                >
+                  {booking.visitCode.split("").map((d, i) => (
+                    <span key={i} style={{ "--i": i } as React.CSSProperties}>
+                      {d}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-2 text-center text-xs">
+                  The visit charge reaches {first} only after the code is entered.
+                </p>
+              </div>
+            )}
+            {booking.status === "Confirmed" && visited && (
+              <div className="mt-4 flex items-center gap-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+                <AnimatedCheck size={34} />
+                {visit && booking.quoteStatus !== "Accepted"
+                  ? `${first} visited. ${first} will send you a price now. You decide after that.`
+                  : `${first} visited. Pay ${formatINR(Math.max(0, finalAmount - booking.advance))} to ${first} directly after the work.`}
+              </div>
+            )}
+            {booking.status === "In progress" && (
+              <div className="mt-4 rounded-lg bg-sky-50 p-3 text-sm text-sky-900">
+                {first} started the work. When it is finished you will be asked to check it.
+              </div>
+            )}
+          </section>
+
+          {booking.status === "Quote sent" && (
+            <section className="detail-section" aria-label="Price from the worker">
+              <h3>{first} sent a price</h3>
+              <p className="text-2xl font-semibold">{formatINR(booking.quoteAmount)}</p>
+              <p className="text-sm text-muted-foreground">
+                About {booking.quoteDays} day{booking.quoteDays > 1 ? "s" : ""} of work.
+                {booking.quoteNote && ` “${booking.quoteNote}”`}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {booking.advance > 0
+                  ? `You already paid ${formatINR(booking.advance)} as the visit charge. `
+                  : "The visit was free. "}
+                If you accept, it is counted inside this price and you pay the remaining{" "}
+                {formatINR(Math.max(0, booking.quoteAmount - booking.advance))} to {first} after the
+                work. If you say no, nothing more is due.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  loading={busy}
+                  onClick={() => {
+                    send({ type: "respondQuote", id: booking.id, at: at(), accept: true });
+                    toast.success("Price accepted");
+                  }}
+                >
+                  <Check size={15} /> Accept {formatINR(booking.quoteAmount)}
+                </Button>
+                <Button variant="outline" onClick={() => setDeclineOpen(true)}>
+                  No thanks
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {(booking.status === "Awaiting confirmation" ||
+            booking.status === "Disputed" ||
+            booking.status === "Completed") &&
+            booking.doneAt && (
+              <section className="detail-section" aria-label="Work report">
+                <h3>
+                  {booking.status === "Awaiting confirmation"
+                    ? `${first} says the work is done`
+                    : "Work report"}
+                </h3>
+                <dl className="grid gap-2 text-sm sm:grid-cols-3">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Final price</dt>
+                    <dd className="font-medium">{formatINR(finalAmount)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Days taken</dt>
+                    <dd className="font-medium">{booking.daysTaken}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Still to pay {first}</dt>
+                    <dd className="font-medium">{formatINR(dueToWorker)}</dd>
+                  </div>
+                </dl>
+                {booking.receivedAmount > 0 && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {first} says you already paid {formatINR(booking.receivedAmount)} directly. If
+                    that is wrong, report a problem.
+                  </p>
+                )}
+                {booking.workerNote && <p className="mt-2 text-sm">“{booking.workerNote}”</p>}
+                <div className="mt-3 grid gap-3">
+                  <ProofGallery title="Before" photos={booking.proofBefore} />
+                  <ProofGallery title="After" photos={booking.proofAfter} />
+                </div>
+                {booking.status === "Awaiting confirmation" && (
+                  <div className="mt-4 grid gap-2">
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Timer size={13} />
+                      {now && confirmLeft > 0
+                        ? `If you do nothing, the work is accepted in ${formatCountdown(confirmLeft)}.`
+                        : "Checking…"}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        onClick={() => {
+                          send({
+                            type: "confirmDone",
+                            id: booking.id,
+                            at: at(),
+                            actor: "customer",
+                          });
+                          toast.success("Thanks. The work is confirmed.");
+                        }}
+                      >
+                        <Check size={15} /> The work is fine
+                      </Button>
+                      <Button variant="outline" onClick={() => setIssueOpen((v) => !v)}>
+                        <AlertTriangle size={15} /> Report a problem
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+          {booking.status === "Disputed" && (
+            <section className="detail-section" aria-label="Problem reported">
+              <h3>The SaaraKaam team is looking at this</h3>
+              <p className="text-sm">“{booking.issueReason}”</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                We check the photos and both sides, and reply within 2 working days.
+              </p>
+            </section>
+          )}
+
+          {issueOpen && booking.status !== "Disputed" && (
+            <section className="detail-section" aria-label="Report a problem">
+              <h3>What went wrong?</h3>
+              <Textarea
+                rows={3}
+                maxLength={400}
+                value={issue}
+                onChange={(e) => setIssue(e.target.value)}
+                placeholder="For example: the tap still leaks, or the worker did not come"
+                aria-label="Describe the problem"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Do not write phone numbers. At least 10 letters. The team decides after checking the
+                photos.
+              </p>
+              <Button
+                className="mt-2"
+                onClick={() => {
+                  if (issue.trim().length < 10) {
+                    toast.error("Please write a little more");
+                    return;
+                  }
+                  send({ type: "raiseIssue", id: booking.id, at: at(), reason: issue });
+                  setIssueOpen(false);
+                  setIssue("");
+                  toast("Problem reported", {
+                    description: "We will reply within 2 working days.",
+                  });
+                }}
+              >
+                Send to the team
+              </Button>
+            </section>
+          )}
+
+          {worker && (
+            <section className="detail-section">
+              <div className="flex items-center gap-3">
+                <WorkerAvatar worker={worker} size={52} />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to="/workers/$workerId"
+                    params={{ workerId: worker.id }}
+                    className="font-semibold hover:underline"
+                  >
+                    {worker.name}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">
+                    {worker.area}, {worker.city}
+                  </p>
+                </div>
+                {!closed && (
+                  <Button variant="outline" size="sm" onClick={chat}>
+                    <MessageCircle size={14} /> Chat
+                  </Button>
+                )}
+              </div>
+              <div className="mt-4">
+                <ContactActions worker={worker} unlocked={unlocked} message={message} />
+              </div>
+              <div className="mt-3">
+                <SocialLinks worker={worker} />
+              </div>
+            </section>
+          )}
+
+          <section className="detail-section">
+            <h3>Where the worker comes</h3>
+            {booking.sizeLabel && (
+              <p className="text-sm text-muted-foreground">{booking.sizeLabel}</p>
+            )}
+            <p>
+              {booking.address}, {booking.area}, {booking.city}
+            </p>
+            <div className="mt-2">
+              <MapLinks
+                mapsUrl={booking.mapsUrl}
+                address={`${booking.address}, ${booking.area}, ${booking.city}`}
+              />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {booking.status === "Awaiting payment" || booking.status === "Requested"
+                ? "Shared with the worker after you pay."
+                : "The worker received this address and the Google Maps link."}
+            </p>
+          </section>
+
+          {booking.status === "Confirmed" && !visited && worker && (
+            <section className="detail-section">
+              <h3 className="flex items-center gap-2">
+                <BellRing size={16} /> Make sure {first} knows
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {first} is told by app alert and WhatsApp. If you want to be extra sure, send the
+                details yourself. It is free and works even if {first}&rsquo;s app is closed.
+              </p>
+              <div className="mt-2">
+                {demoWorker ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      toast("Sample worker", {
+                        description:
+                          "On a real worker this opens WhatsApp with the booking details and your map link filled in.",
+                      })
+                    }
+                  >
+                    Send details on WhatsApp
+                  </Button>
+                ) : (
+                  <Button asChild variant="outline" size="sm">
+                    <a
+                      href={whatsappUrl(worker.contact.whatsapp || worker.contact.phone, message)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Send details on WhatsApp
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </section>
+          )}
+
+          {visited &&
+            !booking.startedAt &&
+            ["Confirmed", "Quote sent"].includes(booking.status) && (
+              <section className="detail-section">
+                <h3>Not going ahead with {first}?</h3>
+                <p className="text-sm text-muted-foreground">
+                  {first} has visited. If you do not want to hire {first}, you can close this
+                  booking. It is not a cancellation: SaaraKaam only brings you and the worker
+                  together, so the visit charge goes to {first} and the visit and platform charges
+                  are not refunded.
+                </p>
+                <Button
+                  className="mt-2"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setRejectOpen(true)}
+                >
+                  I do not want to hire {first}
+                </Button>
+              </section>
+            )}
+          {booking.status === "Completed" && booking.metOnly && (
+            <section className="detail-section">
+              <h3>Meeting done</h3>
+              <p className="text-sm">
+                You met {first} and chose not to go ahead. The visit charge went to {first}. Nothing
+                more is due.
+              </p>
+            </section>
+          )}
+          {booking.status === "Completed" && !booking.metOnly && (
+            <section className="detail-section">
+              <h3>How was {first}?</h3>
+              {booking.rating ? (
+                <>
+                  <span className="rating-done">
+                    <Star size={13} fill="currentColor" /> You rated {booking.rating}/5. Thank you.
+                  </span>
+                  {booking.feedback && (
+                    <p className="mt-2 text-sm text-muted-foreground">“{booking.feedback}”</p>
+                  )}
+                </>
+              ) : (
+                <RateBox
+                  who={booking.provider}
+                  onSubmit={(rating, feedback) => {
+                    dispatch({ type: "rateBooking", id: booking.id, rating, feedback });
+                    toast.success("Thanks for your feedback");
+                  }}
+                />
+              )}
+              {worker && (
+                <div className="mt-3">
+                  <Button asChild size="sm">
+                    <Link
+                      to="/workers/$workerId"
+                      params={{ workerId: worker.id }}
+                      search={{ again: booking.id }}
+                    >
+                      <Repeat size={14} /> Book {first} again
+                    </Link>
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {booking.events.length > 0 && (
+            <section className="detail-section">
+              <h3>History</h3>
+              <Timeline events={booking.events} />
+            </section>
+          )}
+        </div>
+
+        <aside className="booking-panel">
+          <span className="panel-kicker">Payment</span>
+          <div className="price-breakdown">
+            <div>
+              <span>Visit charge to {first}</span>
+              <strong>
+                {booking.advance === 0 ? "Free (new worker)" : formatINR(booking.advance)}
+              </strong>
+            </div>
+            <div>
+              <span>SaaraKaam platform charge</span>
+              <strong>{formatINR(booking.fee)}</strong>
+            </div>
+            {booking.creditUsed > 0 && (
+              <div>
+                <span>Referral credit</span>
+                <strong>− {formatINR(booking.creditUsed)}</strong>
+              </div>
+            )}
+            <div className="price-total">
+              <span>{booking.txn ? "Paid online" : "To pay after the worker accepts"}</span>
+              <strong>{formatINR(booking.total)}</strong>
+            </div>
+            <div>
+              <span>Work price (paid to {first})</span>
+              <strong>
+                {finalAmount > 0 && (!visit || booking.quoteStatus === "Accepted")
+                  ? formatINR(finalAmount)
+                  : "Told after the visit"}
+              </strong>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Booking ID <strong>{refCode("BK", booking.id)}</strong>
+          </p>
+          {booking.txn && (
+            <p className="mt-2 break-all text-xs text-muted-foreground">
+              Payment ID {refCode("PY", booking.txn)} · {booking.method} · {booking.txn}
+            </p>
+          )}
+          <div className="mt-3 grid gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/payments">
+                <Receipt size={14} /> Receipt and refunds
+              </Link>
+            </Button>
+            {(booking.status === "Confirmed" || booking.status === "In progress") &&
+              !visited &&
+              !issueOpen && (
+                <Button variant="outline" size="sm" onClick={() => setIssueOpen(true)}>
+                  <AlertTriangle size={14} /> Worker did not come / problem
+                </Button>
+              )}
+            {(booking.status === "Requested" ||
+              booking.status === "Awaiting payment" ||
+              (booking.status === "Confirmed" && !visited)) && (
+              <Button variant="ghost" size="sm" onClick={() => setCancelOpen(true)}>
+                Cancel booking
+              </Button>
+            )}
+            {visited && ["Confirmed", "In progress"].includes(booking.status) && (
+              <p className="basis-full text-xs text-muted-foreground">
+                The visit code was entered, so the worker is at your place. This booking can no
+                longer be cancelled and the visit charge is not refunded. If something is wrong with
+                the work, use “Report a problem” after it is done.
+              </p>
+            )}
+          </div>
+          {(live || booking.status === "Requested" || booking.status === "Awaiting payment") &&
+            booking.status !== "Completed" && (
+              <details className="mt-4 rounded-lg border border-dashed border-border p-2.5 text-xs">
+                <summary className="cursor-pointer font-medium">Demo controls</summary>
+                <p className="my-2 text-muted-foreground">
+                  Stand in for the worker while there is no backend.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {booking.status === "Confirmed" && !visited && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        send({
+                          type: "verifyVisit",
+                          id: booking.id,
+                          code: booking.visitCode,
+                          at: at(),
+                        })
+                      }
+                    >
+                      Worker arrives and enters the code
+                    </Button>
+                  )}
+                  {booking.status === "Awaiting payment" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        send({
+                          type: "expireStale",
+                          at: new Date(Date.parse(booking.payBy || at()) + 1000).toISOString(),
+                        })
+                      }
+                    >
+                      Payment time runs out
+                    </Button>
+                  )}
+                  {booking.status === "Confirmed" &&
+                    visited &&
+                    visit &&
+                    booking.quoteStatus !== "Accepted" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          send({
+                            type: "workerQuote",
+                            id: booking.id,
+                            at: at(),
+                            amount: Math.max(booking.servicePrice * 20, 4000),
+                            days: 3,
+                            note: "Seen the work. Material and labour included.",
+                          })
+                        }
+                      >
+                        Worker visits and quotes
+                      </Button>
+                    )}
+                  {booking.status === "Confirmed" &&
+                    visited &&
+                    (!visit || booking.quoteStatus === "Accepted") && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          send({
+                            type: "startWork",
+                            id: booking.id,
+                            at: at(),
+                            photos: [SAMPLE_PHOTO],
+                          })
+                        }
+                      >
+                        Worker starts work
+                      </Button>
+                    )}
+                  {(booking.status === "In progress" ||
+                    (booking.status === "Confirmed" && visited && !visit)) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        send({
+                          type: "markDone",
+                          id: booking.id,
+                          at: at(),
+                          finalAmount: visit ? booking.quoteAmount : booking.servicePrice,
+                          receivedAmount: 0,
+                          note: "Work finished and area cleaned.",
+                          photos: [SAMPLE_PHOTO],
+                        })
+                      }
+                    >
+                      Worker marks done
+                    </Button>
+                  )}
+                  {booking.status === "Awaiting confirmation" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        send({
+                          type: "expireStale",
+                          at: new Date(Date.parse(booking.confirmBy || at()) + 1000).toISOString(),
+                        })
+                      }
+                    >
+                      Skip the wait (auto-confirm)
+                    </Button>
+                  )}
+                  {booking.status === "Requested" && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          send({
+                            type: "workerRespondBooking",
+                            id: booking.id,
+                            response: "accept",
+                            at: at(),
+                          })
+                        }
+                      >
+                        Worker accepts
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          send({
+                            type: "workerRespondBooking",
+                            id: booking.id,
+                            response: "decline",
+                            at: at(),
+                          })
+                        }
+                      >
+                        Worker declines
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          send({
+                            type: "expireStale",
+                            at: new Date(
+                              Date.parse(booking.expiresAt || at()) + 1000,
+                            ).toISOString(),
+                          })
+                        }
+                      >
+                        No reply
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </details>
+            )}
+        </aside>
+      </div>
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title="Cancel this booking?"
+        description={
+          booking.status === "Requested" || booking.status === "Awaiting payment"
+            ? "Nothing has been charged, so nothing is lost."
+            : earlyCancel
+              ? booking.advance === 0
+                ? "This booking has a free visit, so there is no visit charge to refund. The platform charge is not refunded."
+                : `You are cancelling early enough. ${formatINR(booking.advance)} (the visit charge) is refunded to your original payment method, usually within 2 to 24 hours. The platform charge is not refunded.`
+              : `This is less than ${state.adminSettings.freeCancelHours} hours before the visit (or the free-cancel time for an urgent job has passed). The visit charge stays with ${first}. The platform charge is not refunded.`
+        }
+        confirmLabel="Cancel booking"
+        destructive
+        loading={cancelling}
+        onConfirm={() => {
+          setCancelling(true);
+          dispatch({
+            type: "setBookingStatus",
+            id: booking.id,
+            status: "Cancelled",
+            at: at(),
+            actor: "user",
+          });
+        }}
+      />
+      <ConfirmDialog
+        open={rejectOpen}
+        onOpenChange={setRejectOpen}
+        title={`Do not hire ${first}?`}
+        description={`${first} has already visited. The visit charge of ${formatINR(booking.advance)} goes to ${first} and the platform charge is not refunded. Nothing more is due.`}
+        confirmLabel="Close this booking"
+        destructive
+        onConfirm={() => {
+          send({
+            type: "rejectVisit",
+            id: booking.id,
+            at: at(),
+            reason: "The customer chose not to go ahead",
+          });
+          toast("Booking closed");
+        }}
+      />
+      <ConfirmDialog
+        open={declineOpen}
+        onOpenChange={setDeclineOpen}
+        title="Say no to this price?"
+        description={`${first} came and looked at the work, so the visit charge of ${formatINR(booking.advance)} stays with ${first}. Nothing more is due.`}
+        confirmLabel="Say no"
+        destructive
+        onConfirm={() => {
+          send({ type: "respondQuote", id: booking.id, at: at(), accept: false });
+          toast("Price declined");
+        }}
+      />
+    </PageFrame>
+  );
+}
+
+function RateBox({
+  who,
+  onSubmit,
+}: {
+  who: string;
+  onSubmit: (rating: number, feedback: string) => void;
+}) {
+  const [rating, setRating] = useState(0);
+  const [text, setText] = useState("");
+  return (
+    <div>
+      <span className="rate-row" role="group" aria-label={`Rate ${who}`}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+            aria-pressed={rating === n}
+            onClick={() => setRating(n)}
+          >
+            <Star size={20} fill={n <= rating ? "currentColor" : "none"} />
+          </button>
+        ))}
+      </span>
+      {rating > 0 && (
+        <div className="mt-3 grid gap-2">
+          <textarea
+            className="full-select"
+            style={{ minHeight: 80, padding: 10 }}
+            maxLength={400}
+            placeholder={
+              rating <= 3
+                ? "What went wrong? SaaraKaam reads this."
+                : "Tell others what was good (optional)"
+            }
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <small className="text-muted-foreground">
+            Do not write phone numbers. {text.length}/400
+          </small>
+          <Button size="sm" onClick={() => onSubmit(rating, text.trim())}>
+            Send feedback
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

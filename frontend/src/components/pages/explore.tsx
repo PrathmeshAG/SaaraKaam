@@ -1,0 +1,120 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Search, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { Art } from "@/components/art";
+import { PageFrame } from "@/components/sabkaam-shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useDemoState } from "@/lib/demo-state";
+import { type ArtKey, matchesQuery } from "@/lib/sabkaam";
+import { TRADES } from "@/lib/workers";
+import { categoryCounts, enabledCategoryNames } from "@/lib/store";
+import { EmptyState } from "./shared";
+
+const ART: Record<string, ArtKey> = {
+  "Home services": "garden",
+  Cleaning: "cleaning",
+  Repairs: "plumber",
+  "Moving assistance": "moving",
+  "Retail jobs": "store",
+  Accounting: "office",
+  Delivery: "delivery",
+  Events: "event",
+  Photography: "photo",
+  Education: "tutor",
+  Technology: "ac",
+  "Professional services": "office",
+};
+
+export function ExplorePage() {
+  const { state, workers } = useDemoState();
+  const [query, setQuery] = useState("");
+  const names = enabledCategoryNames(state);
+  const counts = categoryCounts(state);
+  const shownTrades = TRADES.filter((t) => matchesQuery(`${t.label} ${t.hi} ${t.mr}`, query));
+  const shown = names.filter((item) => matchesQuery(item, query));
+
+  return (
+    <PageFrame
+      eyebrow="Discover your neighbourhood"
+      title="A world of local work."
+      description="Explore useful services, skilled people and fresh opportunities nearby."
+    >
+      <label className="search-field explore-search">
+        <Search size={18} />
+        <Input
+          aria-label="Search categories"
+          placeholder="Search for a category or skill"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+      {shownTrades.length > 0 && (
+        <>
+          <div className="explore-heading-row">
+            <span>Book a skilled worker</span>
+            <span>{shownTrades.length} trades</span>
+          </div>
+          <div className="category-grid mb-6">
+            {shownTrades.map((t, index) => {
+              const n = workers.filter((w) => w.trade === t.key).length;
+              return (
+                <Link key={t.key} to="/workers" search={{ trade: t.key }} className="category-tile">
+                  <span className={`category-art category-tone-${index % 4}`}>
+                    <Art name={t.art} />
+                  </span>
+                  <span>
+                    <strong>{t.label}</strong>
+                    <small>{n} near you and beyond</small>
+                  </span>
+                  <ArrowUpRight size={15} />
+                </Link>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <div className="explore-heading-row">
+        <span>Jobs by category</span>
+        <span>{shown.length} categories</span>
+      </div>
+      {shown.length || shownTrades.length ? (
+        <div className="category-grid">
+          {shown.map((category, index) => {
+            const count = counts[category] ?? 0;
+            const art = ART[category] ?? "garden";
+            const label = count
+              ? `${count} ${count === 1 ? "listing" : "listings"} nearby`
+              : "Be the first to post here";
+            const inner = (
+              <>
+                <span className={`category-art category-tone-${index % 4}`}>
+                  <Art name={art} />
+                </span>
+                <span>
+                  <strong>{category}</strong>
+                  <small>{label}</small>
+                </span>
+                <ArrowUpRight size={15} />
+              </>
+            );
+            return (
+              <Link key={category} to="/jobs" search={{ category }} className="category-tile">
+                {inner}
+              </Link>
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          title="No exact match found."
+          text="Try a different search or describe the work you need."
+        />
+      )}
+      <p className="results-footnote">
+        <BriefcaseBusiness size={11} /> Categories come from the demo admin’s category review, so
+        approved suggestions show up here.
+      </p>
+    </PageFrame>
+  );
+}

@@ -1,0 +1,403 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  CalendarDays,
+  Check,
+  Clock3,
+  Copy,
+  Languages,
+  LocateFixed,
+  MessageCircle,
+  Plane,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Art } from "@/components/art";
+import { PageFrame } from "@/components/sabkaam-shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { BookingForm } from "@/components/workers/booking-form";
+import { RatingBadge, SocialLinks, WorkerAvatar } from "@/components/workers/worker-ui";
+import { useDemoState } from "@/lib/demo-state";
+import { bestMapsLink, areasOf, CITY_NAMES, isSafeMapsUrl, mapsPinUrl } from "@/lib/geo";
+import { bookingQuote } from "@/lib/payments";
+import { formatINR, isValidBudget } from "@/lib/sabkaam";
+import { availabilityText } from "@/lib/schedule";
+import {
+  isFreeVisit,
+  visitCharge,
+  isNewWorker,
+  isPro,
+  profilePercent,
+  sampleReviews,
+  serveability,
+  tradeOf,
+  travelLabel,
+} from "@/lib/workers";
+import { EmptyState, ReportButton, StatusChip } from "./shared";
+
+export function WorkerDetailPage({
+  workerId,
+  again,
+}: {
+  workerId: string;
+  again?: string | undefined;
+}) {
+  const { state, workers, openConversation } = useDemoState();
+  const navigate = useNavigate();
+  const worker = state.workers.find((w) => w.id === workerId);
+  const mine = worker?.ownerId === "u-you";
+
+  const trade = worker ? tradeOf(worker.trade) : undefined;
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  // The sticky Book bar is only needed while the booking form is out of sight.
+  const [panelInView, setPanelInView] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById("book-panel");
+    if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => setPanelInView(Boolean(e?.isIntersecting)), {
+      threshold: 0.05,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  });
+  const unlocked = state.bookings.some(
+    (b) => b.workerId === worker?.id && (b.status === "Confirmed" || b.status === "Completed"),
+  );
+  const similar = worker
+    ? workers
+        .filter(
+          (w) =>
+            w.id !== worker.id &&
+            w.trade === worker.trade &&
+            serveability(w, state.profile.city, 0, state.profile.locality).ok,
+        )
+        .slice(0, 2)
+    : [];
+
+  if (!worker || (worker.status !== "Live" && !mine))
+    return (
+      <PageFrame title="Worker not found">
+        <EmptyState
+          title="We couldn’t find that profile."
+          text="It may have been removed or is waiting for review."
+          action={
+            <Button asChild>
+              <Link to="/workers">Browse workers</Link>
+            </Button>
+          }
+        />
+      </PageFrame>
+    );
+
+  const message = () => {
+    const id = openConversation(
+      worker.name,
+      `${trade?.label ?? "Worker"} · ${worker.city}`,
+      trade?.label ?? "Booking",
+      worker.ownerId,
+    );
+    navigate({ to: "/messages", search: { c: id } });
+  };
+
+  const reviews = sampleReviews(worker.id, worker.rating || 4.6);
+  const first = worker.name.split(" ")[0];
+  return (
+    <PageFrame
+      eyebrow={trade?.label ?? "Worker"}
+      title={worker.name}
+      description={`${worker.headline} · ${worker.area}, ${worker.city}`}
+      action={
+        <Button asChild variant="outline">
+          <Link to="/workers" search={{ trade: worker.trade }}>
+            <ArrowLeft size={15} /> All {trade?.label.toLowerCase()}s
+          </Link>
+        </Button>
+      }
+    >
+      {worker.status !== "Live" && (
+        <div className="inline-alert" role="status">
+          Only you can see this profile. Status: <StatusChip status={worker.status} />
+          {worker.reason && ` ${worker.reason}`}
+        </div>
+      )}
+      <div className="detail-grid">
+        <div className="detail-main">
+          <section className="detail-section wd-head">
+            <div className="wd-head-top">
+              <WorkerAvatar worker={worker} size={84} />
+              <div className="wd-head-id">
+                <h2>{worker.name}</h2>
+                <div className="wd-badges">
+                  {worker.verified && (
+                    <span className="verified-mark">
+                      <BadgeCheck size={14} /> ID verified
+                    </span>
+                  )}
+                  {isPro(worker) && <span className="pro-mark">Pro</span>}
+                  {isNewWorker(worker) && <span className="new-mark">New on SaaraKaam</span>}
+                </div>
+                <RatingBadge worker={worker} />
+              </div>
+            </div>
+            <dl className="wd-stats">
+              <div>
+                <dt>Jobs done</dt>
+                <dd>{worker.jobsDone}</dd>
+              </div>
+              <div>
+                <dt>Experience</dt>
+                <dd>{worker.experienceYears} yrs</dd>
+              </div>
+              <div>
+                <dt>Replies in</dt>
+                <dd>~{worker.responseMins} min</dd>
+              </div>
+              <div>
+                <dt>Visit</dt>
+                <dd>
+                  {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
+                    ? "₹0 (new)"
+                    : formatINR(visitCharge(worker))}
+                </dd>
+              </div>
+            </dl>
+            {!mine && (
+              <Button variant="outline" size="sm" onClick={message} className="wd-msg">
+                <MessageCircle size={14} /> Message {first}
+              </Button>
+            )}
+          </section>
+
+          <section className="detail-section">
+            <h3>About {first}</h3>
+            <p>{worker.bio}</p>
+            {worker.voiceIntro && (
+              <div className="mt-3">
+                <p className="mb-1 text-xs text-muted-foreground">
+                  Hear {first} introduce themselves
+                </p>
+                <audio controls preload="none" src={worker.voiceIntro} className="w-full max-w-sm">
+                  <track kind="captions" />
+                </audio>
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {worker.skills.map((s) => (
+                <span key={s} className="skill-chip">
+                  {s}
+                </span>
+              ))}
+            </div>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-xs text-muted-foreground">Working days</dt>
+                <dd className="font-medium">{worker.workingDays}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Hours</dt>
+                <dd className="font-medium">{worker.hours}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Availability</dt>
+                <dd className="font-medium">{now ? availabilityText(worker, now) : "…"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Goes to</dt>
+                <dd className="font-medium">
+                  {worker.serviceAreas.length
+                    ? worker.serviceAreas.join(", ")
+                    : `All of ${worker.city}`}
+                </dd>
+              </div>
+              <div>
+                <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Languages size={12} /> Languages
+                </dt>
+                <dd className="font-medium">{worker.languages.join(", ")}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="detail-section">
+            <h3>Where {first} works</h3>
+            <div className="flex items-start gap-3 rounded-lg bg-muted/50 p-3 text-sm">
+              <Plane size={18} className="mt-0.5 shrink-0 text-sky-700" />
+              <div>
+                <strong>{travelLabel(worker.travel)}</strong>
+                <p className="mt-0.5 text-muted-foreground">
+                  Based in {worker.area}, {worker.city}. Goes up to {worker.travel.localRadiusKm} km
+                  inside {worker.city}.
+                  {worker.travel.mode !== "local" &&
+                    ` For other cities, takes orders of ${formatINR(worker.travel.minOutstationOrder)} or more${
+                      worker.travel.mode === "nearby" ? ` within ${worker.travel.maxTripKm} km` : ""
+                    }.`}
+                  {worker.travel.outstationNote && ` ${worker.travel.outstationNote}`}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section className="detail-section">
+            <h3>Work and portfolio</h3>
+            {worker.portfolio.length ? (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {worker.portfolio.map((src, i) => (
+                  <img
+                    key={i}
+                    src={src}
+                    alt={`${worker.name} work ${i + 1}`}
+                    loading="lazy"
+                    className="aspect-square w-full rounded-lg object-cover"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className={`service-card-art ${trade?.tone ?? "mint"} !h-28 rounded-lg`}>
+                <Art name={trade?.art ?? "store"} />
+              </div>
+            )}
+            <div className="mt-3">
+              <p className="mb-2 text-sm text-muted-foreground">
+                See more of {first}&rsquo;s work before you book:
+              </p>
+              <SocialLinks worker={worker} />
+              {!worker.contact.instagram && !worker.contact.facebook && (
+                <p className="text-sm text-muted-foreground">No social profile added yet.</p>
+              )}
+            </div>
+          </section>
+
+          <section className="detail-section">
+            <h3>Reviews</h3>
+            {worker.reviews === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No reviews yet. Be the first customer.
+              </p>
+            ) : (
+              <div className="grid gap-3">
+                {reviews.map((r) => (
+                  <div key={r.id} className="review-quote">
+                    <div>
+                      <span className="rating">
+                        <Star size={13} fill="currentColor" /> {r.rating.toFixed(1)}
+                      </span>
+                      <span className="review-demo">Sample review</span>
+                    </div>
+                    <p>“{r.text}”</p>
+                    <small>
+                      {r.name} · {r.when}
+                    </small>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className="detail-tools">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(window.location.href);
+                  toast.success("Link copied");
+                } catch {
+                  toast("Copy the address from your browser bar");
+                }
+              }}
+            >
+              <Copy size={14} /> Copy link
+            </Button>
+            {!mine && (
+              <ReportButton targetType="Worker" targetId={worker.id} targetName={worker.name} />
+            )}
+          </div>
+
+          {similar.length > 0 && (
+            <section className="detail-section">
+              <h3>Other {trade?.label.toLowerCase()}s near you</h3>
+              <div className="grid gap-2">
+                {similar.map((w) => (
+                  <Link
+                    key={w.id}
+                    to="/workers/$workerId"
+                    params={{ workerId: w.id }}
+                    className="flex items-center gap-3 rounded-lg border border-border p-2.5 hover:bg-muted/50"
+                  >
+                    <WorkerAvatar worker={w} size={38} />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{w.name}</span>
+                    <RatingBadge worker={w} />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+
+        <aside className="booking-panel" id="book-panel">
+          <span className="panel-kicker">Book {first}</span>
+          <div className="service-price-large">
+            {formatINR(worker.price)} <span>/ starting {trade?.unit.replace("per ", "per ")}</span>
+          </div>
+          {mine ? (
+            <div className="application-note">
+              <strong>This is your own profile.</strong>
+              <p>Profile strength {profilePercent(worker)}%. You cannot book yourself.</p>
+              <Button asChild variant="outline">
+                <Link to="/worker/setup">Edit profile</Link>
+              </Button>
+            </div>
+          ) : !state.signedIn ? (
+            <div className="application-note">
+              <strong>Sign in to book</strong>
+              <p>We use your mobile number so {first} can reach you after accepting.</p>
+              <Button asChild>
+                <Link to="/welcome" search={{ next: `/workers/${worker.id}` }}>
+                  Sign in with mobile <ArrowRight size={14} />
+                </Link>
+              </Button>
+            </div>
+          ) : (
+            <BookingForm worker={worker} again={again} />
+          )}
+          {unlocked && (
+            <p className="mt-2 text-xs text-emerald-700">
+              You have a confirmed booking with {first}. See it in Activity.
+            </p>
+          )}
+        </aside>
+      </div>
+      <div
+        className={`book-cta ${panelInView ? "is-hidden" : ""}`}
+        role="region"
+        aria-label="Book this worker"
+      >
+        <div className="book-cta-text">
+          <strong>{first}</strong>
+          <span>
+            {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
+              ? "Free visit"
+              : `${formatINR(visitCharge(worker))}/visit`}
+          </span>
+        </div>
+        <Button
+          size="lg"
+          onClick={() =>
+            document
+              .getElementById("book-panel")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
+        >
+          Book {first}
+        </Button>
+      </div>
+    </PageFrame>
+  );
+}

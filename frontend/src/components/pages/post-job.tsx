@@ -1,0 +1,749 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight, Check, Lock, MapPin, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { CheckoutSheet } from "@/components/checkout/razorpay-checkout";
+import { PageFrame } from "@/components/sabkaam-shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { cleanText, containsPhoneNumber, digitsOnly } from "@/lib/contact";
+import { nowIso, useDemoState } from "@/lib/demo-state";
+import { CITY_NAMES, areasOf, isSafeMapsUrl, mapsSearchUrl } from "@/lib/geo";
+import { planQuote } from "@/lib/payments";
+import { type JobType, formatINR, monthlyPay, normalizeIndianMobile } from "@/lib/sabkaam";
+import { keywordHit } from "@/lib/store";
+import { EmptyState } from "./shared";
+
+const STEPS = ["The job", "Where & who", "Plan & pay"] as const;
+const UNITS = ["month", "day", "hour", "shift"] as const;
+const PERKS = [
+  "Free meal",
+  "Incentive",
+  "Weekly payout",
+  "Festival bonus",
+  "Uniform",
+  "Training",
+  "PF / insurance",
+  "Flexible days",
+];
+const BRING = [
+  "Aadhaar card",
+  "Passport-size photo",
+  "Resume",
+  "Driving licence",
+  "Previous work proof",
+  "Education certificate",
+];
+const JOB_CATEGORIES = [
+  "Retail jobs",
+  "Food & restaurants",
+  "Delivery",
+  "Events",
+  "Education",
+  "Professional services",
+  "Home services",
+  "Photography",
+];
+const MIN_MONTHLY = 8000;
+
+/** Posting a job needs a business profile first: the shop page and address come from it. */
+export function PostJobPage() {
+  const { state } = useDemoState();
+  if (state.business.ready) return <PostJobForm />;
+  return (
+    <PageFrame
+      eyebrow="Post a job"
+      title="Create your business profile first"
+      description="Candidates want to know who is hiring and where to go."
+    >
+      <EmptyState
+        title="Your business profile is missing."
+        text="It takes two minutes. After that you can post your first job."
+        action={
+          <Button asChild size="lg">
+            <Link to="/business">
+              Create your business profile <ArrowRight size={16} />
+            </Link>
+          </Button>
+        }
+      />
+    </PageFrame>
+  );
+}
+
+function PostJobForm() {
+  const { state, publishJob, blocked } = useDemoState();
+  const [step, setStep] = useState(0);
+  const [pay, setPay] = useState(false);
+  const [done, setDone] = useState<{ id: string; status: string; title: string } | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const biz = state.business;
+  const [f, setF] = useState({
+    title: "",
+    category: biz.category && JOB_CATEGORIES.includes(biz.category) ? biz.category : "Retail jobs",
+    jobType: "Full-time" as JobType,
+    vacancies: "1",
+    payMin: "",
+    payMax: "",
+    unit: "month" as (typeof UNITS)[number],
+    shift: "",
+    experience: "Fresher can apply",
+    skills: "",
+    perks: [] as string[],
+    description: "",
+    city: biz.city,
+    area: biz.locality,
+    address: biz.address,
+    mapsUrl: biz.mapsUrl,
+    hrName: biz.hrName,
+    hrPhone: biz.hrPhone,
+    interviewDays: "Mon – Sat",
+    interviewTime: "11 AM – 5 PM",
+    bring: ["Aadhaar card"] as string[],
+    planId: "growth",
+  });
+  const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
+  // The business already saved its place and HR contact. For a repeat job, copy the last one's details too.
+  const lastJob = [...state.listings]
+    .reverse()
+    .find((l) => l.source === "user" && l.kind === "Job" && l.job);
+  const toggle = (list: string[], v: string) =>
+    list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+
+  const plans = state.adminSettings.jobPlans;
+  const plan = plans.find((p) => p.id === f.planId) ?? plans[0];
+  const firstListing = !state.listings.some(
+    (l) => l.source === "user" && l.kind === "Job" && l.job,
+  );
+  const quote = plan ? planQuote(plan, firstListing, state.adminSettings.firstListingOffPct) : null;
+
+  const salary = (() => {
+    const min = Number(f.payMin);
+    const max = Number(f.payMax);
+    if (!min) return "";
+    const unit = f.unit === "month" ? "mo" : f.unit;
+    return max && max > min
+      ? `₹${min.toLocaleString("en-IN")}–₹${max.toLocaleString("en-IN")} / ${unit}`
+      : `₹${min.toLocaleString("en-IN")} / ${unit}`;
+  })();
+
+  if (!state.signedIn)
+    return (
+      <PageFrame
+        eyebrow="For businesses"
+        title="Post a job"
+        description="Reach local people looking for work today."
+      >
+        <EmptyState
+          title="Sign in with your mobile number first."
+          text="We use it to keep your listing and applicants together."
+          action={
+            <Button asChild>
+              <Link to="/welcome" search={{ next: "/post-job" }}>
+                Sign in <ArrowRight size={15} />
+              </Link>
+            </Button>
+          }
+        />
+      </PageFrame>
+    );
+
+  const validate = (i: number) => {
+    const e: Record<string, string> = {};
+    if (i === 0) {
+      if (f.title.trim().length < 4) e["title"] = "Enter the job title, like “Counter staff”.";
+      if (!(Number(f.vacancies) >= 1 && Number(f.vacancies) <= 99))
+        e["vacancies"] = "Vacancies must be 1 to 99.";
+      const min = Number(f.payMin);
+      const max = Number(f.payMax);
+      if (!min) e["pay"] = "Enter the pay. Jobs with clear pay get more applicants.";
+      else if (max && max < min) e["pay"] = "Highest pay must be more than the lowest.";
+      else if (f.unit === "month" && min < MIN_MONTHLY)
+        e["pay"] = `Monthly pay below ${formatINR(MIN_MONTHLY)} is not allowed on SaaraKaam.`;
+      if (f.shift.trim().length < 3) e["shift"] = "Write the working hours, like “5 PM – 10 PM”.";
+      if (f.description.trim().length < 30)
+        e["description"] = "Describe the work in 30+ characters.";
+      else if (containsPhoneNumber(f.description))
+        e["description"] = "Do not write phone numbers here. Add the HR number in the next step.";
+      else {
+        const hit = keywordHit(`${f.title} ${f.description}`, state.adminSettings.autoFlagKeywords);
+        if (hit)
+          e["description"] =
+            `“${hit}” is not allowed. Asking candidates for money gets a listing removed.`;
+      }
+    }
+    if (i === 1) {
+      if (f.address.trim().length < 10)
+        e["address"] = "Enter the full shop address so candidates can find you.";
+      if (f.mapsUrl.trim() && !isSafeMapsUrl(f.mapsUrl))
+        e["mapsUrl"] = "Paste a Google Maps link (maps.app.goo.gl or google.com/maps).";
+      if (f.hrName.trim().length < 2) e["hrName"] = "Enter who candidates should ask for.";
+      if (!normalizeIndianMobile(f.hrPhone)) e["hrPhone"] = "Enter a valid 10-digit mobile number.";
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+  const next = () => validate(step) && setStep(step + 1);
+
+  const finish = (payment: Parameters<typeof publishJob>[0]["payment"]) => {
+    if (!plan) return;
+    const res = publishJob({
+      title: cleanText(f.title, 80),
+      category: f.category,
+      description: cleanText(f.description, 1000),
+      skills: f.skills
+        .split(",")
+        .map((s) => cleanText(s, 30))
+        .filter(Boolean)
+        .slice(0, 8),
+      city: f.city,
+      area: f.area,
+      payment,
+      job: {
+        address: cleanText(f.address, 200),
+        mapsUrl: f.mapsUrl.trim(),
+        hrName: cleanText(f.hrName, 60),
+        hrPhone: normalizeIndianMobile(f.hrPhone) ?? "",
+        shift: cleanText(f.shift, 100),
+        vacancies: Number(f.vacancies),
+        perks: f.perks,
+        experience: f.experience,
+        interviewDays: f.interviewDays,
+        interviewTime: f.interviewTime,
+        bring: f.bring,
+        jobType: f.jobType,
+        salary,
+        planId: plan.id,
+        expiresAt: "",
+        paymentId: payment?.paymentId ?? "",
+      },
+    });
+    if (res.outcome === "ok") setDone({ id: res.id, status: "submitted", title: f.title });
+  };
+
+  if (done)
+    return (
+      <PageFrame eyebrow="For businesses" title="Your job is submitted." description="">
+        <div className="payment-result">
+          <Check size={48} className="text-emerald-600" />
+          <h2>{done.title}</h2>
+          <p>
+            {state.adminSettings.requireListingReview
+              ? "The team checks every job before it goes live, usually within a few hours. You will get a message here."
+              : "It is live now."}
+          </p>
+          <div className="published-actions">
+            <Button asChild>
+              <Link to="/business">
+                Open applicants <ArrowRight size={15} />
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/payments">See receipt</Link>
+            </Button>
+          </div>
+        </div>
+      </PageFrame>
+    );
+
+  const err = (k: string) =>
+    errors[k] ? (
+      <p className="form-error" role="alert">
+        {errors[k]}
+      </p>
+    ) : null;
+  const monthly = salary ? monthlyPay(salary) : 0;
+
+  return (
+    <PageFrame
+      eyebrow="For businesses"
+      title="Post a job"
+      description="Shops, restaurants, delivery and event teams. Candidates see your pay, shift, address and HR number before they apply."
+      action={
+        <Button asChild variant="outline">
+          <Link to="/business">
+            <ArrowLeft size={15} /> Business
+          </Link>
+        </Button>
+      }
+    >
+      <ol className="mb-5 grid grid-cols-3 gap-1.5" aria-label="Steps">
+        {STEPS.map((s, i) => (
+          <li
+            key={s}
+            aria-current={i === step ? "step" : undefined}
+            className={`rounded-lg border px-2 py-2 text-center text-xs font-medium ${i === step ? "border-primary bg-primary text-primary-foreground" : i < step ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-border text-muted-foreground"}`}
+          >
+            {i < step ? <Check size={12} className="mr-1 inline" /> : `${i + 1}. `}
+            {s}
+          </li>
+        ))}
+      </ol>
+      <form
+        className="grid max-w-3xl gap-4 rounded-xl border border-border bg-card p-5"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (step < 2) next();
+        }}
+      >
+        {step === 0 && (
+          <>
+            {lastJob && !f.title && (
+              <button
+                type="button"
+                className="rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-left text-sm font-medium text-primary"
+                onClick={() =>
+                  set({
+                    title: lastJob.title,
+                    category: JOB_CATEGORIES.includes(lastJob.category)
+                      ? lastJob.category
+                      : f.category,
+                    ...(lastJob.job ? { jobType: lastJob.job.jobType } : {}),
+                    skills: (lastJob.skills ?? []).join(", "),
+                    description: lastJob.description ?? "",
+                  })
+                }
+              >
+                Post like my last job ({lastJob.title}) →
+              </button>
+            )}
+            <label className="grid gap-1 text-sm font-medium">
+              Job title
+              <Input
+                value={f.title}
+                maxLength={80}
+                onChange={(e) => set({ title: e.target.value })}
+                placeholder="e.g. Pizza outlet crew"
+                aria-invalid={Boolean(errors["title"])}
+              />
+              {err("title")}
+            </label>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="grid gap-1 text-sm font-medium">
+                Category
+                <select
+                  className="full-select"
+                  value={f.category}
+                  onChange={(e) => set({ category: e.target.value })}
+                >
+                  {JOB_CATEGORIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Type
+                <select
+                  className="full-select"
+                  value={f.jobType}
+                  onChange={(e) => set({ jobType: e.target.value as JobType })}
+                >
+                  <option>Full-time</option>
+                  <option>Part-time</option>
+                  <option>Temporary</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Vacancies
+                <Input
+                  inputMode="numeric"
+                  value={f.vacancies}
+                  onChange={(e) => set({ vacancies: digitsOnly(e.target.value, 2) })}
+                  aria-invalid={Boolean(errors["vacancies"])}
+                />
+                {err("vacancies")}
+              </label>
+            </div>
+            <fieldset>
+              <legend className="mb-1 text-sm font-medium">Pay</legend>
+              <div className="grid grid-cols-[1fr_1fr_120px] gap-2">
+                <Input
+                  inputMode="numeric"
+                  aria-label="Lowest pay"
+                  placeholder="Lowest ₹"
+                  value={f.payMin}
+                  onChange={(e) => set({ payMin: digitsOnly(e.target.value, 6) })}
+                  aria-invalid={Boolean(errors["pay"])}
+                />
+                <Input
+                  inputMode="numeric"
+                  aria-label="Highest pay"
+                  placeholder="Highest ₹ (optional)"
+                  value={f.payMax}
+                  onChange={(e) => set({ payMax: digitsOnly(e.target.value, 6) })}
+                />
+                <select
+                  className="full-select"
+                  aria-label="Pay period"
+                  value={f.unit}
+                  onChange={(e) => set({ unit: e.target.value as (typeof UNITS)[number] })}
+                >
+                  {UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      per {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {salary && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Shown as {salary}
+                  {f.unit !== "month" && monthly ? ` (about ${formatINR(monthly)} a month)` : ""}
+                </p>
+              )}
+              {err("pay")}
+            </fieldset>
+            <label className="grid gap-1 text-sm font-medium">
+              Working hours
+              <Input
+                value={f.shift}
+                maxLength={100}
+                onChange={(e) => set({ shift: e.target.value })}
+                placeholder="e.g. Evening 5 PM – 10 PM, choose 4–6 days"
+                aria-invalid={Boolean(errors["shift"])}
+              />
+              {err("shift")}
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm font-medium">
+                Experience needed
+                <select
+                  className="full-select"
+                  value={f.experience}
+                  onChange={(e) => set({ experience: e.target.value })}
+                >
+                  {[
+                    "Fresher can apply",
+                    "6 months experience",
+                    "1+ year experience",
+                    "2+ years experience",
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Skills <span className="font-normal text-muted-foreground">comma separated</span>
+                <Input
+                  value={f.skills}
+                  maxLength={120}
+                  onChange={(e) => set({ skills: e.target.value })}
+                  placeholder="Billing, Customer service"
+                />
+              </label>
+            </div>
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium">Benefits</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {PERKS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={f.perks.includes(p)}
+                    onClick={() => set({ perks: toggle(f.perks, p) })}
+                    className={`rounded-full border px-3 py-1 text-xs ${f.perks.includes(p) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <label className="grid gap-1 text-sm font-medium">
+              About the work
+              <Textarea
+                rows={4}
+                maxLength={1000}
+                value={f.description}
+                onChange={(e) => set({ description: e.target.value })}
+                aria-invalid={Boolean(errors["description"])}
+              />
+              {err("description")}
+            </label>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="grid gap-1 text-sm font-medium">
+                City
+                <input
+                  className="full-select"
+                  value={f.city}
+                  onChange={(e) =>
+                    set({ city: e.target.value, area: areasOf(e.target.value)[0] ?? "" })
+                  }
+                  list="sk-city-list"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Area
+                <input
+                  className="full-select"
+                  value={f.area}
+                  onChange={(e) => set({ area: e.target.value })}
+                  list="sk-area-list"
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+            <label className="grid gap-1 text-sm font-medium">
+              Full shop address
+              <Textarea
+                rows={2}
+                maxLength={200}
+                value={f.address}
+                onChange={(e) => set({ address: e.target.value })}
+                aria-invalid={Boolean(errors["address"])}
+                placeholder="Shop no., building, street, landmark, pincode"
+              />
+              {err("address")}
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Google Maps link{" "}
+              <span className="font-normal text-muted-foreground">
+                optional, but candidates love it
+              </span>
+              <Input
+                value={f.mapsUrl}
+                maxLength={300}
+                onChange={(e) => set({ mapsUrl: e.target.value })}
+                placeholder="https://maps.app.goo.gl/…"
+                aria-invalid={Boolean(errors["mapsUrl"])}
+              />
+              {err("mapsUrl")}
+              <span className="text-xs font-normal text-muted-foreground">
+                In Google Maps open your shop, tap Share, copy the link.{" "}
+                {f.address.trim().length > 9 && (
+                  <a
+                    className="underline"
+                    href={mapsSearchUrl(`${f.address}, ${f.area}, ${f.city}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MapPin size={11} className="mr-0.5 inline" />
+                    Check your address on Google Maps
+                  </a>
+                )}
+              </span>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm font-medium">
+                HR / contact person
+                <Input
+                  value={f.hrName}
+                  maxLength={60}
+                  onChange={(e) => set({ hrName: e.target.value })}
+                  aria-invalid={Boolean(errors["hrName"])}
+                />
+                {err("hrName")}
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                HR mobile number
+                <div className="phone-input">
+                  <span>+91</span>
+                  <Input
+                    inputMode="numeric"
+                    value={f.hrPhone}
+                    onChange={(e) => set({ hrPhone: digitsOnly(e.target.value) })}
+                    aria-invalid={Boolean(errors["hrPhone"])}
+                  />
+                </div>
+                {err("hrPhone")}
+              </label>
+            </div>
+            <p className="-mt-2 text-xs text-muted-foreground">
+              The number is shown only to candidates you invite for an interview.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm font-medium">
+                Interview days
+                <select
+                  className="full-select"
+                  value={f.interviewDays}
+                  onChange={(e) => set({ interviewDays: e.target.value })}
+                >
+                  {["Mon – Sat", "Mon – Fri", "Every day", "Weekends only"].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Interview time
+                <select
+                  className="full-select"
+                  value={f.interviewTime}
+                  onChange={(e) => set({ interviewTime: e.target.value })}
+                >
+                  {["9 AM – 12 PM", "11 AM – 5 PM", "3 PM – 6 PM", "10 AM – 7 PM"].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium">What should candidates bring?</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {BRING.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={f.bring.includes(p)}
+                    onClick={() => set({ bring: toggle(f.bring, p) })}
+                    className={`rounded-full border px-3 py-1 text-xs ${f.bring.includes(p) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            {firstListing && state.adminSettings.firstListingOffPct > 0 && (
+              <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+                <Sparkles size={16} /> Launch offer: {state.adminSettings.firstListingOffPct}% off
+                your first job post.
+              </p>
+            )}
+            <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Plan">
+              {plans.map((p) => {
+                const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
+                const active = p.id === f.planId;
+                return (
+                  <label
+                    key={p.id}
+                    className={`relative flex cursor-pointer flex-col gap-2 rounded-xl border p-4 ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="plan"
+                      className="sr-only"
+                      checked={active}
+                      onChange={() => set({ planId: p.id })}
+                    />
+                    {p.highlight && (
+                      <span className="absolute -top-2.5 right-3 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-950">
+                        Popular
+                      </span>
+                    )}
+                    <strong>{p.name}</strong>
+                    <span className="text-2xl font-bold">
+                      {formatINR(q.base)}
+                      {q.discount > 0 && (
+                        <s className="ml-2 text-sm font-normal text-muted-foreground">
+                          {formatINR(p.price)}
+                        </s>
+                      )}
+                    </span>
+                    <small className="text-muted-foreground">
+                      + GST · {p.days} days · {p.posts} post{p.posts > 1 ? "s" : ""}
+                    </small>
+                    <ul className="grid gap-1 text-xs">
+                      {p.features.map((x) => (
+                        <li key={x} className="flex gap-1.5">
+                          <Check size={12} className="mt-0.5 shrink-0 text-emerald-600" /> {x}
+                        </li>
+                      ))}
+                    </ul>
+                  </label>
+                );
+              })}
+            </div>
+            {quote && plan && (
+              <div className="price-breakdown">
+                <div>
+                  <span>{plan.name} plan</span>
+                  <strong>{formatINR(quote.price)}</strong>
+                </div>
+                {quote.discount > 0 && (
+                  <div>
+                    <span>Launch offer</span>
+                    <strong>−{formatINR(quote.discount)}</strong>
+                  </div>
+                )}
+                <div>
+                  <span>GST 18%</span>
+                  <strong>{formatINR(quote.gst)}</strong>
+                </div>
+                <div className="price-total">
+                  <span>Total</span>
+                  <strong>{formatINR(quote.total)}</strong>
+                </div>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              If the team rejects your job for breaking the rules (for example asking candidates for
+              money), the fee is refunded.
+            </p>
+            <Button
+              type="button"
+              size="lg"
+              disabled={blocked || !quote}
+              onClick={() => {
+                if (!validate(0) || !validate(1)) {
+                  toast.error("Please complete the earlier steps");
+                  setStep(0);
+                  return;
+                }
+                if (quote && quote.total <= 0) finish(null);
+                else setPay(true);
+              }}
+            >
+              <Lock size={15} />{" "}
+              {quote && quote.total > 0
+                ? `Pay ${formatINR(quote.total)} and submit`
+                : "Submit for free"}
+            </Button>
+          </>
+        )}
+
+        <div className="flex justify-between gap-2 border-t border-border pt-4">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={step === 0}
+            onClick={() => setStep(step - 1)}
+          >
+            <ArrowLeft size={14} /> Back
+          </Button>
+          {step < 2 && (
+            <Button type="submit">
+              Next <ArrowRight size={14} />
+            </Button>
+          )}
+        </div>
+      </form>
+      {quote && plan && (
+        <CheckoutSheet
+          open={pay}
+          onOpenChange={setPay}
+          amount={quote.total}
+          title={`${plan.name} job listing · ${f.title || "New job"}`}
+          lines={[
+            { label: `${plan.name} plan`, value: formatINR(quote.price) },
+            ...(quote.discount
+              ? [{ label: "Launch offer", value: `−${formatINR(quote.discount)}` }]
+              : []),
+            { label: "GST 18%", value: formatINR(quote.gst) },
+          ]}
+          onSuccess={(r) => {
+            finish({
+              amount: quote.total,
+              gst: quote.gst,
+              method: r.method,
+              orderId: r.orderId,
+              paymentId: r.paymentId,
+            });
+            toast.success("Payment received");
+          }}
+        />
+      )}
+    </PageFrame>
+  );
+}

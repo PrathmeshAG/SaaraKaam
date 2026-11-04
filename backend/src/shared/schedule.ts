@@ -1,0 +1,238 @@
+// Dates, working hours and reply windows. Pure functions on local time (the app is for India, one time zone).
+// `now` is always passed in so everything here can be tested without a real clock.
+
+import type { Worker } from "./workers";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+export const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export function parseIsoDate(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number.isNaN(d.getTime()) || isoDate(d) !== value ? null : d;
+}
+export const addDays = (d: Date, n: number) => {
+  const out = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  return out;
+};
+/** "Today", "Tomorrow", "Tue, 28 Oct". Old free-text values (from earlier saves) are shown as they are. */
+export function formatDay(value: string, now: Date = new Date()): string {
+  const d = parseIsoDate(value);
+  if (!d) return value;
+  const today = isoDate(now);
+  if (value === today) return "Today";
+  if (value === isoDate(addDays(now, 1))) return "Tomorrow";
+  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+}
+
+// ---------- Working hours ----------
+export type Hours = { start: number; end: number };
+/** "8 AM – 8 PM" → 8 and 20. "Any time (call first)" → the whole day. */
+export function parseHours(text: string): Hours {
+  const m = /(\d{1,2})(?::\d{2})?\s*(AM|PM)\s*[–-]\s*(\d{1,2})(?::\d{2})?\s*(AM|PM)/i.exec(text);
+  if (!m) return { start: 0, end: 24 };
+  const hour = (h: string, ap: string) => (Number(h) % 12) + (ap.toUpperCase() === "PM" ? 12 : 0);
+  const start = hour(m[1] ?? "0", m[2] ?? "AM");
+  let end = hour(m[3] ?? "0", m[4] ?? "PM");
+  if (end <= start) end += 24;
+  return { start, end: Math.min(end, 24) };
+}
+/** "10:00 AM" → 10, "6:00 PM" → 18. */
+export function slotHour(slot: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(slot.trim());
+  if (!m) return null;
+  return (Number(m[1]) % 12) + (m[3]?.toUpperCase() === "PM" ? 12 : 0) + Number(m[2]) / 60;
+}
+const DAY_SETS: Record<string, number[]> = {
+  "Mon – Sat": [1, 2, 3, 4, 5, 6],
+  "Every day": [0, 1, 2, 3, 4, 5, 6],
+  "Mon – Fri": [1, 2, 3, 4, 5],
+  "Weekends only": [0, 6],
+};
+type Schedule = Pick<Worker, "workingDays" | "hours" | "busyDates" | "busyUntil" | "accepting">;
+
+export const worksOnWeekday = (w: Schedule, day: Date) =>
+  (DAY_SETS[w.workingDays] ?? DAY_SETS["Mon – Sat"] ?? []).includes(day.getDay());
+/** The worker takes work on this calendar day (weekly days off and marked busy dates both count). */
+export const worksOn = (w: Schedule, day: Date) =>
+  worksOnWeekday(w, day) && !w.busyDates.includes(isoDate(day));
+
+const atHour = (day: Date, hour: number) =>
+  new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    Math.floor(hour),
+    Math.round((hour % 1) * 60),
+  );
+
+/** True when a message would reach the worker right now: on a working day, inside hours, not snoozed. */
+export function isReachableNow(w: Schedule, now: Date): boolean {
+  if (!w.accepting) return false;
+  if (w.busyUntil && new Date(w.busyUntil).getTime() > now.getTime()) return false;
+  if (!worksOn(w, now)) return false;
+  const { start, end } = parseHours(w.hours);
+  const h = now.getHours() + now.getMinutes() / 60;
+  return h >= start && h < end;
+}
+
+/** The next moment (not before `from`) when the worker is expected to be reachable, or null within 21 days. */
+export function nextOpening(w: Schedule, from: Date): Date | null {
+  const { start, end } = parseHours(w.hours);
+  let t = from;
+  if (w.busyUntil) {
+    const until = new Date(w.busyUntil);
+    if (until.getTime() > t.getTime()) t = until;
+  }
+  for (let i = 0; i < 21; i += 1) {
+    const day = addDays(t, i);
+    if (!worksOn(w, day)) continue;
+    const open = atHour(day, start);
+    const close = atHour(day, end);
+    const candidate = open.getTime() > t.getTime() ? open : t;
+    if (candidate.getTime() < close.getTime()) return candidate;
+  }
+  return null;
+}
+
+/** Adds `minutes` of the worker's reachable time to `from`, skipping nights and days off. */
+export function addWorkingMinutes(w: Schedule, from: Date, minutes: number): Date {
+  let remaining = minutes;
+  let cursor = from;
+  const { end } = parseHours(w.hours);
+  for (let i = 0; i < 30; i += 1) {
+    const open = nextOpening(w, cursor);
+    if (!open) break;
+    const close = atHour(new Date(open.getFullYear(), open.getMonth(), open.getDate()), end);
+    const free = (close.getTime() - open.getTime()) / 60000;
+    if (free >= remaining) return new Date(open.getTime() + remaining * 60000);
+    remaining -= free;
+    cursor = close;
+  }
+  return new Date(from.getTime() + minutes * 60000);
+}
+
+export type ReplyPlan = {
+  /** When an unanswered request expires and the customer is refunded. */
+  deadline: Date;
+  /** The worker is reachable right now, so the short window applies. */
+  live: boolean;
+  /** One plain sentence for the customer. */
+  message: string;
+};
+/**
+ * How long a worker gets to answer a booking.
+ * - Urgent ("Abhi chahiye"): the short window, and only for workers who are reachable right now.
+ * - Planned: a longer window counted in the worker's own working hours, so someone who is asleep,
+ *   bathing, on a ladder or off for the day is not penalised and the customer is not left waiting for ever.
+ */
+export function replyPlan(
+  w: Schedule,
+  now: Date,
+  opts: {
+    urgent: boolean;
+    urgentMins: number;
+    plannedMins: number;
+    appointment?: Date | null;
+    /** How fast this worker usually answers, in minutes (from their past answers). */
+    typicalMins?: number;
+  },
+): ReplyPlan {
+  const live = isReachableNow(w, now);
+  // A customer never waits more than 30 minutes. The window follows how fast this worker really answers
+  // (2.5 times their usual time, rounded to 5 minutes, between 10 and 30), so quick workers are not kept waiting.
+  const usual = Math.max(1, opts.typicalMins ?? 15);
+  let mins = Math.min(30, Math.max(10, Math.ceil((usual * 2.5) / 5) * 5));
+  if (opts.urgent) mins = Math.min(mins, Math.max(5, opts.urgentMins));
+  else mins = Math.min(mins, Math.max(10, opts.plannedMins));
+  let deadline = new Date(now.getTime() + mins * 60000);
+  // Never leave the answer until after the appointment itself.
+  if (opts.appointment) {
+    const latest = opts.appointment.getTime() - 30 * 60000;
+    if (latest > now.getTime() + 5 * 60000 && deadline.getTime() > latest)
+      deadline = new Date(latest);
+  }
+  const when = deadline.toLocaleString("en-IN", { hour: "numeric", minute: "2-digit" });
+  return {
+    deadline,
+    live,
+    message: live
+      ? `${mins <= 15 ? "Usually" : "Within"} ${mins} min. Reply expected by ${when}. No reply means nothing is charged.`
+      : `Not on duty right now, so the answer may be slower. Reply expected by ${when} (within ${mins} min). No reply means nothing is charged.`,
+  };
+}
+
+// ---------- Choosing a day ----------
+export type DayChip = {
+  iso: string;
+  label: string;
+  weekday: string;
+  day: number;
+  free: boolean;
+  why: string;
+};
+/** The next `count` days with a reason on each day the worker cannot come. Today needs the worker to be on duty. */
+export function dayChips(
+  w: Schedule & Pick<Worker, "availableToday">,
+  now: Date,
+  count = 14,
+): DayChip[] {
+  const out: DayChip[] = [];
+  const { end } = parseHours(w.hours);
+  const h = now.getHours() + now.getMinutes() / 60;
+  for (let i = 0; i < count; i += 1) {
+    const d = addDays(now, i);
+    const iso = isoDate(d);
+    let why = "";
+    if (!worksOnWeekday(w, d)) why = "Day off";
+    else if (w.busyDates.includes(iso)) why = "Busy";
+    else if (i === 0 && !w.availableToday) why = "Not today";
+    else if (i === 0 && h >= end - 1) why = "Closed for today";
+    out.push({
+      iso,
+      label: formatDay(iso, now),
+      weekday: d.toLocaleDateString("en-IN", { weekday: "short" }),
+      day: d.getDate(),
+      free: why === "",
+      why,
+    });
+  }
+  return out;
+}
+export const nextFreeDay = (chips: DayChip[]) => chips.find((c) => c.free) ?? null;
+
+export const SLOTS = ["8:00 AM", "10:00 AM", "12:00 PM", "2:00 PM", "4:00 PM", "6:00 PM"] as const;
+/** Slots inside the worker's hours; for today only the ones still ahead. */
+export function slotsFor(w: Pick<Worker, "hours">, iso: string, now: Date): string[] {
+  const { start, end } = parseHours(w.hours);
+  const h = now.getHours() + now.getMinutes() / 60;
+  const today = iso === isoDate(now);
+  return SLOTS.filter((s) => {
+    const sh = slotHour(s) ?? 0;
+    return sh >= start && sh < end && (!today || sh >= h + 1);
+  });
+}
+/** Date and time of a booking for deadline maths. Returns null for "ASAP" or old text values. */
+export function appointmentDate(iso: string, slot: string): Date | null {
+  const d = parseIsoDate(iso);
+  const h = slotHour(slot);
+  return d && h !== null ? atHour(d, h) : null;
+}
+
+/** "Free today", "Back at 9 AM", "Next free Tue 28 Oct". Used on cards and profiles. */
+export function availabilityText(w: Schedule & Pick<Worker, "availableToday">, now: Date): string {
+  if (!w.accepting) return "Not taking bookings";
+  if (isReachableNow(w, now) && w.availableToday) return "Free today";
+  const open = nextOpening(w, now);
+  if (isReachableNow(w, now) && !w.availableToday) {
+    const nf = nextFreeDay(dayChips({ ...w, availableToday: false }, now));
+    return nf ? `Next free ${nf.label}` : "Busy for now";
+  }
+  if (!open) return "Busy for now";
+  const sameDay = open.toDateString() === now.toDateString();
+  const t = open.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  return sameDay
+    ? `Back at ${t}`
+    : `Back ${open.toLocaleDateString("en-IN", { weekday: "short" })} ${t}`;
+}

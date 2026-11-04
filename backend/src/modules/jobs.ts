@@ -1,0 +1,379 @@
+import { z } from "zod";
+import { cityDistanceKm } from "../shared/geo.js";
+/** Jobs farther than this are not shown as open to apply. */
+const MAX_JOB_KM = 200;
+import { bad } from "../errors.js";
+import { cleanText, containsPhoneNumber } from "../shared/contact.js";
+import {
+  type ApplicationDoc, type ApplicationStatus, type BusinessDoc, type ListingDoc, type PostedJob,
+  cleanInterview, jobPostQuote, nextStatus, publicListing, statusForNewPost,
+} from "../domain/jobs.js";
+import type { PaymentDoc, UserDoc } from "../domain/docs.js";
+import { newId } from "../security.js";
+import { TtlCache } from "../store/cache.js";
+import type { Core } from "../core.js";
+import type { Module } from "./index.js";
+import type { ListingStatus } from "../shared/admin-data.js";
+
+const id = z.string().regex(/^[A-Za-z0-9_-]{4,60}$/, "Bad id.");
+const list = (max: number, n = 12) => z.array(z.string().max(max)).max(n).default([]);
+const method = z.enum(["UPI", "Card", "Netbanking", "Wallet"]).default("UPI");
+
+const workBody = z.object({
+  id, title: z.string().min(3).max(120), workKind: z.string().max(40).default(""),
+  people: z.number().int().min(1).max(100).default(1), when: z.string().max(60).default(""),
+  location: z.string().max(80).default(""), budget: z.string().max(20).default(""),
+  skills: list(40), category: z.string().max(60), description: z.string().max(1000).default(""),
+  suggestion: z.object({ name: z.string().min(2).max(40), parent: z.string().max(60) }).nullable().default(null),
+});
+const jobBody = z.object({
+  id, title: z.string().min(3).max(120), category: z.string().max(60), description: z.string().max(1500).default(""),
+  skills: list(40), city: z.string().max(40), area: z.string().max(60).default(""), planId: z.string().max(30), method,
+  job: z.object({
+    address: z.string().max(200), mapsUrl: z.string().max(300).default(""), hrName: z.string().max(60).default(""),
+    hrPhone: z.string().max(20), shift: z.string().max(80).default(""), vacancies: z.number().int().min(1).max(500),
+    perks: list(60, 8), experience: z.string().max(60).default(""), interviewDays: z.string().max(60).default(""),
+    interviewTime: z.string().max(60).default(""), bring: list(40, 8),
+    jobType: z.enum(["Full-time", "Part-time", "Temporary"]), salary: z.string().max(60),
+  }),
+});
+const businessBody = z.object({
+  name: z.string().max(80), category: z.string().max(60), city: z.string().max(40), locality: z.string().max(60),
+  about: z.string().max(600), address: z.string().max(200), mapsUrl: z.string().max(300), hrName: z.string().max(60),
+  hrPhone: z.string().max(20), hours: z.string().max(60),
+}).partial();
+const applyBody = z.object({
+  id, jobId: z.string().min(1).max(80), title: z.string().min(1).max(120), employer: z.string().max(80).default(""),
+  note: z.string().max(600).default(""), phone: z.string().max(20).default(""),
+  availability: z.string().max(60).default(""), expectedPay: z.string().max(40).default(""),
+});
+const interviewBody = z.object({
+  date: z.string().max(10), time: z.string().max(5), message: z.string().max(200).default(""),
+  address: z.string().max(200).optional(), mapsUrl: z.string().max(300).optional(),
+  hrName: z.string().max(60).optional(), hrPhone: z.string().max(20).optional(), bring: list(40, 8).optional(),
+});
+
+const ACTIVE: ApplicationStatus[] = ["Application sent", "Under review", "Shortlisted", "Interview scheduled", "Hired"];
+
+let coreRef: Core;
+export const jobsModule: Module = {
+  name: "jobs",
+
+  register(app, core, h) {
+    coreRef = core;
+    const store = core.store;
+    const feed = new TtlCache<ListingDoc[]>(20_000, 1);
+    let feedVersion = 0;
+    const changed = () => {
+      feed.clear();
+      feedVersion += 1;
+    };
+    const today = () => core.clock().slice(0, 10);
+    const ownerName = async (u: UserDoc) => u.name || u.email;
+
+    app.get("/jobs", async (req, reply) => {
+      const rows = await feed.get("f", () =>
+        store.query<ListingDoc>("listings", { where: [["status", "==", "Live"]], orderBy: ["createdAt", "desc"], limit: 100 }),
+      );
+      const now = core.clock();
+      const live = (rows ?? []).filter((l) => !l.expiresAt || l.expiresAt > now).map(publicListing);
+      const etag = `W/"j${feedVersion}-${live.length}-${live[0]?.id ?? ""}"`;
+      void reply.header("etag", etag).header("cache-control", "public, max-age=15");
+      if (req.headers["if-none-match"] === etag) return reply.code(304).send();
+      return { listings: live };
+    });
+
+    // ----- work posts and job posts -----
+    app.post("/listings/work", async (req) => {
+      const a = await h.user(req);
+      const b = h.parse(workBody, req.body);
+      const u = await core.mustUser(a.userId);
+      const settings = await core.settings();
+      const text = `${b.title} ${b.description}`;
+      if (containsPhoneNumber(text)) bad("Do not write phone numbers. Workers contact you through the app.");
+      const prev = await store.get<ListingDoc>("listings", b.id);
+      if (prev) {
+        if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
+        return { listing: prev };
+      }
+      const { status, reason } = statusForNewPost(text, settings);
+      const at = core.clock();
+      const doc: ListingDoc = {
+        id: b.id, kind: "Work post", title: cleanText(b.title, 120), owner: await ownerName(u), ownerId: a.userId,
+        city: cleanText(b.location, 80) || u.city, locality: u.locality, category: b.category,
+        price: b.budget ? `₹${cleanText(b.budget, 20)}` : "Pay to be discussed", createdAt: at, updatedAt: at, status, reason,
+        source: "user", people: b.people, when: cleanText(b.when, 60), budget: cleanText(b.budget, 20),
+        skills: b.skills.map((s) => cleanText(s, 40)), workKind: b.workKind, description: cleanText(b.description, 1000), expiresAt: "",
+      };
+      await store.set("listings", doc);
+      if (b.suggestion && settings.allowCategorySuggestions) {
+        const name = cleanText(b.suggestion.name, 40);
+        const dup = await store.query("suggestions", { where: [["nameLower", "==", name.toLowerCase()]], limit: 1 });
+        if (dup.length === 0)
+          await store.set("suggestions", {
+            id: newId("sug"), name, nameLower: name.toLowerCase(), parent: cleanText(b.suggestion.parent, 60),
+            requestedBy: doc.owner, requesterId: a.userId, from: doc.title, status: "Pending", mergedInto: "", createdAt: at,
+          });
+      }
+      await core.notify(a.userId, { userId: a.userId, kind: "system", title: "Work post submitted", to: "/activity",
+        text: `“${doc.title}” ${status === "Live" ? "is live now." : status === "Flagged" ? "was held for a safety check." : "is waiting for review."}` });
+      changed();
+      await core.touch([a.userId]);
+      return { listing: doc };
+    });
+
+    app.post("/listings/job", async (req) => {
+      const a = await h.user(req);
+      const b = h.parse(jobBody, req.body);
+      const u = await core.mustUser(a.userId);
+      const settings = await core.settings();
+      const text = `${b.title} ${b.description}`;
+      if (containsPhoneNumber(text)) bad("Do not write phone numbers in the title or description.");
+      const hr = b.job.hrPhone.replace(/\D/g, "").slice(-10);
+      if (!/^[6-9]\d{9}$/.test(hr)) bad("Enter a 10-digit HR number.");
+      if (b.job.address.trim().length < 5) bad("Add the shop address.");
+      const prev = await store.get<ListingDoc>("listings", b.id);
+      if (prev) {
+        if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
+        return { listing: prev };
+      }
+      const mine = await store.query<ListingDoc>("listings", { where: [["ownerId", "==", a.userId], ["kind", "==", "Job"]], limit: 1 });
+      const q = jobPostQuote(b.planId, settings, mine.length === 0);
+      if (!q) bad("That plan is not available.");
+      const at = core.clock();
+      const paymentId = q!.quote.total > 0 ? `demo_pay_${newId("x")}` : "";
+      if (q!.quote.total > 0)
+        await store.set<PaymentDoc>("payments", {
+          id: newId("p"), userId: a.userId, kind: "job-listing", ref: b.id, label: `Job listing · ${cleanText(b.title, 80)}`,
+          amount: q!.quote.total, gst: q!.quote.gst, method: b.method, status: "Paid", at,
+          orderId: `demo_order_${newId("o")}`, paymentId, note: "Demo payment. No money moved.",
+        });
+      const { status, reason } = statusForNewPost(text, settings);
+      const expiresAt = new Date(Date.parse(at) + q!.plan.days * 86_400_000).toISOString();
+      const job: PostedJob = {
+        ...b.job, hrPhone: hr, hrName: cleanText(b.job.hrName, 60), address: cleanText(b.job.address, 200),
+        shift: cleanText(b.job.shift, 80), perks: b.job.perks.map((p) => cleanText(p, 60)), bring: b.job.bring.map((p) => cleanText(p, 40)),
+        experience: cleanText(b.job.experience, 60), salary: cleanText(b.job.salary, 60), planId: b.planId, expiresAt, paymentId,
+      };
+      const doc: ListingDoc = {
+        id: b.id, kind: "Job", title: cleanText(b.title, 120), owner: (await store.get<BusinessDoc>("businesses", a.userId))?.name || (await ownerName(u)),
+        ownerId: a.userId, city: b.city, locality: b.area, category: b.category, price: job.salary, createdAt: at, updatedAt: at,
+        status, reason, source: "user", people: job.vacancies, when: "", budget: "", skills: b.skills.map((s) => cleanText(s, 40)),
+        workKind: job.jobType, description: cleanText(b.description, 1500), job, expiresAt,
+      };
+      await store.set("listings", doc);
+      await core.notify(a.userId, { userId: a.userId, kind: "system", title: "Job post submitted", to: "/activity",
+        text: `“${doc.title}” ${status === "Live" ? "is live now." : status === "Flagged" ? "was held for a safety check." : "is waiting for review. You will be told once it is live."}` });
+      changed();
+      await core.touch([a.userId]);
+      return { listing: doc, charged: q!.quote.total };
+    });
+
+    app.post("/listings/:id/close", async (req) => {
+      const a = await h.user(req);
+      const l = await store.get<ListingDoc>("listings", h.idParam(req));
+      if (!l || l.ownerId !== a.userId) bad("Listing not found.", 404);
+      if (l!.status === "Closed" || l!.status === "Removed") return { ok: true };
+      await store.update("listings", l!.id, { status: "Closed", updatedAt: core.clock() });
+      changed();
+      await core.touch([a.userId]);
+      return { ok: true };
+    });
+
+    // ----- saved jobs and business profile -----
+    app.post("/me/saved", async (req) => {
+      const a = await h.user(req);
+      const { id: jobId } = h.parse(z.object({ id: z.string().min(1).max(80) }), req.body);
+      const row = await store.get<{ id: string; jobs: string[] }>("saved", a.userId);
+      const cur = row?.jobs ?? [];
+      const jobs = cur.includes(jobId) ? cur.filter((x) => x !== jobId) : [...cur, jobId].slice(-200);
+      await store.set("saved", { id: a.userId, jobs });
+      await core.touch([a.userId]);
+      return { saved: jobs };
+    });
+    app.put("/me/business", async (req) => {
+      const a = await h.user(req);
+      const b = h.parse(businessBody, req.body);
+      const cur = (await store.get<BusinessDoc>("businesses", a.userId)) ??
+        ({ id: a.userId, name: "", category: "", city: "", locality: "", about: "", address: "", mapsUrl: "", hrName: "", hrPhone: "", hours: "", photos: [] } as BusinessDoc);
+      const next: BusinessDoc = { ...cur };
+      for (const [k, v] of Object.entries(b)) if (typeof v === "string") (next as unknown as Record<string, string>)[k] = cleanText(v, 600);
+      if (next.hrPhone) next.hrPhone = next.hrPhone.replace(/\D/g, "").slice(-10);
+      await store.set("businesses", next);
+      await core.touch([a.userId]);
+      return { business: next };
+    });
+
+    // ----- applications -----
+    app.post("/applications", async (req) => {
+      const a = await h.user(req);
+      const b = h.parse(applyBody, req.body);
+      const u = await core.mustUser(a.userId);
+      const prev = await store.get<ApplicationDoc>("applications", b.id);
+      if (prev) {
+        if (prev.applicantId !== a.userId) bad("That id is taken.", 409);
+        return { application: prev };
+      }
+      const listing = await store.get<ListingDoc>("listings", b.jobId);
+      if (listing) {
+        if (listing.status !== "Live" || (listing.expiresAt && listing.expiresAt <= core.clock())) bad("This job is not open any more.");
+        if (listing.ownerId === a.userId) bad("You cannot apply to your own job.");
+      }
+      if (!u.resumeFile) bad("Upload your resume (PDF or Word) before applying.", 422);
+      if (listing?.city && u.city) {
+        const km = cityDistanceKm(u.city, listing.city);
+        if (km !== null && km > MAX_JOB_KM) bad(`This job is ${km} km away. You can apply only within ${MAX_JOB_KM} km.`, 422);
+      }
+      const mine = await store.query<ApplicationDoc>("applications", { where: [["applicantId", "==", a.userId], ["jobId", "==", b.jobId]], limit: 10 });
+      if (mine.some((m) => ACTIVE.includes(m.status))) bad("You have already applied to this job.", 409);
+      if (containsPhoneNumber(b.note)) bad("Do not write phone numbers in the note. Add your number in the phone field.");
+      const phone = b.phone.replace(/\D/g, "").slice(-10);
+      if (phone && !/^[6-9]\d{9}$/.test(phone)) bad("Enter a 10-digit mobile number.");
+      const at = core.clock();
+      const doc: ApplicationDoc = {
+        id: b.id, applicantId: a.userId, applicantName: await ownerName(u), jobId: b.jobId, ownerId: listing?.ownerId ?? "",
+        title: listing?.title ?? cleanText(b.title, 120), employer: listing?.owner ?? cleanText(b.employer, 80),
+        at, updatedAt: at, status: "Application sent", note: cleanText(b.note, 600), phone,
+        availability: cleanText(b.availability, 60), expectedPay: cleanText(b.expectedPay, 40), decision: "",
+        ...(u.resume ? { resume: u.resume } : {}),
+        resumeFileName: u.resumeFile?.name ?? "",
+      };
+      await store.set("applications", doc);
+      await core.notify(a.userId, { userId: a.userId, kind: "job", title: "Application sent", text: `${doc.title} at ${doc.employer}`, to: "/activity" });
+      if (doc.ownerId) await core.notify(doc.ownerId, { userId: doc.ownerId, kind: "job", title: "New applicant", text: `${doc.applicantName} applied for ${doc.title}.`, to: "/business" });
+      await core.touch([a.userId, doc.ownerId]);
+      return { application: doc };
+    });
+
+    const mineApp = async (req: Parameters<typeof h.user>[0]) => {
+      const a = await h.user(req);
+      const x = await store.get<ApplicationDoc>("applications", h.idParam(req));
+      if (!x) bad("Application not found.", 404);
+      return { a, x: x! };
+    };
+    const save = async (x: ApplicationDoc, patch: Partial<ApplicationDoc>, ...touch: string[]) => {
+      const next = { ...x, ...patch, updatedAt: core.clock() };
+      await store.set("applications", next);
+      await core.touch([x.applicantId, x.ownerId, ...touch]);
+      return next;
+    };
+
+    app.post("/applications/:id/withdraw", async (req) => {
+      const { a, x } = await mineApp(req);
+      if (x.applicantId !== a.userId) bad("Not your application.", 403);
+      if (x.status === "Not selected" || x.status === "Withdrawn") bad("This application is closed.");
+      return { application: await save(x, { status: "Withdrawn" }) };
+    });
+    // Sample jobs have no real employer, so the applicant moves them along with the demo controls.
+    app.post("/applications/:id/advance", async (req) => {
+      const { a, x } = await mineApp(req);
+      if (x.applicantId !== a.userId) bad("Not your application.", 403);
+      if (x.ownerId) bad("Only the employer can move this application.", 403);
+      if (x.status === "Withdrawn" || x.status === "Not selected") bad("This application is closed.");
+      const body = h.parse(z.object({ interview: interviewBody.optional() }), req.body ?? {});
+      const status = nextStatus(x.status);
+      if (status === x.status) bad("Nothing more to do.");
+      let interview = x.interview;
+      if (status === "Interview scheduled" && body.interview) {
+        const iv = cleanInterview({ ...body.interview, address: body.interview.address ?? "Sample shop address", hrPhone: body.interview.hrPhone ?? "9000000000" }, "0000-00-00");
+        if (typeof iv === "string") bad(iv);
+        interview = iv as never;
+      }
+      const next = await save(x, { status, ...(interview ? { interview } : {}) });
+      await core.notify(a.userId, { userId: a.userId, kind: "job", title: status === "Interview scheduled" ? "You have an interview" : `Update: ${status}`, text: `${x.title} at ${x.employer} (sample job)`, to: "/activity" });
+      return { application: next };
+    });
+    app.post("/applications/:id/interview-response", async (req) => {
+      const { a, x } = await mineApp(req);
+      if (x.applicantId !== a.userId) bad("Not your application.", 403);
+      const { response } = h.parse(z.object({ response: z.enum(["Pending", "Confirmed", "Cannot attend"]) }), req.body);
+      if (!x.interview) bad("There is no interview to answer.");
+      const next = await save(x, { interview: { ...x.interview!, response } });
+      if (x.ownerId) await core.notify(x.ownerId, { userId: x.ownerId, kind: "job", title: "Interview reply", text: `${x.applicantName}: ${response}`, to: "/business" });
+      return { application: next };
+    });
+    // Employer side
+    const employerApp = async (req: Parameters<typeof h.user>[0]) => {
+      const { a, x } = await mineApp(req);
+      if (x.ownerId !== a.userId) bad("Not your applicant.", 403);
+      return { a, x };
+    };
+    app.post("/applications/:id/decide", async (req) => {
+      const { x } = await employerApp(req);
+      const { decision } = h.parse(z.object({ decision: z.enum(["Shortlisted", "Declined"]).nullable() }), req.body);
+      if (x.status === "Withdrawn") bad("The applicant withdrew.");
+      const patch: Partial<ApplicationDoc> = { decision: decision ?? "" };
+      if (decision === "Declined") patch.status = "Not selected";
+      else if (decision === "Shortlisted" && ACTIVE.indexOf(x.status) < ACTIVE.indexOf("Shortlisted")) patch.status = "Shortlisted";
+      else if (decision === null && (x.status === "Not selected" || x.status === "Shortlisted") && !x.interview) patch.status = "Under review";
+      const next = await save(x, patch);
+      if (decision) await core.notify(x.applicantId, { userId: x.applicantId, kind: "job", title: decision === "Shortlisted" ? "You were shortlisted" : "Update on your application", text: `${x.title} at ${x.employer}`, to: "/activity" });
+      return { application: next };
+    });
+    app.post("/applications/:id/invite", async (req) => {
+      const { x } = await employerApp(req);
+      if (x.status === "Withdrawn" || x.status === "Not selected") bad("This application is closed.");
+      const b = h.parse(interviewBody, req.body);
+      const biz = await store.get<BusinessDoc>("businesses", x.ownerId);
+      const iv = cleanInterview({ ...b, address: b.address ?? biz?.address, mapsUrl: b.mapsUrl ?? biz?.mapsUrl, hrName: b.hrName ?? biz?.hrName, hrPhone: b.hrPhone ?? biz?.hrPhone }, today());
+      if (typeof iv === "string") bad(iv);
+      const next = await save(x, { status: "Interview scheduled", decision: "Shortlisted", interview: iv as never });
+      await core.notify(x.applicantId, { userId: x.applicantId, kind: "job", title: "You have an interview", text: `${x.employer} · ${(iv as { date: string }).date} at ${(iv as { time: string }).time}. Address and HR number inside.`, to: "/activity" });
+      return { application: next };
+    });
+
+    // ----- admin -----
+    app.post("/admin/listings/:id/moderate", async (req) => {
+      const adm = h.admin(req);
+      const b = h.parse(z.object({ status: z.enum(["Pending review", "Live", "Flagged", "Rejected", "Removed", "Closed"]), reason: z.string().max(200).default("") }), req.body);
+      const l = await store.get<ListingDoc>("listings", h.idParam(req));
+      if (!l) bad("Listing not found.", 404);
+      await store.update("listings", l!.id, { status: b.status as ListingStatus, reason: cleanText(b.reason, 200), updatedAt: core.clock() });
+      await core.notify(l!.ownerId, { userId: l!.ownerId, kind: "admin", to: "/activity",
+        title: `Your ${l!.kind === "Job" ? "job post" : "work post"} ${b.status === "Live" ? "was approved" : "needs attention"}`,
+        text: `“${l!.title}” ${b.status === "Live" ? "is now live." : b.status === "Rejected" ? `was not approved. ${b.reason}` : `was ${b.status.toLowerCase()}. ${b.reason}`}` });
+      await core.audit(adm.label ?? "admin", `${l!.title} → ${b.status}`);
+      changed();
+      await core.touch([l!.ownerId]);
+      return { ok: true };
+    });
+  },
+
+  async snapshot(userId) {
+    const [listings, mine, theirs, saved, business] = await Promise.all([
+      coreRef.store.query<ListingDoc>("listings", { where: [["ownerId", "==", userId]], orderBy: ["createdAt", "desc"], limit: 50 }),
+      coreRef.store.query<ApplicationDoc>("applications", { where: [["applicantId", "==", userId]], orderBy: ["at", "desc"], limit: 100 }),
+      coreRef.store.query<ApplicationDoc>("applications", { where: [["ownerId", "==", userId]], orderBy: ["at", "desc"], limit: 200 }),
+      coreRef.store.get<{ id: string; jobs: string[] }>("saved", userId),
+      coreRef.store.get<BusinessDoc>("businesses", userId),
+    ]);
+    return {
+      listings,
+      applications: mine,
+      applicants: theirs.map((t) => ({
+        ...t,
+        // A phone number is shared with the employer only once they shortlist the person.
+        phone: t.decision === "Shortlisted" || t.status === "Interview scheduled" || t.status === "Hired" ? t.phone : "",
+      })),
+      saved: saved?.jobs ?? [],
+      business: business ?? null,
+    };
+  },
+  adminCollections: ["listings"] as const,
+  async adminSnapshot() {
+    return {
+      listings: await coreRef.store.query<ListingDoc>("listings", { orderBy: ["createdAt", "desc"], limit: 200 }),
+      businesses: await coreRef.store.query<BusinessDoc>("businesses", { limit: 200 }),
+    };
+  },
+
+  async sweep() {
+    // Close paid listings whose days ran out.
+    const due = await coreRef.store.query<ListingDoc>("listings", {
+      where: [["status", "==", "Live"], ["expiresAt", ">", ""], ["expiresAt", "<=", coreRef.clock()]],
+      limit: 25,
+    });
+    for (const l of due) await coreRef.store.update("listings", l.id, { status: "Closed", updatedAt: coreRef.clock() });
+    if (due.length) await coreRef.touch(due.map((l) => l.ownerId));
+  },
+};

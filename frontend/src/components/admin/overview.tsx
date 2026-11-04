@@ -1,0 +1,174 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, CalendarCheck, ClipboardCheck, Flag, LifeBuoy, Tags } from "lucide-react";
+import { CountUp } from "@/components/motion";
+import { Time } from "@/components/pages/shared";
+import { useDemoState } from "@/lib/demo-state";
+import { formatINR } from "@/lib/sabkaam";
+import { allBookings } from "@/lib/store";
+
+export function AdminOverview() {
+  const { state, reviewQueue, openReports, pendingSuggestions } = useDemoState();
+  const ticketRows = state.adminLive ? state.adminTickets : state.tickets;
+  const bookings = allBookings(state);
+  const live = state.listings.filter((l) => l.status === "Live").length;
+  // The platform charge of every booking a customer has paid for (sample bookings use the current charge).
+  const revenue =
+    state.bookings
+      .filter((b) => b.txn !== "" && b.status !== "Cancelled" && b.status !== "Disputed")
+      .reduce((sum, b) => sum + b.fee, 0) +
+    state.platformBookings.filter((b) => b.status === "Completed" || b.status === "Confirmed")
+      .length *
+      state.adminSettings.platformCharge;
+  const kpis = [
+    {
+      label: "People",
+      value: state.users.length,
+      foot: `${state.users.filter((u) => u.status === "Active").length} active`,
+    },
+    { label: "Live listings", value: live, foot: `${state.listings.length} in total` },
+    {
+      label: "Bookings",
+      value: bookings.length,
+      foot: `${bookings.filter((b) => b.status === "Confirmed").length} confirmed`,
+    },
+    { label: "Platform charges", value: revenue, foot: "Demo estimate", money: true },
+  ];
+  const queues = [
+    {
+      to: "/admin/listings",
+      icon: ClipboardCheck,
+      title: "Listings to review",
+      count: reviewQueue,
+      text: "New and flagged posts waiting for a decision",
+    },
+    {
+      to: "/admin/reports",
+      icon: Flag,
+      title: "Open reports",
+      count: openReports,
+      text: "Safety and quality reports from readers",
+    },
+    {
+      to: "/admin/categories",
+      icon: Tags,
+      title: "Category suggestions",
+      count: pendingSuggestions,
+      text: "New categories people asked for",
+    },
+    {
+      to: "/admin/bookings",
+      icon: CalendarCheck,
+      title: "Unanswered bookings",
+      count: bookings.filter((b) => b.status === "Requested").length,
+      text: "Paid, waiting for the worker to reply",
+    },
+  ];
+
+  return (
+    <>
+      <div className="admin-stat-grid">
+        {kpis.map((kpi) => (
+          <span key={kpi.label}>
+            <small>{kpi.label}</small>
+            <strong>
+              <CountUp value={kpi.value} format={kpi.money ? formatINR : undefined} />
+            </strong>
+            <em>{kpi.foot}</em>
+          </span>
+        ))}
+      </div>
+      <div className="admin-two-col">
+        <section className="admin-card">
+          <h2>Needs your attention</h2>
+          <div className="queue-list">
+            {queues.map((q) => {
+              const Icon = q.icon;
+              return (
+                <Link key={q.to} to={q.to} className="queue-item">
+                  <span className="queue-icon">
+                    <Icon size={17} />
+                  </span>
+                  <span>
+                    <strong>{q.title}</strong>
+                    <small>{q.text}</small>
+                  </span>
+                  <span className={`queue-count ${q.count ? "has-items" : ""}`}>{q.count}</span>
+                  <ArrowRight size={15} />
+                </Link>
+              );
+            })}
+          </div>
+          {ticketRows.length > 0 && (
+            <div className="queue-item static">
+              <span className="queue-icon">
+                <LifeBuoy size={17} />
+              </span>
+              <span>
+                <strong>Support requests</strong>
+                <small>{ticketRows[0]?.subject}</small>
+              </span>
+              <span className="queue-count has-items">{ticketRows.length}</span>
+            </div>
+          )}
+        </section>
+        {state.adminUsage?.counted && (
+          <section className="admin-card">
+            <h2>Free database quota today</h2>
+            <p className="muted-text">
+              {state.adminUsage.reads.toLocaleString("en-IN")} of{" "}
+              {state.adminUsage.limits.reads.toLocaleString("en-IN")} reads ·{" "}
+              {state.adminUsage.writes.toLocaleString("en-IN")} of{" "}
+              {state.adminUsage.limits.writes.toLocaleString("en-IN")} writes (since the server last
+              started).{" "}
+              {state.adminUsage.percent >= 70 && "Close to the limit: check Firebase usage."}
+            </p>
+            <progress
+              max={100}
+              value={Math.min(100, state.adminUsage.percent)}
+              aria-label="Quota used"
+            />
+          </section>
+        )}
+        <section className="admin-card">
+          <h2>Recent decisions</h2>
+          <ol className="audit-list">
+            {state.audit.slice(0, 8).map((entry) => (
+              <li key={entry.id}>
+                <span>
+                  <strong>{entry.action}</strong>
+                  <small>
+                    {entry.actor} · <Time iso={entry.at} mode="ago" />
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+      <section className="admin-card admin-howto">
+        <h2>Try the whole loop</h2>
+        <ol>
+          <li>As the demo user, book a worker under Book a worker.</li>
+          <li>
+            Come back to{" "}
+            <Link to="/admin/listings" className="text-link">
+              Listings
+            </Link>{" "}
+            and approve or reject it.
+          </li>
+          <li>
+            Open{" "}
+            <Link to="/notifications" className="text-link">
+              Notifications
+            </Link>{" "}
+            and{" "}
+            <Link to="/jobs" className="text-link">
+              Find work
+            </Link>{" "}
+            to see the result.
+          </li>
+        </ol>
+      </section>
+    </>
+  );
+}

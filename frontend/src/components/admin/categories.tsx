@@ -1,0 +1,275 @@
+import { Pencil, Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { StatusChip, Time } from "@/components/pages/shared";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { nowIso, useDemoState } from "@/lib/demo-state";
+import { categoryCounts, uid } from "@/lib/store";
+import type { CategoryEntry } from "@/lib/admin-data";
+
+export function AdminCategories() {
+  const { state, dispatch } = useDemoState();
+  const counts = categoryCounts(state);
+  const [newName, setNewName] = useState("");
+  const [addError, setAddError] = useState("");
+  const [editing, setEditing] = useState<CategoryEntry | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editError, setEditError] = useState("");
+  const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
+  const pending = state.suggestions.filter((s) => s.status === "Pending");
+  const done = state.suggestions.filter((s) => s.status !== "Pending");
+  const exists = (name: string, ignore?: string) =>
+    state.categories.some(
+      (c) => c.id !== ignore && c.name.toLowerCase() === name.trim().toLowerCase(),
+    );
+
+  const add = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (newName.trim().length < 3)
+      return setAddError("Enter a category name (at least 3 characters).");
+    if (exists(newName)) return setAddError("That category already exists.");
+    dispatch({ type: "addCategory", id: uid("cat"), name: newName, at: nowIso() });
+    toast.success(`“${newName.trim()}” added`);
+    setNewName("");
+    setAddError("");
+  };
+  const rename = () => {
+    if (!editing) return;
+    if (editName.trim().length < 3) return setEditError("Enter at least 3 characters.");
+    if (exists(editName, editing.id)) return setEditError("That name is already used.");
+    dispatch({ type: "renameCategory", id: editing.id, name: editName, at: nowIso() });
+    toast.success("Category renamed");
+    setEditing(null);
+  };
+
+  return (
+    <>
+      <section className="admin-card">
+        <h2>
+          Suggestions to review <span className="tab-count">{pending.length}</span>
+        </h2>
+        {pending.length === 0 && (
+          <p className="muted-text">
+            No pending suggestions. They come from posts people publish under Hire someone.
+          </p>
+        )}
+        <div className="moderation-list">
+          {pending.map((s) => {
+            const target = mergeTargets[s.id] ?? s.parent;
+            return (
+              <article key={s.id} className="moderation-card">
+                <div className="moderation-main">
+                  <div className="moderation-title">
+                    <strong>{s.name}</strong>
+                    <StatusChip status="Pending" />
+                  </div>
+                  <p>
+                    Under {s.parent} · asked by {s.requestedBy} · from “{s.from}” ·{" "}
+                    <Time iso={s.createdAt} mode="ago" />
+                  </p>
+                </div>
+                <div className="moderation-actions">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      dispatch({
+                        type: "resolveSuggestion",
+                        id: s.id,
+                        decision: "approve",
+                        mergeInto: "",
+                        at: nowIso(),
+                      });
+                      toast.success(`“${s.name}” is now a category`);
+                    }}
+                  >
+                    Approve
+                  </Button>
+                  <select
+                    aria-label={`Merge ${s.name} into`}
+                    className="settings-select compact"
+                    value={target}
+                    onChange={(event) =>
+                      setMergeTargets({ ...mergeTargets, [s.id]: event.target.value })
+                    }
+                  >
+                    {state.categories
+                      .filter((c) => c.enabled)
+                      .map((c) => (
+                        <option key={c.id}>{c.name}</option>
+                      ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      dispatch({
+                        type: "resolveSuggestion",
+                        id: s.id,
+                        decision: "merge",
+                        mergeInto: target,
+                        at: nowIso(),
+                      });
+                      toast(`Merged into ${target}`);
+                    }}
+                  >
+                    Merge
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      dispatch({
+                        type: "resolveSuggestion",
+                        id: s.id,
+                        decision: "reject",
+                        mergeInto: "",
+                        at: nowIso(),
+                      });
+                      toast("Suggestion rejected");
+                    }}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        {done.length > 0 && (
+          <details className="admin-history">
+            <summary>Reviewed ({done.length})</summary>
+            {done.map((s) => (
+              <div key={s.id} className="ticket-row">
+                <span>
+                  <strong>{s.name}</strong>
+                  <small>
+                    {s.status === "Merged" ? `Merged into ${s.mergedInto}` : s.requestedBy}
+                  </small>
+                </span>
+                <StatusChip status={s.status} />
+              </div>
+            ))}
+          </details>
+        )}
+      </section>
+      <section className="admin-card">
+        <div className="admin-card-head">
+          <h2>All categories</h2>
+          <form className="inline-add" onSubmit={add} noValidate>
+            <Input
+              aria-label="New category name"
+              placeholder="Add a category"
+              value={newName}
+              onChange={(event) => {
+                setNewName(event.target.value);
+                setAddError("");
+              }}
+              aria-invalid={Boolean(addError)}
+            />
+            <Button type="submit" size="sm">
+              <Plus size={14} /> Add
+            </Button>
+          </form>
+        </div>
+        {addError && (
+          <p className="form-error" role="alert">
+            {addError}
+          </p>
+        )}
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Source</th>
+                <th>Live listings</th>
+                <th>Visible in app</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.categories.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <strong>{c.name}</strong>
+                  </td>
+                  <td>{c.source === "core" ? "Core" : "Community"}</td>
+                  <td>{counts[c.name] ?? 0}</td>
+                  <td>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={c.enabled}
+                      aria-label={`${c.name} visible`}
+                      className={`toggle-switch ${c.enabled ? "on" : ""}`}
+                      onClick={() =>
+                        dispatch({
+                          type: "setCategoryEnabled",
+                          id: c.id,
+                          enabled: !c.enabled,
+                          at: nowIso(),
+                        })
+                      }
+                    >
+                      <span />
+                    </button>
+                  </td>
+                  <td className="row-actions">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Rename ${c.name}`}
+                      onClick={() => {
+                        setEditing(c);
+                        setEditName(c.name);
+                        setEditError("");
+                      }}
+                    >
+                      <Pencil size={14} />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename category</DialogTitle>
+            <DialogDescription>Listings in this category move to the new name.</DialogDescription>
+          </DialogHeader>
+          <Input
+            aria-label="Rename to"
+            value={editName}
+            onChange={(event) => setEditName(event.target.value)}
+            aria-invalid={Boolean(editError)}
+          />
+          {editError && (
+            <p className="form-error" role="alert">
+              {editError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button onClick={rename}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

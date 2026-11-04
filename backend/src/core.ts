@@ -1,0 +1,1211 @@
+// Everything the server does with data. Routes stay thin and call this.
+import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js";
+import { cleanText } from "./shared/contact.js";
+import { normalizeIndianMobile } from "./shared/sabkaam.js";
+import { describeZone } from "./shared/zones.js";
+import { isPro, MAX_VISIT_FEE, seedWorkers, type Worker } from "./shared/workers.js";
+import { Channels } from "./channels.js";
+import { config } from "./config.js";
+import { type Gateway, makeGateway, toPaise } from "./gateway.js";
+import { ADMIN_RANK, type AdminDoc, type AdminRole } from "./domain/docs.js";
+import type {
+  AuditDoc,
+  BookingDoc,
+  MetaDoc,
+  NotificationDoc,
+  PaymentDoc,
+  UserDoc,
+  WorkerDoc,
+} from "./domain/docs.js";
+import * as engine from "./domain/engine.js";
+import { type CreateInput, type Effects, type Notice, type Outcome } from "./domain/engine.js";
+import { HttpError, bad } from "./errors.js";
+import { type Module, modules as allModules } from "./modules/index.js";
+import { UsageMeter, reportError } from "./monitoring.js";
+import { TrackedStore, Versions } from "./store/tracked.js";
+import { newId } from "./security.js";
+import { TtlCache } from "./store/cache.js";
+import type { Coll, Store, Tx } from "./store/types.js";
+
+export { HttpError };
+
+const REFERRAL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export function referralCodeFor(seed: string): string {
+  let h = 7;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  let out = "";
+  for (let i = 0; i < 5; i += 1) {
+    out += REFERRAL_ALPHABET[h % REFERRAL_ALPHABET.length];
+    h = Math.floor(h / REFERRAL_ALPHABET.length) + 17 * (i + 1);
+  }
+  return `SAB${out}`;
+}
+
+const isData = (s: string) => s.startsWith("data:");
+/** Images and audio are not stored yet, so inline data never leaves or enters the server. */
+const withoutMedia = (w: Worker): Worker => ({
+  ...w,
+  photo: isData(w.photo) ? "" : w.photo,
+  portfolio: w.portfolio.filter((p) => !isData(p)),
+  voiceIntro: isData(w.voiceIntro) ? "" : w.voiceIntro,
+});
+const noContact = (w: Worker): Worker => ({
+  ...w,
+  contact: { ...w.contact, phone: "", whatsapp: "", instagram: "", facebook: "" },
+});
+
+/** Live workers kept in memory. Loaded once, then topped up with only what changed. */
+export class WorkerIndex {
+  private items = new Map<string, WorkerDoc>();
+  private loaded = false;
+  private lastSeen = "";
+  private refreshedAt = 0;
+  private loading: Promise<void> | null = null;
+  version = 0;
+  constructor(
+    private readonly store: Store,
+    private readonly refreshMs = 60_000,
+    private readonly clock: () => number = Date.now,
+  ) {}
+
+  private apply(w: WorkerDoc) {
+    if (w.updatedAt > this.lastSeen) this.lastSeen = w.updatedAt;
+    if (w.status === "Live") this.items.set(w.id, w);
+    else this.items.delete(w.id);
+    this.version += 1;
+  }
+  /** Used by this server right after it writes, so its own changes show at once. */
+  upsert(w: WorkerDoc) {
+    this.apply(w);
+  }
+  async ready(): Promise<void> {
+    const stale = this.clock() - this.refreshedAt > this.refreshMs;
+    if (this.loaded && !stale) return;
+    this.loading ??= (async () => {
+      try {
+        const rows = await this.store.query<WorkerDoc>("workers", {
+          where: this.loaded
+            ? [["updatedAt", ">=", this.lastSeen]]
+            : [["status", "==", "Live"]],
+        });
+        rows.forEach((w) => this.apply(w));
+        this.loaded = true;
+        this.refreshedAt = this.clock();
+      } finally {
+        this.loading = null;
+      }
+    })();
+    await this.loading;
+  }
+  get(id: string) {
+    return this.items.get(id);
+  }
+  all(): WorkerDoc[] {
+    return [...this.items.values()];
+  }
+}
+
+export type Actor = {
+  userId: string;
+  admin?: boolean;
+  /** For staff: who they are in the audit log, for example "Asha <asha@example.com>". */
+  label?: string;
+  role?: AdminRole;
+};
+type Snapshot = {
+  rev: number;
+  user: ReturnType<typeof publicUser>;
+  worker: Worker | null;
+  bookings: unknown[];
+  notifications: NotificationDoc[];
+  payments: PaymentDoc[];
+  referral: { code: string; credit: number; appliedCode: string; invited: UserDoc["invited"] };
+  x: Record<string, unknown>;
+};
+export const publicUser = (u: UserDoc) => ({
+  id: u.id,
+  email: u.email,
+  phone: u.phone,
+  name: u.name,
+  city: u.city,
+  locality: u.locality,
+});
+
+export class Core {
+  /** Set by the fraud module. Throws when the person is blocked. */
+  fraudScreen?: (userId: string, kind: "booking" | "payout") => Promise<void>;
+  readonly workers: WorkerIndex;
+  readonly usage: UsageMeter;
+  private readonly userCache = new TtlCache<UserDoc>(120_000, 5000);
+  private readonly settingsCache = new TtlCache<AdminSettings>(120_000, 2);
+  private readonly snapshots = new TtlCache<Snapshot>(60_000, 500);
+  /** The admin screens poll often; one build of their data is shared for a few seconds. */
+  private readonly adminAreas = new Map<string, { ver: number; at: number; value: unknown }>();
+  private readonly adminLoading = new Map<string, Promise<unknown>>();
+  /** Forget the cached admin lists so the next call reads fresh data. Used after a staff action. */
+  invalidateAdmin(only?: string) {
+    if (only) this.adminAreas.delete(only);
+    else this.adminAreas.clear();
+  }
+  /**
+   * One part of the admin screens. It is read from the database again only when one of its collections
+   * changed, and at most once every 20 seconds, so an open admin tab costs nothing while nothing happens.
+   */
+  private async area<T>(key: string, colls: readonly Coll[], load: () => Promise<T>): Promise<T> {
+    const ver = this.versions.sum(colls);
+    const hit = this.adminAreas.get(key);
+    if (hit && (hit.ver === ver || Date.now() - hit.at < 20_000)) return hit.value as T;
+    const running = this.adminLoading.get(key);
+    if (running) return running as Promise<T>;
+    const p = (async () => {
+      const value = await load();
+      this.adminAreas.set(key, { ver, at: Date.now(), value });
+      return value;
+    })().finally(() => this.adminLoading.delete(key));
+    this.adminLoading.set(key, p);
+    return p;
+  }
+  private lastRev = 0;
+
+  readonly store: Store;
+  private readonly versions = new Versions();
+  /** Payments. Demo unless Razorpay keys are set; tests swap it. */
+  gateway: Gateway = makeGateway(config.razorpay);
+  /** Push, SMS and WhatsApp. */
+  channels: Channels;
+
+  constructor(
+    rawStore: Store,
+    readonly clock: () => string = () => new Date().toISOString(),
+    readonly modules: Module[] = allModules,
+  ) {
+    this.store = new TrackedStore(rawStore, this.versions);
+    this.workers = new WorkerIndex(this.store);
+    this.usage = new UsageMeter(rawStore);
+    this.channels = new Channels(
+      (id) => this.user(id),
+      async (userId, sub) => {
+        const u = await this.store.get<UserDoc>("users", userId);
+        if (u) await this.store.update("users", userId, { pushSubs: (u.pushSubs ?? []).filter((x) => x !== sub) });
+        this.userCache.drop(userId);
+      },
+    );
+  }
+
+  /** Puts the sample workers in an empty database so the app is not blank on day one. */
+  async init() {
+    const any = await this.store.query<WorkerDoc>("workers", { limit: 1 });
+    if (any.length === 0) {
+      const at = this.clock();
+      for (const w of seedWorkers())
+        await this.store.set<WorkerDoc>("workers", { ...withoutMedia(w), updatedAt: at });
+    }
+    await this.workers.ready();
+    await this.loadAdmins();
+  }
+
+  // ---------- settings ----------
+  async settings(): Promise<AdminSettings> {
+    const s = await this.settingsCache.get("s", async () => {
+      const row = await this.store.get<MetaDoc<AdminSettings>>("meta", "settings");
+      return { ...defaultAdminSettings(), ...(row?.value ?? {}) };
+    });
+    return s ?? defaultAdminSettings();
+  }
+  async saveSettings(patch: Partial<AdminSettings>, actor: string): Promise<AdminSettings> {
+    const prev = await this.settings();
+    const next = { ...prev, ...patch };
+    await this.store.set<MetaDoc<AdminSettings>>("meta", {
+      id: "settings",
+      value: next,
+      updatedAt: this.clock(),
+    });
+    this.settingsCache.put("s", next);
+    this.invalidateAdmin();
+    const { zones, ...others } = patch;
+    if (Object.keys(others).length) await this.audit(actor, `Settings changed: ${Object.keys(others).join(", ")}`);
+    if (zones) {
+      const before = new Map((prev.zones ?? []).map((z) => [z.id, z]));
+      for (const z of zones) {
+        const old = before.get(z.id);
+        if (!old || old.open !== z.open || old.note !== z.note)
+          await this.audit(actor, `${z.open ? "Opened" : "Paused"} ${describeZone(z)}${z.note ? ` (${z.note})` : ""}`);
+        before.delete(z.id);
+      }
+      for (const z of before.values()) await this.audit(actor, `Removed rule: ${describeZone(z)}`);
+    }
+    return next;
+  }
+  async audit(actor: string, action: string) {
+    await this.store.set<AuditDoc>("audit", { id: newId("a"), at: this.clock(), actor, action });
+    this.invalidateAdmin("audit");
+  }
+
+  // ---------- staff accounts ----------
+  /** Staff who may sign in, by email. Kept in memory and re-read once a minute, so a removal reaches every server quickly. */
+  private roster = new Map<string, AdminDoc>();
+  private sweeps = 0;
+  async loadAdmins() {
+    const rows = await this.store.query<AdminDoc>("admins", { limit: 100 });
+    this.roster = new Map(rows.map((a) => [a.email, a]));
+  }
+  /** The staff record for an email, counting the owners named in ADMIN_EMAILS. */
+  adminFor(email: string): AdminDoc | undefined {
+    const e = email.toLowerCase();
+    const row = this.roster.get(e);
+    if (config.adminEmails.includes(e))
+      return { id: e, email: e, name: row?.name ?? e, role: "owner", active: true, addedBy: "ADMIN_EMAILS", addedAt: row?.addedAt ?? "", lastLoginAt: row?.lastLoginAt ?? "" };
+    return row?.active ? row : undefined;
+  }
+  adminList(): AdminDoc[] {
+    const listed = new Map(this.roster);
+    for (const e of config.adminEmails) if (!listed.has(e)) listed.set(e, this.adminFor(e)!);
+    return [...listed.values()].map((a) => this.adminFor(a.email) ?? a).sort((a, b) => ADMIN_RANK[b.role] - ADMIN_RANK[a.role] || a.email.localeCompare(b.email));
+  }
+  async adminSignedIn(email: string, name: string) {
+    const e = email.toLowerCase();
+    const row = this.roster.get(e);
+    const next: AdminDoc = {
+      id: e, email: e, name: name || row?.name || e, role: row?.role ?? "owner", active: row?.active ?? true,
+      addedBy: row?.addedBy ?? "ADMIN_EMAILS", addedAt: row?.addedAt ?? this.clock(), lastLoginAt: this.clock(),
+    };
+    await this.store.set<AdminDoc>("admins", next);
+    this.roster.set(e, next);
+    await this.audit(`${next.name} <${e}>`, "Signed in to the admin area");
+  }
+  async addAdmin(email: string, name: string, role: AdminRole, by: string) {
+    const e = email.toLowerCase();
+    const have = this.roster.get(e);
+    const next: AdminDoc = { id: e, email: e, name: cleanText(name, 60) || have?.name || e, role, active: true, addedBy: have?.addedBy ?? by, addedAt: have?.addedAt ?? this.clock(), lastLoginAt: have?.lastLoginAt ?? "" };
+    await this.store.set<AdminDoc>("admins", next);
+    this.roster.set(e, next);
+    await this.audit(by, `${have ? "Updated" : "Added"} staff ${e} as ${role}`);
+  }
+  async setAdminActive(email: string, active: boolean, by: string) {
+    const e = email.toLowerCase();
+    const have = this.roster.get(e);
+    if (!have) bad("Staff account not found.", 404);
+    if (config.adminEmails.includes(e)) bad("This owner is set in ADMIN_EMAILS. Change it there.", 409);
+    if (!active && have!.role === "owner" && this.adminList().filter((a) => a.role === "owner" && a.active).length <= 1) bad("There must be at least one owner.", 409);
+    await this.store.update("admins", e, { active });
+    this.roster.set(e, { ...have!, active });
+    await this.audit(by, `${active ? "Re-enabled" : "Removed"} staff ${e}`);
+  }
+
+  // ---------- users ----------
+  async user(id: string): Promise<UserDoc | undefined> {
+    return this.userCache.get(id, () => this.store.get<UserDoc>("users", id));
+  }
+  async mustUser(id: string): Promise<UserDoc> {
+    return (await this.user(id)) ?? bad("Please sign in again.", 401);
+  }
+  /** Finds or creates the person for a checked sign-in (Google or email and password). */
+  async loginIdentity(who: { uid: string; email: string; name: string }): Promise<UserDoc> {
+    const [found] = await this.store.query<UserDoc>("users", { where: [["email", "==", who.email]], limit: 1 });
+    if (found) {
+      if (found.authUid !== who.uid) {
+        await this.store.update("users", found.id, { authUid: who.uid });
+        this.userCache.drop(found.id);
+      }
+      return found;
+    }
+    const at = this.clock();
+    const id = newId("u");
+    const user: UserDoc = {
+      id,
+      email: who.email,
+      authUid: who.uid,
+      phone: "",
+      name: cleanText(who.name, 60),
+      city: "Nagpur",
+      locality: "",
+      status: "Active",
+      workerId: "",
+      referralCode: referralCodeFor(`${who.email}|${id}`),
+      referralCredit: 0,
+      referralApplied: "",
+      referralRewarded: false,
+      invited: [],
+      verified: true,
+      roleLabel: "",
+      note: "",
+      createdAt: at,
+      updatedAt: at,
+      rev: Date.now(),
+    };
+    await this.store.set("users", user);
+    this.userCache.drop(id);
+    return user;
+  }
+  /** Moves a person's version forward so their screens know to fetch again. */
+  /** Public name for bump: tell these people's screens to fetch again. */
+  touch(userIds: Iterable<string>) {
+    return this.bump(userIds);
+  }
+  private async bump(userIds: Iterable<string>) {
+    for (const id of new Set(userIds)) {
+      if (!id || id === "seed") continue;
+      const prev = (await this.user(id))?.rev ?? 0;
+      this.lastRev = Math.max(this.lastRev + 1, Date.now());
+      const rev = Math.max(prev + 1, this.lastRev);
+      try {
+        await this.store.update("users", id, { rev });
+      } catch {
+        continue; // the person was removed
+      }
+      const u = this.userCache.peek(id);
+      if (u) this.userCache.put(id, { ...u, rev });
+    }
+  }
+  async updateProfile(id: string, patch: { name?: string | undefined; city?: string | undefined; locality?: string | undefined; phone?: string | undefined }) {
+    const clean: Record<string, string> = {};
+    // The name comes from the Google sign-in and is not editable (keeps worker/customer name the same).
+    if (patch.name !== undefined) {
+      const cur = await this.mustUser(id);
+      if (!cur.name) clean["name"] = cleanText(patch.name, 60);
+    }
+    if (patch.city !== undefined) clean["city"] = cleanText(patch.city, 40);
+    if (patch.locality !== undefined) clean["locality"] = cleanText(patch.locality, 60);
+    if (patch.phone !== undefined) clean["phone"] = patch.phone.replace(/\D/g, "").slice(-10);
+    await this.store.update("users", id, { ...clean, updatedAt: this.clock() });
+    this.userCache.drop(id);
+    await this.bump([id]);
+    return publicUser(await this.mustUser(id));
+  }
+  async applyReferral(userId: string, rawCode: string) {
+    const code = rawCode.trim().toUpperCase();
+    const settings = await this.settings();
+    const me = await this.mustUser(userId);
+    if (!/^SAB[A-Z0-9]{5}$/.test(code)) bad("That code does not look right.");
+    if (me.referralApplied) bad("You have already used a code.");
+    if (code === me.referralCode) bad("You cannot use your own code.");
+    const [owner] = await this.store.query<UserDoc>("users", { where: [["referralCode", "==", code]], limit: 1 });
+    if (!owner) bad("No one has this code.");
+    await this.store.update("users", userId, {
+      referralApplied: code,
+      referralCredit: me.referralCredit + settings.referralCredit,
+    });
+    this.userCache.drop(userId);
+    await this.notify(userId, {
+      userId,
+      kind: "payment",
+      title: `₹${settings.referralCredit} credit added`,
+      text: "It is taken off the platform charge on your next booking.",
+      to: "/profile",
+    });
+    await this.bump([userId]);
+  }
+
+  // ---------- notifications ----------
+  private notice(n: Notice, at: string): NotificationDoc {
+    return { id: newId("n"), at, read: false, ...n };
+  }
+  async notify(userId: string, n: Notice) {
+    await this.store.set("notifications", this.notice({ ...n, userId }, this.clock()));
+    this.channels.deliver({ ...n, userId });
+  }
+  async markRead(userId: string, ids: string[] | "all") {
+    const rows = await this.store.query<NotificationDoc>("notifications", {
+      where: [["userId", "==", userId], ["read", "==", false]],
+      limit: 100,
+    });
+    const hit = rows.filter((n) => ids === "all" || ids.includes(n.id));
+    await Promise.all(hit.map((n) => this.store.update("notifications", n.id, { read: true })));
+    if (hit.length) await this.bump([userId]);
+  }
+
+  // ---------- workers ----------
+  async listWorkers(f: { city?: string | undefined; trade?: string | undefined }): Promise<{ version: number; items: Worker[] }> {
+    await this.workers.ready();
+    const city = f.city?.toLowerCase();
+    const items = this.workers
+      .all()
+      // A worker with no customers left is not shown to customers until they recharge.
+      .filter((w) => w.leadCredits >= 1 && (!city || w.city.toLowerCase() === city) && (!f.trade || w.trade === f.trade))
+      .map((w) => noContact(withoutMedia(w)));
+    return { version: this.workers.version, items };
+  }
+  /** One worker. Phone and social links only reach the owner, or a customer with a paid booking. */
+  async workerFor(id: string, viewerId: string | null): Promise<Worker | undefined> {
+    await this.workers.ready();
+    const w = this.workers.get(id) ?? (await this.store.get<WorkerDoc>("workers", id));
+    if (!w) return undefined;
+    const mine = viewerId !== null && w.ownerId === viewerId;
+    if (w.status !== "Live" && !mine) return undefined;
+    if (mine) return withoutMedia(w);
+    const settings = await this.settings();
+    let open = settings.contactVisibility === "always";
+    if (!open && viewerId) {
+      const rows = await this.store.query<BookingDoc>("bookings", {
+        where: [["customerId", "==", viewerId], ["workerId", "==", id]],
+        limit: 20,
+      });
+      open = rows.some((b) => ["Confirmed", "In progress", "Quote sent", "Awaiting confirmation", "Completed"].includes(b.status));
+    }
+    return open ? withoutMedia(w) : noContact(withoutMedia(w));
+  }
+  async saveWorker(userId: string, incoming: Partial<Worker>): Promise<Worker> {
+    const user = await this.mustUser(userId);
+    const settings = await this.settings();
+    const existing = user.workerId ? await this.store.get<WorkerDoc>("workers", user.workerId) : undefined;
+    const at = this.clock();
+    const text = (v: string | undefined, n: number, keep = "") => (v === undefined ? keep : cleanText(v, n));
+    const base: Worker =
+      existing ??
+      ({
+        ...seedWorkers()[0]!,
+        id: newId("w"),
+        rating: 0,
+        reviews: 0,
+        jobsDone: 0,
+        verified: false,
+        proUntil: "",
+        photo: "",
+        portfolio: [],
+        voiceIntro: "",
+        busyDates: [],
+        busyUntil: "",
+        serviceAreas: [],
+        leadCredits: settings.freeLeads,
+        createdAt: at,
+        source: "user",
+      } satisfies Worker);
+    const status: Worker["status"] = !existing
+      ? settings.requireWorkerReview ? "Pending review" : "Live"
+      : existing.status === "Rejected" ? "Pending review" : existing.status;
+    const record: WorkerDoc = withMediaKept(
+      {
+        ...base,
+        // One name everywhere: the Google sign-in name is the worker name.
+        name: user.name ? cleanText(user.name, 60) : text(incoming.name, 60, base.name),
+        trade: incoming.trade ?? base.trade,
+        headline: text(incoming.headline, 100, base.headline),
+        bio: text(incoming.bio, 600, base.bio),
+        city: text(incoming.city, 40, base.city),
+        area: text(incoming.area, 60, base.area),
+        experienceYears: clampInt(incoming.experienceYears, 0, 60, base.experienceYears),
+        languages: (incoming.languages ?? base.languages).slice(0, 8),
+        skills: (incoming.skills ?? base.skills).map((s) => cleanText(s, 40)).slice(0, 12),
+        price: clampInt(incoming.price, 0, 100000, base.price),
+        dayRate: clampInt(incoming.dayRate, 0, 100000, base.dayRate),
+        responseMins: clampInt(incoming.responseMins, 1, 1440, base.responseMins),
+        accepting: incoming.accepting ?? base.accepting,
+        availableToday: incoming.availableToday ?? base.availableToday,
+        workingDays: incoming.workingDays ?? base.workingDays,
+        hours: incoming.hours ?? base.hours,
+        busyDates: (incoming.busyDates ?? base.busyDates).slice(0, 120),
+        busyUntil: incoming.busyUntil ?? base.busyUntil,
+        serviceAreas: [...new Set((incoming.serviceAreas ?? base.serviceAreas).map((a) => cleanText(a, 30)).filter(Boolean))].slice(0, 15),
+        acceptsUrgent: incoming.acceptsUrgent ?? base.acceptsUrgent,
+        visitFee: incoming.visitFee === undefined ? base.visitFee : clampInt(incoming.visitFee, 0, MAX_VISIT_FEE, 0),
+        travel: incoming.travel ?? base.travel,
+        contact: incoming.contact ?? base.contact,
+        notify: incoming.notify ?? base.notify,
+        // These come from real work and payments, never from the form.
+        id: base.id,
+        ownerId: userId,
+        status,
+        reason: status === "Pending review" ? "" : (existing?.reason ?? ""),
+      },
+      at,
+    );
+    await this.store.set("workers", record);
+    this.workers.upsert(record);
+    if (!existing) {
+      await this.store.update("users", userId, { workerId: record.id });
+      this.userCache.drop(userId);
+    }
+    await this.notify(userId, {
+      userId,
+      kind: "worker",
+      title: existing ? "Worker profile saved" : "Worker profile submitted",
+      text: status === "Pending review" ? "The team checks new profiles within a day." : "Your profile is live.",
+      to: "/worker",
+    });
+    await this.bump([userId]);
+    return withoutMedia(record);
+  }
+  private async ownWorker(userId: string): Promise<WorkerDoc> {
+    const u = await this.mustUser(userId);
+    const w = u.workerId ? await this.store.get<WorkerDoc>("workers", u.workerId) : undefined;
+    return w ?? bad("Create your worker profile first.", 404);
+  }
+  private async patchWorker(w: WorkerDoc, patch: Partial<Worker>): Promise<WorkerDoc> {
+    const next = { ...w, ...patch, updatedAt: this.clock() };
+    await this.store.set("workers", next);
+    this.workers.upsert(next);
+    return next;
+  }
+  /** Demo payment: the server works out the amount, no money moves. */
+  async buyLeadPack(userId: string, method: PaymentDoc["method"]) {
+    const s = await this.settings();
+    const w = await this.ownWorker(userId);
+    await this.patchWorker(w, { leadCredits: w.leadCredits + s.leadPackCredits });
+    await this.recordPayment(userId, "lead-pack", w.id, `${s.leadPackCredits} customers pack`, s.leadPackPrice, method);
+    await this.notify(userId, { userId, kind: "worker", title: "Customers added", text: `${s.leadPackCredits} more customers can now book you.`, to: "/worker" });
+    await this.bump([userId]);
+  }
+  async subscribePro(userId: string, days: 7 | 30, method: PaymentDoc["method"]) {
+    const s = await this.settings();
+    const w = await this.ownWorker(userId);
+    if (w.status !== "Live") bad("Your profile must be live to take a top spot.");
+    const price = days === 7 ? s.proWeekPrice : s.proPrice;
+    const now = new Date(this.clock());
+    const from = isPro(w, now) ? Date.parse(w.proUntil) : now.getTime();
+    await this.patchWorker(w, { proUntil: new Date(from + days * 86_400_000).toISOString() });
+    await this.recordPayment(userId, "worker-pro", w.id, `SaaraKaam Pro · ${days} days`, price, method);
+    await this.notify(userId, { userId, kind: "worker", title: "You are a Pro worker", text: `Your profile is featured in your area for ${days} days.`, to: "/worker" });
+    await this.bump([userId]);
+  }
+  async setWorkerStatus(id: string, status: Worker["status"], reason: string, actor: string) {
+    const w = await this.store.get<WorkerDoc>("workers", id);
+    if (!w) bad("Worker not found.", 404);
+    const next = await this.patchWorker(w!, { status, reason: cleanText(reason, 200) });
+    await this.notify(next.ownerId, { userId: next.ownerId, kind: "worker", title: status === "Live" ? "Your profile is live" : `Profile ${status.toLowerCase()}`, text: reason || "", to: "/worker" });
+    await this.bump([next.ownerId]);
+    this.invalidateAdmin();
+    await this.audit(actor, `Worker ${w!.name} → ${status}`);
+  }
+
+  private async recordPayment(userId: string, kind: PaymentDoc["kind"], ref: string, label: string, price: number, method: PaymentDoc["method"], tx?: Tx) {
+    const gst = Math.round((price - price / 1.18) * 100) / 100;
+    const doc: PaymentDoc = {
+      id: newId("p"), userId, kind, ref, label, amount: price, gst,
+      method, status: "Paid", at: this.clock(),
+      orderId: `demo_order_${newId("o")}`, paymentId: `demo_pay_${newId("x")}`, note: "Demo payment. No money moved.",
+    };
+    await (tx ?? this.store).set("payments", doc);
+    return doc;
+  }
+
+  // ---------- bookings ----------
+  async createBookings(
+    userId: string,
+    req: { workerIds: string[]; input: Omit<CreateInput, "id" | "at">; id?: string },
+  ) {
+    let user = await this.mustUser(userId);
+    if (user.status !== "Active") bad("Your account is paused.", 403);
+    await this.fraudScreen?.(userId, "booking");
+    // The worker needs a number to call once the customer has paid, so a booking needs a mobile number.
+    const phone = normalizeIndianMobile(req.input.phone || user.phone);
+    if (!phone) return bad("Add your 10-digit mobile number to book. The worker sees it only after you pay.");
+    if (phone !== user.phone) {
+      await this.patchUser(userId, { phone });
+      user = { ...user, phone };
+    }
+    const settings = await this.settings();
+    const ids = [...new Set(req.workerIds)].slice(0, 3);
+    if (ids.length === 0) bad("Choose a worker.");
+    const at = this.clock();
+    const base = req.id && /^[A-Za-z0-9_-]{6,40}$/.test(req.id) ? req.id : newId("b");
+    const groupId = ids.length > 1 ? `g_${base}` : "";
+    const made = await this.store.tx(async (tx) => {
+      const first = await tx.get<BookingDoc>("bookings", base);
+      if (first) {
+        if (first.customerId !== userId) bad("That booking id is taken.", 409);
+        return { bookings: [first], notices: [] as NotificationDoc[], skipped: 0, again: true };
+      }
+      const mine = await tx.query<BookingDoc>("bookings", {
+        where: [["customerId", "==", userId]],
+        orderBy: ["createdAt", "desc"],
+        limit: 60,
+      });
+      const since = new Date(Date.parse(at) - 7 * 86_400_000).toISOString();
+      let freeUsed = mine.some((b) => b.advance === 0 && !["Cancelled", "Declined", "Expired"].includes(b.status) && b.createdAt > since);
+      const workers = await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id)));
+      const out: BookingDoc[] = [];
+      const notices: NotificationDoc[] = [];
+      let skipped = 0;
+      for (const [i, w] of workers.entries()) {
+        const input: CreateInput = { ...req.input, id: base, at };
+        const problem = engine.bookingProblem(w, userId, input, settings, freeUsed);
+        if (problem) {
+          if (i === 0) bad(problem);
+          skipped += 1;
+          continue;
+        }
+        const built = engine.buildBooking(w!, { id: userId, name: user.name, phone: user.phone }, input, settings, i === 0 ? base : `${base}-${i + 1}`, groupId);
+        if ("error" in built) {
+          if (i === 0) bad(built.error);
+          skipped += 1;
+          continue;
+        }
+        if (built.booking.advance === 0) freeUsed = true;
+        out.push(built.booking);
+        notices.push(this.notice(built.notice, at));
+      }
+      for (const b of out) await tx.set("bookings", b);
+      for (const n of notices) await tx.set("notifications", n);
+      return { bookings: out, notices, skipped, again: false };
+    });
+    if (!made.again) {
+      await this.bump([userId, ...made.bookings.map((b) => b.workerOwnerId)]);
+      for (const n of made.notices) this.channels.deliver(n);
+    }
+    return { bookings: made.bookings.map((b) => this.view(b, "customer")), skipped: made.skipped };
+  }
+
+  /** What each side may see. The visit code never goes to the worker; the address waits for payment. */
+  view(b: BookingDoc, side: "customer" | "worker" | "admin"): BookingDoc {
+    if (side !== "worker") return b;
+    const open = !["Requested", "Awaiting payment", "Declined", "Expired"].includes(b.status);
+    return {
+      ...b,
+      visitCode: "",
+      address: open ? b.address : "",
+      mapsUrl: open ? b.mapsUrl : "",
+      customerPhone: open ? b.customerPhone : "",
+    };
+  }
+
+  /**
+   * Runs one change on one booking inside a transaction: read everything first, decide with the pure
+   * engine, then write the booking and all its side effects together.
+   */
+  async act(
+    bookingId: string,
+    actor: Actor,
+    who: "customer" | "worker" | "any",
+    decide: (c: { b: BookingDoc; worker: WorkerDoc; customer: UserDoc; settings: AdminSettings; openLeads: number; at: string }) => Outcome,
+  ): Promise<BookingDoc> {
+    const settings = await this.settings();
+    const at = this.clock();
+    const touched = new Set<string>();
+    const result = await this.store.tx(async (tx) => {
+      const b = await tx.get<BookingDoc>("bookings", bookingId);
+      if (!b) return bad("Booking not found.", 404);
+      const isCustomer = b.customerId === actor.userId;
+      const isWorker = b.workerOwnerId === actor.userId;
+      if (!actor.admin) {
+        if (who === "customer" && !isCustomer) return bad("Not your booking.", 403);
+        if (who === "worker" && !isWorker) return bad("Not your booking.", 403);
+        if (who === "any" && !isCustomer && !isWorker) return bad("Not your booking.", 403);
+      }
+      const worker = (await tx.get<WorkerDoc>("workers", b.workerId)) ?? bad("Worker not found.", 404);
+      const customer = (await tx.get<UserDoc>("users", b.customerId)) ?? bad("Customer not found.", 404);
+      const mine = await tx.query<BookingDoc>("bookings", { where: [["workerId", "==", b.workerId]], orderBy: ["updatedAt", "desc"], limit: 100 });
+      const openLeads = mine.filter((x) => x.id !== b.id && ["Awaiting payment", "Confirmed"].includes(x.status) && !x.visitedAt).length;
+      const siblings = b.groupId && b.status === "Requested" ? await tx.query<BookingDoc>("bookings", { where: [["groupId", "==", b.groupId]] }) : [];
+      const workerUser = await tx.get<UserDoc>("users", b.workerOwnerId);
+      const out = decide({ b, worker: worker as WorkerDoc, customer: customer as UserDoc, settings, openLeads, at });
+      if (!out.ok) return bad(out.error);
+      const refundDocs = await this.persist(tx, out.booking, out.effects, worker as WorkerDoc, customer as UserDoc, siblings, at, touched);
+      // The visit charge moves into (or, after a refund, out of) the worker's wallet in the same transaction.
+      const delta = Math.round((out.booking.released - b.released) * 100) / 100;
+      if (delta !== 0 && workerUser) {
+        await tx.update("users", workerUser.id, { wallet: Math.round(((workerUser.wallet ?? 0) + delta) * 100) / 100 });
+        touched.add(workerUser.id);
+      }
+      return { booking: out.booking, worker: worker as WorkerDoc, effects: out.effects, refundDocs };
+    });
+    this.userCache.drop(result.booking.workerOwnerId);
+    for (const n of result.effects.notices) this.channels.deliver(n);
+    await this.sendRefunds(result.booking, result.refundDocs);
+    touched.add(result.booking.customerId);
+    touched.add(result.booking.workerOwnerId);
+    if (result.effects.worker.jobsDone || result.effects.worker.leadCredits || result.effects.worker.rating || result.effects.worker.responseMins) {
+      const w = await this.store.get<WorkerDoc>("workers", result.booking.workerId);
+      if (w) this.workers.upsert(w);
+    }
+    this.userCache.drop(result.booking.customerId);
+    this.invalidateAdmin();
+    await this.bump(touched);
+    return result.booking;
+  }
+
+  private async persist(tx: Tx, booking: BookingDoc, fx: Effects, worker: WorkerDoc, customer: UserDoc, siblings: BookingDoc[], at: string, touched: Set<string>): Promise<PaymentDoc[]> {
+    const refundDocs: PaymentDoc[] = [];
+    await tx.set("bookings", booking);
+    for (const n of fx.notices) {
+      await tx.set("notifications", this.notice(n, at));
+      touched.add(n.userId);
+    }
+    for (const r of fx.refunds) {
+      // With a real gateway the money has not moved yet: it is "pending" until Razorpay confirms the refund.
+      const real = this.gateway.mode === "razorpay" && booking.txn.startsWith("pay_");
+      const doc: PaymentDoc = {
+        id: newId("p"), userId: booking.customerId, kind: "refund", ref: booking.id, label: `Refund · ${booking.service}`,
+        amount: r.amount, gst: 0, method: booking.method, status: real ? "Refund pending" : "Refunded", at, orderId: booking.orderId, paymentId: booking.txn, note: r.why,
+      };
+      await tx.set<PaymentDoc>("payments", doc);
+      refundDocs.push(doc);
+    }
+    if (fx.creditBack) await tx.update("users", customer.id, { referralCredit: Math.max(0, customer.referralCredit + fx.creditBack) });
+    const w = fx.worker;
+    if (w.jobsDone || w.leadCredits || w.rating || w.responseMins) {
+      const patch: Partial<WorkerDoc> = { updatedAt: at };
+      if (w.responseMins) patch.responseMins = w.responseMins;
+      if (w.jobsDone) patch.jobsDone = worker.jobsDone + w.jobsDone;
+      if (w.leadCredits) patch.leadCredits = Math.max(0, worker.leadCredits + w.leadCredits);
+      if (w.rating) {
+        const total = worker.rating * worker.reviews + w.rating.value;
+        patch.reviews = worker.reviews + 1;
+        patch.rating = Math.round((total / (worker.reviews + 1)) * 10) / 10;
+      }
+      await tx.update("workers", worker.id, patch);
+    }
+    for (const s of siblings)
+      if (s.id !== booking.id && s.status === "Requested" && booking.status === "Awaiting payment") {
+        await tx.set("bookings", engine.closeSibling(s, at));
+        touched.add(s.workerOwnerId);
+      }
+    return refundDocs;
+  }
+
+  // ---------- money: orders, confirmation, refunds ----------
+  /** Asks the gateway to send the money back and records the result. A failure leaves it "pending"; the sweep retries. */
+  private async sendRefunds(b: BookingDoc, docs: PaymentDoc[]) {
+    for (const d of docs) if (d.status === "Refund pending") await this.tryRefund(d, b.service);
+  }
+  private async tryRefund(d: PaymentDoc, label: string): Promise<boolean> {
+    try {
+      // A refund that was sent but not recorded (a crash, a timeout) must not be sent twice.
+      const done = (await this.gateway.refundsOf(d.paymentId)).find((r) => r.note === d.id);
+      const r = done ?? (await this.gateway.refund(d.paymentId, d.amount, { ref: d.id, booking: d.ref }));
+      await this.store.update("payments", d.id, { status: "Refunded", gatewayRefundId: r.id });
+      this.invalidateAdmin("payments");
+      await this.bump([d.userId]);
+      return true;
+    } catch (e) {
+      reportError(e, { where: "refund", payment: d.id });
+      await this.audit("system", `REFUND FAILED ₹${d.amount} for ${label} (${d.ref}): will retry`).catch(() => undefined);
+      return false;
+    }
+  }
+  /** Retries refunds that failed earlier. */
+  private async retryRefunds(): Promise<void> {
+    if (this.gateway.mode !== "razorpay") return;
+    const rows = await this.store.query<PaymentDoc>("payments", { where: [["status", "==", "Refund pending"]], limit: 10 });
+    for (const d of rows) await this.tryRefund(d, d.label);
+  }
+
+  /** Step 1 of paying: the server makes the order for exactly what the booking costs. */
+  async createOrder(id: string, a: Actor) {
+    const b = await this.store.get<BookingDoc>("bookings", id);
+    if (!b || b.customerId !== a.userId) return bad("Booking not found.", 404);
+    if (b.status !== "Awaiting payment") return bad("There is nothing to pay for on this booking.");
+    if (b.payBy && b.payBy <= this.clock()) return bad("The payment time has passed. Please book again.");
+    const amount = b.total;
+    if (this.gateway.mode === "demo" || amount <= 0) return { mode: this.gateway.mode, keyId: "", orderId: "", amount, free: amount <= 0 };
+    let orderId = b.orderId;
+    if (!orderId.startsWith("order_")) {
+      const o = await this.gateway.createOrder({ amountRupees: amount, receipt: b.id, notes: { booking: b.id, customer: b.customerId } });
+      orderId = o.orderId;
+      await this.store.update("bookings", b.id, { orderId });
+    }
+    return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId, amount, free: false };
+  }
+
+  /**
+   * Step 2: the browser says "paid". Nothing is believed until the signature is valid AND Razorpay itself says the
+   * payment for this order was captured for exactly this amount.
+   */
+  async pay(id: string, a: Actor, method: PaymentDoc["method"], proof?: { orderId: string; paymentId: string; signature: string }) {
+    const b0 = await this.store.get<BookingDoc>("bookings", id);
+    if (!b0 || (b0.customerId !== a.userId && !a.admin)) return bad("Booking not found.", 404);
+    if (proof && b0.status === "Confirmed" && b0.txn === proof.paymentId) return b0; // the same answer twice
+    if (this.gateway.mode === "demo" || b0.total <= 0) {
+      return this.confirmPaid(id, a, method, { orderId: `demo_order_${newId("o")}`, paymentId: `demo_pay_${newId("x")}` }, b0.total <= 0 ? "No money moved (credit covered it)." : "Demo payment. No money moved.");
+    }
+    if (!proof) return bad("Payment details are missing.");
+    if (!b0.orderId || proof.orderId !== b0.orderId) return bad("This payment is for a different order.");
+    if (!this.gateway.verifySignature(proof.orderId, proof.paymentId, proof.signature)) {
+      await this.audit("system", `Bad payment signature on booking ${id}`).catch(() => undefined);
+      return bad("The payment could not be verified. If money was taken it will be refunded.", 400);
+    }
+    const p = await this.gateway.fetchPayment(proof.paymentId);
+    if (p.orderId !== proof.orderId || p.amountPaise !== toPaise(b0.total) || p.status !== "captured")
+      return bad("The payment is not complete yet. If money was taken it will be refunded or confirmed in a few minutes.", 402);
+    return this.confirmPaid(id, a, method, { orderId: proof.orderId, paymentId: proof.paymentId }, "Paid through Razorpay.");
+  }
+  private async confirmPaid(id: string, a: Actor, method: PaymentDoc["method"], ids: { orderId: string; paymentId: string }, note: string) {
+    const b = await this.act(id, a, a.admin ? "any" : "customer", (c) => engine.pay(c.b, { method, ...ids }, c.at));
+    await this.store.set<PaymentDoc>("payments", {
+      id: newId("p"), userId: b.customerId, kind: "booking", ref: b.id, label: `${b.service} · ${b.provider}`,
+      amount: b.total, gst: Math.round((b.fee - b.fee / 1.18) * 100) / 100, method, status: "Paid", at: this.clock(),
+      orderId: b.orderId, paymentId: b.txn, note,
+    });
+    await this.rewardReferrer(b.customerId);
+    await this.bump([b.customerId]);
+    return b;
+  }
+
+  /**
+   * Razorpay tells us about payments even when the customer closed the tab. A payment for a booking that is still
+   * waiting confirms it; a payment for one that is no longer open is refunded at once, so no one loses money.
+   */
+  async handleWebhook(raw: string, signature: string, eventId: string): Promise<{ ok: boolean; note: string }> {
+    if (this.gateway.mode !== "razorpay" || !this.gateway.verifyWebhook(raw, signature)) throw new HttpError(401, "Bad signature.");
+    if (!eventId) throw new HttpError(400, "Missing event id.");
+    const seen = await this.store.tx(async (tx) => {
+      const key = `whk_${eventId}`.slice(0, 120);
+      if (await tx.get<MetaDoc<number>>("meta", key)) return true;
+      await tx.set<MetaDoc<number>>("meta", { id: key, value: 1, updatedAt: this.clock() });
+      return false;
+    });
+    if (seen) return { ok: true, note: "duplicate" };
+    const ev = JSON.parse(raw) as { event?: string; payload?: { payment?: { entity?: { id: string; order_id: string; amount: number; method?: string; status?: string } }; refund?: { entity?: { id: string; payment_id: string; status: string; notes?: { ref?: string } } } } };
+    const pay = ev.payload?.payment?.entity;
+    if ((ev.event === "payment.captured" || ev.event === "order.paid") && pay) {
+      const [b] = await this.store.query<BookingDoc>("bookings", { where: [["orderId", "==", pay.order_id]], limit: 1 });
+      if (!b) return { ok: true, note: "unknown order" };
+      if (b.status === "Confirmed" && b.txn === pay.id) return { ok: true, note: "already confirmed" };
+      if (b.status === "Awaiting payment" && pay.amount === toPaise(b.total)) {
+        try {
+          await this.confirmPaid(b.id, { userId: "system", admin: true }, "UPI", { orderId: pay.order_id, paymentId: pay.id }, "Paid through Razorpay (confirmed by webhook).");
+          return { ok: true, note: "confirmed" };
+        } catch {
+          /* the payment window closed a moment ago: fall through to the refund */
+        }
+      }
+      return this.refundStray(b, pay.id, pay.amount, "The booking was no longer open when the payment arrived.");
+    }
+    if (ev.event === "payment.failed" && pay) {
+      await this.audit("system", `Payment failed for order ${pay.order_id}`);
+      return { ok: true, note: "failed noted" };
+    }
+    const rf = ev.payload?.refund?.entity;
+    if ((ev.event === "refund.processed" || ev.event === "refund.failed") && rf?.notes?.ref) {
+      const d = await this.store.get<PaymentDoc>("payments", rf.notes.ref);
+      if (d) {
+        await this.store.update("payments", d.id, ev.event === "refund.processed" ? { status: "Refunded", gatewayRefundId: rf.id } : { status: "Refund pending" });
+        if (ev.event === "refund.failed") await this.audit("system", `Razorpay refund FAILED for ${d.ref}: check the dashboard`);
+        this.invalidateAdmin("payments");
+        await this.bump([d.userId]);
+      }
+      return { ok: true, note: ev.event };
+    }
+    return { ok: true, note: "ignored" };
+  }
+  private async refundStray(b: BookingDoc, paymentId: string, amountPaise: number, why: string) {
+    const doc: PaymentDoc = {
+      id: newId("p"), userId: b.customerId, kind: "refund", ref: b.id, label: `Refund · ${b.service}`,
+      amount: amountPaise / 100, gst: 0, method: "UPI", status: "Refund pending", at: this.clock(), orderId: b.orderId, paymentId, note: why,
+    };
+    await this.store.set("payments", doc);
+    await this.tryRefund(doc, b.service);
+    await this.notify(b.customerId, { userId: b.customerId, kind: "payment", title: "Payment refunded", text: `We could not use your payment for ${b.service}. ₹${doc.amount} is going back to you.`, to: "/payments" });
+    await this.bump([b.customerId]);
+    return { ok: true, note: "refunded" };
+  }
+
+  // The actions below are what the routes call.
+  respond(id: string, a: Actor, accept: boolean) {
+    return this.act(id, a, "worker", (c) => engine.respond(c.b, accept ? "accept" : "decline", c.worker, c.openLeads, c.customer.referralCredit, c.settings, c.at));
+  }
+  /** The friend who shared a code gets credit when the new person pays for a first booking. */
+  private async rewardReferrer(customerId: string) {
+    const me = await this.store.get<UserDoc>("users", customerId);
+    if (!me || !me.referralApplied || me.referralRewarded) return;
+    const s = await this.settings();
+    const [owner] = await this.store.query<UserDoc>("users", { where: [["referralCode", "==", me.referralApplied]], limit: 1 });
+    await this.store.update("users", customerId, { referralRewarded: true });
+    this.userCache.drop(customerId);
+    if (!owner || owner.invited.length >= 20) return;
+    await this.store.update("users", owner.id, {
+      referralCredit: owner.referralCredit + s.referralCredit,
+      invited: [...owner.invited, { name: cleanText(me.name || "A friend", 40), at: this.clock() }],
+    });
+    this.userCache.drop(owner.id);
+    await this.notify(owner.id, { userId: owner.id, kind: "payment", title: `₹${s.referralCredit} credit added`, text: "A friend you invited made their first booking.", to: "/profile" });
+    await this.bump([owner.id]);
+  }
+  cancel(id: string, a: Actor) {
+    return this.act(id, a, a.admin ? "any" : "customer", (c) => engine.cancel(c.b, a.admin ? "admin" : "customer", c.settings, c.at));
+  }
+  reschedule(id: string, a: Actor, date: string, time: string) {
+    return this.act(id, a, "customer", (c) => engine.reschedule(c.b, c.worker, date, time, c.at));
+  }
+  verifyVisit(id: string, a: Actor, code: string) {
+    return this.act(id, a, "worker", (c) => engine.verifyVisit(c.b, code, c.at));
+  }
+  sendQuote(id: string, a: Actor, amount: number, days: number, note: string) {
+    return this.act(id, a, "worker", (c) => engine.sendQuote(c.b, amount, days, note, c.at));
+  }
+  /** After the visit the customer does not want to go ahead. Not a cancellation: the visit charge goes to the worker. */
+  rejectAfterVisit(id: string, a: Actor, reason: string) {
+    return this.act(id, a, "customer", (c) => engine.closeAfterVisit(c.b, c.at, cleanText(reason, 120) || "The customer chose not to go ahead"));
+  }
+  respondQuote(id: string, a: Actor, accept: boolean) {
+    return this.act(id, a, "customer", (c) => engine.respondQuote(c.b, accept, c.at));
+  }
+  startWork(id: string, a: Actor, photos: number) {
+    return this.act(id, a, "worker", (c) => engine.startWork(c.b, photos, c.at));
+  }
+  markDone(id: string, a: Actor, input: { finalAmount: number; receivedAmount: number; note: string; photoCount: number }) {
+    return this.act(id, a, "worker", (c) => engine.markDone(c.b, input, c.settings, c.at));
+  }
+  confirmDone(id: string, a: Actor) {
+    return this.act(id, a, a.admin ? "any" : "customer", (c) => engine.confirmDone(c.b, a.admin ? "admin" : "customer", c.at));
+  }
+  raiseIssue(id: string, a: Actor, reason: string) {
+    return this.act(id, a, "customer", (c) => engine.raiseIssue(c.b, reason, c.at));
+  }
+  resolveDispute(id: string, a: Actor, outcome: "refund" | "release", note: string) {
+    return this.act(id, a, "any", (c) => engine.resolveDispute(c.b, outcome, note, c.at));
+  }
+  rate(id: string, a: Actor, rating: number, feedback = "") {
+    return this.act(id, a, "customer", (c) => engine.rate(c.b, rating, feedback));
+  }
+  /** Removes the sign-in record at Firebase when running on Firebase. Set by the server start-up. */
+  removeAuthUser?: (uid: string) => Promise<void>;
+  /** Forget the cached copy of a person after a change made outside `core`. */
+  /** Change fields on a person, drop the cached copy and tell their screens. */
+  async patchUser(id: string, patch: Record<string, unknown>) {
+    await this.store.update("users", id, patch);
+    this.userCache.drop(id);
+    this.touch([id]);
+  }
+  dropUser(id: string) {
+    this.userCache.drop(id);
+  }
+  async addPushSub(userId: string, sub: string) {
+    const u = await this.mustUser(userId);
+    const next = [...(u.pushSubs ?? []).filter((x) => x !== sub), sub].slice(-5);
+    await this.store.update("users", userId, { pushSubs: next });
+    this.userCache.drop(userId);
+  }
+  async setChannels(userId: string, ch: { sms: boolean; whatsapp: boolean }) {
+    const u = await this.mustUser(userId);
+    if ((ch.sms || ch.whatsapp) && !normalizeIndianMobile(u.phone)) return bad("Add your mobile number in your profile first.");
+    await this.store.update("users", userId, { channels: ch });
+    this.userCache.drop(userId);
+  }
+  leftForVisit(id: string, a: Actor) {
+    return this.act(id, a, "worker", (c) => engine.leftForVisit(c.b, c.at));
+  }
+
+  /** Closes bookings whose waiting time ran out. Safe to run often; it reads only what is due. */
+  async sweep(): Promise<number> {
+    const at = this.clock();
+    const due = await this.store.query<BookingDoc>("bookings", {
+      where: [["watchAt", ">", ""], ["watchAt", "<=", at]],
+      limit: 50,
+    });
+    let n = 0;
+    for (const b of due) {
+      try {
+        await this.act(b.id, { userId: "system", admin: true }, "any", (c) => engine.expire(c.b, c.at) ?? engine.remind(c.b, c.at) ?? { ok: false, error: "Nothing to do." });
+        n += 1;
+      } catch {
+        // Someone changed it a moment ago. The next sweep looks again.
+      }
+    }
+    if (++this.sweeps % 5 === 1) await this.loadAdmins().catch(() => undefined);
+    this.usage.check();
+    await this.retryRefunds().catch((e) => reportError(e, { where: "retryRefunds" }));
+    for (const m of this.modules) if (m.sweep) await m.sweep().catch(() => undefined);
+    return n;
+  }
+
+  // ---------- what a signed-in person's screens need ----------
+  async syncFor(userId: string, since: number): Promise<{ rev: number; changed: false } | ({ changed: true } & Snapshot)> {
+    const u = await this.mustUser(userId);
+    if (since === u.rev) return { rev: u.rev, changed: false };
+    const snap = await this.snapshots.get(`${userId}:${u.rev}`, async () => {
+      const [asCustomer, asWorker, notes, pays, worker] = await Promise.all([
+        this.store.query<BookingDoc>("bookings", { where: [["customerId", "==", userId]], orderBy: ["updatedAt", "desc"], limit: 100 }),
+        u.workerId ? this.store.query<BookingDoc>("bookings", { where: [["workerOwnerId", "==", userId]], orderBy: ["updatedAt", "desc"], limit: 100 }) : Promise.resolve([] as BookingDoc[]),
+        this.store.query<NotificationDoc>("notifications", { where: [["userId", "==", userId]], orderBy: ["at", "desc"], limit: 50 }),
+        this.store.query<PaymentDoc>("payments", { where: [["userId", "==", userId]], orderBy: ["at", "desc"], limit: 50 }),
+        u.workerId ? this.store.get<WorkerDoc>("workers", u.workerId) : Promise.resolve(undefined),
+      ]);
+      return {
+        rev: u.rev,
+        user: publicUser(u),
+        worker: worker ? withoutMedia(worker) : null,
+        bookings: [
+          ...asCustomer.map((b) => ({ ...this.view(b, "customer"), role: "customer" })),
+          ...asWorker.map((b) => ({ ...this.view(b, "worker"), role: "worker" })),
+        ],
+        notifications: notes,
+        payments: pays,
+        referral: { code: u.referralCode, credit: u.referralCredit, appliedCode: u.referralApplied, invited: u.invited },
+        x: Object.fromEntries(
+          await Promise.all(
+            this.modules.filter((m) => m.snapshot).map(async (m) => [m.name, await m.snapshot!(userId, u)] as const),
+          ),
+        ),
+      } satisfies Snapshot;
+    });
+    return { changed: true, ...(snap as Snapshot) };
+  }
+
+  // ---------- admin ----------
+  /** Everything the admin screens show. Each part is rebuilt only when its data changed (see `area`). */
+  async adminData() {
+    return this.buildAdminData();
+  }
+  async buildAdminData() {
+    const [users, workers, bookings, audit, payments, settings] = await Promise.all([
+      this.area("users", ["users"], () => this.adminUsers()),
+      this.area("workers", ["workers"], () => this.adminWorkers()),
+      this.area("bookings", ["bookings"], () => this.adminBookings()),
+      this.area("audit", ["audit"], () => this.auditLog()),
+      this.area("payments", ["payments"], () => this.store.query<PaymentDoc>("payments", { orderBy: ["at", "desc"], limit: 200 })),
+      this.settings(),
+    ]);
+    const modules = Object.fromEntries(
+      await Promise.all(
+        this.modules
+          .filter((m) => m.adminSnapshot)
+          .map(async (m) => [m.name, await this.area(`m:${m.name}`, m.adminCollections ?? [], () => m.adminSnapshot!())] as const),
+      ),
+    );
+    return { overview: overviewOf(users, workers, bookings), users, workers, bookings, audit, payments, settings, modules, admins: this.adminList(), usage: this.usage.snapshot() };
+  }
+  async adminOverview() {
+    return (await this.adminData()).overview;
+  }
+  /** Real daily numbers for the analytics page. Built from the database once every 30 minutes at most (it reads every new person, booking and listing in the period). */
+  private readonly analyticsCache = new TtlCache<ReturnType<Core["buildAnalytics"]> extends Promise<infer R> ? R : never>(1_800_000, 4);
+  async analytics(days: number) {
+    const d = Math.min(180, Math.max(7, Math.round(days)));
+    return (await this.analyticsCache.get(`a${d}`, () => this.buildAnalytics(d))) ?? (await this.buildAnalytics(d));
+  }
+  /**
+   * Incremental: days older than a week are counted once and kept in one small "rollup" document, so a refresh
+   * reads only the last 7 days (new people, bookings and listings) instead of the whole period.
+   * The last 7 days are always recounted because bookings finish a few days after they are made.
+   */
+  async buildAnalytics(days: number) {
+    type Day = { date: string; signups: number; bookings: number; listings: number; gmv: number; booked: string[]; done: string[] };
+    const DAY = 86_400_000;
+    const today = new Date(this.clock());
+    const todayStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+    const first = todayStart - (days * 2 - 1) * DAY;
+    const fresh = todayStart - 6 * DAY;
+    const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+    const saved = (await this.store.get<MetaDoc<{ rows: Record<string, Day> }>>("meta", "rollup"))?.value?.rows ?? {};
+    // Find the oldest closed day we have not counted yet.
+    let from = fresh;
+    for (let t = first; t < fresh; t += DAY) if (!saved[iso(t)]) { from = t; break; }
+    const since = new Date(from).toISOString();
+    const [users, bookings, listings] = await Promise.all([
+      this.store.query<UserDoc>("users", { where: [["createdAt", ">=", since]], orderBy: ["createdAt", "asc"], limit: 20000 }),
+      this.store.query<BookingDoc>("bookings", { where: [["createdAt", ">=", since]], orderBy: ["createdAt", "asc"], limit: 20000 }),
+      this.store.query<{ id: string; createdAt: string }>("listings", { where: [["createdAt", ">=", since]], orderBy: ["createdAt", "asc"], limit: 20000 }),
+    ]);
+    const counted = new Map<string, Day>();
+    for (let t = from; t <= todayStart; t += DAY) counted.set(iso(t), { date: iso(t), signups: 0, bookings: 0, listings: 0, gmv: 0, booked: [], done: [] });
+    const day = (s: string) => s.slice(0, 10);
+    for (const u of users) { const r = counted.get(day(u.createdAt)); if (r) r.signups += 1; }
+    for (const l of listings) { const r = counted.get(day(l.createdAt)); if (r) r.listings += 1; }
+    for (const b of bookings) {
+      const r = counted.get(day(b.createdAt));
+      if (!r || b.status === "Cancelled" || b.status === "Expired" || b.status === "Declined") continue;
+      r.bookings += 1; r.gmv += b.total;
+      if (r.booked.length < 500 && !r.booked.includes(b.customerId)) r.booked.push(b.customerId);
+      if (b.status === "Completed" && r.done.length < 500 && !r.done.includes(b.customerId)) r.done.push(b.customerId);
+    }
+    // Keep closed days (older than the fresh window) for next time.
+    let changed = false;
+    for (const [d, row] of counted) if (d < iso(fresh) && !saved[d]) { saved[d] = row; changed = true; }
+    for (const d of Object.keys(saved)) if (d < iso(todayStart - 400 * DAY)) { delete saved[d]; changed = true; }
+    if (changed) await this.store.set<MetaDoc<{ rows: Record<string, Day> }>>("meta", { id: "rollup", value: { rows: saved }, updatedAt: this.clock() });
+    const all: Day[] = [];
+    for (let t = first; t <= todayStart; t += DAY) {
+      const d = iso(t);
+      all.push(counted.get(d) ?? saved[d] ?? { date: d, signups: 0, bookings: 0, listings: 0, gmv: 0, booked: [], done: [] });
+    }
+    const cutoff = iso(todayStart - (days - 1) * DAY);
+    const recent = all.filter((r) => r.date >= cutoff);
+    const bookedPeople = new Set(recent.flatMap((r) => r.booked));
+    const donePeople = new Set(recent.flatMap((r) => r.done));
+    return {
+      days,
+      series: all.slice(-days * 2).map(({ booked: _b, done: _d, ...r }) => r),
+      funnel: [
+        { step: "New people", value: recent.reduce((n, r) => n + r.signups, 0) },
+        { step: "Asked for a booking", value: bookedPeople.size },
+        { step: "Finished a booking", value: donePeople.size },
+      ],
+      builtAt: this.clock(),
+    };
+  }
+  /** A money check staff can run any time: finds bookings and payments that do not agree with each other. Read-only. */
+  async reconcile() {
+    const since = new Date(new Date(this.clock()).getTime() - 14 * 86_400_000).toISOString();
+    const [bookings, pays] = await Promise.all([
+      this.store.query<BookingDoc>("bookings", { where: [["createdAt", ">=", since]], orderBy: ["createdAt", "desc"], limit: 1000 }),
+      this.store.query<PaymentDoc>("payments", { where: [["at", ">=", since]], orderBy: ["at", "desc"], limit: 2000 }),
+    ]);
+    const paid = new Map<string, PaymentDoc>();
+    const refunds = new Map<string, PaymentDoc>();
+    for (const p of pays) {
+      if (p.kind === "booking" && p.status !== "Failed") paid.set(p.ref, p);
+      if (p.kind === "refund") refunds.set(p.ref, p);
+    }
+    const problems: { booking: string; problem: string }[] = [];
+    const ON = ["Confirmed", "In progress", "Awaiting confirmation", "Completed", "Disputed"];
+    const OFF = ["Cancelled", "Declined", "Expired"];
+    for (const b of bookings) {
+      const p = paid.get(b.id);
+      if (ON.includes(b.status) && b.advance > 0 && !p) problems.push({ booking: b.id, problem: "Booking is confirmed but no payment record was found." });
+      if (OFF.includes(b.status) && p?.status === "Paid" && !refunds.has(b.id)) problems.push({ booking: b.id, problem: "Booking is closed and paid, but no refund was started." });
+    }
+    const stuck = pays.filter((p) => p.status === "Refund pending" && p.at < new Date(new Date(this.clock()).getTime() - 3_600_000).toISOString());
+    for (const p of stuck) problems.push({ booking: p.ref, problem: "A refund has been pending for over an hour." });
+    const negative = (await this.store.query<UserDoc>("users", { where: [["wallet", "<", 0]], limit: 20 })).map((u) => ({ booking: "", problem: `Wallet of ${u.id} is negative (₹${u.wallet}).` }));
+    return { checkedAt: this.clock(), bookings: bookings.length, payments: pays.length, problems: [...problems, ...negative] };
+  }
+  adminWorkers() {
+    return this.store.query<WorkerDoc>("workers", { orderBy: ["updatedAt", "desc"], limit: 300 }).then((r) => r.map(withoutMedia));
+  }
+  adminUsers() {
+    return this.store.query<UserDoc>("users", { orderBy: ["createdAt", "desc"], limit: 300 });
+  }
+  adminBookings() {
+    return this.store.query<BookingDoc>("bookings", { orderBy: ["updatedAt", "desc"], limit: 200 });
+  }
+  async setUserStatus(id: string, status: "Active" | "Suspended", actor: string) {
+    const u = await this.mustUserFresh(id);
+    await this.store.update("users", id, { status, updatedAt: this.clock() });
+    this.userCache.drop(id);
+    this.invalidateAdmin();
+    await this.notify(id, { userId: id, kind: "system", title: status === "Suspended" ? "Your account is paused" : "Your account is active again", text: status === "Suspended" ? "Contact support if you think this is a mistake." : "You can use SaaraKaam as before.", to: "/support" });
+    await this.audit(actor, `User ${u.email || id} → ${status}`);
+    await this.bump([id]);
+  }
+  async setUserFlags(id: string, patch: { verified?: boolean; roleLabel?: string; note?: string }, actor: string) {
+    const u = await this.mustUserFresh(id);
+    const clean: Record<string, unknown> = { updatedAt: this.clock() };
+    if (patch.verified !== undefined) clean["verified"] = patch.verified;
+    if (patch.roleLabel !== undefined) clean["roleLabel"] = cleanText(patch.roleLabel, 40);
+    if (patch.note !== undefined) clean["note"] = cleanText(patch.note, 300);
+    await this.store.update("users", id, clean);
+    this.userCache.drop(id);
+    this.invalidateAdmin();
+    await this.audit(actor, `User ${u.email || id} updated: ${Object.keys(patch).join(", ")}`);
+    await this.bump([id]);
+  }
+  async setWorkerVerified(id: string, verified: boolean, actor: string) {
+    const w = await this.store.get<WorkerDoc>("workers", id);
+    if (!w) bad("Worker not found.", 404);
+    const next = await this.patchWorker(w!, { verified });
+    this.invalidateAdmin();
+    await this.audit(actor, `Worker ${w!.name} ${verified ? "verified" : "unverified"}`);
+    await this.bump([next.ownerId]);
+  }
+  private async mustUserFresh(id: string): Promise<UserDoc> {
+    return (await this.store.get<UserDoc>("users", id)) ?? bad("Person not found.", 404);
+  }
+  auditLog() {
+    return this.store.query<AuditDoc>("audit", { orderBy: ["at", "desc"], limit: 200 });
+  }
+}
+
+const clampInt = (v: number | undefined, lo: number, hi: number, keep: number) =>
+  v === undefined || !Number.isFinite(v) ? keep : Math.min(hi, Math.max(lo, Math.round(v)));
+const withMediaKept = (w: Worker, at: string): WorkerDoc => ({ ...w, updatedAt: at });
+
+function overviewOf(users: UserDoc[], workers: Worker[], bookings: BookingDoc[]) {
+  const by = (s: string) => bookings.filter((b) => b.status === s).length;
+  return {
+    users: users.length,
+    workers: workers.length,
+    pendingWorkers: workers.filter((w) => w.status === "Pending review").length,
+    bookings: { total: bookings.length, requested: by("Requested"), confirmed: by("Confirmed"), completed: by("Completed"), disputed: by("Disputed") },
+    platformChargesCollected: bookings.filter((b) => b.txn).reduce((sum, b) => sum + b.fee - b.creditUsed, 0),
+  };
+}

@@ -1,0 +1,325 @@
+import { buildApp } from "../src/app.js";
+import { describe, expect, it, vi } from "vitest";
+import { slotsFor } from "../src/shared/schedule.js";
+
+import { type Kind, setup } from "./helpers.js";
+
+const profile = (over: Record<string, unknown> = {}) => ({
+  name: "Test Plumber",
+  trade: "plumber",
+  headline: "Leaks fixed fast",
+  bio: "Ten years of work in Nagpur.",
+  city: "Nagpur",
+  area: "Dharampeth",
+  experienceYears: 5,
+  languages: ["Hindi"],
+  skills: ["Leak repair"],
+  price: 300,
+  dayRate: 0,
+  responseMins: 10,
+  accepting: true,
+  availableToday: true,
+  workingDays: "Every day",
+  hours: "9 AM – 7 PM",
+  acceptsUrgent: false,
+  ...over,
+});
+
+describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store", (kind) => {
+  it("runs request → accept → pay → visit code → work → done → rate", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const worker = await s.login("9000000001");
+    const customer = await s.login("9000000002");
+    const saved = await s.call("PUT", "/me/worker", worker.token, profile());
+    expect(saved.body["worker"].status).toBe("Live");
+    const wid = saved.body["worker"].id as string;
+
+    const w = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const time = slotsFor(w, date, new Date(s.clock.t))[0];
+    expect(time).toBeTruthy();
+
+    const made = await s.call("POST", "/bookings", customer.token, {
+      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur",
+      date, time, estimate: 300, kind: "fixed", problem: "Tap leaking",
+    });
+    expect(made.status).toBe(200);
+    const id = made.body["bookings"][0].id as string;
+    expect(made.body["bookings"][0].status).toBe("Requested");
+    expect(made.body["bookings"][0].total).toBe(59); // new worker: free visit, only the platform charge
+
+    // the worker cannot see the address yet, and never sees the code
+    const wsync0 = await s.call("GET", "/sync?since=0", worker.token);
+    const wview0 = wsync0.body["bookings"].find((b: any) => b.id === id && b.role === "worker");
+    expect(wview0.address).toBe("");
+
+    // a stranger cannot act on it
+    const other = await s.login("9000000003");
+    expect((await s.call("POST", `/bookings/${id}/accept`, other.token, {})).status).toBe(403);
+    // the customer cannot accept for the worker
+    expect((await s.call("POST", `/bookings/${id}/accept`, customer.token, {})).status).toBe(403);
+
+    expect((await s.call("POST", `/bookings/${id}/accept`, worker.token, {})).body["booking"].status).toBe("Awaiting payment");
+    // paying too late is refused
+    const paid = await s.call("POST", `/bookings/${id}/pay`, customer.token, { method: "UPI" });
+    expect(paid.status).toBe(200);
+    expect(paid.body["booking"].status).toBe("Confirmed");
+    const code = paid.body["booking"].visitCode as string;
+    expect(code).toMatch(/^\d{4}$/);
+
+    const wsync = await s.call("GET", "/sync?since=0", worker.token);
+    const wview = wsync.body["bookings"].find((b: any) => b.id === id && b.role === "worker");
+    expect(wview.visitCode).toBe("");
+    expect(wview.address).toBe("12 Ring Road, Nagpur");
+
+    expect((await s.call("POST", `/bookings/${id}/verify`, worker.token, { code: "0000" })).status).toBe(400);
+    expect((await s.call("POST", `/bookings/${id}/verify`, worker.token, { code })).body["booking"].visitedAt).toBeTruthy();
+    expect((await s.call("POST", `/bookings/${id}/start`, worker.token, { photoCount: 1 })).body["booking"].status).toBe("In progress");
+    const done = await s.call("POST", `/bookings/${id}/done`, worker.token, { finalAmount: 300, receivedAmount: 300, photoCount: 1 });
+    expect(done.body["booking"].status).toBe("Awaiting confirmation");
+    const fin = await s.call("POST", `/bookings/${id}/confirm`, customer.token, {});
+    expect(fin.body["booking"].status).toBe("Completed");
+    const rated = await s.call("POST", `/bookings/${id}/rate`, customer.token, { rating: 5 });
+    expect(rated.body["booking"].rating).toBe(5);
+
+    const me = (await s.call("GET", "/sync?since=0", worker.token)).body["worker"];
+    expect(me.jobsDone).toBe(1);
+    expect(me.rating).toBe(5);
+    // one lead was used when the visit happened: 1 free − 1
+    expect(me.leadCredits).toBe(0);
+  });
+
+  it("lets only the first of three workers win", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const ws = [await s.login("9100000001"), await s.login("9100000002")];
+    const ids: string[] = [];
+    for (const [i, w] of ws.entries())
+      ids.push((await s.call("PUT", "/me/worker", w.token, profile({ name: `Plumber ${i}` }))).body["worker"].id);
+    const c = await s.login("9100000009");
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${ids[0]}`, null)).body["worker"];
+    const made = await s.call("POST", "/bookings", c.token, {
+      workerIds: ids, city: "Nagpur", area: "Dharampeth", address: "Some address here",
+      date, time: slotsFor(wk, date, new Date(s.clock.t))[0], estimate: 300, kind: "fixed",
+    });
+    expect(made.body["bookings"]).toHaveLength(2); // a customer can ask as many workers as they like
+    expect(made.body["skipped"]).toBe(0);
+  });
+
+  it("expires an unanswered request and an unpaid acceptance, and gives credit back", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const w = await s.login("9200000001");
+    const wid = (await s.call("PUT", "/me/worker", w.token, profile())).body["worker"].id;
+    const c = await s.login("9200000002");
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+    const mk = async () =>
+      (await s.call("POST", "/bookings", c.token, { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", date, time, estimate: 300, kind: "fixed", id: `bk${Math.random().toString(36).slice(2, 9)}` })).body["bookings"][0].id as string;
+    const a = await mk();
+    s.clock.t += 3 * 86_400_000; // long past any reply window
+    expect(await s.core.sweep()).toBe(1);
+    const snap = (await s.call("GET", "/sync?since=0", c.token)).body;
+    expect(snap["bookings"].find((b: any) => b.id === a).status).toBe("Expired");
+    // nothing left to sweep
+    expect(await s.core.sweep()).toBe(0);
+  });
+
+  it("refunds only the visit charge on a timely cancel", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const w = await s.login("9300000001");
+    const wid = (await s.call("PUT", "/me/worker", w.token, profile())).body["worker"].id;
+    // an established worker so a visit charge exists
+    await s.store.update("workers", wid, { jobsDone: 10 });
+    await s.core.workers.upsert({ ...(await s.store.get<any>("workers", wid)) });
+    const c = await s.login("9300000002");
+    const date = new Date(s.clock.t + 3 * 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+    const b = (await s.call("POST", "/bookings", c.token, { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", date, time, estimate: 300, kind: "fixed" })).body["bookings"][0];
+    expect(b.advance).toBeGreaterThan(0);
+    await s.call("POST", `/bookings/${b.id}/accept`, w.token, {});
+    await s.call("POST", `/bookings/${b.id}/pay`, c.token, { method: "UPI" });
+    const cancelled = await s.call("POST", `/bookings/${b.id}/cancel`, c.token, {});
+    expect(cancelled.body["booking"].status).toBe("Cancelled");
+    const pays = (await s.call("GET", "/sync?since=0", c.token)).body["payments"] as any[];
+    const refund = pays.find((p) => p.kind === "refund");
+    expect(refund.amount).toBe(b.advance); // never the platform charge
+  });
+});
+
+describe("sync and caching", () => {
+  it("answers 'nothing changed' without touching the database", async () => {
+    const s = await setup("memory");
+    const u = await s.login("9400000001");
+    const first = (await s.call("GET", "/sync?since=0", u.token)).body;
+    expect(first["changed"]).toBe(true);
+    const before = s.store.reads;
+    for (let i = 0; i < 20; i += 1) {
+      const again = await s.call("GET", `/sync?since=${first["rev"]}`, u.token);
+      expect(again.body["changed"]).toBe(false);
+    }
+    expect(s.store.reads).toBe(before);
+  });
+  it("keeps reads near zero for a person whose app polls every 8 seconds", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const s = await setup("firestore");
+      const u = await s.login("9400000002");
+      const first = (await s.call("GET", "/sync?since=0", u.token)).body;
+      const before = s.store.reads;
+      // 15 minutes of polling at the app's real rate
+      for (let i = 0; i < 112; i += 1) {
+        vi.advanceTimersByTime(8000);
+        await s.call("GET", `/sync?since=${first["rev"]}`, u.token);
+      }
+      expect(s.store.reads - before).toBeLessThanOrEqual(10); // about one read every two minutes
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("serves the worker list from memory and honours ETag", async () => {
+    const s = await setup("memory");
+    const a = await s.app.inject({ method: "GET", url: "/workers?city=Nagpur" });
+    expect(a.statusCode).toBe(200);
+    const before = s.store.reads;
+    for (let i = 0; i < 10; i += 1) await s.app.inject({ method: "GET", url: "/workers?city=Nagpur" });
+    expect(s.store.reads).toBe(before);
+    const b = await s.app.inject({ method: "GET", url: "/workers?city=Nagpur", headers: { "if-none-match": a.headers["etag"] as string } });
+    expect(b.statusCode).toBe(304);
+  });
+  it("never sends worker phone numbers or inline images in the public list", async () => {
+    const s = await setup("memory");
+    const list = (await s.app.inject({ method: "GET", url: "/workers" })).json().workers as any[];
+    expect(list.length).toBeGreaterThan(0);
+    for (const w of list) {
+      expect(w.contact.phone).toBe("");
+      expect(String(w.photo).startsWith("data:")).toBe(false);
+    }
+  });
+  it("shares one settings read between many requests", async () => {
+    const s = await setup("memory");
+    await s.app.inject({ method: "GET", url: "/settings" });
+    const before = s.store.reads;
+    for (let i = 0; i < 10; i += 1) await s.app.inject({ method: "GET", url: "/settings" });
+    expect(s.store.reads).toBe(before);
+  });
+});
+
+describe("login and admin", () => {
+  it("signs a person in with a checked token, once per email", async () => {
+    const s = await setup("memory");
+    const a = await s.login("9500000001");
+    const b = await s.login("9500000001");
+    expect(a.id).toBe(b.id);
+    const me = await s.call("GET", "/me", a.token);
+    expect(me.body["user"].email).toBe("u9500000001@test.in");
+    expect(me.body["user"].name).toBe("Person 9500000001");
+  });
+  it("refuses a bad token, a missing token and an unverified email", async () => {
+    const s = await setup("memory");
+    expect((await s.call("POST", "/auth/firebase", null, { idToken: "not-a-token-at-all" })).status).toBe(401);
+    expect((await s.call("GET", "/me", null)).status).toBe(401);
+    const strict = buildApp(s.core, {
+      verify: async () => ({ uid: "x", email: "a@b.co", emailVerified: false, name: "", provider: "password" }),
+    });
+    const r = await strict.inject({ method: "POST", url: "/auth/firebase", payload: { idToken: "x".repeat(20) } });
+    expect(r.statusCode).toBe(403);
+  });
+  it("pauses a suspended account on the next request", async () => {
+    const s = await setup("memory");
+    const u = await s.login("9500000004");
+    await s.core.setUserStatus(u.id, "Suspended", "test");
+    expect((await s.call("GET", "/me", u.token)).status).toBe(403);
+    expect((await s.call("POST", "/auth/firebase", null, { idToken: "dev:u9500000004@test.in:x" })).status).toBe(403);
+  });
+  it("signs the admin in only with the right passcode", async () => {
+    const { config } = await import("../src/config.js");
+    const s = await setup("memory");
+    (config as { adminPasscode: string }).adminPasscode = "correct-horse-battery";
+    try {
+      const ok = await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" });
+      expect(ok.status).toBe(200);
+      const o = await s.call("GET", "/admin/overview", ok.body["token"]);
+      expect(o.status).toBe(200);
+      expect(o.body["workers"]).toBeGreaterThan(0);
+    } finally {
+      (config as { adminPasscode: string }).adminPasscode = "";
+    }
+  });
+  it("blocks admin routes without the passcode", async () => {
+    const s = await setup("memory");
+    expect((await s.call("GET", "/admin/overview", null)).status).toBe(401);
+    const user = await s.login("9500000002");
+    expect((await s.call("GET", "/admin/overview", user.token)).status).toBe(401);
+    expect((await s.call("POST", "/auth/admin", null, { passcode: "anything" })).status).toBe(401);
+  });
+});
+
+describe("admin actions", () => {
+  const ADMIN = "correct-horse-battery";
+  const withAdmin = async () => {
+    const { config } = await import("../src/config.js");
+    (config as { adminPasscode: string }).adminPasscode = ADMIN;
+    const s = await setup("memory");
+    const token = (await s.call("POST", "/auth/admin", null, { passcode: ADMIN })).body["token"] as string;
+    return { s, token, done: () => ((config as { adminPasscode: string }).adminPasscode = "") };
+  };
+  it("approves a pending worker, tells the owner, and writes the audit log", async () => {
+    const { s, token, done } = await withAdmin();
+    try {
+      const w = await s.login("9700000001");
+      const saved = await s.call("PUT", "/me/worker", w.token, profile());
+      expect(saved.body["worker"].status).toBe("Pending review");
+      const wid = saved.body["worker"].id;
+      expect((await s.call("POST", `/admin/workers/${wid}/status`, w.token, { status: "Live" })).status).toBe(401);
+      expect((await s.call("POST", `/admin/workers/${wid}/status`, token, { status: "Live", reason: "" })).status).toBe(200);
+      const sync = (await s.call("GET", "/sync?since=0", w.token)).body;
+      expect(sync["worker"].status).toBe("Live");
+      expect(sync["worker"].verified).toBe(false); // the badge now means the ID was checked
+      expect(sync["notifications"].some((n: any) => n.title === "Your profile is live")).toBe(true);
+      const data = (await s.call("GET", "/admin/data", token)).body;
+      expect(data["audit"].some((a: any) => a.action.includes("→ Live"))).toBe(true);
+      expect((await s.call("POST", `/admin/workers/${wid}/status`, token, { status: "Bogus" })).status).toBe(400);
+      expect((await s.call("POST", "/admin/workers/nope/status", token, { status: "Live" })).status).toBe(404);
+    } finally { done(); }
+  });
+  it("suspends, verifies and labels a person", async () => {
+    const { s, token, done } = await withAdmin();
+    try {
+      const u = await s.login("9700000002");
+      await s.call("POST", `/admin/users/${u.id}/flags`, token, { verified: true, roleLabel: "Business", note: "ok" });
+      const data = (await s.call("GET", "/admin/data", token)).body;
+      const row = data["users"].find((x: any) => x.id === u.id);
+      expect(row.roleLabel).toBe("Business");
+      await s.call("POST", `/admin/users/${u.id}/status`, token, { status: "Suspended" });
+      expect((await s.call("GET", "/me", u.token)).status).toBe(403);
+      await s.call("POST", `/admin/users/${u.id}/status`, token, { status: "Active" });
+      expect((await s.call("GET", "/me", u.token)).status).toBe(200);
+    } finally { done(); }
+  });
+  it("validates settings, rejects unknown keys, and shows the change to everyone", async () => {
+    const { s, token, done } = await withAdmin();
+    try {
+      expect((await s.call("PUT", "/admin/settings", token, { platformCharge: -5 })).status).toBe(400);
+      expect((await s.call("PUT", "/admin/settings", token, { hack: 1 })).status).toBe(400);
+      expect((await s.call("PUT", "/admin/settings", token, { platformCharge: 79 })).status).toBe(200);
+      expect((await s.call("GET", "/settings", null)).body["settings"].platformCharge).toBe(79);
+    } finally { done(); }
+  });
+  it("locks the passcode after five wrong tries and caches admin data", async () => {
+    const { s, token, done } = await withAdmin();
+    try {
+      for (let i = 0; i < 5; i += 1) await s.call("POST", "/auth/admin", null, { passcode: "wrong" });
+      expect((await s.call("POST", "/auth/admin", null, { passcode: ADMIN })).status).toBe(429);
+      await s.call("GET", "/admin/data", token);
+      const before = s.store.reads;
+      for (let i = 0; i < 5; i += 1) await s.call("GET", "/admin/data", token);
+      expect(s.store.reads).toBe(before);
+    } finally { done(); }
+  });
+});

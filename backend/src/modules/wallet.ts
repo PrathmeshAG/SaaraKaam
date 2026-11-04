@@ -1,0 +1,112 @@
+// The worker's wallet: visit charges released by the visit code land here, and the worker takes them out.
+// A withdrawal needs at least `minWithdrawal` rupees, costs a small fee plus GST on that fee, and is paid by staff
+// (or, once RazorpayX is connected, automatically). The wallet drops the moment a request is made, so the same
+// money can never be asked for twice; a rejected request puts it back.
+import { z } from "zod";
+import type { Core } from "../core.js";
+import type { PayoutDoc, UserDoc } from "../domain/docs.js";
+import { bad } from "../errors.js";
+import type { AdminSettings } from "../shared/admin-data.js";
+import { cleanText } from "../shared/contact.js";
+import { newId } from "../security.js";
+import { RateLimit } from "../domain/social.js";
+import type { Module } from "./index.js";
+
+const UPI = /^[A-Za-z0-9._-]{2,40}@[A-Za-z][A-Za-z0-9]{1,20}$/;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** What a withdrawal costs: the fee, the GST on the fee, and what the worker receives. */
+export function payoutQuote(amount: number, s: Pick<AdminSettings, "payoutFee" | "payoutGstPct">) {
+  const fee = round2(s.payoutFee);
+  const gst = round2((fee * s.payoutGstPct) / 100);
+  return { amount, fee, gst, net: round2(amount - fee - gst) };
+}
+export const maskUpi = (upi: string) => (upi ? upi.replace(/^(.{2}).*(@.*)$/, "$1•••$2") : "");
+
+let coreRef: Core;
+
+export const walletModule: Module = {
+  name: "wallet",
+  register(app, core, h) {
+    coreRef = core;
+    const limit = new RateLimit(5, 3_600_000);
+    app.post("/me/payouts", async (req) => {
+      const a = await h.user(req);
+      const b = h.parse(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{6,40}$/), amount: z.number().int().min(1).max(200000), upi: z.string().max(60) }), req.body);
+      if (!UPI.test(b.upi.trim())) bad("Enter a valid UPI id, for example name@bank.");
+      if (!limit.allow(a.userId)) bad("Too many withdrawal requests. Try again later.", 429);
+      await core.fraudScreen?.(a.userId, "payout");
+      const s = await core.settings();
+      if (b.amount < s.minWithdrawal) bad(`The smallest withdrawal is ₹${s.minWithdrawal}.`);
+      const q = payoutQuote(b.amount, s);
+      if (q.net < 1) bad("This amount is too small after the transfer fee.");
+      const at = core.clock();
+      await core.store.tx(async (tx) => {
+        const dup = await tx.get<PayoutDoc>("payouts", b.id);
+        if (dup) {
+          if (dup.userId !== a.userId) bad("That id is taken.", 409);
+          return; // the same request again: nothing more is taken
+        }
+        const u = await tx.get<UserDoc>("users", a.userId);
+        if (!u || !u.workerId) return bad("Only workers have a wallet.");
+        if ((u.wallet ?? 0) < b.amount) return bad(`Your wallet has ₹${Math.max(0, Math.floor(u.wallet ?? 0))}. You cannot take out ₹${b.amount}.`);
+        await tx.update("users", u.id, { wallet: round2((u.wallet ?? 0) - b.amount) });
+        await tx.set<PayoutDoc>("payouts", {
+          id: b.id, userId: u.id, workerName: cleanText(u.name, 60), ...q, upi: b.upi.trim(), status: "Requested", requestedAt: at, decidedAt: "", decidedBy: "", note: "",
+        });
+      });
+      core.dropUser(a.userId);
+      await core.touch([a.userId]);
+      return { ok: true, ...q };
+    });
+
+    app.post("/admin/payouts/:id/decide", async (req) => {
+      const adm = h.admin(req, "admin");
+      const b = h.parse(z.object({ decision: z.enum(["paid", "reject"]), note: z.string().max(160).default("") }), req.body);
+      const id = h.idParam(req);
+      const at = core.clock();
+      const out = await core.store.tx(async (tx) => {
+        const p = await tx.get<PayoutDoc>("payouts", id);
+        if (!p) return bad("Withdrawal not found.", 404);
+        if (p.status !== "Requested") return bad("This withdrawal was already decided.");
+        if (b.decision === "reject" && b.note.trim().length < 3) return bad("Write the reason for the worker.");
+        if (b.decision === "paid" && b.note.trim().length < 3) return bad("Enter the bank / UPI reference of the transfer.");
+        const u = await tx.get<UserDoc>("users", p.userId);
+        if (b.decision === "reject" && u) await tx.update("users", u.id, { wallet: round2((u.wallet ?? 0) + p.amount) });
+        const next: PayoutDoc = { ...p, status: b.decision === "paid" ? "Paid" : "Rejected", decidedAt: at, decidedBy: adm.label ?? "admin", note: cleanText(b.note, 160) };
+        await tx.set("payouts", next);
+        return next;
+      });
+      core.dropUser(out.userId);
+      await core.audit(adm.label ?? "admin", `Withdrawal ₹${out.amount} by ${out.workerName} → ${out.status} (${out.note})`);
+      await core.notify(out.userId, {
+        userId: out.userId, kind: "payment",
+        title: out.status === "Paid" ? `₹${out.net} sent to your UPI` : "Withdrawal rejected",
+        text: out.status === "Paid" ? `Reference: ${out.note}` : `₹${out.amount} is back in your wallet. ${out.note}`,
+        to: "/worker?tab=earnings",
+      });
+      await core.touch([out.userId]);
+      return { ok: true };
+    });
+  },
+
+  async snapshot(userId, user) {
+    if (!user.workerId) return null;
+    const [s, rows] = await Promise.all([
+      coreRef.settings(),
+      coreRef.store.query<PayoutDoc>("payouts", { where: [["userId", "==", userId]], orderBy: ["requestedAt", "desc"], limit: 20 }),
+    ]);
+    const q = payoutQuote(s.minWithdrawal, s);
+    return {
+      balance: round2(user.wallet ?? 0),
+      minWithdrawal: s.minWithdrawal,
+      fee: q.fee,
+      gst: q.gst,
+      payouts: rows.map((p) => ({ id: p.id, amount: p.amount, fee: p.fee, gst: p.gst, net: p.net, upi: maskUpi(p.upi), status: p.status, at: p.requestedAt, note: p.note })),
+    };
+  },
+  async adminSnapshot() {
+    return { payouts: await coreRef.store.query<PayoutDoc>("payouts", { orderBy: ["requestedAt", "desc"], limit: 100 }) };
+  },
+  adminCollections: ["payouts"],
+};

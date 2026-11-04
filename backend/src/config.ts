@@ -1,0 +1,68 @@
+// Read backend/.env when it exists (Node 22 can do this without extra packages). Real environment variables win.
+try {
+  process.loadEnvFile(".env");
+} catch {
+  /* no .env file: use the environment as it is */
+}
+const env = process.env;
+
+export type StoreKind = "memory" | "firestore";
+
+export const config = {
+  port: Number(env["PORT"] ?? 8787),
+  corsOrigins: (env["CORS_ORIGINS"] ?? "http://127.0.0.1:5173,http://localhost:5173")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  jwtSecret: env["JWT_SECRET"] ?? "dev-only-secret-dev-only-secret-dev-only",
+  store: (env["STORE"] ?? "memory") as StoreKind,
+  firebaseServiceAccount: env["FIREBASE_SERVICE_ACCOUNT"] ?? "",
+  firebaseProjectId: env["FIREBASE_PROJECT_ID"] ?? "",
+  /** Shared passcode for trying the admin pages. Switched off in production. */
+  adminPasscode: env["ADMIN_PASSCODE"] ?? "",
+  /** Google accounts that are always owners of the admin area (comma separated). */
+  adminEmails: (env["ADMIN_EMAILS"] ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+  sentryDsn: env["SENTRY_DSN"] ?? "",
+  authProvider: (env["AUTH_PROVIDER"] ?? "dev") as "dev" | "firebase",
+  /** "demo": no money moves. "razorpay": real orders, signature checks, webhooks and refunds. Set automatically when the keys are present. */
+  razorpay: {
+    keyId: env["RAZORPAY_KEY_ID"] ?? "",
+    keySecret: env["RAZORPAY_KEY_SECRET"] ?? "",
+    webhookSecret: env["RAZORPAY_WEBHOOK_SECRET"] ?? "",
+  },
+  /** Set to 1 only to run a production server with pretend payments (never with real customers). */
+  allowDemoPayments: env["ALLOW_DEMO_PAYMENTS"] === "1",
+  /** Alerts. Each channel switches on when its keys are present. */
+  push: {
+    publicKey: env["VAPID_PUBLIC_KEY"] ?? "",
+    privateKey: env["VAPID_PRIVATE_KEY"] ?? "",
+    subject: env["VAPID_SUBJECT"] ?? "mailto:help@saarakaam.example",
+  },
+  sms: { provider: env["SMS_PROVIDER"] ?? "", authKey: env["SMS_AUTH_KEY"] ?? "", sender: env["SMS_SENDER"] ?? "", templates: env["SMS_TEMPLATE_ID"] ?? "" },
+  whatsapp: { token: env["WHATSAPP_TOKEN"] ?? "", phoneId: env["WHATSAPP_PHONE_ID"] ?? "", template: env["WHATSAPP_TEMPLATE"] ?? "sabkaam_update" },
+  production: env["NODE_ENV"] === "production",
+  sessionDays: 30,
+  limits: {
+    /** Per address and minute. Generous, because many people can share one phone network address. */
+    readsPerMin: Number(env["LIMIT_READS_PER_MIN"] ?? 900),
+    writesPerMin: Number(env["LIMIT_WRITES_PER_MIN"] ?? 180),
+    signInsPer10Min: Number(env["LIMIT_SIGNINS_PER_10MIN"] ?? 40),
+  },
+  /** A listing or worker is hidden for review once this many different people report it. 0 = off. */
+  autoHideReports: Number(env["AUTO_HIDE_REPORTS"] ?? 3),
+};
+
+if (config.production) {
+  if (config.jwtSecret.length < 32 || config.jwtSecret.startsWith("dev-only"))
+    throw new Error("Set a long random JWT_SECRET before running in production.");
+  if (config.authProvider !== "firebase")
+    throw new Error("AUTH_PROVIDER=dev cannot be used in production. Use AUTH_PROVIDER=firebase.");
+  if (config.store !== "firestore") throw new Error("Use STORE=firestore in production.");
+  const rz = config.razorpay;
+  if (!rz.keyId && !config.allowDemoPayments)
+    throw new Error("Set RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET, or ALLOW_DEMO_PAYMENTS=1 to run with pretend payments.");
+  if (rz.keyId && (!rz.keySecret || !rz.webhookSecret))
+    throw new Error("Razorpay needs RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET as well.");
+  if (config.adminEmails.length === 0)
+    throw new Error("Set ADMIN_EMAILS to the Google email(s) of the first owner(s).");
+}
