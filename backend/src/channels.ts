@@ -1,6 +1,7 @@
 // Sending an alert outside the app: browser push (free, VAPID), SMS and WhatsApp (when a provider is set up).
 // Each channel switches on only when its keys exist, and a person gets SMS / WhatsApp only after they opt in.
 // Sending never blocks or breaks the booking: a failure is reported and forgotten.
+import { inBackground } from "./background.js";
 import webpush from "web-push";
 import { config } from "./config.js";
 import type { UserDoc } from "./domain/docs.js";
@@ -51,7 +52,7 @@ export class Channels {
 
   /** Fire and forget. */
   deliver(a: Alert) {
-    void this.run(a).catch((e) => reportError(e, { where: "channels" }));
+    inBackground(this.run(a).catch((e) => reportError(e, { where: "channels" })));
   }
   async run(a: Alert): Promise<{ push: number; sms: boolean; whatsapp: boolean }> {
     const out = { push: 0, sms: false, whatsapp: false };

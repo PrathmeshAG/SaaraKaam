@@ -1,0 +1,44 @@
+# Render Blueprint: Render > New > Blueprint > pick this repo. It creates the backend as a FREE web service.
+services:
+  - type: web
+    name: sabkaam-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    # --include=dev because Render sets NODE_ENV=production, which would skip TypeScript.
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: node dist/index.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: AUTH_PROVIDER
+        value: firebase
+      - key: STORE
+        value: firestore
+      # No Razorpay keys yet: pretend payments. Delete this line once real keys are added.
+      - key: ALLOW_DEMO_PAYMENTS
+        value: "1"
+      # Number of proxies in front (try 1; if "npm run live-check" complains, try 2).
+      - key: TRUST_PROXY
+        value: "1"
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false

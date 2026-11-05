@@ -41,6 +41,20 @@ export const config = {
   sms: { provider: env["SMS_PROVIDER"] ?? "", authKey: env["SMS_AUTH_KEY"] ?? "", sender: env["SMS_SENDER"] ?? "", templates: env["SMS_TEMPLATE_ID"] ?? "" },
   whatsapp: { token: env["WHATSAPP_TOKEN"] ?? "", phoneId: env["WHATSAPP_PHONE_ID"] ?? "", template: env["WHATSAPP_TEMPLATE"] ?? "sabkaam_update" },
   production: env["NODE_ENV"] === "production",
+  /**
+   * How many proxy servers sit in front of this one (Render: try 1, then 2; none: 0). Decides which address in
+   * X-Forwarded-For is the visitor, which the rate limits depend on. "npm run live-check" tells you if it is right.
+   */
+  trustProxy: ((): boolean | ((address: string, hop: number) => boolean) => {
+    const v = (env["TRUST_PROXY"] ?? "").trim().toLowerCase();
+    if (v === "" || v === "0" || v === "false") return false;
+    if (v === "true") return true;
+    const n = Number(v);
+    // Fastify has no plain hop-count setting, so trust the first n hops with a function.
+    return Number.isInteger(n) && n > 0 ? (_address: string, hop: number) => hop < n : false;
+  })(),
+  /** True on Vercel. Many short-lived copies of the server run at once there, so memory caches must be short. */
+  serverless: Boolean(env["VERCEL"]) || env["SERVERLESS"] === "1",
   sessionDays: 30,
   limits: {
     /** Per address and minute. Generous, because many people can share one phone network address. */

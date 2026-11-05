@@ -136,8 +136,8 @@ export class Core {
   fraudScreen?: (userId: string, kind: "booking" | "payout") => Promise<void>;
   readonly workers: WorkerIndex;
   readonly usage: UsageMeter;
-  private readonly userCache = new TtlCache<UserDoc>(120_000, 5000);
-  private readonly settingsCache = new TtlCache<AdminSettings>(120_000, 2);
+  private readonly userCache = new TtlCache<UserDoc>(config.serverless ? 3_000 : 120_000, 5000);
+  private readonly settingsCache = new TtlCache<AdminSettings>(config.serverless ? 10_000 : 120_000, 2);
   private readonly snapshots = new TtlCache<Snapshot>(60_000, 500);
   /** The admin screens poll often; one build of their data is shared for a few seconds. */
   private readonly adminAreas = new Map<string, { ver: number; at: number; value: unknown }>();
@@ -180,7 +180,7 @@ export class Core {
     readonly modules: Module[] = allModules,
   ) {
     this.store = new TrackedStore(rawStore, this.versions);
-    this.workers = new WorkerIndex(this.store);
+    this.workers = new WorkerIndex(this.store, config.serverless ? 15_000 : 60_000);
     this.usage = new UsageMeter(rawStore);
     this.channels = new Channels(
       (id) => this.user(id),

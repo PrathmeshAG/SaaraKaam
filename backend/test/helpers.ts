@@ -1,4 +1,4 @@
-import { buildApp } from "../src/app.js";
+import { buildApp } from "../src/app-builder.js";
 import { devVerifier } from "../src/auth.js";
 import { Core } from "../src/core.js";
 import { FirestoreStore } from "../src/store/firestore.js";

@@ -7,7 +7,12 @@
 const CACHE = "sabkaam-v1";
 const OFFLINE = "/offline.html";
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.add(OFFLINE)).catch(() => undefined));
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.add(OFFLINE))
+      .catch(() => undefined),
+  );
   self.skipWaiting();
 });
 self.addEventListener("activate", (event) =>
@@ -36,7 +41,9 @@ self.addEventListener("fetch", (event) => {
       }),
     );
   } else if (req.mode === "navigate") {
-    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE).then((r) => r || Response.error())));
+    event.respondWith(
+      fetch(req).catch(() => caches.match(OFFLINE).then((r) => r || Response.error())),
+    );
   }
 });
 

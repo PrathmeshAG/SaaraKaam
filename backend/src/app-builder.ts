@@ -117,7 +117,7 @@ const same = (a: string, b: string) => {
   return timingSafeEqual(x, y);
 };
 
-export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifier(), instance: FastifyInstance = Fastify()) {
+export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifier(), instance: FastifyInstance = Fastify({ logger: false, bodyLimit: 200_000, trustProxy: config.trustProxy })) {
   const adminFails = new Map<string, number[]>();
   const app = instance;
 
@@ -202,6 +202,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
 
   // ---------- uptime checks ----------
+  // Shows the visitor address as this server sees it (the caller's own address, nothing else). live-check uses it.
+  app.get("/client-ip", async (req) => ({ ip: req.ip }));
   app.get("/health", async () => ({ ok: true, uptimeSec: Math.round(process.uptime()) }));
   let readyAt = 0;
   let readyOk = true;

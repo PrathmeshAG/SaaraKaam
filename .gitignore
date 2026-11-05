@@ -1,0 +1,12 @@
+node_modules
+dist
+.output
+.vercel
+.env
+.env.*
+!.env.example
+!.env.production.example
+# Secret keys: never commit
+service-account.json
+*service-account*.json
+*-firebase-adminsdk-*.json

@@ -397,7 +397,9 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                     );
                   })}
                   <div className="v2-menu-sep" role="separator" />
-                  <p className="v2-menu-group">{hasWorker || hasBusiness ? "Your spaces" : "Earn or hire"}</p>
+                  <p className="v2-menu-group">
+                    {hasWorker || hasBusiness ? "Your spaces" : "Earn or hire"}
+                  </p>
                   {hasWorker ? (
                     <Link to="/worker" className="v2-menu-link">
                       <HardHat size={16} /> Worker space

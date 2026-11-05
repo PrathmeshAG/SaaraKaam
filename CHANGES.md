@@ -57,3 +57,24 @@
 - Admin has a new Businesses page (each business and its jobs, with Take down).
 - Job posts by businesses go live straight away (no approval step). Posts with flagged words are still held.
 - Images: files go in frontend/public/img/ with the names in IMAGE_PROMPTS.md (webp).
+
+## Vercel serverless backend (2026-11-05)
+
+- `backend/api/index.js` + `src/serverless.ts`: ek entry point jo Vercel par chalta hai. `src/app.ts` (jo `src/index.ts` se takrata tha) hata diya.
+- `backend/vercel.json`, `tsconfig.build.json`, `public/`: build `dist/` mein, sab raste `/api` function par.
+- `src/background.ts`: push/SMS/WhatsApp reply ke baad bhi poore hone tak (`waitUntil`).
+- `src/config.ts`, `src/core.ts`: Vercel par chhote caches (`config.serverless`).
+- Booking expiry (`sweep`) ab request ke saath chalti hai kyunki serverless mein timer nahi hota.
+- Tests ke `buildApp` imports theek kiye, `sync-shared` script `.js` extension samajhta hai. 97/97 tests pass.
+- `scripts/live-check.mjs`, `scripts/service-account-oneline.mjs`, `.env.vercel.example`.
+- Frontend: `.env` git se hata (secrets/localhost URL), `.env.example` update, `scripts/check-env.mjs` galat `VITE_API_URL` par Vercel build rok deta hai, lint formatting theek, `package-lock.json` sync. 101/101 tests pass.
+- Security: service-account key repo se hatao aur **rotate** karo (DEPLOY-VERCEL.md Step 0).
+
+## Free plan: Render (backend) + Cloudflare (website) (2026-11-05)
+
+- Vercel Hobby sirf non-commercial hai, isliye live plan badla. Poori guide: **TEAM-GUIDE.md**.
+- `render.yaml`: backend ko Render ke free web service ke roop mein ek click mein banata hai (`node dist/index.js`).
+- `TRUST_PROXY` setting + `/client-ip` route: proxy ke peeche har visitor ka asli address dikhe, warna sab log ek hi IP maane jate aur rate limit sabka ek saath lagta. `npm run live-check` isko jaanchta hai (asli address aur nakli X-Forwarded-For dono). Fastify ka number wala trustProxy is version mein kaam nahi karta, isliye function use kiya, test `test/proxy.test.ts`.
+- Backend ka default Fastify ab body limit 200 KB (resume upload ka alag 900 KB limit pehle jaisa).
+- Frontend: project ka naam `sabkaam` (Cloudflare worker ka naam), `scripts/check-env.mjs` ab Cloudflare/Netlify/CI par bhi galat `VITE_API_URL` pakadta hai.
+- Vercel wali serverless files (`backend/api`, `vercel.json`, `src/serverless.ts`) plan B ke liye pade hain, Render par kaam nahi aati.

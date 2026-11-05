@@ -1,0 +1,274 @@
+# SabKaam / SaaraKaam: 2 mahine ka FREE live plan (team guide)
+
+Yeh ek file team ke liye kaafi hai: plan kya hai, kaun kya karega, step-by-step setup, testing, risks, aur dikkat aaye to kya karna hai.
+Free plans ki shartein badalti rehti hain. Yeh sab 5 November 2026 ko check kiya gaya tha. Live karne se pehle ek baar apne account ke pricing/terms page par dekh lena.
+
+---
+
+## 1. Plan ek nazar mein
+
+```
+Customer / Worker (phone ya browser)
+        |
+        v
+  WEBSITE  ->  Cloudflare Workers (free)        frontend/ folder
+        |
+        v  (API calls)
+  BACKEND  ->  Render free web service          backend/ folder
+        |           ^
+        |           |  UptimeRobot har ~10 min /health ko ping karta hai, taaki Render so na jaye
+        v
+  DATABASE + LOGIN -> Firebase (Firestore + Google sign-in), free Spark plan
+```
+
+| Cheez | Kahan | Kharcha | Commercial use |
+|---|---|---|---|
+| Website | Cloudflare Workers | Rs 0 | Free plan par allowed |
+| Backend | Render free web service | Rs 0 | Free plan par allowed |
+| Keep-awake | UptimeRobot free | Rs 0 | Allowed |
+| Database + Google login | Firebase Spark | Rs 0 | Allowed |
+
+**Vercel kyun nahi:** Vercel ka free Hobby plan sirf personal, non-commercial use ke liye hai. Marketplace jahan payments/commission hai, woh commercial maana jata hai. Netlify backend (Fastify) nahi chalata, Railway paid hai, aur Render ka free plan 15 minute idle ke baad so jata hai (uthne mein 30-60 second). Isi sone ki dikkat ka ilaaj UptimeRobot ping hai.
+
+---
+
+## 2. Kaun kya karega (suggestion)
+
+| Role | Kaam |
+|---|---|
+| **Owner** (jiske naam Google/Firebase account hai) | Step 0 (key badalna) aur Step 1 (Firebase), `ADMIN_EMAILS` mein apna email |
+| **Developer** | Step 2 se 5 (Render, UptimeRobot, Cloudflare, live-check) |
+| **Tester** (1-2 log) | Section 8 ka test checklist, alag phones par |
+
+---
+
+## 3. Step 0: Pehle security (zaroori, 10 minute)
+
+Purani Firebase admin key GitHub par commit ho chuki hai. Use **leak maano**.
+
+1. Google Cloud Console > IAM & Admin > Service Accounts > `firebase-adminsdk...` > **Keys** > purani key **Delete**.
+2. Firebase console > Project settings > Service accounts > **Generate new private key**. File apne computer par rakho, **repo ke bahar**.
+3. Repo se secrets hatao (file computer par rehti hai, sirf git se hatti hai):
+   ```
+   git rm --cached backend/service-account.json frontend/.env
+   git add -A
+   git commit -m "Remove secrets, Render + Cloudflare setup"
+   git push
+   ```
+4. GitHub repo ko **private** karo (Settings > Danger zone > Change visibility).
+5. Aage se: `.env`, `service-account.json` kabhi commit nahi hongi (`.gitignore` mein daal diya hai). Key kisi ko chat/WhatsApp par mat bhejo.
+
+---
+
+## 4. Step 1: Firebase (ek baar)
+
+- **Authentication > Sign-in method:** Google ko enable karo.
+- **Firestore Database:** bana hona chahiye (region `asia-south1` Mumbai achha hai).
+- Rules aur indexes deploy karo:
+  ```
+  cd backend
+  npx firebase-tools login
+  npx firebase-tools deploy --only firestore:rules,firestore:indexes --project <FIREBASE_PROJECT_ID>
+  ```
+- Frontend ke liye Firebase web app ki 4 values chahiye (Project settings > Your apps > Web app): API key, Auth domain, Project ID, App ID. (Yeh public hoti hain, secret nahi.)
+- **Authorized domains** (Authentication > Settings) mein baad mein website ka domain jodna hai (Step 4).
+
+---
+
+## 5. Step 2: Backend ko Render par chalao
+
+Repo ke root mein `render.yaml` hai, to ek-click setup chalega.
+
+1. render.com par account banao (GitHub se login) aur apna repo connect karo.
+2. **New > Blueprint** > repo chuno. Render `sabkaam-api` naam ka **Free** web service banayega (region Singapore).
+3. Jo values puchhe (`sync: false` wali), bharo:
+
+| Variable | Kya daalna hai |
+|---|---|
+| `ADMIN_EMAILS` | Owner ka Google email (admin area `/staff` ka pehla owner) |
+| `CORS_ORIGINS` | Abhi `http://localhost` likh do, website ka address milne par Step 4 ke baad badal dena |
+| `FIREBASE_PROJECT_ID` | Firebase Project ID |
+| `FIREBASE_SERVICE_ACCOUNT` | **Nayi** key ka ek-line version (neeche dekho) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys` ka output (browser push ke liye) |
+| `VAPID_SUBJECT` | `mailto:tumhari-email` |
+
+`FIREBASE_SERVICE_ACCOUNT` ka ek-line version banane ke liye (apne computer par):
+```
+cd backend
+npm install
+npm run service-account -- C:\path\nayi-key.json
+```
+Jo ek lambi line chhapegi, wahi Render mein paste karo.
+
+Baaki sab `render.yaml` apne aap lagata hai (`NODE_ENV=production`, `AUTH_PROVIDER=firebase`, `STORE=firestore`, `JWT_SECRET` random, `ALLOW_DEMO_PAYMENTS=1`, `TRUST_PROXY=1`). Poori list `backend/.env.production.example` mein hai.
+
+4. Deploy hone do (pehli baar 5-10 minute). Backend ka address milega, jaise `https://sabkaam-api.onrender.com`.
+5. Browser mein `https://sabkaam-api.onrender.com/health` kholo: `{"ok":true,...}` aana chahiye.
+
+Agar Blueprint nahi chalaya aur manually banana ho: New > Web Service, Root Directory `backend`, Build Command `npm install --include=dev && npm run build`, Start Command `node dist/index.js`, Health Check Path `/health`, Instance type **Free**, aur upar ke saare env variables.
+
+Agar backend start nahi hota to browser mein JSON dikhta hai: `{"error":"Backend failed to start","detail":"..."}` ya Render Logs mein wajah milti hai (jaise kaunsa variable missing hai).
+
+---
+
+## 6. Step 3: UptimeRobot (backend ko jagaye rakhna)
+
+1. uptimerobot.com par free account.
+2. **Add New Monitor:** type `HTTP(s)`, URL `https://sabkaam-api.onrender.com/health`, interval **14 minute se kam** (jo sabse chhota free plan de, 5 minute ho to behtar). Render 15 minute idle par sulata hai.
+3. Alert email lagao, taaki backend girne par pata chale.
+
+Render free plan mein har mahine 750 instance-ghante milte hain, ek service ko poora mahina jagaye rakhne ke liye kaafi. **Is workspace mein koi aur free service mat chalao**, warna ghante kam padenge.
+
+---
+
+## 7. Step 4: Website ko Cloudflare par chalao
+
+Website ek Cloudflare Worker (static files ke saath) ke roop mein banti hai. Build ka output `wrangler deploy` se verify kiya gaya hai.
+
+1. cloudflare.com par free account. **Workers & Pages** mein jao.
+2. **Create > Import a repository (Git)**, apna repo chuno. (Menu ke naam thode alag ho sakte hain.)
+3. Settings:
+
+| Setting | Value |
+|---|---|
+| Project/Worker name | `sabkaam` |
+| Root directory | `frontend` |
+| Build command | `npm install && npm run build` |
+| Deploy command | `npx wrangler deploy` |
+
+4. **Build variables** (Settings > Build > Variables):
+
+| Variable | Value |
+|---|---|
+| `NODE_VERSION` | `22` |
+| `VITE_API_URL` | Render ka address, jaise `https://sabkaam-api.onrender.com` (aakhir mein `/` nahi) |
+| `VITE_FIREBASE_API_KEY` | Firebase web app se |
+| `VITE_FIREBASE_AUTH_DOMAIN` | `<project-id>.firebaseapp.com` |
+| `VITE_FIREBASE_PROJECT_ID` | Firebase project id |
+| `VITE_FIREBASE_APP_ID` | Firebase web app id |
+
+`VITE_` wali values **build ke waqt** website mein bhar jati hain. Inhe badalne ke baad **dobara build/deploy** karna padta hai.
+Agar `VITE_API_URL` galti se localhost rakha to build **ruk jayega** aur wajah batayega (`frontend/scripts/check-env.mjs`).
+
+5. Deploy ke baad website ka address milega, jaise `https://sabkaam.<tumhara-subdomain>.workers.dev`.
+6. Ab teen jagah yeh address daalo:
+   - **Render > Environment > `CORS_ORIGINS`** = yeh address (bina `/` ke). Save karo, Render apne aap restart hoga. Baad mein custom domain lage to comma laga ke dono likho.
+   - **Firebase > Authentication > Settings > Authorized domains** mein sirf hostname jodo (`sabkaam.<subdomain>.workers.dev`), warna Google login nahi chalega.
+   - Cloudflare mein kuch aur nahi.
+
+**Cloudflare free plan ki seema (dhyan do):** Workers free plan mein roz 100,000 requests aur har request par 10 ms CPU ki limit hai. Static files (JS, CSS, images) is hisab mein tez aur sasti hain, lekin har page ka server-side render CPU leta hai. Kam traffic mein dikkat nahi aani chahiye. Agar kabhi error `1102` / "Worker exceeded CPU" dikhe to Workers Paid plan (lagbhag $5/mahina, price check karna) lena ya Netlify par jana (Plan B, section 11).
+
+---
+
+## 8. Step 5: Jaanch (live-check) aur testing
+
+### 8.1 Auto check
+```
+cd backend
+npm install
+npm run live-check -- https://sabkaam-api.onrender.com https://sabkaam.<subdomain>.workers.dev
+```
+Sab **PASS** aana chahiye. Pehla check Render ko jagata hai, 1 minute tak lag sakta hai.
+
+Agar yeh FAIL aaye:
+
+| Message | Matlab / Fix |
+|---|---|
+| `Server sees your real address` FAIL, `10.x` address dikha | `TRUST_PROXY` abhi 0 hai. Render mein `TRUST_PROXY=1` rakho |
+| Wahi FAIL par address Cloudflare jaisa | `TRUST_PROXY=2` karo |
+| `A made-up X-Forwarded-For...` FAIL | `TRUST_PROXY` ek kam karo (2 se 1) |
+| CORS FAIL | `CORS_ORIGINS` mein website ka exact address daalo, bina `/` ke |
+| `/ready` FAIL | Firebase key/project id galat, ya Firestore bana nahi |
+| Staff passcode wala FAIL | Server production mode mein nahi, `NODE_ENV=production` dekho |
+
+Yeh `TRUST_PROXY` isliye zaroori hai ki rate limit har visitor ke address par lagta hai. Galat rakha to sabhi log ek hi address maane jayenge aur ek ke kaaran sabka limit lag sakta hai.
+
+### 8.2 Hath se test (checklist)
+Do alag phones/accounts par karo (ek customer, ek worker), slow network par bhi.
+
+- [ ] Google se login, logout, dobara login
+- [ ] Naya worker profile banana; admin (`/staff`, Google se, `ADMIN_EMAILS` wala email) se approve karna
+- [ ] Customer se booking, worker accept, visit code, kaam complete
+- [ ] Booking cancel, job post, job par apply
+- [ ] Chat (phone number nahi dikhna chahiye)
+- [ ] Notification: app khula ho to 8 second mein dikhe. Account mein push ON karke (Chrome/Android) doosre account se booking karo, alert aana chahiye. iPhone par pehle "Add to Home Screen"
+- [ ] Admin: users, workers, disputes, settings, activity log
+- [ ] Browser console mein koi red error nahi
+- [ ] Idle ke 20 minute baad bhi pehla page jaldi khule (UptimeRobot kaam kar raha hai)
+
+---
+
+## 9. Notifications aur payments ki sachchai
+
+- **App ke andar alerts** chalte hain (khula ho to ~8 second mein sync).
+- **Browser/phone push** tab chalega jab VAPID keys lagi hon (Step 2). iPhone par sirf home screen par install ki hui app mein.
+- **SMS aur WhatsApp** abhi band hain. SMS ke liye India mein DLT registration aur WhatsApp ke liye approved template chahiye, isme din lagte hain. Launch ke baad jodna.
+- **Payments DEMO hain:** `ALLOW_DEMO_PAYMENTS=1` ka matlab asli paisa nahi chalta. Asli customers se paisa lene se pehle Razorpay keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) lagao aur `ALLOW_DEMO_PAYMENTS` hata do. Tab tak launch ko "free beta / payment baad mein" ki tarah bolo.
+
+---
+
+## 10. Live (purso) se pehle ka checklist
+
+- [ ] Step 0 poora: purani key delete, nayi key sirf Render mein, repo private
+- [ ] `live-check` mein sab PASS
+- [ ] Test checklist (8.2) poori
+- [ ] `ADMIN_EMAILS` mein sahi owner, aur doosre staff `/staff` > Team page se jode
+- [ ] UptimeRobot active, alert email aa raha hai
+- [ ] Firebase console mein **Usage** dekho (Spark: Firestore 50,000 reads aur 20,000 writes roz). Zyada log aaye to Blaze plan par jao (free limit wahan bhi rehti hai, par card chahiye)
+- [ ] Ek baar backup lo: `cd backend && npm run backup` (roz ek baar se zyada mat chalao, yeh sab documents padhta hai)
+- [ ] Payments ka faisla (section 9) aur logon ko sahi bolna
+- [ ] Privacy/terms pages dekh lo (app mein hain)
+
+---
+
+## 11. Jaankari: limits, risks, aur Plan B
+
+| Risk | Asar | Kya karna |
+|---|---|---|
+| Render free so jata hai agar ping band ho | Pehli request 30-60 sec | UptimeRobot dekhte raho |
+| Render free: kam CPU, 512 MB RAM, kabhi restart | Thodi slow ho sakti hai | 2 mahine ke test/launch ke liye theek |
+| Render free mein ek hi instance | Scale nahi hoga | Zyada log aayein to Render Starter (lagbhag $7/mahina) |
+| Firebase Spark limits | Limit paar karne par database rukega | Usage dekho, Blaze par jao |
+| Cloudflare free CPU limit | Error 1102 | Workers Paid ya Plan B |
+| Rate limit ek instance mein memory mein hai | Restart par reset | Theek hai |
+| Free plans ki shartein badal sakti hain | Kabhi bhi | Mahine mein ek baar pricing page dekho |
+
+**Plan B (frontend):** Netlify free plan commercial use allow karta hai. Is project ka build Netlify par bhi auto-detect hota hai, lekin yeh humne **test nahi kiya**. Zarurat padi to alag se dekhna padega.
+**Plan B (backend):** Google Cloud Run (free tier hai par billing account/card chahiye). Iske liye code mein thoda badlav lagega.
+**Vercel wali files:** `backend/api`, `backend/vercel.json`, `backend/src/serverless.ts` purane Vercel plan ki hain. Render par inka koi kaam nahi, chhor do.
+
+---
+
+## 12. Dikkat aaye to
+
+| Dikkat | Kya dekho |
+|---|---|
+| Website par "Cannot reach SaaraKaam" | `VITE_API_URL` sahi hai? Backend `/health` khulta hai? Build variable badalne ke baad dobara deploy kiya? |
+| Browser console mein CORS error | `CORS_ORIGINS` mein website ka exact address, bina `/` ke, aur Render restart ho gaya |
+| Google login popup "unauthorized domain" | Firebase > Authorized domains mein website ka hostname |
+| Login ho jata par fir bahar | `JWT_SECRET` badla to sabke login reset hote hain (normal) |
+| `Backend failed to start` | `detail` padho, kaunsa env variable galat hai |
+| Pehla load bahut slow | UptimeRobot chal raha hai? Render dashboard par service "sleeping" to nahi? |
+| Build `VITE_API_URL ... your own computer` bolkar ruka | Cloudflare Build variables mein sahi address daalo |
+| Push nahi aa raha | VAPID keys dono lagi hain? `/config` mein `push.publicKey` dikhta hai? iPhone par home screen par install? |
+| Admin `/staff` mein jaa nahi pa rahe | Wahi Google email jo `ADMIN_EMAILS` mein hai. Production mein passcode login band hai |
+
+---
+
+## 13. Is zip mein kya naya/badla
+
+- `render.yaml` (Render ek-click), `backend/.env.production.example` (env list)
+- `backend/src/config.ts`, `backend/src/app-builder.ts`: `TRUST_PROXY` + `/client-ip`
+- `backend/scripts/live-check.mjs`, `backend/scripts/service-account-oneline.mjs`
+- `backend/test/proxy.test.ts` aur toote hue purane tests/`sync-shared` ki marammat. Tests: backend 101/101, frontend 101/101 pass
+- `frontend/scripts/check-env.mjs`, `frontend/.env.example`, frontend ka naam `sabkaam`, lint formatting, `package-lock.json`
+- `.gitignore` (root, backend, frontend): secrets kabhi commit nahi honge
+- `CHANGES.md` mein poora hisaab
+
+**Zip mein tumhare secrets nahi hain** (`service-account.json`, `backend/.env`, `frontend/.env` shamil nahi). Apni local `.env` files computer par jaisi hain waisi rakho.
+
+---
+
+## 14. Team ko bhejne ke liye chhota message
+
+> Hum Vercel chhod rahe hain (free plan commercial ke liye allowed nahi). Naya plan: backend Render free par, website Cloudflare Workers par, database Firebase par, aur UptimeRobot backend ko jagaye rakhega. Pehle TEAM-GUIDE.md ka Step 0 (purani Firebase key delete + nayi banana) karo, phir Step 1 se 5. Aaj `live-check` pass karna hai, kal poora testing checklist, purso live.

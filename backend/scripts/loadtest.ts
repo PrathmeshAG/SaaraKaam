@@ -1,7 +1,7 @@
 // Fake traffic: many people use the app at once. Run: npm run loadtest -- 1000
 // It uses an in-memory copy of Firestore that counts reads, so you see how much of the free quota a crowd would use.
 // (Network and Firestore latency are not included: this finds slow code, not slow networks.)
-import { buildApp } from "../src/app.js";
+import { buildApp } from "../src/app-builder.js";
 import { devVerifier } from "../src/auth.js";
 import { Core } from "../src/core.js";
 import { FirestoreStore } from "../src/store/firestore.js";

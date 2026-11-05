@@ -1,4 +1,4 @@
-import { buildApp } from "../src/app.js";
+import { buildApp } from "../src/app-builder.js";
 import { describe, expect, it, vi } from "vitest";
 import { slotsFor } from "../src/shared/schedule.js";
 

@@ -44,7 +44,16 @@ function TradePhoto({ trade }: { trade: Trade }) {
 
 const byKeys = (keys: string[]) =>
   keys.map((k) => TRADES.find((t) => t.key === k)).filter((t): t is Trade => Boolean(t));
-const SERVICE_KEYS = ["plumber", "electrician", "carpenter", "painter", "ac-repair", "cleaner", "mover", "cook"];
+const SERVICE_KEYS = [
+  "plumber",
+  "electrician",
+  "carpenter",
+  "painter",
+  "ac-repair",
+  "cleaner",
+  "mover",
+  "cook",
+];
 const HERO_KEYS = ["plumber", "electrician", "painter", "cleaner"];
 const POPULAR_KEYS = ["plumber", "electrician", "ac-repair", "cleaner", "painter"];
 
@@ -161,7 +170,9 @@ export function HomePage() {
           <div className="hp-card hp-card-book" aria-hidden="true">
             <span className="hp-card-dot" />
             <span>
-              <strong>{board[0] ? `${board[0].name.split(" ")[0]} is on the way` : "Worker is on the way"}</strong>
+              <strong>
+                {board[0] ? `${board[0].name.split(" ")[0]} is on the way` : "Worker is on the way"}
+              </strong>
               <small>Arriving in about 15 min</small>
             </span>
           </div>
@@ -177,7 +188,9 @@ export function HomePage() {
           <aside className="hp-float" aria-label="Workers near you">
             <header>
               <span className="hp-live" aria-hidden="true" />
-              <strong>{freeToday.length ? "Free today near you" : "Skilled people near you"}</strong>
+              <strong>
+                {freeToday.length ? "Free today near you" : "Skilled people near you"}
+              </strong>
             </header>
             {board.length === 0 ? (
               <p className="hp-float-empty">
@@ -352,7 +365,10 @@ export function HomePage() {
           <li>
             <span>4</span>
             <strong>Share the 4-digit code</strong>
-            <small>When the worker arrives. Settle the job price with them; your visit charge is adjusted in it.</small>
+            <small>
+              When the worker arrives. Settle the job price with them; your visit charge is adjusted
+              in it.
+            </small>
           </li>
         </ol>
       </section>
