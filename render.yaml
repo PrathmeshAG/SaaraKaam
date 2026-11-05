@@ -21,8 +21,6 @@ services:
       - key: STORE
         value: firestore
       # No Razorpay keys yet: pretend payments. Delete this line once real keys are added.
-      - key: ALLOW_DEMO_PAYMENTS
-        value: "1"
       # Number of proxies in front (try 1; if "npm run live-check" complains, try 2).
       - key: TRUST_PROXY
         value: "1"
