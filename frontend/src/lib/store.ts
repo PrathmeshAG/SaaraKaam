@@ -1,5 +1,6 @@
 // Pure state model for the SaaraKaam demo. The reducer has no side effects, so every
 // cross-screen rule (moderation, notifications, bookings, suspension) is unit-testable.
+import { apiEnabled } from "./api";
 import { type AdminData, applyAdminCore } from "@/lib/admin-sync";
 import { applyAdminModules, applyLoaded, applyModules } from "@/lib/modules";
 import { toBooking, toWorkRequest, type ServerSnapshot } from "@/lib/server-sync";
@@ -240,8 +241,14 @@ export type Booking = {
   area: string;
   /** Where the worker should come. */
   address: string;
-  /** Google Maps link the worker opens (never an embedded map). */
+  /** Google Maps link to the pinned spot. */
   mapsUrl: string;
+  /** The exact spot the customer pinned on the map (the worker sees it after payment). */
+  lat?: number;
+  lng?: number;
+  /** Set when the booking is for someone else: who the worker meets there, and their number. */
+  contactName?: string;
+  contactPhone?: string;
   outstation: boolean;
   /** When an unanswered request expires and is refunded. */
   expiresAt: string;
@@ -366,105 +373,128 @@ export type JobApplicant = {
 const NOW = "2026-10-21T08:30:00.000Z";
 const ago = (minutes: number) => new Date(Date.parse(NOW) - minutes * 60000).toISOString();
 
-export const initialState = (): AppState => ({
-  signedIn: false,
-  profile: {
-    name: "Ananya Rao",
-    email: "",
-    phone: "",
-    city: DEFAULT_CITY,
-    locality: DEFAULT_AREA,
-    role: "Looking for work",
-    about: "",
-    skills: [],
-  },
-  settings: { language: "English", notificationsOn: true, profileVisible: true },
-  savedJobs: [],
-  applications: [],
-  listings: seedListings(),
-  bookings: [],
-  conversations: [
-    {
-      id: "conv-ravi",
-      name: "Ravi Kumar",
-      role: "Electrician · Nagpur",
-      topic: "Electrician",
-      unread: 0,
-      messages: [
-        { id: "m1", text: "Hello! Is the 4 PM slot still available?", at: ago(135), own: true },
-        { id: "m2", text: "Yes, I can keep that time open for you.", at: ago(133), own: false },
-      ],
+/**
+ * With a backend (VITE_API_URL set) there is no invented data: workers, jobs, messages and alerts all come from the
+ * server and a visitor who is not signed in sees none of the private ones. Without a backend this is the demo workspace.
+ */
+export const initialState = (): AppState => {
+  const demo = !apiEnabled;
+  return {
+    signedIn: false,
+    profile: {
+      name: demo ? "Ananya Rao" : "",
+      email: "",
+      phone: "",
+      city: DEFAULT_CITY,
+      locality: DEFAULT_AREA,
+      role: "Looking for work",
+      about: "",
+      skills: [],
     },
-  ],
-  notifications: [
-    {
-      id: "n1",
-      kind: "job",
-      title: "A new opportunity is nearby",
-      text: "Store associate at Orange City Fresh Mart",
-      at: ago(120),
-      read: false,
-      to: "/jobs/store-associate",
-    },
-    {
-      id: "n2",
-      kind: "booking",
-      title: "A worker is free today",
-      text: "Ravi Kumar · Electrician · available today",
-      at: ago(180),
-      read: false,
-      to: "/workers/ravi-kumar",
-    },
-    {
-      id: "n3",
-      kind: "system",
-      title: "People are hiring this week",
-      text: "New opportunities near Dharampeth",
-      at: ago(1500),
-      read: true,
-      to: "/jobs",
-    },
-  ],
-  reports: seedReports(),
-  users: seedUsers,
-  categories: seedCategories(),
-  suggestions: seedSuggestions(),
-  platformBookings: seedPlatformBookings(),
-  adminSettings: defaultAdminSettings(),
-  audit: [
-    {
-      id: "a0",
-      at: ago(300),
-      actor: "System",
-      action: "Demo workspace created with sample records",
-    },
-  ],
-  business: emptyBusiness(),
-  applicantDecisions: {},
-  interviewInvites: {},
-  tickets: [],
-  lastBookingId: null,
-  workers: seedWorkers(),
-  workRequests: [],
-  payments: [],
-  mode: "user",
-  referral: { credit: 0, appliedCode: "", invited: [] },
-  shopReviews: [],
-  adminLive: false,
-  adminWorkers: [],
-  adminDisputes: [],
-  adminPayments: [],
-  serverLive: false,
-  serverUserId: "",
-  adminTickets: [],
-  adminBusinesses: [],
-  adminTeam: [],
-  adminUsage: null,
-  adminVerifications: [],
-  verification: null,
-  extras: {},
-  jobApplicants: {},
-});
+    settings: { language: "English", notificationsOn: true, profileVisible: true },
+    savedJobs: [],
+    applications: [],
+    listings: demo ? seedListings() : [],
+    bookings: [],
+    conversations: demo
+      ? [
+          {
+            id: "conv-ravi",
+            name: "Ravi Kumar",
+            role: "Electrician · Nagpur",
+            topic: "Electrician",
+            unread: 0,
+            messages: [
+              {
+                id: "m1",
+                text: "Hello! Is the 4 PM slot still available?",
+                at: ago(135),
+                own: true,
+              },
+              {
+                id: "m2",
+                text: "Yes, I can keep that time open for you.",
+                at: ago(133),
+                own: false,
+              },
+            ],
+          },
+        ]
+      : [],
+    notifications: demo
+      ? [
+          {
+            id: "n1",
+            kind: "job",
+            title: "A new opportunity is nearby",
+            text: "Store associate at Orange City Fresh Mart",
+            at: ago(120),
+            read: false,
+            to: "/jobs/store-associate",
+          },
+          {
+            id: "n2",
+            kind: "booking",
+            title: "A worker is free today",
+            text: "Ravi Kumar · Electrician · available today",
+            at: ago(180),
+            read: false,
+            to: "/workers/ravi-kumar",
+          },
+          {
+            id: "n3",
+            kind: "system",
+            title: "People are hiring this week",
+            text: "New opportunities near Dharampeth",
+            at: ago(1500),
+            read: true,
+            to: "/jobs",
+          },
+        ]
+      : [],
+    reports: demo ? seedReports() : [],
+    users: demo ? seedUsers : [],
+    categories: seedCategories(),
+    suggestions: demo ? seedSuggestions() : [],
+    platformBookings: demo ? seedPlatformBookings() : [],
+    adminSettings: defaultAdminSettings(),
+    audit: demo
+      ? [
+          {
+            id: "a0",
+            at: ago(300),
+            actor: "System",
+            action: "Demo workspace created with sample records",
+          },
+        ]
+      : [],
+    business: emptyBusiness(),
+    applicantDecisions: {},
+    interviewInvites: {},
+    tickets: [],
+    lastBookingId: null,
+    workers: demo ? seedWorkers() : [],
+    workRequests: [],
+    payments: [],
+    mode: "user",
+    referral: { credit: 0, appliedCode: "", invited: [] },
+    shopReviews: [],
+    adminLive: false,
+    adminWorkers: [],
+    adminDisputes: [],
+    adminPayments: [],
+    serverLive: false,
+    serverUserId: "",
+    adminTickets: [],
+    adminBusinesses: [],
+    adminTeam: [],
+    adminUsage: null,
+    adminVerifications: [],
+    verification: null,
+    extras: {},
+    jobApplicants: {},
+  };
+};
 
 export type Action =
   | { type: "reset" }
@@ -536,6 +566,12 @@ export type Action =
       area: string;
       address: string;
       mapsUrl: string;
+      /** The exact pinned spot. Compulsory. */
+      lat: number;
+      lng: number;
+      /** Booking for someone else: who the worker meets at this address. */
+      forName?: string;
+      forPhone?: string;
       date: string;
       time: string;
       /** What the customer expects the whole job to cost, in rupees. For a "visit" job this is ignored. */
@@ -596,8 +632,11 @@ export type Action =
       type: "resolveDispute";
       id: string;
       at: string;
-      outcome: "refund" | "release";
+      outcome: "refund" | "release" | "split";
       note: string;
+      /** Only for "split": rupees back to the customer, and rupees of the visit charge to the worker. */
+      refund?: number;
+      worker?: number;
     }
   | {
       type: "setWorkerSchedule";
@@ -1393,6 +1432,11 @@ export function reducer(state: AppState, action: Action): AppState {
           area: action.area,
           address: action.address.trim(),
           mapsUrl: action.mapsUrl,
+          lat: action.lat,
+          lng: action.lng,
+          ...(action.forName && action.forPhone
+            ? { contactName: action.forName, contactPhone: action.forPhone }
+            : {}),
           outstation: fit.kind === "outstation",
           expiresAt: plan
             ? plan.deadline.toISOString()

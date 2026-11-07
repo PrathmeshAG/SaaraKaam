@@ -1,13 +1,15 @@
 // Everything the server does with data. Routes stay thin and call this.
 import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js";
 import { cleanText } from "./shared/contact.js";
+import { withGst } from "./shared/payments.js";
+import { jobPostQuote } from "./domain/jobs.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
 import { isPro, MAX_VISIT_FEE, seedWorkers, type Worker } from "./shared/workers.js";
 import { Channels } from "./channels.js";
 import { config } from "./config.js";
 import { type Gateway, makeGateway, toPaise } from "./gateway.js";
-import { ADMIN_RANK, type AdminDoc, type AdminRole } from "./domain/docs.js";
+import { ADMIN_RANK, type AdminDoc, type AdminRole, type PayoutDoc } from "./domain/docs.js";
 import type {
   AuditDoc,
   BookingDoc,
@@ -131,6 +133,14 @@ export const publicUser = (u: UserDoc) => ({
   locality: u.locality,
 });
 
+export type PurchaseKind = "lead-pack" | "worker-pro" | "job-listing";
+type PurchaseOpts = { days?: 7 | 30; planId?: string };
+export type PaymentProof = { razorpay_order_id?: string | undefined; razorpay_payment_id?: string | undefined; razorpay_signature?: string | undefined };
+type OrderMeta = { userId: string; kind: PurchaseKind; amount: number; days?: number; planId?: string; paymentId: string; used: boolean };
+/** Razorpay says "upi", "card", "netbanking" or "wallet". Keep what the person really used. */
+const realMethod = (razorpay: string, fallback: PaymentDoc["method"]): PaymentDoc["method"] =>
+  ({ upi: "UPI", card: "Card", netbanking: "Netbanking", wallet: "Wallet" } as Record<string, PaymentDoc["method"]>)[razorpay] ?? fallback;
+
 export class Core {
   /** Set by the fraud module. Throws when the person is blocked. */
   fraudScreen?: (userId: string, kind: "booking" | "payout") => Promise<void>;
@@ -195,13 +205,31 @@ export class Core {
   /** Puts the sample workers in an empty database so the app is not blank on day one. */
   async init() {
     const any = await this.store.query<WorkerDoc>("workers", { limit: 1 });
-    if (any.length === 0) {
+    if (config.seedSample && any.length === 0) {
       const at = this.clock();
       for (const w of seedWorkers())
         await this.store.set<WorkerDoc>("workers", { ...withoutMedia(w), updatedAt: at });
     }
+    if (!config.seedSample) await this.removeSampleWorkers();
     await this.workers.ready();
     await this.loadAdmins();
+  }
+
+  /**
+   * Real launches must not show invented workers. Once, remove the sample workers nobody has claimed.
+   * A sample worker that already has a booking is only taken offline (Suspended), so history stays whole.
+   */
+  private async removeSampleWorkers() {
+    const done = await this.store.get<MetaDoc<boolean>>("meta", "sampleWorkersRemoved");
+    if (done?.value) return;
+    for (const sample of seedWorkers()) {
+      const w = await this.store.get<WorkerDoc>("workers", sample.id);
+      if (!w || w.ownerId !== sample.ownerId) continue; // already gone, or a real person took this id
+      const used = await this.store.query<BookingDoc>("bookings", { where: [["workerId", "==", w.id]], limit: 1 });
+      if (used.length === 0) await this.store.delete("workers", w.id);
+      else if (w.status !== "Suspended") await this.store.update("workers", w.id, { status: "Suspended", accepting: false });
+    }
+    await this.store.set<MetaDoc<boolean>>("meta", { id: "sampleWorkersRemoved", value: true, updatedAt: this.clock() });
   }
 
   // ---------- settings ----------
@@ -536,24 +564,88 @@ export class Core {
     this.workers.upsert(next);
     return next;
   }
-  /** Demo payment: the server works out the amount, no money moves. */
-  async buyLeadPack(userId: string, method: PaymentDoc["method"]) {
+  /** What a purchase costs right now, GST included: the same number the person sees on screen. */
+  private async purchaseAmount(userId: string, kind: PurchaseKind, o: PurchaseOpts): Promise<number> {
+    const s = await this.settings();
+    if (kind === "lead-pack") return withGst(s.leadPackPrice).total;
+    if (kind === "worker-pro") return withGst(o.days === 7 ? s.proWeekPrice : s.proPrice).total;
+    const mine = await this.store.query<{ id: string }>("listings", { where: [["ownerId", "==", userId], ["kind", "==", "Job"]], limit: 1 });
+    const q = jobPostQuote(o.planId ?? "", s, mine.length === 0);
+    if (!q) return bad("That plan is not available.");
+    return q.quote.total;
+  }
+
+  /** Step 1 of paying for a recharge, Pro or a job post: the server makes the order for exactly what it costs. */
+  async createPurchaseOrder(userId: string, kind: PurchaseKind, o: PurchaseOpts) {
+    if (kind !== "job-listing") {
+      const w = await this.ownWorker(userId);
+      if (kind === "worker-pro" && w.status !== "Live") bad("Your profile must be live to take a top spot.");
+    }
+    const amount = await this.purchaseAmount(userId, kind, o);
+    if (this.gateway.mode === "demo" || amount <= 0) return { mode: this.gateway.mode, keyId: "", orderId: "", amount, free: amount <= 0 };
+    const order = await this.gateway.createOrder({ amountRupees: amount, receipt: newId("pur"), notes: { kind, user: userId } });
+    const meta: OrderMeta = { userId, kind, amount, paymentId: "", used: false, ...(o.days ? { days: o.days } : {}), ...(o.planId ? { planId: o.planId } : {}) };
+    await this.store.set<MetaDoc<OrderMeta>>("meta", { id: `order_${order.orderId}`, value: meta, updatedAt: this.clock() });
+    return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId: order.orderId, amount, free: false };
+  }
+
+  /**
+   * Step 2: with Razorpay switched on, nothing is given until the signature is valid AND Razorpay itself says this
+   * order was captured for exactly the amount asked, and an order can be used only once. Returns null in demo mode
+   * (or when it costs nothing). `again` means this very payment was already handled, so do nothing more.
+   */
+  async verifyPurchase(userId: string, kind: PurchaseKind, o: PurchaseOpts, proof?: PaymentProof) {
+    const amount = await this.purchaseAmount(userId, kind, o);
+    if (this.gateway.mode === "demo" || amount <= 0) return null;
+    const orderId = proof?.razorpay_order_id ?? "";
+    const paymentId = proof?.razorpay_payment_id ?? "";
+    const signature = proof?.razorpay_signature ?? "";
+    if (!orderId || !paymentId || !signature) return bad("Payment is required. Please pay first.", 402);
+    const row = await this.store.get<MetaDoc<OrderMeta>>("meta", `order_${orderId}`);
+    const m = row?.value;
+    if (!m || m.userId !== userId || m.kind !== kind || (o.days && m.days !== o.days) || (o.planId && m.planId !== o.planId))
+      return bad("This payment is for a different purchase.", 400);
+    if (m.used && m.paymentId === paymentId) return { again: true as const, orderId, paymentId, amount: m.amount, method: "UPI" as PaymentDoc["method"] };
+    if (m.used) return bad("This order was already paid.", 400);
+    if (!this.gateway.verifySignature(orderId, paymentId, signature)) {
+      await this.audit("system", `Bad payment signature on a ${kind} purchase by ${userId}`).catch(() => undefined);
+      return bad("The payment could not be verified. If money was taken it will be refunded.", 400);
+    }
+    const p = await this.gateway.fetchPayment(paymentId);
+    if (p.orderId !== orderId || p.amountPaise !== toPaise(m.amount) || p.status !== "captured")
+      return bad("The payment is not complete yet. If money was taken it will be refunded or confirmed in a few minutes.", 402);
+    // Use the order exactly once, even if two requests arrive together.
+    const first = await this.store.tx(async (tx) => {
+      const cur = await tx.get<MetaDoc<OrderMeta>>("meta", `order_${orderId}`);
+      if (!cur || cur.value.used) return false;
+      await tx.set<MetaDoc<OrderMeta>>("meta", { ...cur, value: { ...cur.value, used: true, paymentId }, updatedAt: this.clock() });
+      return true;
+    });
+    if (!first) return bad("This order was already paid.", 400);
+    return { again: false as const, orderId, paymentId, amount: m.amount, method: realMethod(p.method, "UPI") };
+  }
+
+  async buyLeadPack(userId: string, method: PaymentDoc["method"], proof?: PaymentProof) {
     const s = await this.settings();
     const w = await this.ownWorker(userId);
+    const real = await this.verifyPurchase(userId, "lead-pack", {}, proof);
+    if (real?.again) return;
     await this.patchWorker(w, { leadCredits: w.leadCredits + s.leadPackCredits });
-    await this.recordPayment(userId, "lead-pack", w.id, `${s.leadPackCredits} customers pack`, s.leadPackPrice, method);
+    await this.recordPayment(userId, "lead-pack", w.id, `${s.leadPackCredits} customers pack`, s.leadPackPrice, method, undefined, real);
     await this.notify(userId, { userId, kind: "worker", title: "Customers added", text: `${s.leadPackCredits} more customers can now book you.`, to: "/worker" });
     await this.bump([userId]);
   }
-  async subscribePro(userId: string, days: 7 | 30, method: PaymentDoc["method"]) {
+  async subscribePro(userId: string, days: 7 | 30, method: PaymentDoc["method"], proof?: PaymentProof) {
     const s = await this.settings();
     const w = await this.ownWorker(userId);
     if (w.status !== "Live") bad("Your profile must be live to take a top spot.");
     const price = days === 7 ? s.proWeekPrice : s.proPrice;
+    const real = await this.verifyPurchase(userId, "worker-pro", { days }, proof);
+    if (real?.again) return;
     const now = new Date(this.clock());
     const from = isPro(w, now) ? Date.parse(w.proUntil) : now.getTime();
     await this.patchWorker(w, { proUntil: new Date(from + days * 86_400_000).toISOString() });
-    await this.recordPayment(userId, "worker-pro", w.id, `SaaraKaam Pro · ${days} days`, price, method);
+    await this.recordPayment(userId, "worker-pro", w.id, `SaaraKaam Pro · ${days} days`, price, method, undefined, real);
     await this.notify(userId, { userId, kind: "worker", title: "You are a Pro worker", text: `Your profile is featured in your area for ${days} days.`, to: "/worker" });
     await this.bump([userId]);
   }
@@ -567,12 +659,15 @@ export class Core {
     await this.audit(actor, `Worker ${w!.name} → ${status}`);
   }
 
-  private async recordPayment(userId: string, kind: PaymentDoc["kind"], ref: string, label: string, price: number, method: PaymentDoc["method"], tx?: Tx) {
-    const gst = Math.round((price - price / 1.18) * 100) / 100;
+  /** Records a purchase. With a real payment it keeps the real amount, method and Razorpay ids; otherwise it is a demo. */
+  async recordPayment(userId: string, kind: PaymentDoc["kind"], ref: string, label: string, price: number, method: PaymentDoc["method"], tx?: Tx, real?: { orderId: string; paymentId: string; amount: number; method: PaymentDoc["method"] } | null) {
+    const amount = real ? real.amount : price;
+    const gst = Math.round((amount - amount / 1.18) * 100) / 100;
     const doc: PaymentDoc = {
-      id: newId("p"), userId, kind, ref, label, amount: price, gst,
-      method, status: "Paid", at: this.clock(),
-      orderId: `demo_order_${newId("o")}`, paymentId: `demo_pay_${newId("x")}`, note: "Demo payment. No money moved.",
+      id: newId("p"), userId, kind, ref, label, amount, gst,
+      method: real ? real.method : method, status: "Paid", at: this.clock(),
+      orderId: real ? real.orderId : `demo_order_${newId("o")}`, paymentId: real ? real.paymentId : `demo_pay_${newId("x")}`,
+      note: real ? "Paid through Razorpay." : "Demo payment. No money moved.",
     };
     await (tx ?? this.store).set("payments", doc);
     return doc;
@@ -593,6 +688,17 @@ export class Core {
       await this.patchUser(userId, { phone });
       user = { ...user, phone };
     }
+    // The exact spot is compulsory: the worker is sent to a pin, not to a guess.
+    if (!engine.validPin(req.input.lat, req.input.lng)) return bad("Place the pin on the exact spot where the work is needed.");
+    // Booking for someone else: the worker needs that person's name and number, not the customer's.
+    const forName = cleanText(req.input.forName ?? "", 60);
+    const forRaw = (req.input.forPhone ?? "").trim();
+    let forPhone = "";
+    if (forName || forRaw) {
+      forPhone = normalizeIndianMobile(forRaw) ?? "";
+      if (forName.length < 2 || !forPhone) return bad("Booking for someone else? Add their name and their 10-digit mobile number.");
+    }
+    req = { ...req, input: { ...req.input, forName, forPhone } };
     const settings = await this.settings();
     const ids = [...new Set(req.workerIds)].slice(0, 3);
     if (ids.length === 0) bad("Choose a worker.");
@@ -649,12 +755,16 @@ export class Core {
   view(b: BookingDoc, side: "customer" | "worker" | "admin"): BookingDoc {
     if (side !== "worker") return b;
     const open = !["Requested", "Awaiting payment", "Declined", "Expired"].includes(b.status);
+    const { lat, lng, contactName, contactPhone, ...rest } = b;
     return {
-      ...b,
+      ...rest,
       visitCode: "",
       address: open ? b.address : "",
       mapsUrl: open ? b.mapsUrl : "",
-      customerPhone: open ? b.customerPhone : "",
+      // Booked for someone else: the worker deals with that person, so the customer's own number stays private.
+      customerPhone: open && !(contactName && contactPhone) ? b.customerPhone : "",
+      ...(open && lat !== undefined && lng !== undefined ? { lat, lng } : {}),
+      ...(open && contactName && contactPhone ? { contactName, contactPhone } : {}),
     };
   }
 
@@ -816,7 +926,7 @@ export class Core {
     const p = await this.gateway.fetchPayment(proof.paymentId);
     if (p.orderId !== proof.orderId || p.amountPaise !== toPaise(b0.total) || p.status !== "captured")
       return bad("The payment is not complete yet. If money was taken it will be refunded or confirmed in a few minutes.", 402);
-    return this.confirmPaid(id, a, method, { orderId: proof.orderId, paymentId: proof.paymentId }, "Paid through Razorpay.");
+    return this.confirmPaid(id, a, realMethod(p.method, method), { orderId: proof.orderId, paymentId: proof.paymentId }, "Paid through Razorpay.");
   }
   private async confirmPaid(id: string, a: Actor, method: PaymentDoc["method"], ids: { orderId: string; paymentId: string }, note: string) {
     const b = await this.act(id, a, a.admin ? "any" : "customer", (c) => engine.pay(c.b, { method, ...ids }, c.at));
@@ -844,7 +954,7 @@ export class Core {
       return false;
     });
     if (seen) return { ok: true, note: "duplicate" };
-    const ev = JSON.parse(raw) as { event?: string; payload?: { payment?: { entity?: { id: string; order_id: string; amount: number; method?: string; status?: string } }; refund?: { entity?: { id: string; payment_id: string; status: string; notes?: { ref?: string } } } } };
+    const ev = JSON.parse(raw) as { event?: string; payload?: { payment?: { entity?: { id: string; order_id: string; amount: number; method?: string; status?: string } }; refund?: { entity?: { id: string; payment_id: string; status: string; notes?: { ref?: string } } }; payout?: { entity?: { id: string; reference_id?: string; status?: string; utr?: string | null; failure_reason?: string | null } } } };
     const pay = ev.payload?.payment?.entity;
     if ((ev.event === "payment.captured" || ev.event === "order.paid") && pay) {
       const [b] = await this.store.query<BookingDoc>("bookings", { where: [["orderId", "==", pay.order_id]], limit: 1 });
@@ -864,6 +974,15 @@ export class Core {
       await this.audit("system", `Payment failed for order ${pay.order_id}`);
       return { ok: true, note: "failed noted" };
     }
+    // RazorpayX: a withdrawal we sent has finished, or bounced.
+    const po = ev.payload?.payout?.entity;
+    if (ev.event?.startsWith("payout.") && po?.reference_id) {
+      if (ev.event === "payout.processed")
+        await this.finishPayout(po.reference_id, "paid", `RazorpayX ${po.id}${po.utr ? ` · UTR ${po.utr}` : ""}`, "RazorpayX");
+      else if (["payout.rejected", "payout.reversed", "payout.failed", "payout.cancelled"].includes(ev.event))
+        await this.finishPayout(po.reference_id, "failed", `RazorpayX ${po.status ?? "failed"}${po.failure_reason ? `: ${po.failure_reason}` : ""}`, "RazorpayX");
+      return { ok: true, note: ev.event };
+    }
     const rf = ev.payload?.refund?.entity;
     if ((ev.event === "refund.processed" || ev.event === "refund.failed") && rf?.notes?.ref) {
       const d = await this.store.get<PaymentDoc>("payments", rf.notes.ref);
@@ -876,6 +995,29 @@ export class Core {
       return { ok: true, note: ev.event };
     }
     return { ok: true, note: "ignored" };
+  }
+  /**
+   * A withdrawal sent through the gateway finished. Only a payout that is "Processing" moves, so a repeated webhook
+   * changes nothing. "failed" puts it back to "Requested" (the wallet stays deducted) for staff to retry or reject.
+   */
+  async finishPayout(id: string, outcome: "paid" | "failed", note: string, by: string) {
+    const at = this.clock();
+    const out = await this.store.tx(async (tx) => {
+      const p = await tx.get<PayoutDoc>("payouts", id);
+      if (!p || p.status !== "Processing") return null;
+      const next: PayoutDoc = { ...p, status: outcome === "paid" ? "Paid" : "Requested", decidedAt: outcome === "paid" ? at : "", decidedBy: by, note: cleanText(note, 160) };
+      await tx.set("payouts", next);
+      return next;
+    });
+    if (!out) return;
+    this.invalidateAdmin("payouts");
+    if (outcome === "paid") {
+      await this.audit(by, `Withdrawal ₹${out.amount} by ${out.workerName} → Paid (${out.note})`);
+      await this.notify(out.userId, { userId: out.userId, kind: "payment", title: `₹${out.net} sent to your UPI`, text: `Reference: ${out.note}`, to: "/worker?tab=earnings" });
+    } else {
+      await this.audit(by, `Withdrawal ₹${out.amount} by ${out.workerName} could not be sent: ${out.note}`);
+    }
+    await this.touch([out.userId]);
   }
   private async refundStray(b: BookingDoc, paymentId: string, amountPaise: number, why: string) {
     const doc: PaymentDoc = {
@@ -938,11 +1080,22 @@ export class Core {
   confirmDone(id: string, a: Actor) {
     return this.act(id, a, a.admin ? "any" : "customer", (c) => engine.confirmDone(c.b, a.admin ? "admin" : "customer", c.at));
   }
-  raiseIssue(id: string, a: Actor, reason: string) {
-    return this.act(id, a, "customer", (c) => engine.raiseIssue(c.b, reason, c.at));
+  async raiseIssue(id: string, a: Actor, reason: string) {
+    const booking = await this.act(id, a, "customer", (c) => engine.raiseIssue(c.b, reason, c.at));
+    await this.tellStaff("Complaint to review", `${booking.service} · ${booking.provider}: “${cleanText(reason, 80)}”`, "/admin/bookings").catch((e) => reportError(e, { where: "tellStaff" }));
+    return booking;
   }
-  resolveDispute(id: string, a: Actor, outcome: "refund" | "release", note: string) {
-    return this.act(id, a, "any", (c) => engine.resolveDispute(c.b, outcome, note, c.at));
+  /** Staff who are also signed in as people get an alert (screen popup and phone push) for things that need a decision. */
+  async tellStaff(title: string, text: string, to: string) {
+    for (const adm of this.adminList()) {
+      if (!adm.active || ADMIN_RANK[adm.role] < ADMIN_RANK.admin) continue;
+      const people = await this.store.query<UserDoc>("users", { where: [["email", "==", adm.email]], limit: 1 });
+      const u = people[0];
+      if (u) await this.notify(u.id, { userId: u.id, kind: "admin", title, text, to });
+    }
+  }
+  resolveDispute(id: string, a: Actor, outcome: "refund" | "release" | "split", note: string, split?: { refund: number; worker: number }) {
+    return this.act(id, a, "any", (c) => engine.resolveDispute(c.b, outcome, note, c.at, split));
   }
   rate(id: string, a: Actor, rating: number, feedback = "") {
     return this.act(id, a, "customer", (c) => engine.rate(c.b, rating, feedback));

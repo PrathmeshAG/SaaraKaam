@@ -754,6 +754,12 @@ export type WorkRequest = {
   address: string;
   /** Google Maps link to the customer's location. */
   mapsUrl: string;
+  /** The exact pinned spot (after payment). */
+  lat?: number;
+  lng?: number;
+  /** Booked for someone else: who to meet at the address, and their number. */
+  contactName?: string;
+  contactPhone?: string;
   note: string;
   date: string;
   time: string;

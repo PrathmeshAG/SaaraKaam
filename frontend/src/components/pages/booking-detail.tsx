@@ -577,9 +577,18 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               {booking.address}, {booking.area}, {booking.city}
             </p>
             <div className="mt-2">
+              {booking.contactName && (
+                <p className="mb-2 text-sm">
+                  For <strong>{booking.contactName}</strong>
+                  {booking.contactPhone ? ` · ${booking.contactPhone}` : ""}
+                </p>
+              )}
               <MapLinks
                 mapsUrl={booking.mapsUrl}
                 address={`${booking.address}, ${booking.area}, ${booking.city}`}
+                lat={booking.lat}
+                lng={booking.lng}
+                showMap
               />
             </div>
             <p className="mt-2 text-xs text-muted-foreground">

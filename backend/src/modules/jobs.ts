@@ -29,6 +29,7 @@ const workBody = z.object({
 const jobBody = z.object({
   id, title: z.string().min(3).max(120), category: z.string().max(60), description: z.string().max(1500).default(""),
   skills: list(40), city: z.string().max(40), area: z.string().max(60).default(""), planId: z.string().max(30), method,
+  razorpay_order_id: z.string().max(60).optional(), razorpay_payment_id: z.string().max(60).optional(), razorpay_signature: z.string().max(200).optional(),
   job: z.object({
     address: z.string().max(200), mapsUrl: z.string().max(300).default(""), hrName: z.string().max(60).default(""),
     hrPhone: z.string().max(20), shift: z.string().max(80).default(""), vacancies: z.number().int().min(1).max(500),
@@ -141,12 +142,15 @@ export const jobsModule: Module = {
       const q = jobPostQuote(b.planId, settings, mine.length === 0);
       if (!q) bad("That plan is not available.");
       const at = core.clock();
-      const paymentId = q!.quote.total > 0 ? `demo_pay_${newId("x")}` : "";
-      if (q!.quote.total > 0)
+      // With Razorpay on, the listing is created only after Razorpay itself says it was paid.
+      const real = await core.verifyPurchase(a.userId, "job-listing", { planId: b.planId }, b);
+      const paymentId = q!.quote.total > 0 ? (real ? real.paymentId : `demo_pay_${newId("x")}`) : "";
+      if (q!.quote.total > 0 && !real?.again)
         await store.set<PaymentDoc>("payments", {
           id: newId("p"), userId: a.userId, kind: "job-listing", ref: b.id, label: `Job listing · ${cleanText(b.title, 80)}`,
-          amount: q!.quote.total, gst: q!.quote.gst, method: b.method, status: "Paid", at,
-          orderId: `demo_order_${newId("o")}`, paymentId, note: "Demo payment. No money moved.",
+          amount: real ? real.amount : q!.quote.total, gst: q!.quote.gst, method: real ? real.method : b.method, status: "Paid", at,
+          orderId: real ? real.orderId : `demo_order_${newId("o")}`, paymentId,
+          note: real ? "Paid through Razorpay." : "Demo payment. No money moved.",
         });
       const { status, reason } = statusForNewPost(text, settings);
       const expiresAt = new Date(Date.parse(at) + q!.plan.days * 86_400_000).toISOString();

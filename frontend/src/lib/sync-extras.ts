@@ -39,6 +39,8 @@ export type AdminPayout = {
   status: string;
   requestedAt: string;
   note: string;
+  /** Set once RazorpayX has the transfer. */
+  gatewayId?: string;
 };
 export type DeletionRow = {
   id: string;

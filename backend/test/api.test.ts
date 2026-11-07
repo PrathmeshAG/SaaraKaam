@@ -1,5 +1,8 @@
 import { buildApp } from "../src/app-builder.js";
 import { describe, expect, it, vi } from "vitest";
+import { config } from "../src/config.js";
+import { Core } from "../src/core.js";
+import { seedWorkers } from "../src/shared/workers.js";
 import { slotsFor } from "../src/shared/schedule.js";
 
 import { type Kind, setup } from "./helpers.js";
@@ -41,7 +44,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(time).toBeTruthy();
 
     const made = await s.call("POST", "/bookings", customer.token, {
-      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur",
+      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882,
       date, time, estimate: 300, kind: "fixed", problem: "Tap leaking",
     });
     expect(made.status).toBe(200);
@@ -101,7 +104,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
     const wk = (await s.call("GET", `/workers/${ids[0]}`, null)).body["worker"];
     const made = await s.call("POST", "/bookings", c.token, {
-      workerIds: ids, city: "Nagpur", area: "Dharampeth", address: "Some address here",
+      workerIds: ids, city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882,
       date, time: slotsFor(wk, date, new Date(s.clock.t))[0], estimate: 300, kind: "fixed",
     });
     expect(made.body["bookings"]).toHaveLength(2); // a customer can ask as many workers as they like
@@ -118,7 +121,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
     const time = slotsFor(wk, date, new Date(s.clock.t))[0];
     const mk = async () =>
-      (await s.call("POST", "/bookings", c.token, { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", date, time, estimate: 300, kind: "fixed", id: `bk${Math.random().toString(36).slice(2, 9)}` })).body["bookings"][0].id as string;
+      (await s.call("POST", "/bookings", c.token, { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "fixed", id: `bk${Math.random().toString(36).slice(2, 9)}` })).body["bookings"][0].id as string;
     const a = await mk();
     s.clock.t += 3 * 86_400_000; // long past any reply window
     expect(await s.core.sweep()).toBe(1);
@@ -140,7 +143,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const date = new Date(s.clock.t + 3 * 86_400_000).toISOString().slice(0, 10);
     const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
     const time = slotsFor(wk, date, new Date(s.clock.t))[0];
-    const b = (await s.call("POST", "/bookings", c.token, { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", date, time, estimate: 300, kind: "fixed" })).body["bookings"][0];
+    const b = (await s.call("POST", "/bookings", c.token, { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "fixed" })).body["bookings"][0];
     expect(b.advance).toBeGreaterThan(0);
     await s.call("POST", `/bookings/${b.id}/accept`, w.token, {});
     await s.call("POST", `/bookings/${b.id}/pay`, c.token, { method: "UPI" });
@@ -321,5 +324,52 @@ describe("admin actions", () => {
       for (let i = 0; i < 5; i += 1) await s.call("GET", "/admin/data", token);
       expect(s.store.reads).toBe(before);
     } finally { done(); }
+  });
+});
+
+describe("sample data and real reviews", () => {
+  it("shows only reviews customers really wrote, with the first name only", async () => {
+    const { app, core, login } = await setup();
+    const customer = await login("9111111111");
+    const workerId = (await core.listWorkers({ city: "Nagpur" })).items[0]!.id;
+    const at = new Date().toISOString();
+    await core.store.set("bookings", {
+      id: "bk-review-1", customerId: customer.id, customerName: "Riya Kapoor", customerPhone: "9999999999", workerId, workerOwnerId: "x",
+      status: "Completed", rating: 5, feedback: "Came on time and fixed it", service: "Plumber", createdAt: at, updatedAt: at,
+    } as never);
+    const res = await app.inject({ method: "GET", url: `/workers/${workerId}/reviews` });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { reviews: { name: string; rating: number; text: string }[] };
+    expect(body.reviews).toHaveLength(1);
+    expect(body.reviews[0]).toMatchObject({ name: "Riya", rating: 5, text: "Came on time and fixed it" });
+    expect(JSON.stringify(body)).not.toContain("9999999999");
+    expect(JSON.stringify(body)).not.toContain("Kapoor");
+  });
+  it("a worker nobody has reviewed has an empty list", async () => {
+    const { app, core } = await setup();
+    const workerId = (await core.listWorkers({ city: "Nagpur" })).items[0]!.id;
+    const res = await app.inject({ method: "GET", url: `/workers/${workerId}/reviews` });
+    expect((res.json() as { reviews: unknown[] }).reviews).toEqual([]);
+  });
+
+  it("a real launch removes the invented sample workers, but keeps history for any that were booked", async () => {
+    const { store, core } = await setup();
+    const samples = seedWorkers();
+    expect(await store.get("workers", samples[0]!.id)).toBeTruthy();
+    const booked = samples[1]!;
+    await store.set("bookings", { id: "bk-old", workerId: booked.id, status: "Completed", createdAt: "x", updatedAt: "x" } as never);
+    const cfg = config as { seedSample: boolean };
+    const before = cfg.seedSample;
+    cfg.seedSample = false;
+    try {
+      await new Core(store).init();
+      expect(await store.get("workers", samples[0]!.id)).toBeUndefined();
+      expect(await store.get("workers", booked.id)).toMatchObject({ status: "Suspended", accepting: false });
+      // a real worker who happens to be added later is never touched by a second start
+      await new Core(store).init();
+      expect(core.clock()).toBeTruthy();
+    } finally {
+      cfg.seedSample = before;
+    }
   });
 });

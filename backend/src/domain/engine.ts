@@ -134,7 +134,12 @@ export type CreateInput = {
   city: string;
   area: string;
   address: string;
-  mapsUrl: string;
+  /** The exact pinned spot. A booking cannot be made without it. */
+  lat: number;
+  lng: number;
+  /** Booking for someone else: the person the worker will meet at this address. */
+  forName?: string | undefined;
+  forPhone?: string | undefined;
   /** The customer's own mobile number (the worker sees it only after payment). */
   phone?: string;
   date: string;
@@ -146,6 +151,11 @@ export type CreateInput = {
   problem: string;
   note: string;
 };
+/** A Google Maps link for the pin. Made here, never taken from the browser, so it can only ever point at the pinned spot. */
+export const mapsLink = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+/** True for a real position inside India. Keeps empty (0,0) and typing mistakes out. */
+export const validPin = (lat: unknown, lng: unknown) =>
+  typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 6 && lat <= 38 && lng >= 68 && lng <= 98;
 export type Customer = { id: string; name: string; phone: string };
 
 /** Why this one worker cannot be booked, or null. `freeVisitUsed` is true if the customer already has a free-visit booking this week. */
@@ -242,7 +252,10 @@ export function buildBooking(
     city: input.city,
     area: input.area,
     address: input.address.trim(),
-    mapsUrl: input.mapsUrl,
+    mapsUrl: mapsLink(input.lat, input.lng),
+    lat: input.lat,
+    lng: input.lng,
+    ...(input.forName && input.forPhone ? { contactName: input.forName, contactPhone: input.forPhone } : {}),
     outstation: fit.kind === "outstation",
     expiresAt: plan.deadline.toISOString(),
     creditUsed: 0,
@@ -698,11 +711,21 @@ export function raiseIssue(b: BookingDoc, reason: string, at: string): Outcome {
   };
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The team's decision on a complaint.
+ *  - "release": the work is accepted; the worker gets the visit charge.
+ *  - "refund": everything the customer paid goes back; the worker gets nothing.
+ *  - "split": the team picks both numbers, e.g. refund the platform charge and still pay the worker for the visit.
+ *    The worker can get at most the visit charge, and the two together can never be more than the customer paid.
+ */
 export function resolveDispute(
   b: BookingDoc,
-  outcome: "refund" | "release",
+  outcome: "refund" | "release" | "split",
   note: string,
   at: string,
+  split?: { refund: number; worker: number },
 ): Outcome {
   if (b.status !== "Disputed" || b.issueStatus !== "Open") return fail("There is no open complaint.");
   if (outcome === "release") {
@@ -714,6 +737,32 @@ export function resolveDispute(
     };
   }
   const fx = noEffects();
+  if (outcome === "split") {
+    const refund = round2(split?.refund ?? 0);
+    const pay = round2(split?.worker ?? 0);
+    if (!(refund >= 0) || !(pay >= 0)) return fail("Enter amounts of ₹0 or more.");
+    if (refund + pay <= 0) return fail("Refund the customer or pay the worker something.");
+    if (pay > b.advance) return fail(`The worker's visit charge is ₹${b.advance}. You cannot pay more than that.`);
+    if (refund + pay > b.total) return fail(`The customer paid ₹${b.total}. Refund and payment together cannot be more.`);
+    if (refund > 0) fx.refunds.push({ amount: refund, why: "The team refunded part of this booking after a complaint." });
+    const said = `${refund > 0 ? `₹${refund} goes back to the customer` : "No refund"}${pay > 0 ? `; ₹${pay} goes to the worker's wallet` : ""}.`;
+    fx.notices.push(
+      toCustomer(b, "Complaint decided", refund > 0 ? `The team decided: ₹${refund} is refunded to you.` : "The team looked at your complaint and decided to keep the booking as done."),
+      toWorker(b, "Complaint decided", pay > 0 ? `The team decided: ₹${pay} of your visit charge is added to your wallet.` : "The team decided this booking pays no visit charge."),
+    );
+    return {
+      ok: true,
+      booking: settled(
+        withEvent(b, at, `Team decision: ${said} ${cleanText(note, 200)}`.trim(), {
+          status: refund >= b.total ? "Cancelled" : "Completed",
+          issueStatus: refund > 0 ? "Refunded" : "Resolved",
+          confirmedAt: at,
+          released: pay,
+        }),
+      ),
+      effects: fx,
+    };
+  }
   fx.refunds.push({ amount: b.total, why: "The team refunded this booking after a complaint." });
   fx.notices.push(
     toCustomer(b, "Complaint decided", "The team decided in favour of a refund."),

@@ -20,7 +20,6 @@ services:
         value: firebase
       - key: STORE
         value: firestore
-      # No Razorpay keys yet: pretend payments. Delete this line once real keys are added.
       # Number of proxies in front (try 1; if "npm run live-check" complains, try 2).
       - key: TRUST_PROXY
         value: "1"
@@ -35,6 +34,16 @@ services:
       - key: FIREBASE_PROJECT_ID
         sync: false
       - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      # Razorpay (test keys now, live keys after KYC). All three are needed together.
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      # Optional: RazorpayX account number. With it, staff can send a worker's withdrawal to their UPI in one click.
+      - key: RAZORPAYX_ACCOUNT_NUMBER
         sync: false
       - key: VAPID_PUBLIC_KEY
         sync: false

@@ -1,4 +1,5 @@
 // Jobs board on the server: listings, applications, saved jobs, the business profile and its applicants.
+import { proofOf } from "@/lib/server-sync";
 import { YOU_ID, type ListingRecord } from "@/lib/admin-data";
 import { api } from "@/lib/api";
 import type { ClientModule } from "@/lib/modules";
@@ -199,6 +200,7 @@ export const jobsModule: ClientModule = {
             area: a.area,
             planId,
             method: a.payment?.method ?? "UPI",
+            ...proofOf(a.payment ?? undefined),
             job,
           }),
         );

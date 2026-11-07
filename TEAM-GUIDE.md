@@ -100,7 +100,7 @@ npm run service-account -- C:\path\nayi-key.json
 ```
 Jo ek lambi line chhapegi, wahi Render mein paste karo.
 
-Baaki sab `render.yaml` apne aap lagata hai (`NODE_ENV=production`, `AUTH_PROVIDER=firebase`, `STORE=firestore`, `JWT_SECRET` random, `ALLOW_DEMO_PAYMENTS=1`, `TRUST_PROXY=1`). Poori list `backend/.env.production.example` mein hai.
+Baaki sab `render.yaml` apne aap lagata hai (`NODE_ENV=production`, `AUTH_PROVIDER=firebase`, `STORE=firestore`, `JWT_SECRET` random, `TRUST_PROXY=1`). Poori list `backend/.env.production.example` mein hai.
 
 4. Deploy hone do (pehli baar 5-10 minute). Backend ka address milega, jaise `https://sabkaam-api.onrender.com`.
 5. Browser mein `https://sabkaam-api.onrender.com/health` kholo: `{"ok":true,...}` aana chahiye.
@@ -203,7 +203,7 @@ Do alag phones/accounts par karo (ek customer, ek worker), slow network par bhi.
 - **App ke andar alerts** chalte hain (khula ho to ~8 second mein sync).
 - **Browser/phone push** tab chalega jab VAPID keys lagi hon (Step 2). iPhone par sirf home screen par install ki hui app mein.
 - **SMS aur WhatsApp** abhi band hain. SMS ke liye India mein DLT registration aur WhatsApp ke liye approved template chahiye, isme din lagte hain. Launch ke baad jodna.
-- **Payments DEMO hain:** `ALLOW_DEMO_PAYMENTS=1` ka matlab asli paisa nahi chalta. Asli customers se paisa lene se pehle Razorpay keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) lagao aur `ALLOW_DEMO_PAYMENTS` hata do. Tab tak launch ko "free beta / payment baad mein" ki tarah bolo.
+- **Payments:** teeno Razorpay keys lagi hon to booking, recharge, Pro aur job post sab asli Razorpay se chalte hain (section 15). Test keys (`rzp_test_`) se asli paisa nahi katta. Live keys ke liye KYC chahiye.
 
 ---
 
@@ -249,6 +249,7 @@ Do alag phones/accounts par karo (ek customer, ek worker), slow network par bhi.
 | Login ho jata par fir bahar | `JWT_SECRET` badla to sabke login reset hote hain (normal) |
 | `Backend failed to start` | `detail` padho, kaunsa env variable galat hai |
 | Pehla load bahut slow | UptimeRobot chal raha hai? Render dashboard par service "sleeping" to nahi? |
+| Build `lockfile had changes, but lockfile is frozen` (bun) | Repo mein `frontend/bun.lock` purana tha, Cloudflare use `bun install --frozen-lockfile` se chalata hai. Is zip mein `bun.lock` hata diya hai, ab sirf `package-lock.json` (npm) use hota hai. Apne repo mein bhi `git rm frontend/bun.lock` karke push karo |
 | Build `VITE_API_URL ... your own computer` bolkar ruka | Cloudflare Build variables mein sahi address daalo |
 | Push nahi aa raha | VAPID keys dono lagi hain? `/config` mein `push.publicKey` dikhta hai? iPhone par home screen par install? |
 | Admin `/staff` mein jaa nahi pa rahe | Wahi Google email jo `ADMIN_EMAILS` mein hai. Production mein passcode login band hai |
@@ -262,6 +263,7 @@ Do alag phones/accounts par karo (ek customer, ek worker), slow network par bhi.
 - `backend/scripts/live-check.mjs`, `backend/scripts/service-account-oneline.mjs`
 - `backend/test/proxy.test.ts` aur toote hue purane tests/`sync-shared` ki marammat. Tests: backend 101/101, frontend 101/101 pass
 - `frontend/scripts/check-env.mjs`, `frontend/.env.example`, frontend ka naam `sabkaam`, lint formatting, `package-lock.json`
+- `frontend/bun.lock` hata diya (purana tha, Cloudflare ka build tod raha tha). Ab sirf `package-lock.json`: lock badalna ho to `npm install` chalao aur `package-lock.json` commit karo
 - `.gitignore` (root, backend, frontend): secrets kabhi commit nahi honge
 - `CHANGES.md` mein poora hisaab
 
@@ -272,3 +274,64 @@ Do alag phones/accounts par karo (ek customer, ek worker), slow network par bhi.
 ## 14. Team ko bhejne ke liye chhota message
 
 > Hum Vercel chhod rahe hain (free plan commercial ke liye allowed nahi). Naya plan: backend Render free par, website Cloudflare Workers par, database Firebase par, aur UptimeRobot backend ko jagaye rakhega. Pehle TEAM-GUIDE.md ka Step 0 (purani Firebase key delete + nayi banana) karo, phir Step 1 se 5. Aaj `live-check` pass karna hai, kal poora testing checklist, purso live.
+
+---
+
+## 15. Round 2: naye badlav aur unka setup
+
+### 15.1 Naye environment variables (Render)
+| Variable | Kaam |
+|---|---|
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Teeno saath. Booking, recharge, Pro aur job post ka paisa. Pehle test keys (`rzp_test_`), baad mein live |
+| `RAZORPAYX_ACCOUNT_NUMBER` | Optional. RazorpayX ka account number. Ho to admin ek click mein worker ka withdrawal UPI par bhej sakta hai |
+| `SEED_SAMPLE` | Khali chhodo. `1` sirf demo server ke liye (nakli workers bhar deta hai) |
+
+### 15.2 Demo data hata diya
+- Production mein server ke start par nakli (sample) workers **ek baar hata** diye jate hain. Jis nakli worker par koi booking ban chuki thi use delete nahi, sirf Suspended kiya jata hai, taaki history na tute.
+- Worker ke profile par ab sirf **asli customers ke reviews** dikhte hain (sirf pehla naam, stars aur jo likha). Review na ho to "No reviews yet".
+- Jo login nahi hai use profile, business, messages, notifications, bookings, activity, payments, settings par **"Sign in to continue"** dikhta hai, koi dummy data nahi.
+- Purane test accounts, test bookings aur test payments Firestore mein jaise the waise hain. Launch se pehle Firebase console mein `bookings`, `payments`, `notifications`, `payouts`, `users` ke test records haath se hata do (ya alag naya Firebase project lo).
+
+### 15.3 Location
+- Header/home par ab **sirf live location** hai (typed address aur city-list hata di).
+- Booking mein **pin zaroori** hai: map par address search karo, live location lo, ya pin ko drag karo. Bina pin ke booking nahi banti (server bhi mana karta hai). Pin India ke andar hona chahiye.
+- Worker ko **payment ke baad** hi address aur pin dikhta hai: chhota map, "Open the pin in Google Maps" aur "Directions".
+- **Kisi aur ke liye booking:** "Someone else" chuno, us jagah ka address + pin, aur us vyakti ka naam aur 10 digit number do. Worker ko wahi naam/number dikhta hai (call/WhatsApp wahin jaata hai). Customer ka apna number worker ko nahi jaata.
+- Map aur address search OpenStreetMap ke free services se chalte hain (Leaflet + Nominatim). Free policy: halka istemaal. Bahut zyada traffic aaye to paid map/geocoding service lagani hogi.
+
+### 15.4 Razorpay: booking ke alawa recharge, Pro, job post bhi
+- Pehle sirf booking asli Razorpay se chalti thi, baaki teen demo thay. Ab teeno asli hain. Server khud rate tay karta hai, screen ka amount nahi maanta.
+- Razorpay keys ho aur paisa verify na ho (galat signature, adha payment, dusre ka order, dobara use) to server kuch nahi deta. Ek order sirf ek baar chalta hai.
+- **UPI popup mein nahi dikh raha?** Razorpay popup wahi tarike dikhata hai jo aapke Razorpay account mein **on** hain. Dashboard > Settings (Configuration) > Payment Methods mein UPI on karo (Test Mode mein bhi). UPI popup mein ab sabse upar rakha gaya hai, par account mein on na ho to nahi dikhega. Test UPI ID: `success@razorpay` (fail ke liye `failure@razorpay`).
+- Agar customer paise de kar browser band kar de to booking ko webhook sambhal leta hai. Recharge/Pro/job post ke liye abhi aisa webhook nahi hai: Razorpay dashboard mein capture hua par credit na mila ho to admin se haath se dekhna padega.
+
+### 15.5 Complaint, refund aur worker ko visit charge
+- Customer ko "Awaiting confirmation" par "Report a problem" milta hai. Ye complaint ab **Admin > Complaints** tab mein aati hai (badge ke saath) aur Overview mein bhi card dikhta hai. Pehle ye Bookings page ke bilkul neeche chhupi thi.
+- Admin ke paas teen faisle hain:
+  1. **Refund customer fully:** customer ko poora paisa wapas, worker ko kuch nahi.
+  2. **Work is fine, pay worker:** worker ko visit charge wallet mein.
+  3. **Split:** dono rupaye khud chuno (jaise platform charge refund aur visit charge worker ko). Worker ko visit charge se zyada nahi, aur dono milake customer ke diye paise se zyada nahi. Karan likhna zaroori hai.
+- Faisle ke baad customer aur worker dono ko alert jaata hai.
+- Complaint aane par staff ko alert tabhi jaata hai jab staff ka Google email wahi ho jisse wo app mein normal user ki tarah bhi login hai (aur push on ho). Warna Complaints tab dekhna padega. Email/WhatsApp alert abhi nahi hai.
+
+### 15.6 Worker ka withdrawal
+- Worker wallet se UPI ID daal kar withdrawal maangta hai (kam se kam ₹300, fee + GST kat ke). Wallet usi waqt ghat jata hai, rejected ho to wapas.
+- **Bina RazorpayX:** admin khud UPI/bank se bhejta hai aur "I paid it" mein UTR likhta hai (pehle jaisa).
+- **RazorpayX ke saath (asli Razorpay payout):** RazorpayX alag product hai, uska account activate karna padta hai (KYC aur account mein balance chahiye). Activate hone ke baad: `RAZORPAYX_ACCOUNT_NUMBER` Render mein daalo. Admin ke withdrawal screen par "Send via RazorpayX" button aata hai: worker ka net amount UPI par jaata hai. Statuses: Waiting for approval, Being sent to your UPI, Paid.
+- RazorpayX dashboard mein webhook banao (URL wahi `https://sabkaam-api.onrender.com/webhooks/razorpay`, secret wahi `RAZORPAY_WEBHOOK_SECRET`) aur events `payout.processed`, `payout.rejected`, `payout.reversed` (aur `payout.failed` agar ho) chuno. Bank ka nateeja isi se aata hai.
+- Bhej nahi paya to withdrawal "Requested" par wapas aa jata hai, wallet ghata hi rehta hai, admin dobara bhej sakta hai ya haath se paid/reject kar sakta hai. Do baar "Send" dabane par paisa do baar nahi jaata.
+
+### 15.7 Notification: popup aur phone
+- App khula ho to nayi notification ab **screen par popup** (toast) ki tarah aati hai, sirf dot nahi. Purani notifications dobara nahi aati. Settings mein alerts off ho to popup nahi.
+- **Phone mein install:** Android Chrome mein "Add to Home screen / Install app", iPhone Safari mein Share > Add to Home Screen. Phir app mein Notifications ON karo.
+- Install aur ON karne ke baad **app band ho tab bhi** phone par push aata hai (Web Push). Zaroori: VAPID keys backend mein lagi hon (live-check mein "browser push ON"). iPhone par iOS 16.4 ya naya, aur app home screen se khuli ho. Android par battery saver app ko rok sakta hai.
+- SMS/WhatsApp abhi band hain (DLT/template chahiye).
+
+### 15.8 Jo maine asli duniya mein test nahi kiya
+Backend ke 117 aur frontend ke 110 tests pass hain, lekin ye sab **nakli Razorpay/RazorpayX** ke saath hain. Asli test aapko karna hai:
+- Test card/UPI se booking, recharge, Pro, job post ka payment. Razorpay Dashboard mein payment dikhe, aur worker ko credit mile.
+- Complaint > admin decision > customer ko refund Razorpay dashboard mein dikhe.
+- Map: phone par pin lagana, search, live location, aur worker ko map/directions dikhna (maine map asli browser mein nahi dekha, sirf code test kiya).
+- Kisi aur ke liye booking aur worker ko sahi naam/number dikhna.
+- RazorpayX payout (jab account activate ho).
+

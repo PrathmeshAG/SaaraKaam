@@ -60,6 +60,41 @@ export const walletModule: Module = {
       return { ok: true, ...q };
     });
 
+    // One click: send the worker's money to their UPI through RazorpayX, then watch for the result.
+    app.post("/admin/payouts/:id/send", async (req) => {
+      const adm = h.admin(req, "admin");
+      const id = h.idParam(req);
+      if (!core.gateway.payouts) bad("Automatic payouts are not switched on. Send the money yourself and mark it paid.");
+      const by = adm.label ?? "admin";
+      const at = core.clock();
+      const p = await core.store.tx(async (tx) => {
+        const cur = await tx.get<PayoutDoc>("payouts", id);
+        if (!cur) return bad("Withdrawal not found.", 404);
+        // "Processing" without a gateway id means an earlier send never got an answer. The idempotency key makes a retry safe.
+        if (!(cur.status === "Requested" || (cur.status === "Processing" && !cur.gatewayId))) return bad("This withdrawal was already decided.");
+        const next: PayoutDoc = { ...cur, status: "Processing", decidedAt: at, decidedBy: by, note: "Sending through RazorpayX…" };
+        await tx.set("payouts", next);
+        return next;
+      });
+      core.invalidateAdmin("payouts");
+      try {
+        const r = await core.gateway.payoutUpi({ amountRupees: p.net, vpa: p.upi, name: p.workerName, reference: p.id });
+        if (r.status === "processed") await core.finishPayout(id, "paid", `RazorpayX ${r.id}${r.utr ? ` · UTR ${r.utr}` : ""}`, by);
+        else if (["rejected", "cancelled", "reversed", "failed"].includes(r.status))
+          await core.finishPayout(id, "failed", `RazorpayX ${r.status}${r.failureReason ? `: ${r.failureReason}` : ""}`, by);
+        else {
+          await core.store.update("payouts", id, { gatewayId: r.id, note: `Sent through RazorpayX (${r.status})` });
+          core.invalidateAdmin("payouts");
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : "request failed";
+        await core.finishPayout(id, "failed", `Could not send: ${msg}`, by);
+        return bad(`RazorpayX could not send this payout: ${msg}`, 502);
+      }
+      await core.audit(by, `Withdrawal ₹${p.amount} by ${p.workerName} sent to RazorpayX`);
+      return { ok: true };
+    });
+
     app.post("/admin/payouts/:id/decide", async (req) => {
       const adm = h.admin(req, "admin");
       const b = h.parse(z.object({ decision: z.enum(["paid", "reject"]), note: z.string().max(160).default("") }), req.body);
@@ -106,7 +141,7 @@ export const walletModule: Module = {
     };
   },
   async adminSnapshot() {
-    return { payouts: await coreRef.store.query<PayoutDoc>("payouts", { orderBy: ["requestedAt", "desc"], limit: 100 }) };
+    return { payouts: await coreRef.store.query<PayoutDoc>("payouts", { orderBy: ["requestedAt", "desc"], limit: 100 }), payoutsAuto: coreRef.gateway.payouts };
   },
   adminCollections: ["payouts"],
 };

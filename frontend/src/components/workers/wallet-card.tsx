@@ -9,6 +9,14 @@ import { useDemoState } from "@/lib/demo-state";
 import { type WalletInfo, useExtra } from "@/lib/sync-extras";
 
 const UPI = /^[A-Za-z0-9._-]{2,40}@[A-Za-z][A-Za-z0-9]{1,20}$/;
+/** What the worker reads for each stage of a withdrawal. */
+const PAYOUT_TEXT: Record<string, string> = {
+  Requested: "Waiting for approval",
+  Processing: "Being sent to your UPI",
+  Paid: "Paid",
+  Rejected: "Rejected, money is back in your wallet",
+};
+
 export function WalletCard() {
   const w = useExtra<WalletInfo>("wallet");
   const { state } = useDemoState();
@@ -172,7 +180,7 @@ export function WalletCard() {
                 {p.at.slice(0, 10)} · {p.upi}
               </span>
               <span>
-                {formatINR(p.amount)} · {p.status}
+                {formatINR(p.amount)} · {PAYOUT_TEXT[p.status] ?? p.status}
                 {p.note ? ` (${p.note})` : ""}
               </span>
             </li>

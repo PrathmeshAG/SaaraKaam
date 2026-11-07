@@ -40,7 +40,7 @@ describe("service zones", () => {
     const c = await s.login("9400000002");
     const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
     const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
-    const body = { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", date, time: slotsFor(wk, date, new Date(s.clock.t))[0], estimate: 300, kind: "fixed" };
+    const body = { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time: slotsFor(wk, date, new Date(s.clock.t))[0], estimate: 300, kind: "fixed" };
     await s.core.saveSettings({ zones: [rule({ id: "z_1", city: "Nagpur", area: "Dharampeth", trade: "plumber", open: false, note: "Paused by local authority" })] }, "Boss <boss@sab.in>");
     const blocked = await s.call("POST", "/bookings", c.token, { ...body, id: "bk_zone_1" });
     expect(JSON.stringify(blocked.body)).toContain("Paused by local authority");

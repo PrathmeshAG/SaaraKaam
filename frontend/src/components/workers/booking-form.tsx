@@ -1,13 +1,15 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, CalendarDays, Check, LocateFixed, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ShieldCheck, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { LocationPinPicker, type Pin } from "@/components/location-pin-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { zoneDecision, zoneMessage } from "@/lib/zones";
-import { areasOf, bestMapsLink, CITY_NAMES, isSafeMapsUrl, mapsPinUrl } from "@/lib/geo";
+import { areasOf, CITY_NAMES } from "@/lib/geo";
+import { pinLink, validPin } from "@/lib/place";
 import { visitQuote } from "@/lib/payments";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
 import {
@@ -51,9 +53,14 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
   const [time, setTime] = useState("");
   const [address, setAddress] = useState(previous?.address ?? "");
   const [phone, setPhone] = useState(state.profile.phone ?? "");
-  const [pasted, setPasted] = useState("");
-  const [pin, setPin] = useState<{ lat: number; lng: number; acc: number } | null>(null);
-  const [locating, setLocating] = useState(false);
+  const [pin, setPin] = useState<Pin | null>(
+    previous?.lat !== undefined && previous.lng !== undefined
+      ? { lat: previous.lat, lng: previous.lng }
+      : null,
+  );
+  const [forOther, setForOther] = useState(Boolean(previous?.contactName));
+  const [forName, setForName] = useState(previous?.contactName ?? "");
+  const [forPhone, setForPhone] = useState(previous?.contactPhone ?? "");
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -139,48 +146,20 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
     [worker, now, urgent, date, time, state.adminSettings],
   );
 
-  const locate = () => {
-    if (!("geolocation" in navigator)) {
-      toast.error("Location is not available on this device", {
-        description: "Type your address or paste a Google Maps link instead.",
-      });
-      return;
-    }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        setPin({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          acc: Math.round(pos.coords.accuracy),
-        });
-        toast.success("Location pinned", {
-          description: "The worker gets a Google Maps link to this spot.",
-        });
-      },
-      (err) => {
-        setLocating(false);
-        toast.error(
-          err.code === 1 ? "Location permission was denied" : "Could not get your location",
-          {
-            description: "Type your address or paste a Google Maps link instead.",
-          },
-        );
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-    );
-  };
-
   const validate = () => {
     const next: Record<string, string> = {};
     if (address.trim().length < 8)
       next["address"] = "Add the full address: house/shop, street, landmark.";
     if (!normalizeIndianMobile(phone))
       next["phone"] = "Enter your 10-digit mobile number. The worker sees it only after you pay.";
-    if (pasted.trim() && !isSafeMapsUrl(pasted))
-      next["pasted"] =
-        "That is not a Google Maps link. Paste one from the Share button in Google Maps.";
+    if (!validPin(pin))
+      next["pin"] = "Place the pin on the exact spot where the worker should come.";
+    if (forOther) {
+      if (forName.trim().length < 2)
+        next["forName"] = "Add the name of the person at this address.";
+      if (!normalizeIndianMobile(forPhone))
+        next["forPhone"] = "Enter their 10-digit mobile number.";
+    }
     if (!fit.ok || fit.needsBudget) next["travel"] = fit.message;
     if (!urgent && (!date || !time)) next["when"] = "Pick a day and a time that suits both of you.";
     setErrors(next);
@@ -198,11 +177,12 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
       city,
       area,
       address,
-      mapsUrl: bestMapsLink({
-        ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
-        pasted,
-        address: `${address}, ${area}, ${city}`,
-      }),
+      mapsUrl: pinLink(pin!),
+      lat: pin!.lat,
+      lng: pin!.lng,
+      ...(forOther
+        ? { forName: forName.trim(), forPhone: normalizeIndianMobile(forPhone) ?? "" }
+        : {}),
       date,
       time,
       estimate,
@@ -402,8 +382,58 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
           </p>
         )}
 
+        <p className="field-label">Who is this booking for?</p>
+        <div className="flex gap-2" role="radiogroup" aria-label="Who is this booking for?">
+          <Button
+            type="button"
+            variant={forOther ? "outline" : "default"}
+            size="sm"
+            role="radio"
+            aria-checked={!forOther}
+            onClick={() => setForOther(false)}
+          >
+            Me
+          </Button>
+          <Button
+            type="button"
+            variant={forOther ? "default" : "outline"}
+            size="sm"
+            role="radio"
+            aria-checked={forOther}
+            onClick={() => setForOther(true)}
+          >
+            Someone else
+          </Button>
+        </div>
+        {forOther && (
+          <>
+            <p className="text-xs text-muted-foreground">
+              Booking for family or a friend? Enter the address where {first} should go, and the
+              name and number of the person {first} will meet there.
+            </p>
+            <Input
+              aria-label="Name of the person at the address"
+              placeholder="Their name"
+              value={forName}
+              maxLength={60}
+              onChange={(e) => setForName(e.target.value)}
+              aria-invalid={Boolean(errors["forName"])}
+            />
+            {err("forName")}
+            <Input
+              aria-label="Their mobile number"
+              inputMode="numeric"
+              placeholder="Their 10-digit number"
+              value={forPhone}
+              maxLength={10}
+              onChange={(e) => setForPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              aria-invalid={Boolean(errors["forPhone"])}
+            />
+            {err("forPhone")}
+          </>
+        )}
         <label className="field-label" htmlFor="bk-address">
-          Full address
+          Full address{forOther ? " of that place" : ""}
         </label>
         <Textarea
           id="bk-address"
@@ -415,6 +445,21 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
           aria-invalid={Boolean(errors["address"])}
         />
         {err("address")}
+        <p className="field-label">Pin the exact spot</p>
+        <p className="text-xs text-muted-foreground">
+          {first} is sent to this pin, so place it on the exact door or gate
+          {forOther ? " of the other person's address" : ""}. Search the address, use your live
+          location, or drag the pin.
+        </p>
+        <LocationPinPicker
+          value={pin}
+          city={city}
+          onPick={(p, line) => {
+            setPin(p);
+            if (line && address.trim().length < 8) setAddress(line);
+          }}
+        />
+        {err("pin")}
         <label className="field-label" htmlFor="bk-phone">
           Your mobile number
         </label>
@@ -430,41 +475,10 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         />
         {err("phone")}
         <p className="text-xs text-muted-foreground">
-          Only {first} sees it, and only after you pay, so they can reach you at the address.
+          {forOther
+            ? `Only ${first} sees the other person's number, and only after you pay. Your own number is not shown to ${first}.`
+            : `Only ${first} sees it, and only after you pay, so they can reach you at the address.`}
         </p>
-        <Button type="button" variant="outline" size="sm" onClick={locate} disabled={locating}>
-          {locating ? (
-            <span className="spinner" />
-          ) : pin ? (
-            <Check size={14} />
-          ) : (
-            <LocateFixed size={14} />
-          )}{" "}
-          {pin ? `Location pinned (±${pin.acc} m)` : "Use my current location"}
-        </Button>
-        {pin && (
-          <a
-            className="text-link text-xs"
-            href={mapsPinUrl(pin)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Check the pin in Google Maps
-          </a>
-        )}
-        <details className="text-xs">
-          <summary className="cursor-pointer text-muted-foreground">
-            Or paste a Google Maps link
-          </summary>
-          <Input
-            className="mt-1.5"
-            placeholder="https://maps.app.goo.gl/…"
-            value={pasted}
-            onChange={(e) => setPasted(e.target.value.slice(0, 300))}
-            aria-invalid={Boolean(errors["pasted"])}
-          />
-          {err("pasted")}
-        </details>
         <div className="wizard-nav">
           <Button type="button" variant="outline" size="lg" onClick={() => setStep(0)}>
             Back

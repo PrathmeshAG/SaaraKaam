@@ -33,7 +33,17 @@ export function AdminOverview() {
     },
     { label: "Platform charges", value: revenue, foot: "Demo estimate", money: true },
   ];
+  const openDisputes = (
+    state.adminLive ? state.adminDisputes : state.bookings.filter((b) => b.status === "Disputed")
+  ).filter((b) => b.issueStatus === "Open").length;
   const queues = [
+    {
+      to: "/admin/disputes",
+      icon: Flag,
+      title: "Complaints to decide",
+      count: openDisputes,
+      text: "A customer reported a problem after the work. Refund, or pay the worker.",
+    },
     {
       to: "/admin/listings",
       icon: ClipboardCheck,

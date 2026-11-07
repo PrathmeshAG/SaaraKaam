@@ -4,9 +4,10 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { z } from "zod";
 import { config } from "./config.js";
 import { type Actor, type Core, HttpError, publicUser } from "./core.js";
-import { ADMIN_RANK, type AdminRole } from "./domain/docs.js";
+import { ADMIN_RANK, type AdminRole, type BookingDoc } from "./domain/docs.js";
 import type { Helpers } from "./modules/index.js";
 import { type IdentityVerifier, defaultVerifier } from "./auth.js";
+import { bad } from "./errors.js";
 import { reportError } from "./monitoring.js";
 import { signToken, verifyToken } from "./security.js";
 import { RateLimit } from "./domain/social.js";
@@ -14,6 +15,12 @@ import { defaultAdminSettings } from "./shared/admin-data.js";
 
 const phone = z.string().regex(/^([6-9]\d{9})?$/, "Enter a 10-digit Indian mobile number.");
 const method = z.enum(["UPI", "Card", "Netbanking", "Wallet"]).default("UPI");
+/** What Razorpay's checkout hands back after a payment. Only the server checks it. */
+export const paymentProof = {
+  razorpay_order_id: z.string().max(60).optional(),
+  razorpay_payment_id: z.string().max(60).optional(),
+  razorpay_signature: z.string().max(200).optional(),
+};
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal(""));
 const money = z.number().finite().min(0).max(10_000_000);
 
@@ -23,7 +30,12 @@ const bookingInput = z.object({
   city: z.string().min(1).max(40),
   area: z.string().max(60).default(""),
   address: z.string().max(300),
-  mapsUrl: z.string().max(300).default(""),
+  /** The pinned spot (compulsory). The Google Maps link is made by the server from these two numbers. */
+  lat: z.number().min(6).max(38),
+  lng: z.number().min(68).max(98),
+  /** Booking for someone else: who the worker will meet at this address. */
+  forName: z.string().max(60).optional(),
+  forPhone: z.string().max(20).optional(),
   phone: z.string().max(20).default(""),
   date: isoDay.default(""),
   time: z.string().max(10).default(""),
@@ -302,6 +314,19 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { worker: w };
   });
 
+  // Real customer reviews of one worker: first name, stars and the words they wrote. Never a phone number or full name.
+  app.get("/workers/:id/reviews", async (req, reply) => {
+    const id = idParam(req);
+    const rows = await core.store.query<BookingDoc>("bookings", { where: [["workerId", "==", id], ["status", "==", "Completed"]], limit: 200 });
+    const reviews = rows
+      .filter((b) => b.rating > 0)
+      .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
+      .slice(0, 20)
+      .map((b) => ({ id: b.id, name: (b.customerName || "").trim().split(/\s+/)[0] || "Customer", rating: b.rating, text: String(b.feedback ?? ""), at: b.updatedAt, service: b.service }));
+    void reply.header("cache-control", "public, max-age=30");
+    return { reviews };
+  });
+
   // ---------- me ----------
   app.get("/me", async (req) => {
     const a = await user(req);
@@ -340,14 +365,21 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
   app.post("/me/worker/lead-pack", async (req) => {
     const a = await user(req);
-    await core.buyLeadPack(a.userId, parse(z.object({ method }), req.body ?? {}).method);
+    const b = parse(z.object({ method, ...paymentProof }), req.body ?? {});
+    await core.buyLeadPack(a.userId, b.method, b);
     return { ok: true };
   });
   app.post("/me/worker/pro", async (req) => {
     const a = await user(req);
-    const b = parse(z.object({ days: z.union([z.literal(7), z.literal(30)]), method }), req.body);
-    await core.subscribePro(a.userId, b.days, b.method);
+    const b = parse(z.object({ days: z.union([z.literal(7), z.literal(30)]), method, ...paymentProof }), req.body);
+    await core.subscribePro(a.userId, b.days, b.method, b);
     return { ok: true };
+  });
+  // Step 1 of paying for a recharge, Pro or a job post. Step 2 is the same request as before, with Razorpay's answer attached.
+  app.post("/payments/order", async (req) => {
+    const a = await user(req);
+    const b = parse(z.object({ kind: z.enum(["lead-pack", "worker-pro", "job-listing"]), days: z.union([z.literal(7), z.literal(30)]).optional(), planId: z.string().max(40).optional() }), req.body);
+    return core.createPurchaseOrder(a.userId, b.kind, { ...(b.days ? { days: b.days } : {}), ...(b.planId ? { planId: b.planId } : {}) });
   });
 
   // ---------- bookings ----------
@@ -471,9 +503,19 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
   app.post("/admin/bookings/:id/resolve", async (req) => {
     const a = admin(req, "admin");
-    const b = parse(z.object({ outcome: z.enum(["refund", "release"]), note: z.string().max(200).default("") }), req.body);
-    const booking = await core.resolveDispute(idParam(req), a, b.outcome, b.note);
-    await core.audit(a.label ?? "admin", `Dispute ${booking.id} decided: ${b.outcome}${b.note ? ` (${b.note})` : ""}`);
+    const b = parse(
+      z.object({
+        outcome: z.enum(["refund", "release", "split"]),
+        note: z.string().max(200).default(""),
+        refund: z.number().min(0).max(200000).optional(),
+        worker: z.number().min(0).max(200000).optional(),
+      }),
+      req.body,
+    );
+    if (b.outcome === "split" && b.note.trim().length < 5) bad("Write the reason for your decision (a few words), the customer and worker will see the result.");
+    const split = b.outcome === "split" ? { refund: b.refund ?? 0, worker: b.worker ?? 0 } : undefined;
+    const booking = await core.resolveDispute(idParam(req), a, b.outcome, b.note, split);
+    await core.audit(a.label ?? "admin", `Dispute ${booking.id} decided: ${b.outcome}${split ? ` (refund ₹${split.refund}, worker ₹${split.worker})` : ""}${b.note ? ` (${b.note})` : ""}`);
     return { booking };
   });
   // ----- staff accounts -----

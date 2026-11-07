@@ -1,5 +1,6 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
+  AlertTriangle,
   BarChart3,
   Building2,
   CalendarCheck,
@@ -35,6 +36,7 @@ const GROUPS = [
     title: "Operations",
     items: [
       { to: "/admin/bookings", label: "Bookings", icon: CalendarCheck },
+      { to: "/admin/disputes", label: "Complaints", icon: AlertTriangle },
       { to: "/admin/listings", label: "Listings", icon: ClipboardCheck },
       { to: "/admin/businesses", label: "Businesses", icon: Building2 },
       { to: "/admin/reports", label: "Reports", icon: Flag },
@@ -111,17 +113,22 @@ function SyncButton() {
 export function AdminLayout() {
   const who = useAdminWho();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { reviewQueue, openReports, pendingSuggestions, pendingWorkers } = useDemoState();
+  const { state, reviewQueue, openReports, pendingSuggestions, pendingWorkers } = useDemoState();
+  const openDisputes = (
+    state.adminLive ? state.adminDisputes : state.bookings.filter((b) => b.status === "Disputed")
+  ).filter((b) => b.issueStatus === "Open").length;
   const badge = (to: string) =>
-    to === "/admin/workers"
-      ? pendingWorkers
-      : to === "/admin/listings"
-        ? reviewQueue
-        : to === "/admin/reports"
-          ? openReports
-          : to === "/admin/categories"
-            ? pendingSuggestions
-            : 0;
+    to === "/admin/disputes"
+      ? openDisputes
+      : to === "/admin/workers"
+        ? pendingWorkers
+        : to === "/admin/listings"
+          ? reviewQueue
+          : to === "/admin/reports"
+            ? openReports
+            : to === "/admin/categories"
+              ? pendingSuggestions
+              : 0;
   return (
     <PageFrame
       wide

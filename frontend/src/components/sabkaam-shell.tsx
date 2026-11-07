@@ -33,9 +33,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cleanText } from "@/lib/contact";
-import { locate, placeFromPosition } from "@/lib/place";
+import { locate, placeFromPosition, reverseGeocode } from "@/lib/place";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
+import { PrivateGate } from "@/components/private-gate";
 import { startReveal } from "@/lib/reveal";
 import { motion, MotionConfig } from "motion/react";
 import { Button } from "@/components/ui/button";
@@ -71,24 +72,32 @@ const bottomItems = [
 export const isActivePath = (pathname: string, to: string) =>
   to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
 
-/** "Use my live location" and "type your area" in one place, used by the header and the first-visit prompt. */
+/** The only way to set a place: the phone's live location. Shown in the header and in the first-visit prompt. */
 function PlaceActions({ onDone }: { onDone: () => void }) {
   const { state, dispatch } = useDemoState();
   const [busy, setBusy] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [other, setOther] = useState("");
   const useLive = async () => {
     setBusy(true);
     try {
-      const p = placeFromPosition(await locate(), state.profile);
+      const pos = await locate();
+      const p = placeFromPosition(pos, state.profile);
+      const named = await reverseGeocode(pos);
+      // Outside the cities we serve, show the person's real city instead of pretending, so they see "coming soon" there.
+      const city = p.known ? p.city : named?.city || p.city;
       dispatch({
         type: "updateProfile",
-        patch: { city: p.city, locality: p.locality, lat: p.lat, lng: p.lng, placeSet: true },
+        patch: {
+          city,
+          locality: named?.area || (p.known ? p.locality : ""),
+          lat: p.lat,
+          lng: p.lng,
+          placeSet: true,
+        },
       });
-      if (p.known) toast.success(`Showing workers near you in ${p.city}`);
+      if (p.known) toast.success(`Showing workers near you in ${city}`);
       else
         toast("SaaraKaam is not open in your city yet", {
-          description: "You can still browse. Type your city and area below to set it.",
+          description: `We are starting in Nagpur. You can still browse.`,
         });
       onDone();
     } catch (e) {
@@ -97,56 +106,14 @@ function PlaceActions({ onDone }: { onDone: () => void }) {
       setBusy(false);
     }
   };
-  const save = () => {
-    const area = cleanText(typed, 40);
-    const city = cleanText(other, 40);
-    if (!area && !city) return;
-    dispatch({
-      type: "updateProfile",
-      patch: {
-        ...(city ? { city } : {}),
-        ...(area ? { locality: area } : city ? { locality: "" } : {}),
-        lat: undefined,
-        lng: undefined,
-        placeSet: true,
-      },
-    });
-    toast.success("Address set", {
-      description: [area, city || state.profile.city].filter(Boolean).join(", "),
-    });
-    onDone();
-  };
   return (
     <div className="grid gap-2 px-1 pb-2">
       <Button type="button" onClick={useLive} disabled={busy} className="w-full">
         <LocateFixed size={15} /> {busy ? "Finding you…" : "Use my live location"}
       </Button>
       <p className="text-center text-[11px] text-muted-foreground">
-        Used only to show who is closest. Not shared with anyone.
+        Used only to show who is closest. The exact address and pin are set when you book.
       </p>
-      <p className="mt-1 text-xs font-medium">Or set your address</p>
-      <Input
-        aria-label="Your area, colony or pincode"
-        placeholder="Area, colony or pincode"
-        value={typed}
-        maxLength={40}
-        onChange={(e) => setTyped(e.target.value)}
-      />
-      <Input
-        aria-label="Your city if it is not in the list"
-        placeholder="City (only if different)"
-        value={other}
-        maxLength={40}
-        onChange={(e) => setOther(e.target.value)}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        onClick={save}
-        disabled={!typed.trim() && !other.trim()}
-      >
-        <MapPin size={14} /> Set this address
-      </Button>
     </div>
   );
 }
@@ -167,8 +134,8 @@ function LocationPrompt() {
         <DialogHeader>
           <DialogTitle>Where do you need help?</DialogTitle>
           <DialogDescription>
-            Set your place so we show workers and jobs close to you. Right now we are starting in
-            Nagpur and growing across India.
+            Allow your live location so we show workers and jobs close to you. Right now we are
+            starting in Nagpur and growing across India.
           </DialogDescription>
         </DialogHeader>
         <PlaceActions onDone={close} />
@@ -201,47 +168,11 @@ function LocalityPicker() {
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="locality-popover">
-        <p className="popover-title">Where are you looking?</p>
+        <p className="popover-title">Your live location</p>
+        <p className="px-1 pb-2 text-xs text-muted-foreground">
+          {locality ? `${locality}, ${city}` : city}. Tap below to update it from where you are now.
+        </p>
         <PlaceActions onDone={() => setOpen(false)} />
-        <p className="popover-title">Or pick from the list</p>
-        <label className="grid gap-1 px-1 pb-2 text-xs font-medium">
-          City
-          <input
-            className="full-select"
-            value={city}
-            onChange={(e) =>
-              dispatch({
-                type: "updateProfile",
-                patch: {
-                  city: e.target.value,
-                  locality: areasOf(e.target.value)[0] ?? "",
-                  lat: undefined,
-                  lng: undefined,
-                  placeSet: true,
-                },
-              })
-            }
-            list="sk-city-list"
-            autoComplete="off"
-          />
-        </label>
-        {areasOf(city).map((place) => (
-          <button
-            key={place}
-            type="button"
-            className={`locality-option ${place === locality ? "is-selected" : ""}`}
-            onClick={() => {
-              dispatch({
-                type: "updateProfile",
-                patch: { locality: place, lat: undefined, lng: undefined, placeSet: true },
-              });
-              setOpen(false);
-            }}
-          >
-            {place}
-            {place === locality && <Check size={14} />}
-          </button>
-        ))}
       </PopoverContent>
     </Popover>
   );
@@ -445,7 +376,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           >
-            {children}
+            <PrivateGate>{children}</PrivateGate>
           </motion.div>
         </MotionConfig>
       </main>

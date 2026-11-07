@@ -16,7 +16,7 @@ export type CheckoutRequest = {
 };
 export type CheckoutDetails = { method: PaymentMethod; value: string };
 export type CheckoutResult =
-  | { ok: true; method: PaymentMethod; orderId: string; paymentId: string }
+  | { ok: true; method: PaymentMethod; orderId: string; paymentId: string; signature?: string }
   | { ok: false; method: PaymentMethod; orderId: string; paymentId: string; reason: string };
 
 export const GATEWAY_MODE: "test" | "live" = "test";

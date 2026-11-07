@@ -536,7 +536,13 @@ function RequestCard({ r }: { r: WorkRequest }) {
       </dl>
       {(paid || r.status === "Completed") && (
         <div className="mt-3">
-          <MapLinks mapsUrl={r.mapsUrl} address={r.address} />
+          {r.contactName && (
+            <p className="mb-2 rounded-lg bg-sky-50 p-2 text-sm text-sky-900">
+              Booked for someone else. Go to the address below and ask for{" "}
+              <strong>{r.contactName}</strong>.
+            </p>
+          )}
+          <MapLinks mapsUrl={r.mapsUrl} address={r.address} lat={r.lat} lng={r.lng} showMap />
         </div>
       )}
       {r.status === "Awaiting payment" && (
@@ -626,8 +632,9 @@ function RequestCard({ r }: { r: WorkRequest }) {
             </Button>
           ) : (
             <Button asChild variant="outline" size="sm">
-              <a href={`tel:+91${r.phone}`}>
-                <Phone size={14} /> Call customer
+              <a href={`tel:+91${r.contactPhone || r.phone}`}>
+                <Phone size={14} />{" "}
+                {r.contactName ? `Call ${r.contactName.split(" ")[0]}` : "Call customer"}
               </a>
             </Button>
           )}
@@ -635,8 +642,8 @@ function RequestCard({ r }: { r: WorkRequest }) {
             <Button asChild variant="outline" size="sm">
               <a
                 href={whatsappUrl(
-                  r.phone,
-                  `Hi ${r.customer.split(" ")[0]}, I am on my way for your SaaraKaam booking.`,
+                  r.contactPhone || r.phone,
+                  `Hi ${(r.contactName || r.customer).split(" ")[0]}, I am on my way for your SaaraKaam booking.`,
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

@@ -37,6 +37,7 @@ import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
 import { Route as AdminBusinessesRouteImport } from './routes/admin.businesses'
 import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
+import { Route as AdminDisputesRouteImport } from './routes/admin.disputes'
 import { Route as AdminFraudRouteImport } from './routes/admin.fraud'
 import { Route as AdminLegalRouteImport } from './routes/admin.legal'
 import { Route as AdminListingsRouteImport } from './routes/admin.listings'
@@ -199,6 +200,11 @@ const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
   path: '/categories',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminDisputesRoute = AdminDisputesRouteImport.update({
+  id: '/disputes',
+  path: '/disputes',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminFraudRoute = AdminFraudRouteImport.update({
   id: '/fraud',
   path: '/fraud',
@@ -333,6 +339,7 @@ export interface FileRoutesByFullPath {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/businesses': typeof AdminBusinessesRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/disputes': typeof AdminDisputesRoute
   '/admin/fraud': typeof AdminFraudRoute
   '/admin/legal': typeof AdminLegalRoute
   '/admin/listings': typeof AdminListingsRoute
@@ -379,6 +386,7 @@ export interface FileRoutesByTo {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/businesses': typeof AdminBusinessesRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/disputes': typeof AdminDisputesRoute
   '/admin/fraud': typeof AdminFraudRoute
   '/admin/legal': typeof AdminLegalRoute
   '/admin/listings': typeof AdminListingsRoute
@@ -431,6 +439,7 @@ export interface FileRoutesById {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/businesses': typeof AdminBusinessesRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/disputes': typeof AdminDisputesRoute
   '/admin/fraud': typeof AdminFraudRoute
   '/admin/legal': typeof AdminLegalRoute
   '/admin/listings': typeof AdminListingsRoute
@@ -484,6 +493,7 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/businesses'
     | '/admin/categories'
+    | '/admin/disputes'
     | '/admin/fraud'
     | '/admin/legal'
     | '/admin/listings'
@@ -530,6 +540,7 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/businesses'
     | '/admin/categories'
+    | '/admin/disputes'
     | '/admin/fraud'
     | '/admin/legal'
     | '/admin/listings'
@@ -581,6 +592,7 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/businesses'
     | '/admin/categories'
+    | '/admin/disputes'
     | '/admin/fraud'
     | '/admin/legal'
     | '/admin/listings'
@@ -830,6 +842,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCategoriesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/disputes': {
+      id: '/admin/disputes'
+      path: '/disputes'
+      fullPath: '/admin/disputes'
+      preLoaderRoute: typeof AdminDisputesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/fraud': {
       id: '/admin/fraud'
       path: '/fraud'
@@ -987,6 +1006,7 @@ interface AdminRouteChildren {
   AdminBookingsRoute: typeof AdminBookingsRoute
   AdminBusinessesRoute: typeof AdminBusinessesRoute
   AdminCategoriesRoute: typeof AdminCategoriesRoute
+  AdminDisputesRoute: typeof AdminDisputesRoute
   AdminFraudRoute: typeof AdminFraudRoute
   AdminLegalRoute: typeof AdminLegalRoute
   AdminListingsRoute: typeof AdminListingsRoute
@@ -1007,6 +1027,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminBookingsRoute: AdminBookingsRoute,
   AdminBusinessesRoute: AdminBusinessesRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
+  AdminDisputesRoute: AdminDisputesRoute,
   AdminFraudRoute: AdminFraudRoute,
   AdminLegalRoute: AdminLegalRoute,
   AdminListingsRoute: AdminListingsRoute,

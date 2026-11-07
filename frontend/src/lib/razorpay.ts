@@ -25,6 +25,14 @@ type RzpOptions = {
     razorpay_signature: string;
   }) => void;
   modal: { ondismiss: () => void };
+  /** Puts UPI at the top of Razorpay's list. Everything else still follows. */
+  config?: {
+    display: {
+      blocks: Record<string, { name: string; instruments: { method: string }[] }>;
+      sequence: string[];
+      preferences: { show_default_blocks: boolean };
+    };
+  };
 };
 declare global {
   interface Window {
@@ -52,14 +60,15 @@ export type RazorpayOutcome =
   | { kind: "dismissed" }
   | { kind: "failed"; reason: string };
 
-/** Asks the server for an order, opens Razorpay, and returns what Razorpay said. "demo" means the server has no keys. */
-export async function startRazorpay(
-  bookingId: string,
-  title: string,
-  who: { name: string; email: string; phone: string },
-): Promise<RazorpayOutcome> {
-  const order = await api<Order>(`/bookings/${bookingId}/order`, { body: {} });
-  if (order.mode !== "razorpay" || order.free) return { kind: "demo" };
+export type PurchaseRequest = {
+  kind: "lead-pack" | "worker-pro" | "job-listing";
+  days?: 7 | 30;
+  planId?: string;
+};
+type Who = { name: string; email: string; phone: string };
+
+/** Opens Razorpay for an order the server already made, and returns what Razorpay said. */
+async function openCheckout(order: Order, title: string, who: Who): Promise<RazorpayOutcome> {
   if (!(await loadScript()) || !window.Razorpay)
     return { kind: "failed", reason: "Could not load the payment window. Check your internet." };
   return new Promise<RazorpayOutcome>((resolve) => {
@@ -72,9 +81,17 @@ export async function startRazorpay(
       description: title,
       prefill: { name: who.name, email: who.email, ...(who.phone ? { contact: who.phone } : {}) },
       theme: { color: "#0f766e" },
+      config: {
+        display: {
+          blocks: { upi: { name: "Pay with UPI", instruments: [{ method: "upi" }] } },
+          sequence: ["block.upi"],
+          preferences: { show_default_blocks: true },
+        },
+      },
       handler: (r) =>
         resolve({
           kind: "paid",
+          // The server records the method Razorpay really saw; this is only a fallback label.
           method: "UPI",
           orderId: r.razorpay_order_id,
           paymentId: r.razorpay_payment_id,
@@ -90,4 +107,26 @@ export async function startRazorpay(
     );
     rz.open();
   });
+}
+
+/** Booking payment: asks the server for an order, opens Razorpay. "demo" means the server has no keys. */
+export async function startRazorpay(
+  bookingId: string,
+  title: string,
+  who: Who,
+): Promise<RazorpayOutcome> {
+  const order = await api<Order>(`/bookings/${bookingId}/order`, { body: {} });
+  if (order.mode !== "razorpay" || order.free) return { kind: "demo" };
+  return openCheckout(order, title, who);
+}
+
+/** Recharge, Pro and job posts: the server prices the order, so the screen can never pay a different amount. */
+export async function startPurchase(
+  p: PurchaseRequest,
+  title: string,
+  who: Who,
+): Promise<RazorpayOutcome> {
+  const order = await api<Order>("/payments/order", { body: p });
+  if (order.mode !== "razorpay" || order.free) return { kind: "demo" };
+  return openCheckout(order, title, who);
 }

@@ -1,3 +1,5 @@
+import { PinView } from "@/components/location-pin-picker";
+import { directionsLink, pinLink, validPin } from "@/lib/place";
 import { Link } from "@tanstack/react-router";
 import {
   BadgeCheck,
@@ -272,21 +274,49 @@ export function SocialLinks({ worker }: { worker: Worker }) {
   );
 }
 
-/** "Open in Google Maps" and "Directions" links — plain links, no embedded map, no API key. */
-export function MapLinks({ mapsUrl, address }: { mapsUrl: string; address: string }) {
-  const open = mapsUrl && isSafeMapsUrl(mapsUrl) ? mapsUrl : mapsSearchUrl(address);
+/**
+ * "Open in Google Maps" and "Directions". When the customer pinned the exact spot, both go to that pin
+ * and (with showMap) a small map shows it; otherwise they search the written address.
+ */
+export function MapLinks({
+  mapsUrl,
+  address,
+  lat,
+  lng,
+  showMap = false,
+}: {
+  mapsUrl: string;
+  address: string;
+  lat?: number | undefined;
+  lng?: number | undefined;
+  showMap?: boolean;
+}) {
+  const pin =
+    lat !== undefined && lng !== undefined && validPin({ lat, lng }) ? { lat, lng } : null;
+  const open = pin
+    ? pinLink(pin)
+    : mapsUrl && isSafeMapsUrl(mapsUrl)
+      ? mapsUrl
+      : mapsSearchUrl(address);
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button asChild variant="outline" size="sm">
-        <a href={open} target="_blank" rel="noopener noreferrer">
-          <MapPin size={14} /> Open in Google Maps
-        </a>
-      </Button>
-      <Button asChild variant="outline" size="sm">
-        <a href={mapsDirectionsUrl(address)} target="_blank" rel="noopener noreferrer">
-          <Navigation size={14} /> Directions
-        </a>
-      </Button>
+    <div className="grid gap-2">
+      {pin && showMap && <PinView pin={pin} />}
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" size="sm">
+          <a href={open} target="_blank" rel="noopener noreferrer">
+            <MapPin size={14} /> {pin ? "Open the pin in Google Maps" : "Open in Google Maps"}
+          </a>
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <a
+            href={pin ? directionsLink(pin) : mapsDirectionsUrl(address)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Navigation size={14} /> Directions
+          </a>
+        </Button>
+      </div>
     </div>
   );
 }

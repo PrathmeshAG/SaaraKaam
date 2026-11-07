@@ -30,7 +30,7 @@ const STATUSES: ("All" | BookingStatus)[] = [
 export function AdminBookings() {
   const { state, dispatch } = useDemoState();
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>("Completed");
+  const [status, setStatus] = useState<(typeof STATUSES)[number]>("All");
   const [cancelling, setCancelling] = useState<PlatformBooking | null>(null);
   const [viewing, setViewing] = useState<PlatformBooking | null>(null);
   const all = allBookings(state);
@@ -174,7 +174,9 @@ export function AdminBookings() {
       </div>
       {disputes.length > 0 && (
         <section className="mt-6" aria-label="Open disputes">
-          <h2 className="mb-2 text-base font-semibold">Open disputes</h2>
+          <h2 className="mb-2 text-base font-semibold">
+            Open complaints (decide them on the Complaints page too)
+          </h2>
           <div className="grid gap-3">
             {disputes.map((b) => (
               <article key={b.id} className="rounded-xl border border-border bg-card p-4 text-sm">

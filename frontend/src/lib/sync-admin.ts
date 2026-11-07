@@ -39,7 +39,11 @@ export const adminModule: ClientModule = {
         return run(() => adminPost(`/admin/bookings/${a.id}/confirm`, {}));
       case "resolveDispute":
         return run(() =>
-          adminPost(`/admin/bookings/${a.id}/resolve`, { outcome: a.outcome, note: a.note }),
+          adminPost(`/admin/bookings/${a.id}/resolve`, {
+            outcome: a.outcome,
+            note: a.note,
+            ...(a.outcome === "split" ? { refund: a.refund ?? 0, worker: a.worker ?? 0 } : {}),
+          }),
         );
       case "addStaff":
         return run(() =>

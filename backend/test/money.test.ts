@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { config } from "../src/config.js";
 import { RazorpayGateway, signPayment, signWebhook } from "../src/gateway.js";
 import { slotsFor } from "../src/shared/schedule.js";
 import { setup } from "./helpers.js";
@@ -62,7 +63,7 @@ async function world() {
   let n = 0;
   const book = async () => {
     n += 1;
-    const r = await s.call("POST", "/bookings", c.token, { id: `bk_money_${n}`, workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", date, time, estimate: 300, kind: "visit" });
+    const r = await s.call("POST", "/bookings", c.token, { id: `bk_money_${n}`, workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit" });
     const b = r.body["bookings"][0];
     await s.call("POST", `/bookings/${b.id}/accept`, w.token, {});
     return b.id as string;
@@ -257,3 +258,322 @@ describe("withdrawals", () => {
     expect((await wallet()).balance).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe("a complaint after the work", () => {
+  const cfg = config as unknown as { adminEmails: string[] };
+  async function disputed() {
+    cfg.adminEmails = ["boss@sab.in"];
+    const { s, w, c, book } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    // a staff member who also has a normal account gets the alert
+    const staffUser = (await s.call("POST", "/auth/firebase", null, { idToken: "dev:boss@sab.in:Boss Person" })).body["token"] as string;
+    const adminToken = (await s.call("POST", "/auth/admin-google", null, { idToken: "dev:boss@sab.in:Boss Person" })).body["token"] as string;
+    const id = await book();
+    await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
+    const view = async () => (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
+    const code = (await view()).visitCode as string;
+    await s.call("POST", `/bookings/${id}/verify`, w.token, { code });
+    await s.call("POST", `/bookings/${id}/quote`, w.token, { amount: 300, days: 1, note: "" });
+    await s.call("POST", `/bookings/${id}/quote/accept`, c.token, {});
+    await s.call("POST", `/bookings/${id}/start`, w.token, { photoCount: 1 });
+    await s.call("POST", `/bookings/${id}/done`, w.token, { finalAmount: 300, receivedAmount: 0, note: "done", photoCount: 1 });
+    const raised = await s.call("POST", `/bookings/${id}/issue`, c.token, { reason: "The work was not finished properly" });
+    expect(raised.body["booking"].status).toBe("Disputed");
+    const wallet = async () => ((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance;
+    return { s, c, id, view, adminToken, staffUser, wallet };
+  }
+
+  it("alerts the staff the moment a customer reports a problem", async () => {
+    try {
+      const { s, staffUser } = await disputed();
+      const mine = (await s.call("GET", "/sync?since=0", staffUser)).body["notifications"] as { title: string; to: string }[];
+      expect(mine.some((n) => n.title === "Complaint to review" && n.to === "/admin/bookings")).toBe(true);
+    } finally {
+      cfg.adminEmails = [];
+    }
+  });
+
+  it("lets the team refund the platform charge and still pay the worker the visit charge", async () => {
+    try {
+      const { s, c, id, view, adminToken, wallet } = await disputed();
+      const b = await view();
+      const resolve = (body: object) => s.call("POST", `/admin/bookings/${id}/resolve`, adminToken, body);
+      // guard rails
+      expect((await resolve({ outcome: "split", refund: 0, worker: 150, note: "too much for the worker" })).status).toBe(400);
+      expect((await resolve({ outcome: "split", refund: b.total, worker: 100, note: "more than was paid" })).status).toBe(400);
+      expect((await resolve({ outcome: "split", refund: 10, worker: 10, note: "" })).status).toBe(400);
+      expect(await wallet()).toBe(0);
+      const done = await resolve({ outcome: "split", refund: b.fee, worker: 100, note: "Work was late, visit still done" });
+      expect(done.status).toBe(200);
+      expect(done.body["booking"].status).toBe("Completed");
+      expect(await wallet()).toBe(100);
+      const refunds = ((await s.call("GET", "/sync?since=0", c.token)).body["payments"] as { kind: string; amount: number }[]).filter((p) => p.kind === "refund");
+      expect(refunds.map((p) => p.amount)).toEqual([b.fee]);
+      // deciding twice is refused
+      expect((await resolve({ outcome: "split", refund: 0, worker: 10, note: "again please" })).status).toBe(400);
+    } finally {
+      cfg.adminEmails = [];
+    }
+  });
+
+  it("a full refund gives the customer everything and the worker nothing", async () => {
+    try {
+      const { s, c, id, view, adminToken, wallet } = await disputed();
+      const total = (await view()).total as number;
+      const r = await s.call("POST", `/admin/bookings/${id}/resolve`, adminToken, { outcome: "refund", note: "Not done" });
+      expect(r.body["booking"].status).toBe("Cancelled");
+      expect(await wallet()).toBe(0);
+      const refunds = ((await s.call("GET", "/sync?since=0", c.token)).body["payments"] as { kind: string; amount: number }[]).filter((p) => p.kind === "refund");
+      expect(refunds.map((p) => p.amount)).toEqual([total]);
+    } finally {
+      cfg.adminEmails = [];
+    }
+  });
+});
+
+describe("paying for a recharge, Pro and a job post with Razorpay", () => {
+  const jobBody = (id: string, planId: string) => ({
+    id, title: "Counter staff", category: "Food & restaurants", description: "Help at the counter.", skills: ["Billing"],
+    city: "Nagpur", area: "Dharampeth", planId,
+    job: { address: "Shop 4, Laxmi Nagar, Nagpur", mapsUrl: "", hrName: "Meera", hrPhone: "9876501234", shift: "Evening", vacancies: 2, perks: [], experience: "Any", interviewDays: "Mon-Sat", interviewTime: "11 AM", bring: ["Aadhaar"], jobType: "Part-time", salary: "₹8,000 / month" },
+  });
+  const proofOf = (rz: ReturnType<typeof fakeRazorpay>, orderId: string, amount: number, paymentId: string, status = "captured") => {
+    rz.payments.set(paymentId, { order_id: orderId, amount: amount * 100, status });
+    return { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signPayment(SECRET, orderId, paymentId) };
+  };
+
+  it("never gives a recharge or Pro for free once Razorpay is on", async () => {
+    const { s, w } = await world();
+    expect((await s.call("POST", "/me/worker/lead-pack", w.token, {})).status).toBe(402);
+    expect((await s.call("POST", "/me/worker/pro", w.token, { days: 7 })).status).toBe(402);
+    const me = (await s.call("GET", "/sync?since=0", w.token)).body["worker"];
+    expect(me.leadCredits).toBe(20);
+    expect(me.proUntil).toBeFalsy();
+  });
+
+  it("adds customers only after the payment is real, once, for exactly the amount, and only for the buyer", async () => {
+    const { s, rz, w } = await world();
+    const order = await s.call("POST", "/payments/order", w.token, { kind: "lead-pack" });
+    expect(order.body["mode"]).toBe("razorpay");
+    const amount = order.body["amount"] as number;
+    const orderId = order.body["orderId"] as string;
+    const credits = async () => (await s.call("GET", "/sync?since=0", w.token)).body["worker"].leadCredits as number;
+    const before = await credits();
+
+    const forged = { razorpay_order_id: orderId, razorpay_payment_id: "pay_f", razorpay_signature: "deadbeef" };
+    expect((await s.call("POST", "/me/worker/lead-pack", w.token, forged)).status).toBe(400);
+    expect((await s.call("POST", "/me/worker/lead-pack", w.token, proofOf(rz, orderId, amount, "pay_auth", "authorized"))).status).toBe(402);
+    expect((await s.call("POST", "/me/worker/lead-pack", w.token, proofOf(rz, orderId, amount - 10, "pay_low"))).status).toBe(402);
+    const stranger = await s.login("9500000099");
+    // someone who is not a worker is refused, and so would a worker who did not make this order
+    expect([400, 404]).toContain((await s.call("POST", "/me/worker/lead-pack", stranger.token, proofOf(rz, orderId, amount, "pay_steal"))).status);
+    expect(await credits()).toBe(before);
+
+    const good = proofOf(rz, orderId, amount, "pay_good");
+    expect((await s.call("POST", "/me/worker/lead-pack", w.token, good)).status).toBe(200);
+    const after = await credits();
+    expect(after).toBeGreaterThan(before);
+    // the same answer again changes nothing, and the order cannot pay for a second pack
+    expect((await s.call("POST", "/me/worker/lead-pack", w.token, good)).status).toBe(200);
+    expect(await credits()).toBe(after);
+    expect((await s.call("POST", "/me/worker/lead-pack", w.token, proofOf(rz, orderId, amount, "pay_second"))).status).toBe(400);
+    expect(await credits()).toBe(after);
+    const pays = (await s.call("GET", "/sync?since=0", w.token)).body["payments"] as { kind: string; paymentId: string; amount: number }[];
+    expect(pays.filter((p) => p.kind === "lead-pack")).toEqual([expect.objectContaining({ paymentId: "pay_good", amount })]);
+  });
+
+  it("an order made for Pro 7 days cannot pay for Pro 30 days", async () => {
+    const { s, rz, w } = await world();
+    const week = await s.call("POST", "/payments/order", w.token, { kind: "worker-pro", days: 7 });
+    expect(week.status).toBe(200);
+    const proof = proofOf(rz, week.body["orderId"], week.body["amount"], "pay_week");
+    expect((await s.call("POST", "/me/worker/pro", w.token, { days: 30, ...proof })).status).toBe(400);
+  });
+
+  it("publishes a paid job post only after the payment is verified", async () => {
+    const { s, rz, c } = await world();
+    const plan = (await s.call("GET", "/settings", null)).body["settings"].jobPlans.find((p: { id: string }) => p.id === "starter");
+    expect(plan).toBeTruthy();
+    // the very first listing has a launch discount; take the order the server prices for this person
+    const order = await s.call("POST", "/payments/order", c.token, { kind: "job-listing", planId: "starter" });
+    expect(order.status).toBe(200);
+    if (order.body["free"]) return; // a free first post needs no payment at all
+    expect((await s.call("POST", "/listings/job", c.token, jobBody("job_pay_a", "starter"))).status).toBe(402);
+    expect((await s.call("GET", "/jobs", null)).body["listings"]).toHaveLength(0);
+    const proof = proofOf(rz, order.body["orderId"], order.body["amount"], "pay_job");
+    const made = await s.call("POST", "/listings/job", c.token, { ...jobBody("job_pay_a", "starter"), ...proof });
+    expect(made.status).toBe(200);
+    expect(made.body["listing"].status).toBe("Live");
+    const pays = (await s.call("GET", "/sync?since=0", c.token)).body["payments"] as { kind: string; paymentId: string }[];
+    expect(pays.filter((p) => p.kind === "job-listing").map((p) => p.paymentId)).toEqual(["pay_job"]);
+  });
+});
+
+describe("the exact pin and booking for someone else", () => {
+  async function ready() {
+    const { s, w, c, wid } = await world();
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+    const body = (over: object = {}) => ({
+      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Flat 4, Sai Apartments, Dharampeth", lat: 21.1458, lng: 79.0882,
+      date, time, estimate: 300, kind: "visit", ...over,
+    });
+    return { s, w, c, body };
+  }
+  const mine = async (s: Awaited<ReturnType<typeof ready>>["s"], token: string, id: string) =>
+    (await s.call("GET", "/sync?since=0", token)).body["bookings"].find((x: { id: string }) => x.id === id);
+
+  it("cannot be booked without a pin, or with a pin outside India", async () => {
+    const { s, c, body } = await ready();
+    const { lat: _a, lng: _b, ...noPin } = body();
+    expect((await s.call("POST", "/bookings", c.token, noPin)).status).toBe(400);
+    expect((await s.call("POST", "/bookings", c.token, body({ lat: 0, lng: 0 }))).status).toBe(400);
+    expect((await s.call("POST", "/bookings", c.token, body({ lat: 51.5, lng: -0.12 }))).status).toBe(400);
+    expect((await s.call("POST", "/bookings", c.token, body())).status).toBe(200);
+  });
+
+  it("keeps the pin, makes the map link itself, and shows the worker the spot only after payment", async () => {
+    const { s, w, c, body } = await ready();
+    const made = await s.call("POST", "/bookings", c.token, body({ id: "bk_pin_1", mapsUrl: "https://evil.example/phish" }));
+    const id = made.body["bookings"][0].id as string;
+    const cust = await mine(s, c.token, id);
+    expect(cust.lat).toBeCloseTo(21.1458, 4);
+    expect(cust.mapsUrl).toBe("https://www.google.com/maps/search/?api=1&query=21.1458,79.0882");
+    // the worker has not been paid yet: no address, no pin, no phone
+    const before = await mine(s, w.token, id);
+    expect(before.address).toBe("");
+    expect(before.lat).toBeUndefined();
+    expect(before.customerPhone).toBe("");
+    await s.call("POST", `/bookings/${id}/accept`, w.token, {});
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" })).status).toBe(200);
+    const after = await mine(s, w.token, id);
+    expect(after.address).toBe("Flat 4, Sai Apartments, Dharampeth");
+    expect(after.lat).toBeCloseTo(21.1458, 4);
+    expect(after.lng).toBeCloseTo(79.0882, 4);
+    expect(after.mapsUrl).toContain("query=21.1458,79.0882");
+    expect(after.contactName).toBeUndefined(); // booked for themselves
+  });
+
+  it("sends the worker to the other person: their name, number and the pinned address, after payment", async () => {
+    const { s, w, c, body } = await ready();
+    expect((await s.call("POST", "/bookings", c.token, body({ forName: "Mother", forPhone: "12345" }))).status).toBe(400);
+    expect((await s.call("POST", "/bookings", c.token, body({ forPhone: "9811122233" }))).status).toBe(400);
+    const made = await s.call("POST", "/bookings", c.token, body({ id: "bk_other_1", address: "Plot 9, Ramdaspeth", lat: 21.139, lng: 79.077, forName: "Sunita Devi", forPhone: "98111 22233" }));
+    expect(made.status).toBe(200);
+    const id = made.body["bookings"][0].id as string;
+    const cust = await mine(s, c.token, id);
+    expect(cust).toMatchObject({ contactName: "Sunita Devi", contactPhone: "9811122233", address: "Plot 9, Ramdaspeth" });
+    const early = await mine(s, w.token, id);
+    expect(early.contactPhone).toBeUndefined();
+    expect(early.contactName).toBeUndefined();
+    expect(early.address).toBe("");
+    await s.call("POST", `/bookings/${id}/accept`, w.token, {});
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" })).status).toBe(200);
+    const after = await mine(s, w.token, id);
+    expect(after).toMatchObject({ contactName: "Sunita Devi", contactPhone: "9811122233", address: "Plot 9, Ramdaspeth" });
+    expect(after.lat).toBeCloseTo(21.139, 3);
+    expect(after.customerPhone).toBe(""); // the customer's own number is not given to the worker
+  });
+});
+
+describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
+  /** A stand-in for RazorpayX: remembers what it was asked and answers with the status we choose. */
+  function fakeX() {
+    const calls: { path: string; body: Record<string, unknown>; idem: string }[] = [];
+    const state = { payoutStatus: "processing", failNext: false };
+    const http = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
+      const path = url.replace("https://api.razorpay.com/v1", "");
+      const body = init.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+      calls.push({ path, body, idem: init.headers["X-Payout-Idempotency"] ?? "" });
+      const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
+      if (state.failNext) {
+        state.failNext = false;
+        return { ok: false, status: 400, json: async () => ({ error: { description: "Insufficient balance in the RazorpayX account" } }) };
+      }
+      if (path === "/contacts") return ok({ id: "cont_1" });
+      if (path === "/fund_accounts") return ok({ id: "fa_1" });
+      if (path === "/payouts") return ok({ id: "pout_1", status: state.payoutStatus, utr: state.payoutStatus === "processed" ? "UTR555" : null });
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+    return { http, calls, state };
+  }
+
+  async function ready() {
+    const { s, w } = await world();
+    const x = fakeX();
+    const { RazorpayGateway: Rzp } = await import("../src/gateway.js");
+    s.core.gateway = new Rzp(KEY, SECRET, HOOK, x.http, "2323230000000000");
+    (await import("../src/config.js")).config.adminPasscode = "correct-horse-battery";
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" })).body["token"] as string;
+    await s.core.store.update("users", w.id, { wallet: 900 });
+    s.core.dropUser(w.id);
+    const ask = (id: string) => s.call("POST", "/me/payouts", w.token, { id, amount: 300, upi: "worker@okbank" });
+    const mine = async () => ((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number; payouts: { id: string; status: string; note: string }[] });
+    const hook = (event: string, ref: string, status: string, eventId: string, extra: object = {}) => {
+      const raw = JSON.stringify({ event, payload: { payout: { entity: { id: "pout_1", reference_id: ref, status, ...extra } } } });
+      return s.app.inject({ method: "POST", url: "/webhooks/razorpay", payload: raw, headers: { "content-type": "application/json", "x-razorpay-signature": signWebhook(HOOK, raw), "x-razorpay-event-id": eventId } });
+    };
+    return { s, w, x, adm, ask, mine, hook };
+  }
+
+  it("sends the net amount once, waits for the bank, and marks it paid only when RazorpayX says so", async () => {
+    const { s, x, adm, ask, mine, hook } = await ready();
+    await ask("po_x_000001");
+    const sent = await s.call("POST", "/admin/payouts/po_x_000001/send", adm, {});
+    expect(sent.status).toBe(200);
+    expect(x.calls.map((c) => c.path)).toEqual(["/contacts", "/fund_accounts", "/payouts"]);
+    const pay = x.calls.find((c) => c.path === "/payouts")!;
+    expect(pay.body).toMatchObject({ amount: 28820, currency: "INR", mode: "UPI", account_number: "2323230000000000", reference_id: "po_x_000001" });
+    expect(pay.idem).toBe("po_x_000001");
+    expect(x.calls.find((c) => c.path === "/fund_accounts")!.body).toMatchObject({ account_type: "vpa", vpa: { address: "worker@okbank" } });
+    expect((await mine()).payouts[0]!.status).toBe("Processing");
+    // pressing send again must not pay twice
+    expect((await s.call("POST", "/admin/payouts/po_x_000001/send", adm, {})).status).toBe(400);
+    expect(x.calls.filter((c) => c.path === "/payouts")).toHaveLength(1);
+    // the bank confirms
+    expect((await hook("payout.processed", "po_x_000001", "processed", "evt_p1", { utr: "UTR777" })).statusCode).toBe(200);
+    const after = await mine();
+    expect(after.payouts[0]).toMatchObject({ status: "Paid" });
+    expect(after.payouts[0]!.note).toContain("UTR777");
+    // a repeated or late webhook changes nothing
+    await hook("payout.reversed", "po_x_000001", "reversed", "evt_p2");
+    expect((await mine()).payouts[0]!.status).toBe("Paid");
+    const notes = (await s.call("GET", "/sync?since=0", (await s.login("9500000001")).token)).body["notifications"] as { title: string }[];
+    expect(notes.some((n) => n.title.includes("sent to your UPI"))).toBe(true);
+  });
+
+  it("puts a failed send back for another try, and the wallet stays deducted until staff decide", async () => {
+    const { s, x, adm, ask, mine, hook } = await ready();
+    await ask("po_x_000002");
+    const before = (await mine()).balance;
+    x.state.failNext = true;
+    const failed = await s.call("POST", "/admin/payouts/po_x_000002/send", adm, {});
+    expect(failed.status).toBe(502);
+    const row = (await mine()).payouts[0]!;
+    expect(row.status).toBe("Requested");
+    expect(row.note).toContain("Insufficient balance");
+    expect((await mine()).balance).toBe(before);
+    // try again: RazorpayX accepts, the bank later bounces it
+    expect((await s.call("POST", "/admin/payouts/po_x_000002/send", adm, {})).status).toBe(200);
+    await hook("payout.reversed", "po_x_000002", "reversed", "evt_p3", { failure_reason: "Beneficiary bank down" });
+    expect((await mine()).payouts[0]!.status).toBe("Requested");
+    // staff can still pay it by hand
+    expect((await s.call("POST", "/admin/payouts/po_x_000002/decide", adm, { decision: "paid", note: "UTR999111" })).status).toBe(200);
+    expect((await mine()).payouts[0]!.status).toBe("Paid");
+  });
+
+  it("refuses to send when RazorpayX is not connected", async () => {
+    const { s, w } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    (await import("../src/config.js")).config.adminPasscode = "correct-horse-battery";
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" })).body["token"] as string;
+    await s.core.store.update("users", w.id, { wallet: 900 });
+    s.core.dropUser(w.id);
+    await s.call("POST", "/me/payouts", w.token, { id: "po_x_000003", amount: 300, upi: "worker@okbank" });
+    expect((await s.call("POST", "/admin/payouts/po_x_000003/send", adm, {})).status).toBe(400);
+  });
+});
+

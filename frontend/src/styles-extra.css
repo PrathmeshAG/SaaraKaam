@@ -1439,3 +1439,19 @@
   height: 32px;
   font-size: 0.9rem;
 }
+
+/* Map used to pin the exact spot of a booking */
+.pin-map {
+  width: 100%;
+  height: 260px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  overflow: hidden;
+  z-index: 0;
+}
+.pin-map--small {
+  height: 180px;
+}
+.leaflet-container {
+  font: inherit;
+}

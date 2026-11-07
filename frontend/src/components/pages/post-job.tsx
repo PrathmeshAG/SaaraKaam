@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Lock, MapPin, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckoutSheet } from "@/components/checkout/razorpay-checkout";
+import { PurchaseCheckout } from "@/components/checkout/purchase-checkout";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -720,7 +720,8 @@ function PostJobForm() {
         </div>
       </form>
       {quote && plan && (
-        <CheckoutSheet
+        <PurchaseCheckout
+          purchase={{ kind: "job-listing", planId: plan.id }}
           open={pay}
           onOpenChange={setPay}
           amount={quote.total}
@@ -739,6 +740,7 @@ function PostJobForm() {
               method: r.method,
               orderId: r.orderId,
               paymentId: r.paymentId,
+              ...(r.signature ? { signature: r.signature } : {}),
             });
             toast.success("Payment received");
           }}

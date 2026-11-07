@@ -78,3 +78,14 @@
 - Backend ka default Fastify ab body limit 200 KB (resume upload ka alag 900 KB limit pehle jaisa).
 - Frontend: project ka naam `sabkaam` (Cloudflare worker ka naam), `scripts/check-env.mjs` ab Cloudflare/Netlify/CI par bhi galat `VITE_API_URL` pakadta hai.
 - Vercel wali serverless files (`backend/api`, `vercel.json`, `src/serverless.ts`) plan B ke liye pade hain, Render par kaam nahi aati.
+- `frontend/bun.lock` hata diya: Cloudflare `bun install --frozen-lockfile` chalata tha aur lock purana tha. Ab sirf `package-lock.json` (npm).
+
+## Round 2 (2026-11-05)
+
+- Demo hataya: production mein sample workers auto-remove, sirf asli reviews (`/workers/:id/reviews`), login ke bina private pages par "Sign in", live mode mein khali initial state.
+- Location: header sirf live location; booking mein map pin zaroori (Leaflet + OpenStreetMap), kisi aur ke liye booking (naam + number), worker ko pin/map/directions payment ke baad.
+- Razorpay: recharge (lead pack), Pro aur job post ab asli (`POST /payments/order` + verify). Pehle teeno demo the. UPI popup mein sabse upar, asli payment method record hota hai.
+- Complaints: admin mein alag Complaints tab + badge + overview card, staff ko alert, split decision (refund + worker visit charge), notices dono ko.
+- Withdrawal: RazorpayX se UPI payout (`POST /admin/payouts/:id/send`), webhook se result, "Processing" status, idempotent.
+- Notification popup (toast) jab app khula ho.
+- Naye env: `RAZORPAYX_ACCOUNT_NUMBER`, `SEED_SAMPLE`. `ALLOW_DEMO_PAYMENTS` render.yaml se hata.

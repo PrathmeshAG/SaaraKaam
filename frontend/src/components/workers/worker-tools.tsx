@@ -1,7 +1,7 @@
 import { Crown, Mic, Plus, Square, Trash2, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckoutSheet } from "@/components/checkout/razorpay-checkout";
+import { PurchaseCheckout } from "@/components/checkout/purchase-checkout";
 import { SectionHeading } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -388,7 +388,8 @@ export function ProTab({ me }: { me: Worker }) {
           Recharge · add {state.adminSettings.leadPackCredits} customers · {formatINR(pack.total)}
         </Button>
       </div>
-      <CheckoutSheet
+      <PurchaseCheckout
+        purchase={{ kind: "lead-pack" }}
         open={payPack}
         onOpenChange={setPayPack}
         amount={pack.total}
@@ -407,6 +408,7 @@ export function ProTab({ me }: { me: Worker }) {
               method: r.method,
               orderId: r.orderId,
               paymentId: r.paymentId,
+              ...(r.signature ? { signature: r.signature } : {}),
             },
           });
           toast.success("Customers added");
@@ -464,7 +466,8 @@ export function ProTab({ me }: { me: Worker }) {
           </p>
         )}
       </div>
-      <CheckoutSheet
+      <PurchaseCheckout
+        purchase={{ kind: "worker-pro", days }}
         open={pay}
         onOpenChange={setPay}
         amount={total}
@@ -484,6 +487,7 @@ export function ProTab({ me }: { me: Worker }) {
               method: r.method,
               orderId: r.orderId,
               paymentId: r.paymentId,
+              ...(r.signature ? { signature: r.signature } : {}),
             },
           });
           toast.success("You are a Pro worker");

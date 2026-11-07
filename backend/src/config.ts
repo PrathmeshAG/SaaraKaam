@@ -29,6 +29,8 @@ export const config = {
     keyId: env["RAZORPAY_KEY_ID"] ?? "",
     keySecret: env["RAZORPAY_KEY_SECRET"] ?? "",
     webhookSecret: env["RAZORPAY_WEBHOOK_SECRET"] ?? "",
+    /** RazorpayX account number (RazorpayX dashboard). With it staff can send a worker's withdrawal in one click. */
+    accountNumber: env["RAZORPAYX_ACCOUNT_NUMBER"] ?? "",
   },
   /** Set to 1 only to run a production server with pretend payments (never with real customers). */
   allowDemoPayments: env["ALLOW_DEMO_PAYMENTS"] === "1",
@@ -41,6 +43,8 @@ export const config = {
   sms: { provider: env["SMS_PROVIDER"] ?? "", authKey: env["SMS_AUTH_KEY"] ?? "", sender: env["SMS_SENDER"] ?? "", templates: env["SMS_TEMPLATE_ID"] ?? "" },
   whatsapp: { token: env["WHATSAPP_TOKEN"] ?? "", phoneId: env["WHATSAPP_PHONE_ID"] ?? "", template: env["WHATSAPP_TEMPLATE"] ?? "sabkaam_update" },
   production: env["NODE_ENV"] === "production",
+  /** Fill an empty database with invented sample workers. On by default except in production. SEED_SAMPLE=1 forces it on. */
+  seedSample: env["SEED_SAMPLE"] ? env["SEED_SAMPLE"] === "1" : env["NODE_ENV"] !== "production",
   /**
    * How many proxy servers sit in front of this one (Render: try 1, then 2; none: 0). Decides which address in
    * X-Forwarded-For is the visitor, which the rate limits depend on. "npm run live-check" tells you if it is right.

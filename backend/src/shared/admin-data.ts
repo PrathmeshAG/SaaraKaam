@@ -1,12 +1,11 @@
 // Seed records for the admin prototype. All people and numbers are invented.
-import { type JobExtras, type JobType, categories, jobs, seededRandom } from  "./sabkaam.js";
+import { type JobExtras, type JobType, categories, jobs, seededRandom } from "./sabkaam.js";
 import {
   DEFAULT_FIRST_LISTING_OFF_PCT,
   DEFAULT_JOB_PLANS,
   DEFAULT_PRICING,
   type JobPlan,
 } from "./payments.js";
-
 import type { ZoneRule } from "./zones.js";
 
 export type UserRole = "Job seeker" | "Employer" | "Service provider" | "Business";

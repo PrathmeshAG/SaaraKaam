@@ -98,7 +98,7 @@ export async function performDelete(core: Core, u: UserDoc): Promise<void> {
   });
   await quietly("bookings", async () => {
     const mine = await store.query<BookingDoc>("bookings", { where: [["customerId", "==", u.id]], limit: 200 });
-    await Promise.all(mine.map((b) => store.update("bookings", b.id, { customerName: GONE, customerPhone: "", address: "", mapsUrl: "" })));
+    await Promise.all(mine.map((b) => store.update("bookings", b.id, { customerName: GONE, customerPhone: "", address: "", mapsUrl: "", lat: 0, lng: 0, contactName: "", contactPhone: "" })));
   });
   await quietly("firebase", async () => {
     if (u.authUid && !u.authUid.startsWith("dev:") && core.removeAuthUser) await core.removeAuthUser(u.authUid);

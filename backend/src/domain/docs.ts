@@ -93,6 +93,12 @@ export type BookingDoc = Flow & {
   area: string;
   address: string;
   mapsUrl: string;
+  /** The exact spot the customer pinned on the map. The worker sees it only after payment. */
+  lat?: number;
+  lng?: number;
+  /** Set when the booking is for someone else: who the worker will meet there, and their number. */
+  contactName?: string;
+  contactPhone?: string;
   outstation: boolean;
   expiresAt: string;
   creditUsed: number;
@@ -161,10 +167,12 @@ export type PayoutDoc = {
   gst: number;
   net: number;
   upi: string;
-  status: "Requested" | "Paid" | "Rejected";
+  status: "Requested" | "Processing" | "Paid" | "Rejected";
   requestedAt: string;
   decidedAt: string;
   decidedBy: string;
   /** Bank / UPI reference once paid, or the reason when rejected. */
   note: string;
+  /** The gateway's id for the transfer (RazorpayX), once it has been sent. */
+  gatewayId?: string;
 };

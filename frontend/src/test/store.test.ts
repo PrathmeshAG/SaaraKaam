@@ -78,6 +78,8 @@ const book = (over: Partial<Extract<Action, { type: "createBooking" }>> = {}): A
   area: "Dharampeth",
   address: "12 Ring Road, Dharampeth",
   mapsUrl: "",
+  lat: 21.1458,
+  lng: 79.0882,
   date: workDay(nagpurPlumber),
   time: "10:00 AM",
   estimate: 800,

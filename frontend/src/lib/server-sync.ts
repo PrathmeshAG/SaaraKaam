@@ -53,6 +53,20 @@ export function toBooking(b: ServerBooking): Booking {
 type Sent = { done: true } | { done: false };
 const post = (path: string, body: unknown = {}, method = "POST") => api(path, { method, body });
 
+/** Razorpay's answer after a real payment. Only the server checks it; without it the server (with Razorpay on) gives nothing. */
+export const proofOf = (p?: {
+  orderId: string;
+  paymentId: string;
+  signature?: string | undefined;
+}) =>
+  p?.signature
+    ? {
+        razorpay_order_id: p.orderId,
+        razorpay_payment_id: p.paymentId,
+        razorpay_signature: p.signature,
+      }
+    : {};
+
 /** Sends an action to the server when the server owns it. Returns false when the screen should handle it locally. */
 export async function sendToServer(
   a: Action,
@@ -194,10 +208,17 @@ export async function sendToServer(
       return true;
     }
     case "subscribePro":
-      await post("/me/worker/pro", { days: a.days ?? 30, method: a.payment.method || "UPI" });
+      await post("/me/worker/pro", {
+        days: a.days ?? 30,
+        method: a.payment.method || "UPI",
+        ...proofOf(a.payment),
+      });
       return true;
     case "buyLeadPack":
-      await post("/me/worker/lead-pack", { method: a.payment.method || "UPI" });
+      await post("/me/worker/lead-pack", {
+        method: a.payment.method || "UPI",
+        ...proofOf(a.payment),
+      });
       return true;
     case "applyReferralCode":
       await post("/me/referral", { code: a.code });

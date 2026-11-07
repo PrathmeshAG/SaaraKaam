@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BookingForm } from "@/components/workers/booking-form";
 import { RatingBadge, SocialLinks, WorkerAvatar } from "@/components/workers/worker-ui";
+import { api, apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
 import { bestMapsLink, areasOf, CITY_NAMES, isSafeMapsUrl, mapsPinUrl } from "@/lib/geo";
 import { bookingQuote } from "@/lib/payments";
@@ -38,6 +39,7 @@ import {
   serveability,
   tradeOf,
   travelLabel,
+  type Worker,
 } from "@/lib/workers";
 import { EmptyState, ReportButton, StatusChip } from "./shared";
 
@@ -106,7 +108,6 @@ export function WorkerDetailPage({
     navigate({ to: "/messages", search: { c: id } });
   };
 
-  const reviews = sampleReviews(worker.id, worker.rating || 4.6);
   const first = worker.name.split(" ")[0];
   return (
     <PageFrame
@@ -274,31 +275,7 @@ export function WorkerDetailPage({
             </div>
           </section>
 
-          <section className="detail-section">
-            <h3>Reviews</h3>
-            {worker.reviews === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No reviews yet. Be the first customer.
-              </p>
-            ) : (
-              <div className="grid gap-3">
-                {reviews.map((r) => (
-                  <div key={r.id} className="review-quote">
-                    <div>
-                      <span className="rating">
-                        <Star size={13} fill="currentColor" /> {r.rating.toFixed(1)}
-                      </span>
-                      <span className="review-demo">Sample review</span>
-                    </div>
-                    <p>“{r.text}”</p>
-                    <small>
-                      {r.name} · {r.when}
-                    </small>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <WorkerReviews worker={worker} />
 
           <div className="detail-tools">
             <Button
@@ -399,5 +376,76 @@ export function WorkerDetailPage({
         </Button>
       </div>
     </PageFrame>
+  );
+}
+
+type RealReview = {
+  id: string;
+  name: string;
+  rating: number;
+  text: string;
+  at: string;
+  service: string;
+};
+
+/** Real customer reviews when there is a backend; clearly labelled invented ones only in the demo. */
+function WorkerReviews({ worker }: { worker: Worker }) {
+  const [real, setReal] = useState<RealReview[] | null>(null);
+  useEffect(() => {
+    if (!apiEnabled) return;
+    let live = true;
+    api<{ reviews: RealReview[] }>(`/workers/${encodeURIComponent(worker.id)}/reviews`)
+      .then((r) => live && setReal(r.reviews))
+      .catch(() => live && setReal([]));
+    return () => {
+      live = false;
+    };
+  }, [worker.id]);
+  const demo = useMemo(
+    () => sampleReviews(worker.id, worker.rating || 4.6),
+    [worker.id, worker.rating],
+  );
+  const shown = apiEnabled
+    ? (real ?? []).map((r) => ({
+        id: r.id,
+        rating: r.rating,
+        text: r.text,
+        name: r.name,
+        when: new Date(r.at).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }),
+        sample: false,
+      }))
+    : worker.reviews === 0
+      ? []
+      : demo.map((r) => ({ ...r, sample: true }));
+  return (
+    <section className="detail-section">
+      <h3>Reviews</h3>
+      {apiEnabled && real === null ? (
+        <p className="text-sm text-muted-foreground">Loading reviews…</p>
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No reviews yet. Be the first customer.</p>
+      ) : (
+        <div className="grid gap-3">
+          {shown.map((r) => (
+            <div key={r.id} className="review-quote">
+              <div>
+                <span className="rating">
+                  <Star size={13} fill="currentColor" /> {r.rating.toFixed(1)}
+                </span>
+                {r.sample && <span className="review-demo">Sample review</span>}
+              </div>
+              {r.text && <p>“{r.text}”</p>}
+              <small>
+                {r.name} · {r.when}
+              </small>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

@@ -19,7 +19,9 @@ const run = async (job: () => Promise<unknown>, ok: string) => {
 };
 
 export function AdminMoney() {
-  const payouts = useExtra<{ payouts: AdminPayout[] }>("admin:wallet")?.payouts ?? [];
+  const wallet = useExtra<{ payouts: AdminPayout[]; payoutsAuto?: boolean }>("admin:wallet");
+  const payouts = wallet?.payouts ?? [];
+  const auto = wallet?.payoutsAuto === true;
   const deletions = useExtra<{ deletions: DeletionRow[] }>("admin:account")?.deletions ?? [];
   const [check, setCheck] = useState<{
     checkedAt: string;
@@ -27,7 +29,7 @@ export function AdminMoney() {
     payments: number;
     problems: { booking: string; problem: string }[];
   } | null>(null);
-  const waiting = payouts.filter((p) => p.status === "Requested");
+  const waiting = payouts.filter((p) => p.status === "Requested" || p.status === "Processing");
   const askNote = (label: string) => window.prompt(label)?.trim() ?? "";
   return (
     <>
@@ -85,10 +87,27 @@ export function AdminMoney() {
                     {p.note ? ` · ${p.note}` : ""}
                   </small>
                 </span>
+                {auto &&
+                  (p.status === "Requested" || (p.status === "Processing" && !p.gatewayId)) && (
+                    <span className="applicant-actions">
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          void run(
+                            () => api(`/admin/payouts/${p.id}/send`, { body: {}, admin: true }),
+                            "Sent through RazorpayX",
+                          )
+                        }
+                      >
+                        Send via RazorpayX
+                      </Button>
+                    </span>
+                  )}
                 {p.status === "Requested" && (
                   <span className="applicant-actions">
                     <Button
                       size="sm"
+                      variant={auto ? "outline" : "default"}
                       onClick={() => {
                         const note = askNote("Bank / UPI reference (UTR) of the transfer");
                         if (note.length < 3) return;

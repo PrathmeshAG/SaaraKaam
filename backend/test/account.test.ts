@@ -18,7 +18,7 @@ describe("account deletion", () => {
     const c = await s.login("9600000002");
     const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
     const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
-    const made = await s.call("POST", "/bookings", c.token, { id: "bk_del_1", workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", date, time: slotsFor(wk, date, new Date(s.clock.t))[0], estimate: 300, kind: "visit" });
+    const made = await s.call("POST", "/bookings", c.token, { id: "bk_del_1", workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time: slotsFor(wk, date, new Date(s.clock.t))[0], estimate: 300, kind: "visit" });
     const id = made.body["bookings"][0].id as string;
     // open booking → blocked, and the message says why
     const no = await s.call("POST", "/me/delete", c.token, { confirm: "DELETE" });
