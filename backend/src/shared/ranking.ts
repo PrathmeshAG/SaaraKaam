@@ -155,7 +155,9 @@ export function workerPoint(w: {
   lat?: number;
   lng?: number;
 }): GeoPoint | null {
-  if (typeof w.lat === "number" && typeof w.lng === "number") return { lat: w.lat, lng: w.lng };
+  // A worker's own pin is only ever used to about 1 km, so nobody can work out where they live.
+  if (typeof w.lat === "number" && typeof w.lng === "number")
+    return { lat: Math.round(w.lat * 100) / 100, lng: Math.round(w.lng * 100) / 100 };
   const c = findCity(w.city);
   if (!c) return null;
   const o = areaOffset(w.area || "centre");

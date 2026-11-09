@@ -1,4 +1,5 @@
 // The booking rules, as pure functions. Nothing here reads or writes a database.
+import { cancelBlockReason } from "../shared/schedule.js";
 import { containsPhoneNumber, cleanText, findContactLeak } from "../shared/contact.js";
 import { type AdminSettings } from "../shared/admin-data.js";
 import {
@@ -27,6 +28,7 @@ import {
   tradeOf,
   visitCharge,
   visitFor,
+  workerDistanceKm,
 } from "../shared/workers.js";
 import type { BookingDoc, BookingStatus } from "./docs.js";
 
@@ -49,7 +51,7 @@ export type Effects = {
   /** Referral credit given back to the customer. */
   creditBack: number;
   /** Changes to the worker's counters. */
-  worker: { jobsDone?: number; leadCredits?: number; rating?: { value: number }; responseMins?: number };
+  worker: { jobsDone?: number; failedJobs?: number; leadCredits?: number; rating?: { value: number }; responseMins?: number };
   /** Other bookings sent together that are now closed. */
   closeSiblings: string;
 };
@@ -199,7 +201,8 @@ export function buildBooking(
     if (!zone.open) return { error: zoneMessage(zone, where) };
   }
   const visit = input.kind === "visit";
-  const estimate = visit ? visitCharge(worker) : Math.max(Math.round(input.estimate), worker.price);
+  const km = workerDistanceKm(worker, { city: input.city, area: input.area, lat: input.lat, lng: input.lng });
+  const estimate = visit ? visitCharge(worker, km) : Math.max(Math.round(input.estimate), worker.price);
   const fit = serveability(
     worker,
     input.city,
@@ -208,7 +211,7 @@ export function buildBooking(
   );
   if (!fit.ok || (visit && fit.kind === "outstation"))
     return { error: fit.ok ? "Visit-first jobs are for the same city only." : fit.message };
-  const quote = visitQuote(visitFor(worker, settings.newWorkerVisits), settings.platformCharge);
+  const quote = visitQuote(visitFor(worker, settings.newWorkerVisits, km), settings.platformCharge);
   const plan = replyPlan(worker, new Date(input.at), {
     urgent: input.urgent,
     urgentMins: settings.workerResponseMins,
@@ -352,6 +355,36 @@ export function remind(b: BookingDoc, at: string): Outcome | null {
   return { ok: true, booking: settled({ ...b, remindAt: "" }), effects: fx };
 }
 
+/**
+ * The worker reached the address and nobody was there. The booking goes to the support team, who check with the customer:
+ * if the customer agrees, the worker gets the visit charge; if not, the customer is refunded.
+ */
+export function reportNotHome(b: BookingDoc, at: string): Outcome {
+  if (b.status !== "Confirmed" || b.visitedAt) return fail("This visit is not waiting for you.");
+  if (!b.leftAt) return fail("Tap “I have left for the visit” first. Report only after you have reached the address.");
+  const start = appointmentDate(b.date, b.time)?.getTime();
+  if (!b.urgent && start !== undefined && Date.parse(at) < start - 30 * 60_000)
+    return fail("You can report this from 30 minutes before the booked time.");
+  const fx = noEffects();
+  fx.notices.push(
+    toCustomer(b, "The worker says nobody was at home", `${b.provider} reached your address and could not meet you. The SaaraKaam team will call you to check. If you were home, tell them.`),
+    toWorker(b, "Report received", "The SaaraKaam team will check with the customer. If they confirm, your visit charge is added to your wallet."),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, "Worker reports: reached the address, customer not available", {
+        status: "Disputed",
+        issueReason: "The worker reached the address but the customer was not available.",
+        issueAt: at,
+        issueStatus: "Open",
+        issueBy: "worker",
+      }),
+    ),
+    effects: fx,
+  };
+}
+
 /** The worker taps "I have left": the customer is told, with the map and the visit code reminder. */
 export function leftForVisit(b: BookingDoc, at: string): Outcome {
   if (b.status !== "Confirmed" || b.visitedAt) return fail("This visit is not waiting for you.");
@@ -364,13 +397,19 @@ export function leftForVisit(b: BookingDoc, at: string): Outcome {
 }
 
 // ---------- the customer pays ----------
+/**
+ * Minutes of grace after the payment window once the customer has opened the bank's payment page (an order exists).
+ * Someone who is typing an OTP at minute 9:59 must not lose the booking, and must never pay and be refunded.
+ */
+export const payGrace = (b: Pick<BookingDoc, "orderId">) => (b.orderId.startsWith("order_") ? 3 : 0);
+
 export function pay(
   b: BookingDoc,
   payment: { method: BookingDoc["method"]; orderId: string; paymentId: string },
   at: string,
 ): Outcome {
   if (b.status !== "Awaiting payment") return fail("There is nothing to pay for on this booking.");
-  if (b.payBy && b.payBy <= at) return fail("The payment time has passed. Please book again.");
+  if (b.payBy && addMinutes(b.payBy, payGrace(b)) <= at) return fail("The payment time has passed. Please book again.");
   const code = visitCodeFor(b.id, at);
   const fx = noEffects();
   fx.notices.push(
@@ -400,9 +439,10 @@ export function expire(b: BookingDoc, at: string): Outcome | null {
   const fx = noEffects();
   if (b.status === "Requested" && b.expiresAt && b.expiresAt <= at) {
     fx.notices.push(toCustomer(b, `${b.provider} did not respond`, "Nothing was charged. Try another worker."));
+    fx.worker.failedJobs = 1; // the worker did not answer in time
     return { ok: true, booking: settled(withEvent(b, at, "No reply from the worker", { status: "Expired" })), effects: fx };
   }
-  if (b.status === "Awaiting payment" && b.payBy && b.payBy <= at) {
+  if (b.status === "Awaiting payment" && b.payBy && addMinutes(b.payBy, payGrace(b)) <= at) {
     fx.creditBack = b.creditUsed;
     fx.notices.push(
       toCustomer(b, "Booking expired", "You did not pay in time, so the worker was released. Nothing was charged."),
@@ -431,6 +471,8 @@ export function cancel(
     if (!open.includes(b.status)) return fail("This booking can no longer be cancelled.");
     if (b.visitedAt || (b.kind === "visit" && b.quoteStatus === "Accepted"))
       return fail("The visit code was entered, so this booking can no longer be cancelled and the visit charge is not refunded. Use “Report a problem” if the work has an issue.");
+    const closed = cancelBlockReason(b, Date.parse(at));
+    if (closed) return fail(closed);
   }
   const fx = noEffects();
   if (b.status === "Awaiting payment") fx.creditBack = b.creditUsed;
@@ -764,6 +806,7 @@ export function resolveDispute(
     };
   }
   fx.refunds.push({ amount: b.total, why: "The team refunded this booking after a complaint." });
+  fx.worker.failedJobs = 1; // decided for the customer
   fx.notices.push(
     toCustomer(b, "Complaint decided", "The team decided in favour of a refund."),
     toWorker(b, "Complaint decided", "The team decided in favour of a refund."),

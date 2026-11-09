@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { AlertText } from "@/components/otp-text";
 import { useDemoState } from "@/lib/demo-state";
 
 /**
@@ -39,7 +40,7 @@ export function NotificationPopups() {
     }
     for (const n of shown)
       toast(n.title, {
-        description: n.text,
+        description: <AlertText text={n.text} />,
         duration: 10_000,
         action: n.to ? { label: "Open", onClick: open(n.to) } : undefined,
       });

@@ -20,6 +20,8 @@ import {
   DEFAULT_TRAVEL,
   HOURS_OPTIONS,
   LANGUAGES,
+  MAX_VISIT_FEE,
+  MIN_VISIT_FEE,
   TRADES,
   type TravelMode,
   type TradeKey,
@@ -28,6 +30,7 @@ import {
   isTradeKey,
   profileChecks,
   profilePercent,
+  startFrom,
   tradeOf,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
@@ -75,6 +78,7 @@ type Form = Omit<
   priceText: string;
   visitFeeText: string;
   minOrderText: string;
+  tiers: { label: string; from: string }[];
 };
 
 function formFrom(
@@ -99,7 +103,9 @@ function formFrom(
     price: worker?.price ?? tradeOf(trade)?.from ?? 300,
     priceText: String(worker?.price ?? tradeOf(trade)?.from ?? 300),
     dayRate: worker?.dayRate ? String(worker.dayRate) : "",
-    visitFeeText: typeof worker?.visitFee === "number" ? String(worker.visitFee) : "",
+    visitFeeText:
+      typeof worker?.visitFee === "number" && worker.visitFee > 0 ? String(worker.visitFee) : "",
+    tiers: (worker?.priceTiers ?? []).map((t) => ({ label: t.label, from: String(t.from) })),
     accepting: worker?.accepting ?? true,
     availableToday: worker?.availableToday ?? true,
     workingDays: worker?.workingDays ?? "Mon – Sat",
@@ -260,9 +266,15 @@ export function WorkerSetupPage() {
     skills: form.skills,
     price: Math.round(Number(form.priceText)),
     dayRate: form.dayRate ? Math.round(Number(form.dayRate)) : 0,
-    ...(form.visitFeeText !== ""
-      ? { visitFee: Math.min(2000, Math.round(Number(form.visitFeeText))) }
-      : {}),
+    // Empty means automatic (₹100 to ₹500, worked out from distance and the worker's record).
+    visitFee:
+      form.visitFeeText !== "" && Number(form.visitFeeText) > 0
+        ? Math.min(MAX_VISIT_FEE, Math.max(MIN_VISIT_FEE, Math.round(Number(form.visitFeeText))))
+        : 0,
+    priceTiers: form.tiers
+      .map((t) => ({ label: t.label.trim().slice(0, 40), from: Math.round(Number(t.from)) }))
+      .filter((t) => t.label.length >= 2 && t.from >= 1 && t.from <= 1_000_000)
+      .slice(0, 6),
     rating: me?.rating ?? 0,
     reviews: me?.reviews ?? 0,
     jobsDone: me?.jobsDone ?? 0,
@@ -635,26 +647,97 @@ export function WorkerSetupPage() {
                   {err("dayRate")}
                 </label>
               </div>
+              <div className="grid gap-2">
+                <p className="text-sm font-medium">
+                  Other prices <span className="font-normal text-muted-foreground">optional</span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  For example “20 to 50 people” from ₹10,000, “50 to 100 people” from ₹3,000. The
+                  card shows the lowest price as “Start from”, and the profile lists all of them.
+                </p>
+                {form.tiers.map((t, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
+                    <Input
+                      aria-label={`Price ${i + 1} name`}
+                      placeholder="e.g. 20 to 50 people"
+                      maxLength={40}
+                      value={t.label}
+                      onChange={(e) =>
+                        patch({
+                          tiers: form.tiers.map((x, j) =>
+                            j === i ? { ...x, label: e.target.value } : x,
+                          ),
+                        })
+                      }
+                    />
+                    <Input
+                      aria-label={`Price ${i + 1} amount`}
+                      inputMode="numeric"
+                      placeholder="from ₹"
+                      value={t.from}
+                      onChange={(e) =>
+                        patch({
+                          tiers: form.tiers.map((x, j) =>
+                            j === i ? { ...x, from: digitsOnly(e.target.value, 7) } : x,
+                          ),
+                        })
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove price ${i + 1}`}
+                      onClick={() => patch({ tiers: form.tiers.filter((_, j) => j !== i) })}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+                {form.tiers.length < 6 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="justify-self-start"
+                    onClick={() => patch({ tiers: [...form.tiers, { label: "", from: "" }] })}
+                  >
+                    Add a price
+                  </Button>
+                )}
+              </div>
               <label className="grid gap-1 text-sm font-medium">
                 Visit charge (₹){" "}
                 <span className="font-normal text-muted-foreground">
-                  your choice, 0 = free visit, up to ₹2,000
+                  automatic, you do not need to enter anything
                 </span>
                 <Input
                   inputMode="numeric"
-                  placeholder="Leave empty for an automatic amount"
+                  placeholder="Leave empty: worked out for you"
                   value={form.visitFeeText}
-                  onChange={(e) => patch({ visitFeeText: digitsOnly(e.target.value, 4) })}
+                  onChange={(e) => patch({ visitFeeText: digitsOnly(e.target.value, 3) })}
                 />
                 <small className="font-normal text-muted-foreground">
-                  The customer pays this when booking. It reaches your wallet after you enter their
-                  visit code, and is adjusted in the final price.
+                  SaaraKaam works it out for each booking, between ₹100 and ₹500: ₹100 to start,
+                  more for a longer distance, and more as you do more jobs with good ratings and few
+                  failed jobs. Want a fixed amount instead? Enter ₹100 to ₹500. The customer pays it
+                  when booking, it reaches your wallet after you enter their visit code, and it is
+                  adjusted in the final price.
                 </small>
               </label>
               <p className="text-xs text-muted-foreground">
-                Customers see “from {formatINR(Number(form.priceText) || 0)}”. You get a visit
-                charge when you reach (new workers: free visits at first). The work price is agreed
-                and paid directly with the customer. No commission.
+                Customers see “Start from{" "}
+                {formatINR(
+                  startFrom({
+                    price: Number(form.priceText) || 0,
+                    priceTiers: form.tiers.map((t) => ({
+                      label: t.label,
+                      from: Number(t.from) || 0,
+                    })),
+                  }).amount,
+                )}
+                ”. New workers do the first visits free. The work price is agreed and paid directly
+                with the customer. No commission.
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
@@ -812,12 +895,11 @@ export function WorkerSetupPage() {
               </div>
               <fieldset className="grid gap-2">
                 <legend className="mb-1 text-sm font-medium">
-                  How customers can reach you after you accept
+                  How customers can reach you after they pay (the in-app chat is always on)
                 </legend>
                 {(
                   [
                     ["allowCall", "Phone call"],
-                    ["allowSms", "SMS"],
                     ["allowWhatsapp", "WhatsApp"],
                   ] as const
                 ).map(([k, label]) => (

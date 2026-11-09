@@ -227,7 +227,13 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
         title={`${booking.service} · ${booking.provider}`}
         lines={[
           { label: "Visit charge", value: formatINR(booking.advance) },
-          { label: "Platform charge", value: formatINR(booking.fee) },
+          {
+            label: "Platform charge",
+            value:
+              state.adminSettings.platformChargeMrp > booking.fee
+                ? `${formatINR(booking.fee)} (launch offer, was ${formatINR(state.adminSettings.platformChargeMrp)})`
+                : formatINR(booking.fee),
+          },
         ]}
         onSuccess={(result) => {
           confirmPayment(booking.id, {

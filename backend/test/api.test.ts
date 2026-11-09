@@ -373,3 +373,24 @@ describe("sample data and real reviews", () => {
     }
   });
 });
+
+describe("what customers can and cannot see about a worker", () => {
+  it("never shows a phone number before a booking, but keeps Instagram and Facebook for seeing their work", async () => {
+    const { app, core } = await setup();
+    const wid = (await core.listWorkers({ city: "Nagpur" })).items[0]!.id;
+    await core.store.update("workers", wid, {
+      contact: { phone: "9876543210", whatsapp: "9876543210", instagram: "ravi.paints", facebook: "ravi.paints", allowCall: true, allowSms: true, allowWhatsapp: true },
+    });
+    core.workers.upsert((await core.store.get("workers", wid)) as never);
+    const list = (await app.inject({ method: "GET", url: "/workers?city=Nagpur" })).json() as { workers: { id: string; contact: Record<string, string> }[] };
+    const one = list.workers.find((x) => x.id === wid)!;
+    expect(one.contact["phone"]).toBe("");
+    expect(one.contact["whatsapp"]).toBe("");
+    expect(one.contact["instagram"]).toBe("ravi.paints");
+    expect(one.contact["facebook"]).toBe("ravi.paints");
+    const detail = (await app.inject({ method: "GET", url: `/workers/${wid}` })).json() as { worker: { contact: Record<string, string> } };
+    expect(detail.worker.contact["phone"]).toBe("");
+    expect(detail.worker.contact["instagram"]).toBe("ravi.paints");
+    expect(JSON.stringify(list)).not.toContain("9876543210");
+  });
+});

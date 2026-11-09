@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { availabilityText } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { useDemoState } from "@/lib/demo-state";
-import { isFreeVisit, visitCharge } from "@/lib/workers";
+import { isFreeVisit, startFrom, visitCharge, workerDistanceKm } from "@/lib/workers";
 import { Button } from "@/components/ui/button";
 import {
   facebookUrl,
@@ -28,7 +28,6 @@ import {
   maskPhone,
   parseFacebook,
   parseInstagram,
-  smsUrl,
   telUrl,
   whatsappUrl,
 } from "@/lib/contact";
@@ -129,6 +128,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
   const free = availability === "Free today";
   const { state } = useDemoState();
   const freeVisit = isFreeVisit(worker, state.adminSettings.newWorkerVisits);
+  const from = startFrom(worker);
   return (
     <Link to="/workers/$workerId" params={{ workerId: worker.id }} data-reveal className="wc">
       <div className="wc-top">
@@ -168,9 +168,11 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
       )}
       <div className="wc-foot">
         <span>
-          <small>from</small>
-          <strong>{formatINR(worker.price)}</strong>
-          <small>{tradeOf(worker.trade)?.unit.replace("per ", "/")}</small>
+          <small>Start from</small>
+          <strong>{formatINR(from.amount)}</strong>
+          <small>
+            {from.tier ? `· ${from.tier}` : tradeOf(worker.trade)?.unit.replace("per ", "/")}
+          </small>
         </span>
         <em>
           Book <ChevronRight size={14} />
@@ -193,21 +195,55 @@ type ContactProps = {
   /** Prefilled text for SMS / WhatsApp. */
   message?: string;
 };
-/** Call, SMS and WhatsApp buttons. Locked ones explain why instead of silently doing nothing. */
+/** A button that is shown but cannot be used: dimmed, with the reason on hover and for screen readers. */
+function Unavailable({ icon, label, why }: { icon: React.ReactNode; label: string; why: string }) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="opacity-50"
+      aria-disabled="true"
+      title={why}
+      onClick={() => toast(why)}
+    >
+      {icon} {label}
+    </Button>
+  );
+}
+
+/**
+ * Call and WhatsApp (there is no SMS: the in-app chat does that job). Before the booking is paid they are shown dimmed,
+ * so the customer knows they exist and when they unlock. A channel the worker did not switch on stays dimmed too.
+ */
 export function ContactActions({ worker, unlocked, message = "" }: ContactProps) {
   const c = worker.contact;
   const demo = isDemoPhone(c.phone);
+  const first = worker.name.split(" ")[0];
+  const callOk = c.allowCall && Boolean(c.phone);
+  const waOk = c.allowWhatsapp && Boolean(c.whatsapp || c.phone);
   if (!unlocked)
     return (
       <div className="rounded-lg border border-dashed border-border bg-muted/40 p-3 text-xs text-muted-foreground">
         <strong className="block text-foreground">
-          Call, SMS and WhatsApp unlock after {worker.name.split(" ")[0]} accepts your booking.
+          Call and WhatsApp unlock after you pay and {first} accepts.
         </strong>
-        This keeps both sides safe and your payment protected. Until then you can see their work on
-        Instagram or Facebook.
+        Until then you can send {first} a quick message in the chat, and see their work on Instagram
+        or Facebook.
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Unavailable
+            icon={<Phone size={14} />}
+            label="Call"
+            why="Unlocks after your booking is paid"
+          />
+          <Unavailable
+            icon={<MessageSquareText size={14} />}
+            label="WhatsApp"
+            why="Unlocks after your booking is paid"
+          />
+        </div>
       </div>
     );
-  const first = worker.name.split(" ")[0];
   const act = (label: string, href: string) =>
     demo ? (
       <Button type="button" variant="outline" size="sm" onClick={() => demoToast(label)}>
@@ -230,22 +266,46 @@ export function ContactActions({ worker, unlocked, message = "" }: ContactProps)
         <span className="tabular-nums">{demo ? maskPhone(c.phone) : formatPhone(c.phone)}</span>
       </p>
       <div className="flex flex-wrap gap-2">
-        {c.allowCall && act("Call", telUrl(c.phone))}
-        {c.allowSms && act("SMS", smsUrl(c.phone, message))}
-        {c.allowWhatsapp && act("WhatsApp", whatsappUrl(c.whatsapp || c.phone, message))}
+        {callOk ? (
+          act("Call", telUrl(c.phone))
+        ) : (
+          <Unavailable
+            icon={<Phone size={14} />}
+            label="Call"
+            why={`${first} has not switched on calls`}
+          />
+        )}
+        {waOk ? (
+          act("WhatsApp", whatsappUrl(c.whatsapp || c.phone, message))
+        ) : (
+          <Unavailable
+            icon={<MessageSquareText size={14} />}
+            label="WhatsApp"
+            why={`${first} has not added WhatsApp`}
+          />
+        )}
       </div>
     </div>
   );
 }
 
-/** Instagram / Facebook buttons. Public: seeing past work is how people choose a photographer or painter. */
+/**
+ * Instagram and Facebook buttons. They only open the worker's own page, to see photos of their past work.
+ * A worker without one still gets a dimmed button, so the customer can see it was not added.
+ */
 export function SocialLinks({ worker }: { worker: Worker }) {
   const ig = parseInstagram(worker.contact.instagram);
   const fb = parseFacebook(worker.contact.facebook);
-  if (!ig && !fb) return null;
   const demo = worker.source === "seed";
-  const item = (label: string, handle: string, href: string, icon: React.ReactNode) =>
-    demo ? (
+  const item = (label: string, handle: string | null, href: string, icon: React.ReactNode) =>
+    !handle ? (
+      <Unavailable
+        key={label}
+        icon={icon}
+        label={label}
+        why={`${label} not added by this worker`}
+      />
+    ) : demo ? (
       <Button
         key={label}
         type="button"
@@ -268,8 +328,8 @@ export function SocialLinks({ worker }: { worker: Worker }) {
     );
   return (
     <div className="flex flex-wrap gap-2">
-      {ig && item("Instagram", `@${ig}`, instagramUrl(ig), <Instagram size={14} />)}
-      {fb && item("Facebook", fb, facebookUrl(fb), <Facebook size={14} />)}
+      {item("Instagram", ig, ig ? instagramUrl(ig) : "", <Instagram size={14} />)}
+      {item("Facebook", fb, fb ? facebookUrl(fb) : "", <Facebook size={14} />)}
     </div>
   );
 }

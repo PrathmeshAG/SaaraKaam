@@ -97,8 +97,10 @@ export type BookingDoc = Flow & {
   lat?: number;
   lng?: number;
   /** Set when the booking is for someone else: who the worker will meet there, and their number. */
-  contactName?: string;
-  contactPhone?: string;
+  contactName?: string | undefined;
+  contactPhone?: string | undefined;
+  /** Who opened the complaint. Missing means the customer. "worker" means the worker reached the address and nobody was there. */
+  issueBy?: "customer" | "worker" | undefined;
   outstation: boolean;
   expiresAt: string;
   creditUsed: number;

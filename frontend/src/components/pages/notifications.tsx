@@ -1,3 +1,4 @@
+import { AlertText } from "@/components/otp-text";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -153,7 +154,9 @@ export function NotificationsPage() {
                           </small>
                         </span>
                         <strong>{n.title}</strong>
-                        <span className="nt-text">{n.text}</span>
+                        <span className="nt-text">
+                          <AlertText text={n.text} />
+                        </span>
                       </span>
                       {n.read ? (
                         <Check size={15} className="nt-read" aria-label="Read" />

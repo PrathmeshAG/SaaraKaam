@@ -19,7 +19,7 @@ import { useDemoState } from "@/lib/demo-state";
 import { Art } from "@/components/art";
 import { SectionHeading } from "@/components/sabkaam-shell";
 import { WorkerAvatar, WorkerCard } from "@/components/workers/worker-ui";
-import { TRADES, type Trade, sortWorkers, tradeFromText } from "@/lib/workers";
+import { TRADES, type Trade, sortWorkers, startFrom, tradeFromText } from "@/lib/workers";
 import { formatINR } from "@/lib/sabkaam";
 
 /** A trade photo from /public/img/trades. If the file is not there, the soft illustration shows instead. */
@@ -207,7 +207,8 @@ export function HomePage() {
                       <span>
                         <strong>{w.name}</strong>
                         <small>
-                          {TRADES.find((x) => x.key === w.trade)?.label} · from {formatINR(w.price)}
+                          {TRADES.find((x) => x.key === w.trade)?.label} · start from{" "}
+                          {formatINR(startFrom(w).amount)}
                         </small>
                       </span>
                       <em>

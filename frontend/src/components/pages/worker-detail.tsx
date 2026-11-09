@@ -39,6 +39,8 @@ import {
   serveability,
   tradeOf,
   travelLabel,
+  startFrom,
+  workerDistanceKm,
   type Worker,
 } from "@/lib/workers";
 import { EmptyState, ReportButton, StatusChip } from "./shared";
@@ -56,6 +58,16 @@ export function WorkerDetailPage({
   const mine = worker?.ownerId === "u-you";
 
   const trade = worker ? tradeOf(worker.trade) : undefined;
+  // Distance from the customer's live location decides part of the visit charge.
+  const km = worker
+    ? workerDistanceKm(worker, {
+        city: state.profile.city,
+        area: state.profile.locality,
+        lat: state.profile.lat,
+        lng: state.profile.lng,
+      })
+    : null;
+  const from = worker ? startFrom(worker) : { amount: 0, tier: "" };
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
   // The sticky Book bar is only needed while the booking form is out of sight.
@@ -165,7 +177,7 @@ export function WorkerDetailPage({
                 <dd>
                   {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
                     ? "₹0 (new)"
-                    : formatINR(visitCharge(worker))}
+                    : formatINR(visitCharge(worker, km))}
                 </dd>
               </div>
             </dl>
@@ -269,9 +281,6 @@ export function WorkerDetailPage({
                 See more of {first}&rsquo;s work before you book:
               </p>
               <SocialLinks worker={worker} />
-              {!worker.contact.instagram && !worker.contact.facebook && (
-                <p className="text-sm text-muted-foreground">No social profile added yet.</p>
-              )}
             </div>
           </section>
 
@@ -321,8 +330,26 @@ export function WorkerDetailPage({
         <aside className="booking-panel" id="book-panel">
           <span className="panel-kicker">Book {first}</span>
           <div className="service-price-large">
-            {formatINR(worker.price)} <span>/ starting {trade?.unit.replace("per ", "per ")}</span>
+            <small className="block text-xs font-normal text-muted-foreground">Start from</small>
+            {formatINR(from.amount)}{" "}
+            <span>{from.tier ? `· ${from.tier}` : `/ ${trade?.unit.replace("per ", "per ")}`}</span>
           </div>
+          {(worker.priceTiers?.length ?? 0) > 0 && (
+            <ul className="mb-3 grid gap-1 text-sm" aria-label="Prices">
+              {worker.price > 0 && (
+                <li className="flex justify-between gap-2">
+                  <span>{trade?.label ?? "Standard"}</span>
+                  <strong>from {formatINR(worker.price)}</strong>
+                </li>
+              )}
+              {worker.priceTiers!.map((t) => (
+                <li key={t.label} className="flex justify-between gap-2">
+                  <span>{t.label}</span>
+                  <strong>from {formatINR(t.from)}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
           {mine ? (
             <div className="application-note">
               <strong>This is your own profile.</strong>
@@ -361,7 +388,7 @@ export function WorkerDetailPage({
           <span>
             {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
               ? "Free visit"
-              : `${formatINR(visitCharge(worker))}/visit`}
+              : `${formatINR(visitCharge(worker, km))}/visit`}
           </span>
         </div>
         <Button
@@ -391,6 +418,8 @@ type RealReview = {
 /** Real customer reviews when there is a backend; clearly labelled invented ones only in the demo. */
 function WorkerReviews({ worker }: { worker: Worker }) {
   const [real, setReal] = useState<RealReview[] | null>(null);
+  // Three reviews first; each tap on "Show more" adds three.
+  const [count, setCount] = useState(3);
   useEffect(() => {
     if (!apiEnabled) return;
     let live = true;
@@ -430,7 +459,7 @@ function WorkerReviews({ worker }: { worker: Worker }) {
         <p className="text-sm text-muted-foreground">No reviews yet. Be the first customer.</p>
       ) : (
         <div className="grid gap-3">
-          {shown.map((r) => (
+          {shown.slice(0, count).map((r) => (
             <div key={r.id} className="review-quote">
               <div>
                 <span className="rating">
@@ -444,6 +473,21 @@ function WorkerReviews({ worker }: { worker: Worker }) {
               </small>
             </div>
           ))}
+          {shown.length > count && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="justify-self-start"
+              onClick={() => setCount((n) => n + 3)}
+            >
+              Show {Math.min(3, shown.length - count)} more review
+              {shown.length - count === 1 ? "" : "s"}
+              <span className="text-muted-foreground">
+                ({count} of {shown.length})
+              </span>
+            </Button>
+          )}
         </div>
       )}
     </section>

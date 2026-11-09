@@ -5,7 +5,7 @@ import { withGst } from "./shared/payments.js";
 import { jobPostQuote } from "./domain/jobs.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { isPro, MAX_VISIT_FEE, seedWorkers, type Worker } from "./shared/workers.js";
+import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, seedWorkers, type Worker } from "./shared/workers.js";
 import { Channels } from "./channels.js";
 import { config } from "./config.js";
 import { type Gateway, makeGateway, toPaise } from "./gateway.js";
@@ -51,9 +51,13 @@ const withoutMedia = (w: Worker): Worker => ({
   portfolio: w.portfolio.filter((p) => !isData(p)),
   voiceIntro: isData(w.voiceIntro) ? "" : w.voiceIntro,
 });
+/**
+ * What a customer may see before a booking is confirmed: no phone or WhatsApp number. A worker's place is only ever
+ * the area and city they chose, never an exact position. Instagram and Facebook stay: they are only there to see past work.
+ */
 const noContact = (w: Worker): Worker => ({
   ...w,
-  contact: { ...w.contact, phone: "", whatsapp: "", instagram: "", facebook: "" },
+  contact: { ...w.contact, phone: "", whatsapp: "" },
 });
 
 /** Live workers kept in memory. Loaded once, then topped up with only what changed. */
@@ -138,6 +142,12 @@ type PurchaseOpts = { days?: 7 | 30; planId?: string };
 export type PaymentProof = { razorpay_order_id?: string | undefined; razorpay_payment_id?: string | undefined; razorpay_signature?: string | undefined };
 type OrderMeta = { userId: string; kind: PurchaseKind; amount: number; days?: number; planId?: string; paymentId: string; used: boolean };
 /** Razorpay says "upi", "card", "netbanking" or "wallet". Keep what the person really used. */
+/** Price tiers a worker adds ("20 to 50 people", from ₹10,000): a few, short, with a real price. */
+const cleanTiers = (tiers: { label: string; from: number }[]) =>
+  tiers
+    .map((t) => ({ label: cleanText(t.label, 40), from: Math.round(Number(t.from)) }))
+    .filter((t) => t.label.length >= 2 && Number.isFinite(t.from) && t.from >= 1 && t.from <= 1_000_000)
+    .slice(0, 6);
 const realMethod = (razorpay: string, fallback: PaymentDoc["method"]): PaymentDoc["method"] =>
   ({ upi: "UPI", card: "Card", netbanking: "Netbanking", wallet: "Wallet" } as Record<string, PaymentDoc["method"]>)[razorpay] ?? fallback;
 
@@ -525,7 +535,9 @@ export class Core {
         busyUntil: incoming.busyUntil ?? base.busyUntil,
         serviceAreas: [...new Set((incoming.serviceAreas ?? base.serviceAreas).map((a) => cleanText(a, 30)).filter(Boolean))].slice(0, 15),
         acceptsUrgent: incoming.acceptsUrgent ?? base.acceptsUrgent,
-        visitFee: incoming.visitFee === undefined ? base.visitFee : clampInt(incoming.visitFee, 0, MAX_VISIT_FEE, 0),
+        // 0 or empty means "worked out by the platform". A number is the worker's own choice, kept within ₹100 to ₹500.
+        visitFee: incoming.visitFee === undefined ? base.visitFee : incoming.visitFee <= 0 ? 0 : clampInt(incoming.visitFee, MIN_VISIT_FEE, MAX_VISIT_FEE, MIN_VISIT_FEE),
+        priceTiers: incoming.priceTiers === undefined ? base.priceTiers : cleanTiers(incoming.priceTiers),
         travel: incoming.travel ?? base.travel,
         contact: incoming.contact ?? base.contact,
         notify: incoming.notify ?? base.notify,
@@ -813,7 +825,7 @@ export class Core {
     await this.sendRefunds(result.booking, result.refundDocs);
     touched.add(result.booking.customerId);
     touched.add(result.booking.workerOwnerId);
-    if (result.effects.worker.jobsDone || result.effects.worker.leadCredits || result.effects.worker.rating || result.effects.worker.responseMins) {
+    if (result.effects.worker.jobsDone || result.effects.worker.failedJobs || result.effects.worker.leadCredits || result.effects.worker.rating || result.effects.worker.responseMins) {
       const w = await this.store.get<WorkerDoc>("workers", result.booking.workerId);
       if (w) this.workers.upsert(w);
     }
@@ -842,10 +854,11 @@ export class Core {
     }
     if (fx.creditBack) await tx.update("users", customer.id, { referralCredit: Math.max(0, customer.referralCredit + fx.creditBack) });
     const w = fx.worker;
-    if (w.jobsDone || w.leadCredits || w.rating || w.responseMins) {
+    if (w.jobsDone || w.failedJobs || w.leadCredits || w.rating || w.responseMins) {
       const patch: Partial<WorkerDoc> = { updatedAt: at };
       if (w.responseMins) patch.responseMins = w.responseMins;
       if (w.jobsDone) patch.jobsDone = worker.jobsDone + w.jobsDone;
+      if (w.failedJobs) patch.failedJobs = (worker.failedJobs ?? 0) + w.failedJobs;
       if (w.leadCredits) patch.leadCredits = Math.max(0, worker.leadCredits + w.leadCredits);
       if (w.rating) {
         const total = worker.rating * worker.reviews + w.rating.value;
@@ -913,7 +926,8 @@ export class Core {
   async pay(id: string, a: Actor, method: PaymentDoc["method"], proof?: { orderId: string; paymentId: string; signature: string }) {
     const b0 = await this.store.get<BookingDoc>("bookings", id);
     if (!b0 || (b0.customerId !== a.userId && !a.admin)) return bad("Booking not found.", 404);
-    if (proof && b0.status === "Confirmed" && b0.txn === proof.paymentId) return b0; // the same answer twice
+    // This very payment is already on the booking (the webhook was first, or the answer came twice), whatever stage it is in now.
+    if (proof && b0.txn === proof.paymentId && b0.status !== "Awaiting payment") return b0;
     if (this.gateway.mode === "demo" || b0.total <= 0) {
       return this.confirmPaid(id, a, method, { orderId: `demo_order_${newId("o")}`, paymentId: `demo_pay_${newId("x")}` }, b0.total <= 0 ? "No money moved (credit covered it)." : "Demo payment. No money moved.");
     }
@@ -926,7 +940,17 @@ export class Core {
     const p = await this.gateway.fetchPayment(proof.paymentId);
     if (p.orderId !== proof.orderId || p.amountPaise !== toPaise(b0.total) || p.status !== "captured")
       return bad("The payment is not complete yet. If money was taken it will be refunded or confirmed in a few minutes.", 402);
-    return this.confirmPaid(id, a, realMethod(p.method, method), { orderId: proof.orderId, paymentId: proof.paymentId }, "Paid through Razorpay.");
+    try {
+      return await this.confirmPaid(id, a, realMethod(p.method, method), { orderId: proof.orderId, paymentId: proof.paymentId }, "Paid through Razorpay.");
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+      // The webhook may have confirmed it a moment ago: that is a success, not an error.
+      const fresh = await this.store.get<BookingDoc>("bookings", id);
+      if (fresh && fresh.txn === proof.paymentId) return fresh;
+      // The booking can no longer take this money. Give it back now and say so, instead of leaving the customer guessing.
+      await this.refundStray(fresh ?? b0, proof.paymentId, p.amountPaise, "The booking was no longer open when the payment arrived.");
+      return bad(`The booking closed before your payment arrived. Your ₹${p.amountPaise / 100} is being refunded to you automatically.`, 409);
+    }
   }
   private async confirmPaid(id: string, a: Actor, method: PaymentDoc["method"], ids: { orderId: string; paymentId: string }, note: string) {
     const b = await this.act(id, a, a.admin ? "any" : "customer", (c) => engine.pay(c.b, { method, ...ids }, c.at));
@@ -959,13 +983,16 @@ export class Core {
     if ((ev.event === "payment.captured" || ev.event === "order.paid") && pay) {
       const [b] = await this.store.query<BookingDoc>("bookings", { where: [["orderId", "==", pay.order_id]], limit: 1 });
       if (!b) return { ok: true, note: "unknown order" };
-      if (b.status === "Confirmed" && b.txn === pay.id) return { ok: true, note: "already confirmed" };
+      // This payment is already on the booking, whatever stage the booking is in now. Never a stray payment.
+      if (b.txn === pay.id) return { ok: true, note: "already confirmed" };
       if (b.status === "Awaiting payment" && pay.amount === toPaise(b.total)) {
         try {
-          await this.confirmPaid(b.id, { userId: "system", admin: true }, "UPI", { orderId: pay.order_id, paymentId: pay.id }, "Paid through Razorpay (confirmed by webhook).");
+          await this.confirmPaid(b.id, { userId: "system", admin: true }, realMethod(pay.method ?? "", "UPI"), { orderId: pay.order_id, paymentId: pay.id }, "Paid through Razorpay (confirmed by webhook).");
           return { ok: true, note: "confirmed" };
         } catch {
-          /* the payment window closed a moment ago: fall through to the refund */
+          // The customer's own confirmation may have won the race a moment ago. Check before refunding anything.
+          const fresh = await this.store.get<BookingDoc>("bookings", b.id);
+          if (fresh && fresh.txn === pay.id) return { ok: true, note: "already confirmed" };
         }
       }
       return this.refundStray(b, pay.id, pay.amount, "The booking was no longer open when the payment arrived.");
@@ -1020,6 +1047,9 @@ export class Core {
     await this.touch([out.userId]);
   }
   private async refundStray(b: BookingDoc, paymentId: string, amountPaise: number, why: string) {
+    // Razorpay can tell us about the same payment twice (payment.captured and order.paid). Refund it once.
+    const already = await this.store.query<PaymentDoc>("payments", { where: [["paymentId", "==", paymentId]], limit: 10 });
+    if (already.some((d) => d.kind === "refund")) return { ok: true, note: "already refunded" };
     const doc: PaymentDoc = {
       id: newId("p"), userId: b.customerId, kind: "refund", ref: b.id, label: `Refund · ${b.service}`,
       amount: amountPaise / 100, gst: 0, method: "UPI", status: "Refund pending", at: this.clock(), orderId: b.orderId, paymentId, note: why,
@@ -1082,7 +1112,12 @@ export class Core {
   }
   async raiseIssue(id: string, a: Actor, reason: string) {
     const booking = await this.act(id, a, "customer", (c) => engine.raiseIssue(c.b, reason, c.at));
-    await this.tellStaff("Complaint to review", `${booking.service} · ${booking.provider}: “${cleanText(reason, 80)}”`, "/admin/bookings").catch((e) => reportError(e, { where: "tellStaff" }));
+    await this.tellStaff("Complaint to review", `${booking.service} · ${booking.provider}: “${cleanText(reason, 80)}”`, "/admin/disputes").catch((e) => reportError(e, { where: "tellStaff" }));
+    return booking;
+  }
+  async reportNotHome(id: string, a: Actor) {
+    const booking = await this.act(id, a, "worker", (c) => engine.reportNotHome(c.b, c.at));
+    await this.tellStaff("Worker says customer was not home", `${booking.service} · ${booking.provider}. Call the customer to check.`, "/admin/disputes").catch((e) => reportError(e, { where: "tellStaff" }));
     return booking;
   }
   /** Staff who are also signed in as people get an alert (screen popup and phone push) for things that need a decision. */

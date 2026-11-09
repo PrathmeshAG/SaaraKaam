@@ -84,6 +84,8 @@ export type JobPlan = {
   name: string;
   /** Price before GST. */
   price: number;
+  /** List price shown struck through next to the launch price. Display only. */
+  mrp?: number | undefined;
   days: number;
   /** How many job posts the plan covers. */
   posts: number;
@@ -100,6 +102,7 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
     id: "starter",
     name: "Starter",
     price: 199,
+    mrp: 299,
     days: 15,
     posts: 1,
     tagline: "One helper role, fast.",
@@ -115,6 +118,7 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
     id: "growth",
     name: "Growth",
     price: 499,
+    mrp: 799,
     days: 30,
     posts: 1,
     tagline: "More people, more often.",
@@ -130,6 +134,7 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
     id: "pro",
     name: "Pro",
     price: 999,
+    mrp: 1499,
     days: 30,
     posts: 5,
     tagline: "For chains and busy outlets.",

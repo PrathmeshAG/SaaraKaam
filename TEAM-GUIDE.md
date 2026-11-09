@@ -335,3 +335,69 @@ Backend ke 117 aur frontend ke 110 tests pass hain, lekin ye sab **nakli Razorpa
 - Kisi aur ke liye booking aur worker ko sahi naam/number dikhna.
 - RazorpayX payout (jab account activate ho).
 
+---
+
+## 16. Round 3: kya badla (payment ka bug, visit charge, privacy, UI)
+
+### 16.1 Payment ho gaya aur refund bhi ho gaya: bug mil gaya aur theek kiya
+Sabse pehle isko dekha. Razorpay paisa lete hi **do jagah se** booking ko bolta hai: browser (customer ka payment-ho-gaya jawab) aur webhook (Razorpay ka server). Dono lagbhag ek hi second mein aate hain. Purane code mein ye galtiyan thi:
+1. Dono ek saath aate to ek ka confirm fail ho jata aur webhook use "bhatka hua payment" maan kar **turant refund** kar deta. Yani paisa bhi gaya aur refund bhi.
+2. Booking agle step par (worker ne code verify kar diya) pahunch chuki ho to late webhook ko bhi "bhatka hua" maan liya jata tha, refund.
+3. Webhook ke do events (`payment.captured` aur `order.paid`) ek hi payment par do refund bana dete the.
+4. Customer bank ke page par OTP daal raha ho aur 10 minute ka payment time beech mein khatam ho jaye, to paisa kat kar booking expire.
+5. Webhook pehle confirm kar de aur browser ka jawab baad mein aaye (aur booking aage badh chuki ho), to customer ko **galat error** dikhta tha, jabki payment sahi tha.
+
+Ab: payment jo bhi booking par pehle se laga hai use kabhi refund nahi karte; do events par ek hi refund; payment window ke baad bhi **3 minute ki grace** agar customer ne bank ka page khol rakha tha; bahut late aaya paisa turant refund hota hai aur customer ko saaf likha jata hai ("booking band ho chuki thi, paisa wapas aa raha hai"). 6 naye tests ye sab cases chalate hain.
+
+### 16.2 Visit charge: ₹100 se ₹500, platform nikalta hai (worker ko kuch nahi daalna)
+Worker ko kuch likhne ki zaroorat nahi. Har booking par visit charge is tarah banta hai:
+
+| Hissa | Kitna |
+|---|---|
+| Base | ₹100 sabke liye |
+| Doori (customer ke pin se worker ke area tak) | 3 km tak kuch nahi, uske baad har km ₹7 (25 km tak ginti). Doori na pata ho to ₹20 |
+| Anubhav (jobs done) | Naye worker ko kuch nahi. Purane ko jobs ke hisab se ₹60 tak (log scale: 100 jobs par poora ₹60) |
+| Rating | 4.2 se upar jaate hi ₹60 tak. Kam reviews ho to rating dabi rehti hai (1 review ka zyada asar nahi). Naye worker ko kuch nahi |
+| Reliability | Anubhav aur rating wale extras ko success rate se guna karte hain. Success rate = jobs done ÷ (jobs done + failed jobs). 95% ya zyada: kuch nahi kata. 70% ya kam: extras zero. 5 se kam jobs par koi faisla nahi |
+
+Total ₹10 ke step mein round hota hai aur hamesha ₹100 se ₹500 ke beech. Naya worker pehli kuch visit (admin setting `newWorkerVisits`) free karta hai.
+**Failed job kise maante hain:** (1) worker ne request ka jawab hi nahi diya aur woh expire ho gayi, (2) complaint ka faisla customer ke haq mein (full refund) hua. Customer ka paisa na dene se booking expire hone ko worker ki galti nahi maante. Complaint worker ke haq mein jaaye to kuch nahi ginta.
+Worker chahe to apna fixed amount ₹100 se ₹500 ke beech daal sakta hai (khali chhode to automatic). Pehle ₹0 se ₹2000 tak chal sakta tha, ab nahi.
+
+### 16.3 "Start from" aur price tiers
+Worker form mein **Other prices** (optional) jod sakta hai: jaise "20 se 50 log" ₹10,000, "50 se 100 log" ₹3,000. Card par ek hi **Start from ₹X** dikhta hai: base price aur sab tiers mein sabse kam. Worker ke profile par saari prices ki list dikhti hai.
+
+### 16.4 Complaint, "customer ghar par nahi tha", aur cancel
+- **Cancel:** customer visit se **1 ghanta pehle tak** hi cancel kar sakta hai. Uske baad, ya worker ke "I have left" dabate hi, button gayab ho jata hai aur likha aata hai kyun. Urgent booking mein accept ke 10 minute ke baad cancel band. Server bhi yahi rule lagata hai.
+- **Customer ghar par nahi:** worker "I have left" dabane ke baad address par pahunch kar **"I reached but the customer is not at home"** dabata hai (booked time se 30 minute pehle se). Booking support ke paas **Complaints** mein jati hai (worker ki taraf se label ke saath, customer ka phone number dikhta hai taaki team call kare). Customer ko alert jata hai ki team call karegi.
+  - Customer maan le (not home): **"Customer confirmed not home: pay worker"** dabao, worker ko visit charge.
+  - Customer kahe ghar par tha: **"Customer was home: refund"**, customer ko poora paisa.
+
+### 16.5 Privacy aur contact
+- **SMS option hata diya** (chat hai). Call aur WhatsApp **payment ke baad** hi chalte hain. Payment se pehle dono dikhte hain par dhundhle, "unlocks after you pay" ke saath. Jis channel ko worker ne on nahi kiya woh bhi dhundhla.
+- **Instagram aur Facebook** hamesha dikhte hain (worker ka purana kaam dekhne ke liye): handle ho to link khulta hai, na ho to dhundhla button. Pehle server inhe pehle hi hata deta tha, wo bug tha.
+- Payment se pehle chat mein customer sirf taiyaar (template) message bhej sakta hai, apna likha nahi. Ye pehle se tha, check kar liya.
+- Worker ki **exact location customer ko kahin nahi bheji jati**. Customer ko sirf worker ka area/city aur "kitni door" ka andaza dikhta hai.
+
+### 16.6 Notification
+- Visit code wali notification mein code ab **4 bade boxes** mein dikhta hai (popup aur notifications list dono mein).
+- Login ke kuch second baad ek baar "Turn on alerts" ka sawal aata hai (phone par alerts, app band hone par bhi).
+
+### 16.7 Launch offer, prices
+- Launch prices ke saath upar kati hui **purani (list) price** aur "Launch offer · X% off" dikhta hai (Admin > Settings mein list prices badal sakte ho).
+- Naye prices: 5 customer pack **₹99** (list ₹149), Pro 7 din **₹99** (list ₹149), Pro 30 din **₹199** (list ₹299), job plans **₹199 / ₹499 / ₹999** (list ₹299 / ₹799 / ₹1499), platform charge **₹59** (list ₹99). Sab 99 par khatam hote hain (platform charge ke alawa). Prices GST se pehle ki hain, GST checkout par alag dikhta hai.
+
+### 16.8 Review, map, admin
+- Worker ke reviews ab **3 3 karke** dikhte hain, "Show 3 more" se agle 3.
+- Booking ka map pin ab **beech mein fix** hai: map ko hilate ho, pin wahi rehta hai, us jagah ka address neeche dikhta hai. Address search aur live location bhi chalte hain.
+- Admin mein live site par "Reset demo data" button nahi dikhta.
+
+### 16.9 Abhi baaki hai (agla round)
+Ye sab abhi nahi hua. Isme se kaunsa pehle chahiye batao:
+1. **Login popup** (naye screen ki jagah) aur **Google login par naam "SaaraKaam"**: naam ka hissa **Firebase console ka setting** hai (Authentication > Settings > Public-facing name, aur Google Cloud > OAuth consent screen > App name). Code se nahi badalta. Images zip mein jodna alag kaam hai.
+2. **Mobile UI** poori tarah app jaisa (bottom bar, bade tap area), aur installed app mein rendering theek karna.
+3. **3 worker ko ek saath request** par pehle accept karne wale ko booking, baaki do ko turant batana. (Pehle accept karne wale ko booking dene ka logic pehle se hai. Baaki workers ko "pick another within 25 sec" wala nayi screen aur SMS nahi bana. SMS ke liye DLT chahiye, app mein alert jata hai.)
+4. **Accept hone ka waqt**: algorithm pehle se hai (worker ke aam jawab ke 2.5 guna, 10 se 30 minute ke beech). Customer ke liye 10 minute se kam rakhna ho to batao.
+5. **UPI ka QR / app chunna** Razorpay ke popup ka hissa hai. Live mode mein QR aata hai (test mode mein QR nahi). Dashboard mein UPI on rakho. Hamari taraf se popup mein UPI sabse upar rakha hai.
+6. **"Aur algorithms"**: jahan jahan ab algorithm hai: worker ranking (doori, rating, response), visit charge, accept window, complaint scoring (failed jobs). Aage: worker ki "no-show" pehchan, sasti/mehngi booking par fraud check, demand ke hisab se peak-time charge. Batao kaunsa chahiye.
+

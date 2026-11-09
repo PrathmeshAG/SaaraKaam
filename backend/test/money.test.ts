@@ -287,7 +287,7 @@ describe("a complaint after the work", () => {
     try {
       const { s, staffUser } = await disputed();
       const mine = (await s.call("GET", "/sync?since=0", staffUser)).body["notifications"] as { title: string; to: string }[];
-      expect(mine.some((n) => n.title === "Complaint to review" && n.to === "/admin/bookings")).toBe(true);
+      expect(mine.some((n) => n.title === "Complaint to review" && n.to === "/admin/disputes")).toBe(true);
     } finally {
       cfg.adminEmails = [];
     }
@@ -574,6 +574,228 @@ describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
     s.core.dropUser(w.id);
     await s.call("POST", "/me/payouts", w.token, { id: "po_x_000003", amount: 300, upi: "worker@okbank" });
     expect((await s.call("POST", "/admin/payouts/po_x_000003/send", adm, {})).status).toBe(400);
+  });
+});
+
+describe("a payment and a refund must never both happen for the same money", () => {
+  async function setupPay() {
+    const { s, rz, w, c, book } = await world();
+    const id = await book();
+    const order = await s.call("POST", `/bookings/${id}/order`, c.token, {});
+    const total = order.body["amount"] as number;
+    const orderId = order.body["orderId"] as string;
+    const capture = (pay: string, amount = total) => rz.payments.set(pay, { order_id: orderId, amount: amount * 100, status: "captured" });
+    const clientPay = (pay: string) =>
+      s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: orderId, razorpay_payment_id: pay, razorpay_signature: signPayment(SECRET, orderId, pay) });
+    const hook = (event: string, pay: string, eventId: string, amount = total) => {
+      const raw = JSON.stringify({ event, payload: { payment: { entity: { id: pay, order_id: orderId, amount: amount * 100, method: "upi", status: "captured" } } } });
+      return s.app.inject({ method: "POST", url: "/webhooks/razorpay", payload: raw, headers: { "content-type": "application/json", "x-razorpay-signature": signWebhook(HOOK, raw), "x-razorpay-event-id": eventId } });
+    };
+    const view = async () => (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
+    const docs = async (kind: string) => ((await s.call("GET", "/sync?since=0", c.token)).body["payments"] as { kind: string }[]).filter((p) => p.kind === kind);
+    return { s, rz, w, c, id, total, orderId, capture, clientPay, hook, view, docs };
+  }
+
+  it("the browser and Razorpay's webhook arriving at the same moment confirm once and refund nothing", async () => {
+    for (const first of ["client", "hook"] as const) {
+      const t = await setupPay();
+      t.capture("pay_race");
+      const run = first === "client" ? [t.clientPay("pay_race"), t.hook("payment.captured", "pay_race", `evt_a_${first}`)] : [t.hook("payment.captured", "pay_race", `evt_a_${first}`), t.clientPay("pay_race")];
+      const [r1, r2] = await Promise.all(run);
+      const code = (r: unknown) => (r as { status?: number; statusCode?: number }).status ?? (r as { statusCode: number }).statusCode;
+      expect([code(r1), code(r2)]).toEqual([200, 200]);
+      expect((await t.view()).status).toBe("Confirmed");
+      expect(t.rz.refunds).toHaveLength(0);
+      expect(await t.docs("refund")).toHaveLength(0);
+      expect(await t.docs("booking")).toHaveLength(1);
+    }
+  });
+
+  it("a late webhook for a booking that has already moved on is not a stray payment", async () => {
+    const t = await setupPay();
+    t.capture("pay_late");
+    expect((await t.clientPay("pay_late")).status).toBe(200);
+    const code = (await t.view()).visitCode as string;
+    await t.s.call("POST", `/bookings/${t.id}/verify`, t.w.token, { code });
+    await t.s.call("POST", `/bookings/${t.id}/quote`, t.w.token, { amount: 300, days: 1, note: "" });
+    await t.s.call("POST", `/bookings/${t.id}/quote/accept`, t.c.token, {});
+    await t.s.call("POST", `/bookings/${t.id}/start`, t.w.token, { photoCount: 1 });
+    expect((await t.view()).status).not.toBe("Confirmed");
+    const r = await t.hook("payment.captured", "pay_late", "evt_late_1");
+    expect(JSON.parse(r.body).note).toBe("already confirmed");
+    const r2 = await t.hook("order.paid", "pay_late", "evt_late_2");
+    expect(JSON.parse(r2.body).note).toBe("already confirmed");
+    expect(t.rz.refunds).toHaveLength(0);
+    expect(await t.docs("refund")).toHaveLength(0);
+  });
+
+  it("the customer never sees an error for a payment the webhook already confirmed", async () => {
+    const t = await setupPay();
+    t.capture("pay_hook_first");
+    expect((await t.hook("payment.captured", "pay_hook_first", "evt_h1")).statusCode).toBe(200);
+    const code = (await t.view()).visitCode as string;
+    await t.s.call("POST", `/bookings/${t.id}/verify`, t.w.token, { code });
+    await t.s.call("POST", `/bookings/${t.id}/quote`, t.w.token, { amount: 300, days: 1, note: "" });
+    await t.s.call("POST", `/bookings/${t.id}/quote/accept`, t.c.token, {});
+    await t.s.call("POST", `/bookings/${t.id}/start`, t.w.token, { photoCount: 1 });
+    const again = await t.clientPay("pay_hook_first");
+    expect(again.status).toBe(200);
+    expect(again.body["booking"].txn).toBe("pay_hook_first");
+  });
+
+  it("two webhook events for the same stray payment refund it once", async () => {
+    const t = await setupPay();
+    t.capture("pay_stray");
+    t.s.clock.t += 3 * 86_400_000;
+    await t.s.core.sweep(); // the payment window passed before the money arrived
+    await t.hook("payment.captured", "pay_stray", "evt_s1");
+    await t.hook("order.paid", "pay_stray", "evt_s2");
+    expect(t.rz.refunds.filter((r) => r.payment === "pay_stray")).toHaveLength(1);
+    expect(await t.docs("refund")).toHaveLength(1);
+  });
+
+  it("money that arrives a minute after the payment window, while the payment window was open, still confirms the booking", async () => {
+    const t = await setupPay();
+    const mins = (await t.s.core.settings()).payWindowMins;
+    t.capture("pay_grace");
+    t.s.clock.t += (mins + 1) * 60_000; // the customer was still inside the bank's page
+    const r = await t.clientPay("pay_grace");
+    expect(r.status).toBe(200);
+    expect((await t.view()).status).toBe("Confirmed");
+    expect(t.rz.refunds).toHaveLength(0);
+  });
+
+  it("money that arrives long after is refunded at once and the customer is told plainly", async () => {
+    const t = await setupPay();
+    const mins = (await t.s.core.settings()).payWindowMins;
+    t.capture("pay_toolate");
+    t.s.clock.t += (mins + 30) * 60_000;
+    const r = await t.clientPay("pay_toolate");
+    expect(r.status).toBe(409);
+    expect(String(r.body["error"] ?? r.body["message"])).toMatch(/refund/i);
+    expect(t.rz.refunds.filter((x) => x.payment === "pay_toolate")).toHaveLength(1);
+    expect((await t.view()).status).not.toBe("Confirmed");
+  });
+});
+
+describe("work that goes wrong is counted against the worker's record", () => {
+  it("a request the worker leaves unanswered counts as one failed job, a customer who never pays does not", async () => {
+    const { s, wid, c, book } = await world();
+    const failed = async () => (await s.core.store.get<{ id: string; failedJobs?: number }>("workers", wid))?.failedJobs ?? 0;
+    // the customer never pays: not the worker's fault
+    await book();
+    s.clock.t += 3 * 86_400_000;
+    await s.core.sweep();
+    expect(await failed()).toBe(0);
+    // a request the worker never answers
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+    const made = await s.call("POST", "/bookings", c.token, {
+      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit",
+    });
+    expect(made.status).toBe(200);
+    s.clock.t += 3 * 86_400_000;
+    await s.core.sweep();
+    expect(await failed()).toBe(1);
+  });
+
+  it("a complaint decided for the customer counts, a complaint decided for the worker does not", async () => {
+    cfgAdmin();
+    const { s, wid, w, c, book } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" })).body["token"] as string;
+    const complain = async () => {
+      const id = await book();
+      await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
+      const code = ((await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id) as { visitCode: string }).visitCode;
+      await s.call("POST", `/bookings/${id}/verify`, w.token, { code });
+      await s.call("POST", `/bookings/${id}/quote`, w.token, { amount: 300, days: 1, note: "" });
+      await s.call("POST", `/bookings/${id}/quote/accept`, c.token, {});
+      await s.call("POST", `/bookings/${id}/start`, w.token, { photoCount: 1 });
+      await s.call("POST", `/bookings/${id}/done`, w.token, { finalAmount: 300, receivedAmount: 0, note: "done", photoCount: 1 });
+      await s.call("POST", `/bookings/${id}/issue`, c.token, { reason: "The work was not finished properly" });
+      return id;
+    };
+    const failed = async () => (await s.core.store.get<{ id: string; failedJobs?: number }>("workers", wid))?.failedJobs ?? 0;
+    const first = await complain();
+    await s.call("POST", `/admin/bookings/${first}/resolve`, adm, { outcome: "release", note: "Work accepted" });
+    expect(await failed()).toBe(0);
+    const second = await complain();
+    await s.call("POST", `/admin/bookings/${second}/resolve`, adm, { outcome: "refund", note: "Not done" });
+    expect(await failed()).toBe(1);
+  });
+});
+
+function cfgAdmin() {
+  (config as { adminPasscode: string }).adminPasscode = "correct-horse-battery";
+}
+
+describe("cancelling, and a worker who reaches an empty house", () => {
+  async function confirmed(over: { urgent?: boolean } = {}) {
+    cfgAdmin();
+    const { s, w, c, wid, book } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" })).body["token"] as string;
+    void over;
+    const id = await book();
+    await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
+    const view = async () => (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
+    return { s, w, c, wid, id, adm, view };
+  }
+
+  it("a customer can cancel early but not in the last hour before the visit", async () => {
+    const { s, c, id, view } = await confirmed();
+    const b = await view();
+    const start = (await import("../src/shared/schedule.js")).appointmentDate(b.date, b.time)!.getTime();
+    s.clock.t = start - 30 * 60_000; // 30 minutes before the visit
+    const late = await s.call("POST", `/bookings/${id}/cancel`, c.token, {});
+    expect(late.status).toBe(400);
+    expect(String(late.body["error"] ?? late.body["message"])).toMatch(/1 hour/);
+    s.clock.t = start - 3 * 3_600_000;
+    expect((await s.call("POST", `/bookings/${id}/cancel`, c.token, {})).status).toBe(200);
+  });
+
+  it("cancelling is closed once the worker has left for the address", async () => {
+    const { s, w, c, id } = await confirmed();
+    expect((await s.call("POST", `/bookings/${id}/left`, w.token, {})).status).toBe(200);
+    const r = await s.call("POST", `/bookings/${id}/cancel`, c.token, {});
+    expect(r.status).toBe(400);
+    expect(String(r.body["error"] ?? r.body["message"])).toMatch(/already left/);
+  });
+
+  it("the worker can report 'not at home' only after leaving, and it goes to the support team, not to the customer's money", async () => {
+    const { s, w, c, id, adm, view } = await confirmed();
+    const b = await view();
+    const start = (await import("../src/shared/schedule.js")).appointmentDate(b.date, b.time)!.getTime();
+    s.clock.t = start;
+    // not allowed before the worker has told the customer they left
+    expect((await s.call("POST", `/bookings/${id}/not-home`, w.token, {})).status).toBe(400);
+    await s.call("POST", `/bookings/${id}/left`, w.token, {});
+    // only the worker of this booking can report it
+    expect((await s.call("POST", `/bookings/${id}/not-home`, c.token, {})).status).toBe(403);
+    const reported = await s.call("POST", `/bookings/${id}/not-home`, w.token, {});
+    expect(reported.status).toBe(200);
+    expect(reported.body["booking"]).toMatchObject({ status: "Disputed", issueStatus: "Open", issueBy: "worker" });
+    // the customer is told, and nothing moved yet
+    const mine = (await s.call("GET", "/sync?since=0", c.token)).body["notifications"] as { title: string }[];
+    expect(mine.some((n) => n.title.includes("nobody was at home"))).toBe(true);
+    const wallet = async () => ((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance;
+    expect(await wallet()).toBe(0);
+    // the customer confirms they were out: the team pays the worker. (Free first visit has no visit charge, so we check the status.)
+    const done = await s.call("POST", `/admin/bookings/${id}/resolve`, adm, { outcome: "release", note: "Customer confirmed" });
+    expect(done.status).toBe(200);
+    expect(done.body["booking"].status).toBe("Completed");
+  });
+
+  it("if the customer says they were home, the team refunds them instead", async () => {
+    const { s, w, id, adm, view } = await confirmed();
+    const b = await view();
+    s.clock.t = (await import("../src/shared/schedule.js")).appointmentDate(b.date, b.time)!.getTime();
+    await s.call("POST", `/bookings/${id}/left`, w.token, {});
+    await s.call("POST", `/bookings/${id}/not-home`, w.token, {});
+    const done = await s.call("POST", `/admin/bookings/${id}/resolve`, adm, { outcome: "refund", note: "Customer was home" });
+    expect(done.body["booking"].status).toBe("Cancelled");
   });
 });
 

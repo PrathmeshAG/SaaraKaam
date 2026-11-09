@@ -45,7 +45,7 @@ import { formatINR, isDemoPhone } from "@/lib/sabkaam";
 import { leadsLeft, uid, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
 import { type WorkRequest, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
-import { EmptyState, StatusChip, Time } from "./shared";
+import { ConfirmDialog, EmptyState, StatusChip, Time } from "./shared";
 
 export const WORKER_TABS = [
   "requests",
@@ -413,6 +413,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
 
 function RequestCard({ r }: { r: WorkRequest }) {
   const { state, dispatch, busyFor } = useDemoState();
+  const [notHomeOpen, setNotHomeOpen] = useState(false);
   const busy = busyFor(r.id);
   const now = useNow(1000);
   const me = state.workers.find((w) => w.id === r.workerId);
@@ -568,6 +569,26 @@ function RequestCard({ r }: { r: WorkRequest }) {
           )}
           {r.leftAt && (
             <small className="text-muted-foreground">Customer knows you are on the way.</small>
+          )}
+          {r.leftAt && state.serverLive && (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setNotHomeOpen(true)}>
+                I reached but the customer is not at home
+              </Button>
+              <ConfirmDialog
+                open={notHomeOpen}
+                onOpenChange={setNotHomeOpen}
+                title="Customer not at home?"
+                description="Only report this if you are at the address and could not meet the customer. The SaaraKaam team will call the customer. If they confirm, your visit charge is added to your wallet. If they were home, they are refunded."
+                confirmLabel="Send report"
+                destructive
+                onConfirm={() => {
+                  dispatch({ type: "reportNotHome", id: r.id, at: nowIso() });
+                  toast.success("Reported. The support team will check with the customer.");
+                  setNotHomeOpen(false);
+                }}
+              />
+            </>
           )}
           <strong className="text-sm">When you reach, ask for the 4-digit visit code</strong>
           <p className="text-xs text-muted-foreground">

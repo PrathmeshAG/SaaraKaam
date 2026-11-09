@@ -60,7 +60,8 @@ const workerBody = z
     skills: z.array(z.string().max(40)).max(12),
     price: money,
     dayRate: money,
-    visitFee: z.number().int().min(0).max(2000),
+    visitFee: z.number().int().min(0).max(500),
+    priceTiers: z.array(z.object({ label: z.string().max(40), from: z.number().min(0).max(1_000_000) })).max(6),
     responseMins: z.number(),
     accepting: z.boolean(),
     availableToday: z.boolean(),
@@ -90,13 +91,13 @@ const num = (min: number, max: number) => z.number().finite().min(min).max(max);
 const text = (max: number) => z.string().max(max);
 const settingsPatch = z
   .object({
-    platformFeePct: num(0, 50), platformCharge: num(0, 1000), leadPackPrice: num(0, 10000),
+    platformFeePct: num(0, 50), platformCharge: num(0, 1000), platformChargeMrp: num(0, 10000), leadPackPrice: num(0, 10000), leadPackMrp: num(0, 100000),
     leadPackCredits: num(1, 100), freeLeads: num(0, 50), newWorkerVisits: num(0, 50),
     payWindowMins: num(1, 120), freeCancelHours: num(0, 72), advancePct: num(0, 100),
     minAdvance: num(0, 5000), commissionPct: num(0, 50),
     contactVisibility: z.enum(["after-booking", "always"]),
     workerResponseMins: num(1, 30), scheduledResponseMins: num(1, 30), confirmHours: num(1, 168),
-    proPrice: num(0, 100000), proWeekPrice: num(0, 100000), referralCredit: num(0, 5000),
+    proPrice: num(0, 100000), proMrp: num(0, 100000), proWeekPrice: num(0, 100000), proWeekMrp: num(0, 100000), referralCredit: num(0, 5000),
     requireListingReview: z.boolean(), requireWorkerReview: z.boolean(), allowCategorySuggestions: z.boolean(),
     autoFlagKeywords: text(500), supportEmail: text(120), supportPhone: text(20),
     bannerEnabled: z.boolean(), bannerText: text(200), firstListingOffPct: num(0, 100),
@@ -114,7 +115,7 @@ const settingsPatch = z
     jobPlans: z
       .array(
         z.object({
-          id: text(30), name: text(40), price: num(0, 100000), days: num(1, 365), posts: num(1, 1000),
+          id: text(30), name: text(40), price: num(0, 100000), mrp: num(0, 100000).optional(), days: num(1, 365), posts: num(1, 1000),
           tagline: text(120), features: z.array(text(120)).max(10), highlight: z.boolean(),
         }).strict(),
       )
@@ -404,6 +405,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   );
   app.post("/bookings/:id/order", async (req) => core.createOrder(idParam(req), await user(req)));
   book("left", none, (id, a) => core.leftForVisit(id, a));
+  book("not-home", none, (id, a) => core.reportNotHome(id, a));
   book("cancel", none, (id, a) => core.cancel(id, a));
   book("reschedule", z.object({ date: isoDay, time: z.string().max(10) }), (id, a, b) => core.reschedule(id, a, b.date, b.time));
   book("verify", z.object({ code: z.string().max(4) }), (id, a, b) => core.verifyVisit(id, a, b.code));

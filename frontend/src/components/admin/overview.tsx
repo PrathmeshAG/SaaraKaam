@@ -31,7 +31,12 @@ export function AdminOverview() {
       value: bookings.length,
       foot: `${bookings.filter((b) => b.status === "Confirmed").length} confirmed`,
     },
-    { label: "Platform charges", value: revenue, foot: "Demo estimate", money: true },
+    {
+      label: "Platform charges",
+      value: revenue,
+      foot: state.adminLive ? "From real bookings" : "Demo estimate",
+      money: true,
+    },
   ];
   const openDisputes = (
     state.adminLive ? state.adminDisputes : state.bookings.filter((b) => b.status === "Disputed")

@@ -13,7 +13,13 @@ const PIN_HTML =
   '<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#0f766e;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);transform:rotate(-45deg)"></div>';
 
 /** Loads the map library and OpenStreetMap tiles only in the browser (never on the server). */
-async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin) => void) {
+async function draw(
+  el: HTMLElement,
+  start: Pin,
+  zoom: number,
+  onMove?: (p: Pin) => void,
+  fixedCentre = false,
+) {
   const L = (await import("leaflet")).default;
   await import("leaflet/dist/leaflet.css");
   const map = L.map(el, { scrollWheelZoom: false }).setView([start.lat, start.lng], zoom);
@@ -68,7 +74,8 @@ export function LocationPinPicker({
       toast.error("That spot is outside India. Pick a spot in India.");
       return;
     }
-    handles.current?.marker.setLatLng([p.lat, p.lng]);
+    // The pin stays in the middle; moving the map is how the spot changes.
+    // The map's own "moveend" then reports the new centre, which is the pin.
     if (center) handles.current?.map.setView([p.lat, p.lng], 17);
     const r = await reverseGeocode(p);
     setNamed(r?.line ?? "");
@@ -87,7 +94,7 @@ export function LocationPinPicker({
           : { lat: 21.1458, lng: 79.0882 };
     let gone = false;
     let made: { map: LeafletMap; marker: Marker } | null = null;
-    void draw(el, start, value ? 17 : 12, (p) => void settle(p, false)).then((h) => {
+    void draw(el, start, value ? 17 : 12, (p) => void settle(p, false), true).then((h) => {
       if (gone) return void h.map.remove();
       made = h;
       handles.current = h;

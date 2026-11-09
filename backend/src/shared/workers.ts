@@ -342,6 +342,7 @@ export type NotifyPrefs = {
   telegram: boolean;
   sms: boolean;
 };
+export type PriceTier = { label: string; from: number };
 export type WorkerStatus = "Live" | "Pending review" | "Rejected" | "Suspended";
 export type Worker = {
   id: string;
@@ -361,6 +362,10 @@ export type Worker = {
   dayRate: number;
   /** What the worker charges just to come and see the work, in rupees. 0 = free visit. Missing = worked out from the price. */
   visitFee?: number | undefined;
+  /** Other prices the worker wants to show, for example "20 to 50 people" from ₹10,000. The card shows the lowest as "Start from". */
+  priceTiers?: PriceTier[] | undefined;
+  /** Work that went wrong: complaints decided for the customer and requests left unanswered. Set by the server, never by the form. */
+  failedJobs?: number | undefined;
   rating: number;
   reviews: number;
   jobsDone: number;
@@ -532,22 +537,95 @@ export const isPro = (w: Pick<Worker, "proUntil">, now: Date = new Date()) =>
 /** Does the worker go to this neighbourhood? A worker with no list goes anywhere in the city. */
 export const servesArea = (w: Pick<Worker, "serviceAreas" | "area">, area: string) =>
   w.serviceAreas.length ? w.serviceAreas.includes(area) : w.area === area;
-/** Visit charge for "come and see the job first": ₹200 unless the worker chose their own amount (₹0 to ₹2,000). */
-export const MAX_VISIT_FEE = 2000;
-/** What a visit costs when the worker has not chosen their own amount. */
-export const DEFAULT_VISIT_FEE = 200;
-export const visitCharge = (w: Pick<Worker, "price"> & { visitFee?: number | undefined }) =>
-  typeof w.visitFee === "number"
-    ? Math.min(MAX_VISIT_FEE, Math.max(0, Math.round(w.visitFee)))
-    : DEFAULT_VISIT_FEE;
+/**
+ * The visit charge ("come and see the job first") is worked out by the platform, between ₹100 and ₹500.
+ * A worker does not have to enter anything. A worker who wants a fixed amount can set one between ₹100 and ₹500.
+ */
+export const MIN_VISIT_FEE = 100;
+export const MAX_VISIT_FEE = 500;
+/** Where every visit charge starts, before distance and the worker's record are added. */
+export const DEFAULT_VISIT_FEE = MIN_VISIT_FEE;
+const roundTo10 = (n: number) => Math.round(n / 10) * 10;
+const clampVisit = (n: number) => Math.min(MAX_VISIT_FEE, Math.max(MIN_VISIT_FEE, roundTo10(n)));
+
+export type VisitParts = {
+  base: number;
+  distance: number;
+  experience: number;
+  rating: number;
+  reliability: number;
+  total: number;
+};
+/**
+ * The parts of the automatic visit charge, so staff and workers can see why it is what it is.
+ *  - base ₹100 for everyone.
+ *  - distance: nothing up to 3 km, then ₹7 for every extra km (counted up to 25 km). Unknown distance counts as ₹20.
+ *  - experience: a worker with a record earns up to ₹60 more (jobs done, on a log scale). New workers earn none.
+ *  - rating: a rating above 4.2 earns up to ₹60 more (new workers earn none). The rating is damped for few reviews.
+ *  - reliability: the experience and rating extras are multiplied by the worker's success rate
+ *    (jobs done ÷ jobs done + failed ones, where failed = lost complaints and requests left unanswered).
+ *    At 95% or better nothing is lost; at 70% or worse the extras are gone. Under 5 jobs, no judgement is made.
+ */
+export function visitParts(
+  w: Pick<Worker, "rating" | "reviews" | "jobsDone"> & { failedJobs?: number | undefined },
+  distanceKm: number | null = null,
+): VisitParts {
+  const distance =
+    distanceKm === null ? 20 : Math.round(Math.max(0, Math.min(distanceKm, 25) - 3) * 7);
+  const veteran = !isNewWorker(w);
+  const exp = veteran ? Math.min(60, Math.round(Math.log10(1 + w.jobsDone) * 30)) : 0;
+  const rate = Math.min(60, Math.max(0, Math.round(((adjustedRating(w) - 4.2) / 0.8) * 60)));
+  const failed = w.failedJobs ?? 0;
+  const tried = w.jobsDone + failed;
+  const success = tried < 5 ? 1 : w.jobsDone / tried;
+  const keep = success >= 0.95 ? 1 : success <= 0.7 ? 0 : (success - 0.7) / 0.25;
+  const experience = Math.round(exp * keep);
+  const rating = veteran ? Math.round(rate * keep) : 0;
+  const reliability = exp + rate - experience - rating; // what the extras lost (shown as a negative)
+  const total = clampVisit(DEFAULT_VISIT_FEE + distance + experience + rating);
+  return {
+    base: DEFAULT_VISIT_FEE,
+    distance,
+    experience,
+    rating,
+    reliability: -reliability,
+    total,
+  };
+}
+/** What the visit costs. The worker's own amount if they set one (₹100 to ₹500), otherwise the automatic charge. */
+export const visitCharge = (
+  w: Pick<Worker, "rating" | "reviews" | "jobsDone"> & {
+    visitFee?: number | undefined;
+    failedJobs?: number | undefined;
+  },
+  distanceKm: number | null = null,
+) =>
+  typeof w.visitFee === "number" && w.visitFee > 0
+    ? clampVisit(w.visitFee)
+    : visitParts(w, distanceKm).total;
 /** A worker still building a name does the first visits free: the customer pays only the platform charge. */
 export const isFreeVisit = (w: Pick<Worker, "jobsDone">, newWorkerVisits: number) =>
   w.jobsDone < newWorkerVisits;
 /** What the customer pays the worker for the visit itself (adjusted in the final bill). */
 export const visitFor = (
-  w: Pick<Worker, "price" | "jobsDone"> & { visitFee?: number | undefined },
+  w: Pick<Worker, "rating" | "reviews" | "jobsDone"> & {
+    visitFee?: number | undefined;
+    failedJobs?: number | undefined;
+  },
   newWorkerVisits: number,
-) => (isFreeVisit(w, newWorkerVisits) ? 0 : visitCharge(w));
+  distanceKm: number | null = null,
+) => (isFreeVisit(w, newWorkerVisits) ? 0 : visitCharge(w, distanceKm));
+
+/** The one "Start from" number a customer sees: the cheapest of the worker's base price and any price tiers they added. */
+export function startFrom(w: Pick<Worker, "price"> & { priceTiers?: PriceTier[] | undefined }): {
+  amount: number;
+  tier: string;
+} {
+  let best = { amount: w.price > 0 ? w.price : Infinity, tier: "" };
+  for (const t of w.priceTiers ?? [])
+    if (t.from > 0 && t.from < best.amount) best = { amount: t.from, tier: t.label };
+  return best.amount === Infinity ? { amount: 0, tier: "" } : best;
+}
 
 export type RankContext = {
   city: string;

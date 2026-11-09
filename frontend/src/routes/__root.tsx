@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { DemoStateProvider } from "@/lib/demo-state";
 import { SaaraKaamShell } from "@/components/sabkaam-shell";
+import { AlertsPrompt } from "@/components/alerts-prompt";
 import { NotificationPopups } from "@/components/notification-popups";
 import { Toaster } from "@/components/ui/sonner";
 import { registerWorker } from "@/lib/push";
@@ -171,6 +172,7 @@ function RootComponent() {
           <Outlet />
         </SaaraKaamShell>
         <NotificationPopups />
+        <AlertsPrompt />
         <Toaster position="top-center" richColors closeButton />
       </DemoStateProvider>
     </QueryClientProvider>

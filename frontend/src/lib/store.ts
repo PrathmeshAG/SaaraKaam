@@ -83,6 +83,7 @@ import {
   visitCharge,
   visitFor,
   isFreeVisit,
+  workerDistanceKm,
   WEEKDAY_OPTIONS,
   HOURS_OPTIONS,
 } from "./workers";
@@ -616,6 +617,8 @@ export type Action =
   | { type: "respondQuote"; id: string; at: string; accept: boolean }
   | { type: "startWork"; id: string; at: string; photos: string[] }
   | { type: "leftForVisit"; id: string; at: string }
+  /** Worker reached the address and nobody was there. Handled by the server and the support team. */
+  | { type: "reportNotHome"; id: string; at: string }
   | { type: "rejectVisit"; id: string; at: string; reason?: string }
   | {
       type: "markDone";
@@ -1376,8 +1379,14 @@ export function reducer(state: AppState, action: Action): AppState {
         }
         if (containsPhoneNumber(`${action.problem} ${action.note}`)) return state;
         const visit = action.kind === "visit";
+        const km = workerDistanceKm(worker, {
+          city: action.city,
+          area: action.area,
+          lat: action.lat,
+          lng: action.lng,
+        });
         const estimate = visit
-          ? visitCharge(worker)
+          ? visitCharge(worker, km)
           : Math.max(Math.round(action.estimate), worker.price);
         const fit = serveability(
           worker,
@@ -1390,7 +1399,7 @@ export function reducer(state: AppState, action: Action): AppState {
           continue;
         }
         const quote = visitQuote(
-          visitFor(worker, state.adminSettings.newWorkerVisits),
+          visitFor(worker, state.adminSettings.newWorkerVisits, km),
           state.adminSettings.platformCharge,
         );
         const plan = replyPlan(worker, new Date(action.at), {
@@ -2145,6 +2154,8 @@ export function reducer(state: AppState, action: Action): AppState {
         cleanText(action.reason ?? "", 120) || "The customer chose not to go ahead",
       );
     }
+    case "reportNotHome":
+      return state; // the server moves it to the support team; the screen updates from the server
     case "leftForVisit": {
       const t = findTarget(state, action.id);
       if (!t || !isAccepted(t) || t.rec.visitedAt || t.rec.leftAt) return state;

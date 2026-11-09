@@ -32,6 +32,7 @@ import { nowIso, useDemoState } from "@/lib/demo-state";
 import { appointmentDate, formatDay } from "@/lib/schedule";
 import { formatINR, isDemoPhone } from "@/lib/sabkaam";
 import { formatCountdown, useNow } from "@/lib/use-now";
+import { cancelBlockReason } from "@/lib/schedule";
 import { ConfirmDialog, EmptyState, StatusChip } from "./shared";
 
 /** A plain grey placeholder so the demo worker can "upload" proof. Real workers use the camera. */
@@ -135,6 +136,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     const when = appointmentDate(booking.date, booking.time)?.getTime() ?? 0;
     return when - now >= state.adminSettings.freeCancelHours * 3_600_000;
   })();
+  // Closed an hour before the visit, or once the worker has left. Same rule as the server.
+  const cancelClosed = now ? cancelBlockReason(booking, now) : "";
   const confirmLeft = booking.confirmBy && now ? Date.parse(booking.confirmBy) - now : 0;
   const at = () => nowIso();
   const day = formatDay(booking.date, new Date());
@@ -194,7 +197,10 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               {booking.status === "Quote sent" && `${first} sent a price`}
               {booking.status === "In progress" && "Work in progress"}
               {booking.status === "Awaiting confirmation" && "Work is done. Please confirm"}
-              {booking.status === "Disputed" && "We are looking into your issue"}
+              {booking.status === "Disputed" &&
+                (booking.issueBy === "worker"
+                  ? "The worker says nobody was home. Support will call you to check."
+                  : "We are looking into your issue")}
               {booking.status === "Completed" && "All done"}
               {booking.status === "Cancelled" && "Booking cancelled"}
               {booking.status === "Declined" && `${first} could not take this`}
@@ -766,11 +772,16 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               )}
             {(booking.status === "Requested" ||
               booking.status === "Awaiting payment" ||
-              (booking.status === "Confirmed" && !visited)) && (
-              <Button variant="ghost" size="sm" onClick={() => setCancelOpen(true)}>
-                Cancel booking
-              </Button>
-            )}
+              (booking.status === "Confirmed" && !visited)) &&
+              (cancelClosed ? (
+                <p className="text-xs text-muted-foreground" role="note">
+                  {cancelClosed}
+                </p>
+              ) : (
+                <Button variant="ghost" size="sm" onClick={() => setCancelOpen(true)}>
+                  Cancel booking
+                </Button>
+              ))}
             {visited && ["Confirmed", "In progress"].includes(booking.status) && (
               <p className="basis-full text-xs text-muted-foreground">
                 The visit code was entered, so the worker is at your place. This booking can no

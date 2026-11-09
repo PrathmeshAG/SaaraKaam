@@ -89,3 +89,14 @@
 - Withdrawal: RazorpayX se UPI payout (`POST /admin/payouts/:id/send`), webhook se result, "Processing" status, idempotent.
 - Notification popup (toast) jab app khula ho.
 - Naye env: `RAZORPAYX_ACCOUNT_NUMBER`, `SEED_SAMPLE`. `ALLOW_DEMO_PAYMENTS` render.yaml se hata.
+
+## Round 3 (2026-11-07)
+
+- **Payment/refund bug (important):** browser aur webhook ke race se paisa kat kar refund ho jata tha. Theek: koi bhi payment jo booking par pehle se laga ho kabhi refund nahi; ek payment par ek refund; 3 minute grace; bahut late payment turant refund + saaf message; customer ko webhook-confirmed payment par error nahi.
+- Visit charge ab algorithm se ₹100-500 (doori, anubhav, rating, success rate); worker ka optional apna amount ₹100-500. Failed jobs ginte hain (unanswered request, complaint customer ke haq mein).
+- "Start from" + worker ke price tiers.
+- Cancel 1 ghanta pehle band / worker ke nikalte hi band; worker ka "customer not at home" report support ke paas; admin Complaints mein worker-origin label aur customer ka phone.
+- SMS option hata; call/WhatsApp dhundhle jab tak payment na ho; Instagram/Facebook hamesha dikhte (server unhe hata deta tha).
+- Visit code alerts mein 4 boxes; phone alerts ka ek baar prompt.
+- Launch offer: list price struck-through, naye prices 99 par.
+- Reviews 3-3 karke; map pin beech mein fix; admin mein demo reset live par hata.

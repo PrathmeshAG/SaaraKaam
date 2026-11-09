@@ -1,3 +1,4 @@
+import { PriceTag } from "@/components/price-tag";
 import { Crown, Mic, Plus, Square, Trash2, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -380,7 +381,8 @@ export function ProTab({ me }: { me: Worker }) {
           {left} customer{left === 1 ? "" : "s"} left
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Your first customer is free. After that, {formatINR(packPrice)} + GST adds{" "}
+          Your first customer is free. After that,{" "}
+          <PriceTag price={packPrice} mrp={state.adminSettings.leadPackMrp} /> + GST adds{" "}
           {state.adminSettings.leadPackCredits} customers. A customer is used when you reach and
           enter their visit code. There is no commission on your work price.
         </p>
@@ -435,7 +437,11 @@ export function ProTab({ me }: { me: Worker }) {
           ))}
         </div>
         <p className="flex items-center gap-2 text-lg font-semibold">
-          <Crown size={18} /> {formatINR(price)}{" "}
+          <Crown size={18} />{" "}
+          <PriceTag
+            price={price}
+            mrp={days === 7 ? state.adminSettings.proWeekMrp : state.adminSettings.proMrp}
+          />{" "}
           <span className="text-sm font-normal text-muted-foreground">+ GST for {days} days</span>
         </p>
         <ul className="mt-2 grid gap-1 text-sm">

@@ -1,3 +1,4 @@
+import { apiEnabled } from "@/lib/api";
 import { Download, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -469,14 +470,17 @@ export function AdminSettingsPage() {
         </Button>
       </div>
       <div className="danger-zone">
-        <h3>Demo data</h3>
+        <h3>{state.adminLive ? "Admin log" : "Demo data"}</h3>
         <div className="settings-actions">
           <Button type="button" variant="outline" onClick={exportLog}>
             <Download size={14} /> Download admin log
           </Button>
-          <Button type="button" variant="outline" onClick={() => setConfirmReset(true)}>
-            <RotateCcw size={14} /> Reset all demo data
-          </Button>
+          {/* Resetting is for the practice workspace only. On a real site it would wipe real people's records. */}
+          {!state.adminLive && !apiEnabled && (
+            <Button type="button" variant="outline" onClick={() => setConfirmReset(true)}>
+              <RotateCcw size={14} /> Reset all demo data
+            </Button>
+          )}
         </div>
       </div>
       <ConfirmDialog

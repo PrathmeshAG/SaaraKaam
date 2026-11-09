@@ -81,7 +81,25 @@ export function AdminDisputes() {
                   ) : null}
                 </small>
               </div>
-              <p className="mt-2">Customer says: “{b.issueReason}”</p>
+              {b.issueBy === "worker" ? (
+                <p className="mt-2 rounded-lg bg-amber-50 p-2 text-amber-900">
+                  <strong>Worker reports:</strong> reached the address and the customer was not
+                  available. Call the customer and ask.
+                  {(b as { customerPhone?: string }).customerPhone && (
+                    <>
+                      {" "}
+                      <a
+                        className="font-medium underline"
+                        href={`tel:+91${(b as { customerPhone?: string }).customerPhone}`}
+                      >
+                        Call customer {(b as { customerPhone?: string }).customerPhone}
+                      </a>
+                    </>
+                  )}
+                </p>
+              ) : (
+                <p className="mt-2">Customer says: “{b.issueReason}”</p>
+              )}
               {b.workerNote && (
                 <p className="text-muted-foreground">Worker says: “{b.workerNote}”</p>
               )}

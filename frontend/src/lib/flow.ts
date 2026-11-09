@@ -35,6 +35,8 @@ export type Flow = {
   daysTaken: number;
   workerNote: string;
   issueReason: string;
+  /** "worker" when the worker reached the address and nobody was there. Missing means the customer reported it. */
+  issueBy?: "customer" | "worker" | undefined;
   issueAt: string;
   issueStatus: IssueStatus;
   /** Platform commission on the final amount and what is released to the worker from the advance. */

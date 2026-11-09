@@ -29,6 +29,7 @@ import {
   tradeOf,
   visitCharge,
   visitFor,
+  workerDistanceKm,
 } from "@/lib/workers";
 
 /** The whole "book this worker" form: where, what size, when (today / tomorrow / any date), address. */
@@ -66,8 +67,15 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
 
   const size = sizes[sizeIdx];
   const visit = Boolean(size?.visit);
+  // The visit charge grows with the distance. Before the pin is placed, the person's live location is used.
+  const from =
+    pin ??
+    (state.profile.lat !== undefined && state.profile.lng !== undefined
+      ? { lat: state.profile.lat, lng: state.profile.lng }
+      : null);
+  const km = from ? workerDistanceKm(worker, { city, area, lat: from.lat, lng: from.lng }) : null;
   const estimate = visit
-    ? visitCharge(worker)
+    ? visitCharge(worker, km)
     : Math.max(worker.price, size ? sizeEstimate(size) : 0);
   const fit = serveability(worker, city, estimate, area);
   const zone = zoneDecision(
@@ -101,14 +109,14 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
     if (!canUrgent && urgent) setUrgent(false);
   }, [canUrgent, urgent]);
 
-  const freeVisit = visitFor(worker, state.adminSettings.newWorkerVisits) === 0;
+  const freeVisit = visitFor(worker, state.adminSettings.newWorkerVisits, km) === 0;
   const quote = useMemo(
     () =>
       visitQuote(
-        visitFor(worker, state.adminSettings.newWorkerVisits),
+        visitFor(worker, state.adminSettings.newWorkerVisits, km),
         state.adminSettings.platformCharge,
       ),
-    [worker, state.adminSettings],
+    [worker, state.adminSettings, km],
   );
   const credit = Math.min(state.referral.credit, quote.fee);
   // Other workers of the same trade who could take this job. Asking up to 3 together gets a faster yes.
@@ -251,8 +259,8 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
           <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
             This work is hard to price from here. {first} comes and looks first, then sends you a
             price and the days needed. You pay only the visit charge now (
-            {formatINR(visitCharge(worker))}). If you do not like the price, say no and nothing more
-            is due.
+            {formatINR(visitCharge(worker, km))}). If you do not like the price, say no and nothing
+            more is due.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">

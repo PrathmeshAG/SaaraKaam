@@ -540,8 +540,11 @@ export type AdminSettings = {
   platformFeePct: number;
   /** What the customer pays SaaraKaam per booking, in rupees including GST. Covers payment gateway, server, marketing and tax. */
   platformCharge: number;
+  /** The list price shown struck through next to the launch price. Display only. */
+  platformChargeMrp: number;
   /** Price of a lead pack a worker buys, and how many customers it covers. */
   leadPackPrice: number;
+  leadPackMrp: number;
   leadPackCredits: number;
   /** Customers a new worker gets free when the profile goes live. */
   freeLeads: number;
@@ -566,8 +569,10 @@ export type AdminSettings = {
   confirmHours: number;
   /** Price of a month of worker Pro, before GST. */
   proPrice: number;
+  proMrp: number;
   /** Price of a 7-day "top spot" (Pro for one week), before GST. */
   proWeekPrice: number;
+  proWeekMrp: number;
   /** Credit a new user gets for a friend's referral code, and a referrer gets per first booking. */
   referralCredit: number;
   requireListingReview: boolean;
@@ -603,7 +608,9 @@ export type AdminSettings = {
 export const defaultAdminSettings = (): AdminSettings => ({
   platformFeePct: DEFAULT_PRICING.platformFeePct,
   platformCharge: 59,
-  leadPackPrice: 100,
+  platformChargeMrp: 99,
+  leadPackPrice: 99,
+  leadPackMrp: 149,
   leadPackCredits: 5,
   freeLeads: 1,
   newWorkerVisits: 5,
@@ -618,7 +625,9 @@ export const defaultAdminSettings = (): AdminSettings => ({
   scheduledResponseMins: 30,
   confirmHours: 24,
   proPrice: 199,
-  proWeekPrice: 79,
+  proMrp: 299,
+  proWeekPrice: 99,
+  proWeekMrp: 149,
   referralCredit: 100,
   requireListingReview: false,
   requireWorkerReview: true,

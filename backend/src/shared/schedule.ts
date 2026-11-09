@@ -220,6 +220,39 @@ export function appointmentDate(iso: string, slot: string): Date | null {
   return d && h !== null ? atHour(d, h) : null;
 }
 
+/** A customer can cancel a confirmed booking until this many minutes before the visit. */
+export const CANCEL_CLOSES_MIN = 60;
+/**
+ * Why a customer can no longer cancel a confirmed booking, or "" while they still can.
+ * One rule for the server's answer and for whether the Cancel button is shown at all.
+ */
+export function cancelBlockReason(
+  b: {
+    status: string;
+    date: string;
+    time: string;
+    urgent: boolean;
+    acceptedAt?: string | undefined;
+    createdAt: string;
+    leftAt: string;
+  },
+  nowMs: number,
+): string {
+  if (b.status !== "Confirmed") return "";
+  if (b.leftAt)
+    return "The worker has already left for your place, so cancelling is closed. If you cannot be there, tell them in the chat or contact support.";
+  if (b.urgent) {
+    const since = nowMs - Date.parse(b.acceptedAt || b.createdAt);
+    return since > 10 * 60_000
+      ? "An urgent visit can be cancelled only in the first 10 minutes after the worker accepts."
+      : "";
+  }
+  const at = appointmentDate(b.date, b.time)?.getTime();
+  return at !== undefined && at - nowMs < CANCEL_CLOSES_MIN * 60_000
+    ? "Cancelling closes 1 hour before the visit, because the worker is getting ready for you. If something came up, tell them in the chat or contact support."
+    : "";
+}
+
 /** "Free today", "Back at 9 AM", "Next free Tue 28 Oct". Used on cards and profiles. */
 export function availabilityText(w: Schedule & Pick<Worker, "availableToday">, now: Date): string {
   if (!w.accepting) return "Not taking bookings";

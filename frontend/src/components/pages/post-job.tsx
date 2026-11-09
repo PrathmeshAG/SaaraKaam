@@ -635,9 +635,9 @@ function PostJobForm() {
                     <strong>{p.name}</strong>
                     <span className="text-2xl font-bold">
                       {formatINR(q.base)}
-                      {q.discount > 0 && (
+                      {(q.discount > 0 || (p.mrp ?? 0) > p.price) && (
                         <s className="ml-2 text-sm font-normal text-muted-foreground">
-                          {formatINR(p.price)}
+                          {formatINR(q.discount > 0 ? p.price : (p.mrp ?? p.price))}
                         </s>
                       )}
                     </span>
