@@ -10,7 +10,6 @@ import {
   Check,
   Circle,
   MessageCircle,
-  Receipt,
   Repeat,
   Star,
   Timer,
@@ -126,7 +125,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     "Disputed",
     "Completed",
   ].includes(booking.status);
-  const unlocked = live || (state.adminSettings.contactVisibility === "always" && !closed);
+  const completed = booking.status === "Completed";
+  const unlocked = !completed && (live || (state.adminSettings.contactVisibility === "always" && !closed));
   const msLeft = booking.expiresAt && now ? Date.parse(booking.expiresAt) - now : 0;
   const payLeft = booking.payBy && now ? Date.parse(booking.payBy) - now : 0;
   const lostToOther = booking.events.some((e) => e.label === "Taken by another worker");
@@ -570,18 +570,27 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                     {worker.area}, {worker.city}
                   </p>
                 </div>
-                {!closed && (
+                {!closed && !completed && (
                   <Button variant="outline" size="sm" onClick={chat}>
                     <MessageCircle size={14} /> Chat
                   </Button>
                 )}
               </div>
-              <div className="mt-4">
-                <ContactActions worker={worker} unlocked={unlocked} message={message} />
-              </div>
-              <div className="mt-3">
-                <SocialLinks worker={worker} />
-              </div>
+              {!completed ? (
+                <>
+                  <div className="mt-4">
+                    <ContactActions worker={worker} unlocked={unlocked} message={message} />
+                  </div>
+                  <div className="mt-3">
+                    <SocialLinks worker={worker} />
+                  </div>
+                </>
+              ) : (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  This booking is complete. Worker call, WhatsApp and chat are no longer available
+                  from booking history.
+                </p>
+              )}
             </section>
           )}
 
@@ -751,14 +760,6 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               <span>{booking.txn ? "Paid online" : "To pay after the worker accepts"}</span>
               <strong>{formatINR(booking.total)}</strong>
             </div>
-            <div>
-              <span>Work price (paid to {first})</span>
-              <strong>
-                {finalAmount > 0 && (!visit || booking.quoteStatus === "Accepted")
-                  ? formatINR(finalAmount)
-                  : "Told after the visit"}
-              </strong>
-            </div>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             Booking ID <strong>{refCode("BK", booking.id)}</strong>
@@ -769,11 +770,6 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             </p>
           )}
           <div className="mt-3 grid gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link to="/payments">
-                <Receipt size={14} /> Receipt and refunds
-              </Link>
-            </Button>
             {(booking.status === "Confirmed" || booking.status === "In progress") &&
               !visited &&
               !issueOpen && (
