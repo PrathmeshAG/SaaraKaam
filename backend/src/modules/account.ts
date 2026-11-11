@@ -9,7 +9,6 @@ import type { BookingDoc, PaymentDoc, PayoutDoc, UserDoc, WorkerDoc } from "../d
 import type { ListingDoc } from "../domain/jobs.js";
 import type { ReportDoc } from "../domain/social.js";
 import { bad } from "../errors.js";
-import { reportError } from "../monitoring.js";
 import type { Module } from "./index.js";
 
 export type DeletionDoc = {
@@ -52,57 +51,49 @@ export async function blockersFor(core: Core, u: UserDoc, forAdmin = false): Pro
 export async function performDelete(core: Core, u: UserDoc): Promise<void> {
   const store = core.store;
   const at = core.clock();
-  // First lock the door: the same Google account can never sign back in to this record.
+  // Cleanup is deliberately fail-fast. Keep the original account identity until every
+  // dependent record is handled, so the caller can retry safely after a partial failure.
+  if (u.workerId) {
+    const w = await store.get<WorkerDoc>("workers", u.workerId);
+    if (w) core.workers.upsert({ ...w, status: "Suspended" });
+    await store.delete("workers", u.workerId);
+  }
+  await store.delete("businesses", u.id);
+  await store.delete("verifications", u.id);
+  await store.delete("saved", u.id);
+  await store.delete("resumeFiles", u.id);
+
+  // Drain paginated-by-requery collections and fail rather than silently leaving records behind.
+  for (let pass = 0; pass < 100; pass += 1) {
+    const rows = await store.query<{ id: string }>("notifications", { where: [["userId", "==", u.id]], limit: 100 });
+    if (!rows.length) break;
+    await Promise.all(rows.map((n) => store.delete("notifications", n.id)));
+    if (pass === 99) throw new Error("Account deletion could not finish clearing notifications.");
+  }
+
+  const listings = await store.query<ListingDoc>("listings", { where: [["ownerId", "==", u.id]], limit: 500 });
+  await Promise.all(listings.map((l) => store.update("listings", l.id, { status: "Closed", owner: GONE })));
+  const apps = await store.query<{ id: string }>("applications", { where: [["applicantId", "==", u.id]], limit: 500 });
+  await Promise.all(apps.map((a) => store.delete("applications", a.id)));
+  const conversations = await store.query<{ id: string; members: string[]; names: string[] }>("conversations", { where: [["members", "array-contains", u.id]], limit: 500 });
+  await Promise.all(conversations.map((chat) => store.update("conversations", chat.id, { names: chat.names.map((n, i) => (chat.members[i] === u.id ? GONE : n)) })));
+  const reviews = await store.query<{ id: string }>("shopReviews", { where: [["userId", "==", u.id]], limit: 500 });
+  await Promise.all(reviews.map((review) => store.update("shopReviews", review.id, { name: GONE })));
+  const [customerBookings, workerBookings] = await Promise.all([
+    store.query<BookingDoc>("bookings", { where: [["customerId", "==", u.id]], limit: 500 }),
+    u.workerId ? store.query<BookingDoc>("bookings", { where: [["workerOwnerId", "==", u.id]], limit: 500 }) : Promise.resolve([] as BookingDoc[]),
+  ]);
+  await Promise.all(customerBookings.map((b) => store.update("bookings", b.id, { customerName: GONE, customerPhone: "", address: "", mapsUrl: "", lat: 0, lng: 0, contactName: "", contactPhone: "" })));
+  await Promise.all(workerBookings.map((b) => store.update("bookings", b.id, { workerName: GONE, workerPhone: "" })));
+
+  // Remove the identity-provider account only after dependent records are clean.
+  if (u.authUid && !u.authUid.startsWith("dev:") && core.removeAuthUser) await core.removeAuthUser(u.authUid);
   await store.set<UserDoc>("users", {
     id: u.id, email: `deleted-${u.id}@deleted.invalid`, authUid: `deleted:${u.id}`, phone: "", name: GONE, city: "", locality: "",
     status: "Deleted", workerId: "", referralCode: "", referralCredit: 0, referralApplied: "", referralRewarded: true, invited: [],
     verified: false, roleLabel: "", note: "", createdAt: u.createdAt, updatedAt: at, rev: Date.now(), wallet: 0,
   });
   core.dropUser(u.id);
-  const quietly = async (what: string, fn: () => Promise<unknown>) => {
-    try {
-      await fn();
-    } catch (e) {
-      reportError(e, { where: `delete:${what}`, user: u.id });
-    }
-  };
-  if (u.workerId)
-    await quietly("worker", async () => {
-      const w = await store.get<WorkerDoc>("workers", u.workerId);
-      if (w) core.workers.upsert({ ...w, status: "Suspended" });
-      await store.delete("workers", u.workerId);
-    });
-  await quietly("business", async () => {
-    await store.delete("businesses", u.id);
-    await store.delete("verifications", u.id);
-    await store.delete("saved", u.id);
-  });
-  await quietly("notifications", async () => {
-    for (let pass = 0; pass < 5; pass += 1) {
-      const rows = await store.query<{ id: string }>("notifications", { where: [["userId", "==", u.id]], limit: 100 });
-      if (!rows.length) break;
-      await Promise.all(rows.map((n) => store.delete("notifications", n.id)));
-    }
-  });
-  await quietly("listings", async () => {
-    const rows = await store.query<ListingDoc>("listings", { where: [["ownerId", "==", u.id]], limit: 100 });
-    await Promise.all(rows.map((l) => store.update("listings", l.id, { status: "Closed", owner: GONE })));
-    const apps = await store.query<{ id: string }>("applications", { where: [["applicantId", "==", u.id]], limit: 200 });
-    await Promise.all(apps.map((a) => store.delete("applications", a.id)));
-  });
-  await quietly("chats", async () => {
-    const rows = await store.query<{ id: string; members: string[]; names: string[] }>("conversations", { where: [["members", "array-contains", u.id]], limit: 100 });
-    await Promise.all(rows.map((c) => store.update("conversations", c.id, { names: c.names.map((n, i) => (c.members[i] === u.id ? GONE : n)) })));
-    const reviews = await store.query<{ id: string }>("shopReviews", { where: [["userId", "==", u.id]], limit: 100 });
-    await Promise.all(reviews.map((r) => store.update("shopReviews", r.id, { name: GONE })));
-  });
-  await quietly("bookings", async () => {
-    const mine = await store.query<BookingDoc>("bookings", { where: [["customerId", "==", u.id]], limit: 200 });
-    await Promise.all(mine.map((b) => store.update("bookings", b.id, { customerName: GONE, customerPhone: "", address: "", mapsUrl: "", lat: 0, lng: 0, contactName: "", contactPhone: "" })));
-  });
-  await quietly("firebase", async () => {
-    if (u.authUid && !u.authUid.startsWith("dev:") && core.removeAuthUser) await core.removeAuthUser(u.authUid);
-  });
   await core.audit("system", `Account deleted: ${u.id}`);
   core.touch([u.id]);
 }

@@ -1497,3 +1497,23 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* Premium, restrained policy-document layout. Each policy remains its own route. */
+.legal-page-shell { max-width: 920px; margin: 0 auto; }
+.legal-page-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; }
+.legal-review-note { display: inline-flex; align-items: center; border: 1px solid var(--border, #ddd); border-radius: 999px; padding: 5px 11px; font-size: .76rem; font-weight: 650; letter-spacing: .02em; }
+.legal-version { color: var(--muted-foreground, #737373); font-size: .78rem; }
+.legal-nav { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 18px; padding: 10px; border: 1px solid var(--border, #ddd); border-radius: 15px; background: var(--card, transparent); }
+.legal-nav-link { display: inline-flex; align-items: center; min-height: 36px; border: 1px solid transparent; border-radius: 10px; padding: 7px 11px; color: var(--muted-foreground, #737373); font-size: .82rem; font-weight: 550; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.legal-nav-link:hover { border-color: var(--border, #ddd); color: var(--foreground, inherit); }
+.legal-nav-link.active { border-color: var(--border, #ddd); background: var(--muted, rgba(128,128,128,.12)); color: var(--foreground, inherit); font-weight: 700; }
+.legal-document { border: 1px solid var(--border, #ddd); border-radius: 18px; padding: clamp(18px, 4vw, 34px); background: var(--card, transparent); box-shadow: 0 8px 28px rgba(0,0,0,.035); }
+.prose-page { max-width: 760px; margin: 0 auto; color: var(--foreground, inherit); line-height: 1.78; font-size: .94rem; }
+.prose-page h2 { margin: 1.8em 0 .55em; padding-top: .35em; font-size: 1.08rem; font-weight: 750; letter-spacing: -.015em; }
+.prose-page h2:first-child { margin-top: 0; }
+.prose-page p { margin: .7em 0; }
+.prose-page li { margin: .35em 0; padding-left: .15em; }
+.legal-help-note { margin: 14px 2px 0; color: var(--muted-foreground, #737373); font-size: .83rem; }
+.legal-help-note a { color: var(--primary, #2563eb); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) { .legal-nav { gap: 5px; padding: 8px; } .legal-nav-link { min-height: 34px; padding: 6px 9px; font-size: .76rem; } .legal-document { border-radius: 14px; padding: 16px; } }

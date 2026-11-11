@@ -33,8 +33,8 @@ You must be 18 or older. Sign in with your own Google account. Give true informa
 ## 4. Booking and payment
 - You ask a worker; the worker accepts or declines. After acceptance you pay the platform charge (GST included) and the worker's visit charge online.
 - The visit charge is held by SaaraKaam. The worker enters your 4-digit visit code when they reach you, and the charge reaches the worker's wallet only after the job is finished and accepted.
-- If the worker visits but you decide not to go ahead, this is not a cancellation: SaaraKaam only brings you and the worker together, so the visit charge goes to the worker and the visit and platform charges are not refunded.
-- The price of the actual job is agreed and paid directly between you and the worker; the visit charge is adjusted in it.
+- If the worker visits but you decide not to proceed, the agreed work price is not payable. The separate visit/inspection charge covers the visit and connection service and is handled under the Refund & Cancellation Policy.
+- The price for the actual work is agreed directly between you and the worker before work begins. Pay that work amount directly to the worker. The visit/inspection charge is separate: it is not included in, added to, or deducted from the agreed work price.
 - Prices shown include GST where it applies.
 
 ## 5. Cancellation and refunds
@@ -44,7 +44,7 @@ See our Refund & Cancellation Policy. Once the worker has entered the visit code
 Do not share or ask for phone numbers, WhatsApp, Instagram or other contact details in chat, or take a booking off the platform to avoid charges. We block such messages and may pause accounts that repeat it. Call buttons unlock after a booking is confirmed.
 
 ## 7. Workers
-Workers must have the right to work in India, be 18 or older, give true details and may be asked to complete an ID check. A worker's visit charge is credited to their wallet after the job is finished, or after the customer closes it once the visit code was entered. Withdrawals have a minimum amount and a transfer fee plus GST, shown before you confirm. Workers are responsible for their own taxes.
+Workers must have the right to work in India, be 18 or older, give true details and may be asked to complete an ID check. Any visit/inspection charge payable through SaaraKaam is separate from the work price. Workers and customers agree the work price directly; customers pay workers directly for the work. If a visit charge is collected through SaaraKaam, its settlement is handled separately from the work payment. Withdrawals have a minimum amount and a transfer fee plus GST, shown before you confirm. Workers are responsible for their own taxes.
 
 ## 8. Employers and job posts
 Jobs must be real, legal, and must not ask job seekers for money, deposits or fees. We may remove posts that look unsafe or misleading.
@@ -78,22 +78,22 @@ This policy explains how {{companyName}} handles your personal data under the Di
 - Account: name, Google email, mobile number (if you add it), city and area.
 - Bookings: address, date and time, messages, ratings and feedback, payment status (we never see your card or UPI PIN; Razorpay handles it).
 - Workers: profile, skills, prices, service areas, ID type and last 4 characters of an ID (checked manually; no ID photo or number is stored), withdrawal UPI id.
-- Job seekers: the basic resume you fill in.
-- Device and usage: browser type, errors, approximate location only if you choose "Use my live location".
+- Job seekers: profile and resume details, including any PDF or Word resume uploaded. When you apply, your application and resume are shared with the employer for that vacancy.
+- Device and usage: browser and error information. If you choose live location, we use your device location to show nearby services. Booking addresses and map pins are used to arrange the requested visit.
 
 ## Why we use it
 To run bookings and jobs, take and refund payments, keep the platform safe (fraud, abuse), send you alerts you agreed to, meet tax and legal duties, and improve the service. We do not sell your data.
 
 ## Who sees it
-- A worker sees your address and phone only after you pay and the booking is confirmed.
+- A worker receives the booking address, map pin and contact details when the booking reaches the confirmed, paid stage. The employer receiving your job application can view the application and resume you submit.
 - Service providers who help us run the service: Google (sign-in, database, hosting), Razorpay (payments), SMS / WhatsApp / push providers, and error-monitoring tools.
 - Authorities when the law requires.
 
 ## How long we keep it
-Account data until you delete your account. Booking, payment and invoice records for up to 8 years because tax and accounting law requires it (without your name once you delete your account). Chat messages: the last 40 per conversation.
+We retain account and service data only as long as needed to provide the service, handle disputes and meet legal obligations. Payment, tax and accounting records may be retained for the period required by applicable law. Conversation history may remain available to participants for service and safety purposes.
 
 ## Your rights
-You can see and download your data (Settings → Download my data), correct it, withdraw consent for SMS / WhatsApp / push at any time, and delete your account (Settings → Delete my account) once no payment or booking is open. You can complain to our Grievance Officer, and to the Data Protection Board of India.
+You can request access to or correction of your personal data, manage optional notifications, and request account deletion in Settings when there are no open bookings, payments or withdrawals. Some records may need to be retained where the law requires it. You can complain to our Grievance Officer and use the applicable statutory grievance channels.
 
 ## Children
 SaaraKaam is for people 18 and older. We do not knowingly collect data of children.
@@ -113,12 +113,12 @@ Grievance Officer: {{grievanceName}}, {{grievanceEmail}}, {{grievancePhone}}.
 Nothing is charged. You can cancel any time.
 
 ## After you pay, before the worker reaches you
-- Cancel at least {{freeCancelHours}} hours before the visit: the visit charge is refunded. The platform charge is not refunded.
-- Later than that: the visit charge stays with the worker for their time.
+- Cancel at least {{freeCancelHours}} hours before the visit: the visit charge is refunded. Any separately disclosed platform charge is handled according to the payment terms shown at checkout.
+- Later than that: the visit charge may be retained to cover the scheduled visit, subject to applicable law and the checkout terms.
 - If the worker cancels or does not come: you get a full refund, including the platform charge.
 
 ## After the worker enters your visit code
-The worker is at your place, so the booking cannot be cancelled and the visit charge is not refunded. The visit charge is adjusted in the final price of the job.
+The worker is at your place, so the booking cannot be cancelled and the visit charge is not refunded. The visit charge is separate from the work price. It is never added to or deducted from the final work bill. The customer and worker agree on the work price directly, and the customer pays the worker directly.
 
 ## Problems with the work
 Use "Report a problem" within the confirmation window after the work is marked done. The SaaraKaam team looks at photos and both sides and decides: a refund or acceptance of the work.
@@ -158,7 +158,7 @@ Wallet withdrawals are paid to your UPI id after staff approval. The minimum amo
 
 ## For workers
 - Reach on time, carry the right tools, do safe work, and ask for the visit code before starting.
-- Charge what you told the customer. Do not ask for more money for the visit.
+- Agree the work price directly with the customer before starting. Do not add the visit/inspection charge to the work bill or describe it as an advance against the work.
 - Do not take bookings off the platform. Do not share a customer's data.
 - Keep your profile true. Photos and ID details must be yours.
 
