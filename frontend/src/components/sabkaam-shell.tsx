@@ -405,7 +405,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           </nav>
           <nav aria-label="Policies">
             <h3>Legal & policies</h3>
-            <Link to="/legal">Policies & Legal Centre</Link>
+            <Link to="/legal/$slug" params={{ slug: "index" }}>Policies & Legal Centre</Link>
             <Link to="/support">Help & grievance support</Link>
           </nav>
           <nav aria-label="Help">
