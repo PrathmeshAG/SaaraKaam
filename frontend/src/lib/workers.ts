@@ -305,7 +305,7 @@ export const JOB_SIZES: Record<TradeKey, readonly JobSize[]> = {
   ],
 };
 export const sizesOf = (key: string): readonly JobSize[] => (isTradeKey(key) ? JOB_SIZES[key] : []);
-/** The number used to work out the advance: the middle of the range, rounded to ₹100. */
+/** Indicative platform estimate: midpoint of the service/size range, rounded to ₹100. Not a worker quote or historical average. */
 export const sizeEstimate = (size: JobSize) => Math.round((size.from + size.to) / 2 / 100) * 100;
 
 export const tradeOf = (key: string): Trade | undefined => TRADES.find((t) => t.key === key);
