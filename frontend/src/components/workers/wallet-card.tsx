@@ -93,21 +93,27 @@ export function WalletCard() {
     }
   };
   return (
-    <div className="activity-card" style={{ marginBottom: 16 }}>
-      <Illustration name="quick-payout" className="mb-3 h-28 w-full" />
-      <h3 style={{ margin: 0 }}>Wallet</h3>
-      <p style={{ fontSize: "1.8rem", fontWeight: 700, margin: "4px 0" }}>{formatINR(w.balance)}</p>
-      <small>
-        Each visit charge is added here once the job is finished, or when the customer closes it
-        after the visit.
-      </small>
-      {held > 0 && (
-        <div className="wallet-held">
-          <span>On hold until the job is finished</span>
-          <strong>{formatINR(held)}</strong>
-        </div>
-      )}
-      <div className="wallet-form">
+    <section className="wallet-card" aria-label="Worker wallet">
+      <div className="wallet-visual">
+        <Illustration name="quick-payout" className="wallet-art" />
+      </div>
+      <div className="wallet-summary">
+        <h3>Wallet balance</h3>
+        <p className="wallet-balance">{formatINR(w.balance)}</p>
+        <small>
+          Visit charges are added here after the job is finished, or when the customer closes it
+          after the visit.
+        </small>
+        {held > 0 && (
+          <div className="wallet-held">
+            <span>On hold until the job is finished</span>
+            <strong>{formatINR(held)}</strong>
+          </div>
+        )}
+      </div>
+      <div className="wallet-withdraw">
+        <h3 className="wallet-panel-title">Withdraw to UPI</h3>
+        <div className="wallet-form">
         <label className="wallet-field">
           <span className="wallet-label">Amount to withdraw</span>
           <span className="wallet-box">
@@ -167,28 +173,27 @@ export function WalletCard() {
         >
           {busy ? "Sending request…" : "Withdraw"}
         </Button>
+        </div>
       </div>
       {w.payouts.length > 0 && (
-        <ul
-          className="wallet-payouts"
-          style={{ margin: "14px 0 0", paddingLeft: 0, listStyle: "none", display: "grid", gap: 6 }}
-        >
-          {w.payouts.map((p) => (
-            <li
-              key={p.id}
-              style={{ display: "flex", justifyContent: "space-between", fontSize: ".85rem" }}
-            >
-              <span>
-                {p.at.slice(0, 10)} · {p.upi}
-              </span>
-              <span>
-                {formatINR(p.amount)} · {PAYOUT_TEXT[p.status] ?? p.status}
-                {p.note ? ` (${p.note})` : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="wallet-history">
+          <h3 className="wallet-panel-title">Recent withdrawals</h3>
+          <ul className="wallet-payouts">
+            {w.payouts.map((p) => (
+              <li key={p.id}>
+                <span className="wallet-payout-meta">
+                  {p.at.slice(0, 10)} · {p.upi}
+                </span>
+                <strong>
+                  {formatINR(p.amount)}
+                  <small>{PAYOUT_TEXT[p.status] ?? p.status}</small>
+                  {p.note && <small>{p.note}</small>}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

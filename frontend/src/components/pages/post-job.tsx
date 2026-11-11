@@ -616,6 +616,10 @@ function PostJobForm() {
             <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Plan">
               {plans.map((p) => {
                 const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
+                const planFeatures = [
+                  `1 job post for ${p.days} days`,
+                  ...p.features.filter((feature) => !/job posts?/i.test(feature)),
+                ];
                 const active = p.id === f.planId;
                 return (
                   <label
@@ -644,10 +648,10 @@ function PostJobForm() {
                       )}
                     </span>
                     <small className="text-muted-foreground">
-                      + GST · {p.days} days · {p.posts} post{p.posts > 1 ? "s" : ""}
+                      + GST · {p.days} days · 1 job post
                     </small>
                     <ul className="grid gap-1 text-xs">
-                      {p.features.map((x) => (
+                      {planFeatures.map((x) => (
                         <li key={x} className="flex gap-1.5">
                           <Check size={12} className="mt-0.5 shrink-0 text-emerald-600" /> {x}
                         </li>

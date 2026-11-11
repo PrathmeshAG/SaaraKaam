@@ -136,10 +136,10 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
     price: 999,
     mrp: 1499,
     days: 30,
-    posts: 5,
-    tagline: "For chains and busy outlets.",
+    posts: 1,
+    tagline: "One priority opening, with extra visibility.",
     features: [
-      "Up to 5 job posts for 30 days",
+      "1 job post for 30 days",
       "Unlimited applications",
       "“Urgent hiring” tag on every post",
       "Priority help from the SaaraKaam team",
