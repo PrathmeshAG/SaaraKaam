@@ -185,7 +185,6 @@ export function ActivityPage() {
           <small>Work posts</small>
         </span>
         <span>
-        <span>
           <strong>{counts["Saved jobs"]}</strong>
           <small>Saved jobs</small>
         </span>
@@ -273,7 +272,7 @@ export function ActivityPage() {
               ? "Your next step starts nearby."
               : `No ${tab.toLowerCase()} yet.`
           }
-          text="When you apply, post work or book a local professional, you’ll find it here."
+          text="When you apply for a job or post work, you’ll find it here."
           action={
             <Button asChild>
               <Link to="/jobs">
