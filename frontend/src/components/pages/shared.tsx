@@ -108,15 +108,18 @@ export function JobCard({ job, compact = false }: { job: Job; compact?: boolean 
   const applied = state.applications.some((a) => a.jobId === job.id && a.status !== "Withdrawn");
   return (
     <article className={`job-card ${compact ? "job-card-compact" : ""}`}>
-      {pic && <Illustration name={pic} className="mb-3 h-32 w-full" />}
-      <Link
-        to="/jobs/$jobId"
-        params={{ jobId: job.id }}
-        className={`item-art ${job.tone}`}
-        aria-label={`Open ${job.title}`}
-      >
-        <Art name={job.art} />
-      </Link>
+      {pic ? (
+        <Illustration name={pic} className="job-card-photo" />
+      ) : (
+        <Link
+          to="/jobs/$jobId"
+          params={{ jobId: job.id }}
+          className={`item-art job-card-art ${job.tone}`}
+          aria-label={`Open ${job.title}`}
+        >
+          <Art name={job.art} />
+        </Link>
+      )}
       <div className="job-card-main">
         <Link to="/jobs/$jobId" params={{ jobId: job.id }} className="job-title-link">
           {job.title}
