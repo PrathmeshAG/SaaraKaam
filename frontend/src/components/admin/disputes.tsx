@@ -4,7 +4,6 @@ import { ProofGallery } from "@/components/workers/lifecycle";
 import { EmptyState, Time } from "@/components/pages/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { formatINR, refCode } from "@/lib/sabkaam";
@@ -19,37 +18,32 @@ import type { Booking } from "@/lib/store";
 export function AdminDisputes() {
   const { state, dispatch } = useDemoState();
   const [deciding, setDeciding] = useState<Booking | null>(null);
-  const [refund, setRefund] = useState("");
-  const [worker, setWorker] = useState("");
+  const [decision, setDecision] = useState<"refund" | "release" | null>(null);
   const [note, setNote] = useState("");
   const live = state.adminLive;
   const disputes = (
     live ? state.adminDisputes : state.bookings.filter((b) => b.status === "Disputed")
   ).filter((b) => b.issueStatus === "Open");
 
-  const open = (b: Booking) => {
+  const open = (b: Booking, outcome: "refund" | "release") => {
     setDeciding(b);
-    setRefund(String(b.fee ?? 0));
-    setWorker(String(b.advance ?? 0));
+    setDecision(outcome);
     setNote("");
   };
-  const decide = (b: Booking, outcome: "refund" | "release", text: string) => {
-    dispatch({ type: "resolveDispute", id: b.id, at: nowIso(), outcome, note: text });
-    toast.success(outcome === "refund" ? "Refund started" : "Worker paid, complaint closed");
+  const decide = () => {
+    if (!deciding || !decision || note.trim().length < 5) return;
+    dispatch({
+      type: "resolveDispute",
+      id: deciding.id,
+      at: nowIso(),
+      outcome: decision,
+      note: note.trim(),
+    });
+    toast.success(decision === "refund" ? "Refund decision submitted" : "Complaint closed; work accepted");
+    setDeciding(null);
+    setDecision(null);
+    setNote("");
   };
-  const refundN = Math.max(0, Number(refund) || 0);
-  const workerN = Math.max(0, Number(worker) || 0);
-  const problem = !deciding
-    ? ""
-    : workerN > (deciding.advance ?? 0)
-      ? `The worker's visit charge is only ${formatINR(deciding.advance ?? 0)}.`
-      : refundN + workerN > deciding.total
-        ? `The customer paid ${formatINR(deciding.total)}. The two amounts cannot add up to more.`
-        : refundN + workerN <= 0
-          ? "Refund the customer or pay the worker something."
-          : note.trim().length < 5
-            ? "Write the reason in a few words. Both people will see the result."
-            : "";
 
   const flagged = live ? state.adminFlagged : [];
   return (
@@ -188,87 +182,75 @@ export function AdminDisputes() {
                   <ProofGallery title="After" photos={b.proofAfter} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => decide(b, "refund", "Refund after review.")}>
-                    Refund customer fully ({formatINR(b.total)})
+                  <Button size="sm" onClick={() => open(b, "refund")}>
+                    Review & approve refund ({formatINR(b.total)})
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => decide(b, "release", "Work accepted after review.")}
+                    onClick={() => open(b, "release")}
                   >
-                    Work is fine, pay worker {formatINR(b.advance ?? 0)}
+                    Review & close complaint
                   </Button>
-                  {live && (
-                    <Button size="sm" variant="outline" onClick={() => open(b)}>
-                      Split: choose both amounts
-                    </Button>
-                  )}
                 </div>
               </article>
             ))}
           </div>
         )}
-        <Dialog open={Boolean(deciding)} onOpenChange={(o) => !o && setDeciding(null)}>
+        <Dialog
+          open={Boolean(deciding)}
+          onOpenChange={(o) => {
+            if (!o) {
+              setDeciding(null);
+              setDecision(null);
+              setNote("");
+            }
+          }}
+        >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Split the money</DialogTitle>
+              <DialogTitle>
+                {decision === "refund" ? "Approve customer refund?" : "Close complaint after review?"}
+              </DialogTitle>
             </DialogHeader>
-            {deciding && (
+            {deciding && decision && (
               <div className="grid gap-3 text-sm">
+                <p>
+                  <strong>{deciding.service} · {refCode("BK", deciding.id)}</strong>
+                </p>
                 <p className="text-muted-foreground">
-                  The customer paid {formatINR(deciding.total)}: platform charge{" "}
-                  {formatINR(deciding.fee ?? 0)} and visit charge {formatINR(deciding.advance ?? 0)}
-                  . The platform keeps whatever you do not give out.
+                  Customer paid {formatINR(deciding.total)} (platform charge {formatINR(deciding.fee ?? 0)}
+                  {" "}+ visit charge {formatINR(deciding.advance ?? 0)}).
+                  {decision === "refund"
+                    ? " Approving this sends the full eligible booking refund through the configured refund workflow."
+                    : " This confirms the work was accepted and closes the complaint without a refund."}
                 </p>
                 <label className="grid gap-1">
-                  <span className="font-medium">Refund to the customer (₹)</span>
-                  <Input
-                    inputMode="numeric"
-                    value={refund}
-                    onChange={(e) => setRefund(e.target.value.replace(/[^\d.]/g, ""))}
-                  />
-                </label>
-                <label className="grid gap-1">
-                  <span className="font-medium">
-                    To the worker's wallet (₹, at most the visit charge)
-                  </span>
-                  <Input
-                    inputMode="numeric"
-                    value={worker}
-                    onChange={(e) => setWorker(e.target.value.replace(/[^\d.]/g, ""))}
-                  />
-                </label>
-                <label className="grid gap-1">
-                  <span className="font-medium">Reason (both people will see this)</span>
+                  <span className="font-medium">Admin review note (required)</span>
                   <Textarea
                     rows={3}
                     value={note}
                     maxLength={200}
                     onChange={(e) => setNote(e.target.value)}
+                    placeholder="Record what you checked and why this decision is fair"
                   />
                 </label>
-                {problem && <p className="text-sm text-destructive">{problem}</p>}
+                {note.trim().length > 0 && note.trim().length < 5 && (
+                  <p className="text-xs text-destructive">Please enter at least 5 characters.</p>
+                )}
                 <div className="flex justify-end gap-2">
-                  <Button variant="ghost" onClick={() => setDeciding(null)}>
-                    Cancel
-                  </Button>
                   <Button
-                    disabled={Boolean(problem)}
+                    variant="ghost"
                     onClick={() => {
-                      dispatch({
-                        type: "resolveDispute",
-                        id: deciding.id,
-                        at: nowIso(),
-                        outcome: "split",
-                        note: note.trim(),
-                        refund: refundN,
-                        worker: workerN,
-                      });
-                      toast.success("Decision sent to both people");
                       setDeciding(null);
+                      setDecision(null);
+                      setNote("");
                     }}
                   >
-                    Confirm decision
+                    Cancel
+                  </Button>
+                  <Button disabled={note.trim().length < 5} onClick={decide}>
+                    {decision === "refund" ? "Confirm full refund" : "Confirm and close"}
                   </Button>
                 </div>
               </div>
