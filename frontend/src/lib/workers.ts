@@ -556,23 +556,31 @@ export type VisitParts = {
   reliability: number;
   total: number;
 };
+type VisitProfile = Pick<Worker, "rating" | "reviews" | "jobsDone"> & {
+  visitFee?: number | undefined;
+  failedJobs?: number | undefined;
+  travel?: Pick<Travel, "localRadiusKm"> | undefined;
+};
 /**
  * The parts of the automatic visit charge, so staff and workers can see why it is what it is.
- *  - base ₹100 for everyone.
- *  - distance: nothing up to 3 km, then ₹7 for every extra km (counted up to 25 km). Unknown distance counts as ₹20.
- *  - experience: a worker with a record earns up to ₹60 more (jobs done, on a log scale). New workers earn none.
- *  - rating: a rating above 4.2 earns up to ₹60 more (new workers earn none). The rating is damped for few reviews.
- *  - reliability: the experience and rating extras are multiplied by the worker's success rate
- *    (jobs done ÷ jobs done + failed ones, where failed = lost complaints and requests left unanswered).
- *    At 95% or better nothing is lost; at 70% or worse the extras are gone. Under 5 jobs, no judgement is made.
+ * - Base is ₹100 for every worker.
+ * - New/low-history workers get no distance premium, and an unknown customer location adds nothing.
+ * - Established workers get ₹7 per km after the first 3 km, counted only up to their chosen local travel radius (maximum 25 km).
+ * - Experience, damped rating/review history, and completed-vs-failed jobs can add up to ₹120.
+ * - The total is always between ₹100 and ₹500.
  */
-export function visitParts(
-  w: Pick<Worker, "rating" | "reviews" | "jobsDone"> & { failedJobs?: number | undefined },
-  distanceKm: number | null = null,
-): VisitParts {
-  const distance =
-    distanceKm === null ? 20 : Math.round(Math.max(0, Math.min(distanceKm, 25) - 3) * 7);
+export function visitParts(w: VisitProfile, distanceKm: number | null = null): VisitParts {
   const veteran = !isNewWorker(w);
+  const chosenRadius = w.travel?.localRadiusKm;
+  // Missing legacy profile radius is not permission to add a travel surcharge.
+  const radius =
+    typeof chosenRadius === "number" && Number.isFinite(chosenRadius) && chosenRadius > 0
+      ? Math.min(chosenRadius, 25)
+      : 0;
+  const distance =
+    veteran && typeof distanceKm === "number" && Number.isFinite(distanceKm)
+      ? Math.round(Math.max(0, Math.min(distanceKm, radius, 25) - 3) * 7)
+      : 0;
   const exp = veteran ? Math.min(60, Math.round(Math.log10(1 + w.jobsDone) * 30)) : 0;
   const rate = Math.min(60, Math.max(0, Math.round(((adjustedRating(w) - 4.2) / 0.8) * 60)));
   const failed = w.failedJobs ?? 0;
@@ -581,7 +589,7 @@ export function visitParts(
   const keep = success >= 0.95 ? 1 : success <= 0.7 ? 0 : (success - 0.7) / 0.25;
   const experience = Math.round(exp * keep);
   const rating = veteran ? Math.round(rate * keep) : 0;
-  const reliability = exp + rate - experience - rating; // what the extras lost (shown as a negative)
+  const reliability = exp + rate - experience - rating;
   const total = clampVisit(DEFAULT_VISIT_FEE + distance + experience + rating);
   return {
     base: DEFAULT_VISIT_FEE,
@@ -592,17 +600,13 @@ export function visitParts(
     total,
   };
 }
-/** What the visit costs. The worker's own amount if they set one (₹100 to ₹500), otherwise the automatic charge. */
-export const visitCharge = (
-  w: Pick<Worker, "rating" | "reviews" | "jobsDone"> & {
-    visitFee?: number | undefined;
-    failedJobs?: number | undefined;
-  },
-  distanceKm: number | null = null,
-) =>
-  typeof w.visitFee === "number" && w.visitFee > 0
-    ? clampVisit(w.visitFee)
-    : visitParts(w, distanceKm).total;
+/** A worker may request ₹100–₹500, but cannot charge above the platform's quality-based ceiling. */
+export const visitCharge = (w: VisitProfile, distanceKm: number | null = null) => {
+  const calculated = visitParts(w, distanceKm).total;
+  const requested =
+    typeof w.visitFee === "number" && w.visitFee > 0 ? clampVisit(w.visitFee) : calculated;
+  return Math.min(calculated, requested);
+};
 /** A worker still building a name does the first visits free: the customer pays only the platform charge. */
 export const isFreeVisit = (w: Pick<Worker, "jobsDone">, newWorkerVisits: number) =>
   w.jobsDone < newWorkerVisits;

@@ -719,11 +719,11 @@ export function WorkerSetupPage() {
                   onChange={(e) => patch({ visitFeeText: digitsOnly(e.target.value, 3) })}
                 />
                 <small className="font-normal text-muted-foreground">
-                  SaaraKaam works it out for each booking, between ₹100 and ₹500: ₹100 to start,
-                  more for a longer distance, and more as you do more jobs with good ratings and few
-                  failed jobs. Want a fixed amount instead? Enter ₹100 to ₹500. The customer pays it
-                  when booking, it reaches your wallet after you enter their visit code, and it is
-                  adjusted in the final price.
+                  The charge stays between ₹100 and ₹500. New or low-history workers do not get a
+                  distance add-on. For established workers, distance is counted only up to the local
+                  travel radius selected above. Completed jobs, ratings/reviews and failed jobs set
+                  the platform's maximum. You may request an amount from ₹100 to ₹500, but it cannot
+                  exceed that maximum. The first 3 visits are free for customers.
                 </small>
               </label>
               <p className="text-xs text-muted-foreground">
