@@ -63,6 +63,7 @@ import {
   worksOn,
 } from "./schedule";
 import {
+  type JobPostCredits,
   type Payment,
   type PaymentMethod,
   type PricingSettings,
@@ -344,6 +345,8 @@ export type AppState = {
   adminPayments: Payment[];
   /** True once the server has sent this person's data. */
   serverLive: boolean;
+  /** Remaining paid job-post credits supplied by the server. */
+  jobPostCredits: JobPostCredits | null;
   /** Real applicants to the signed-in person's own jobs, by job id. */
   jobApplicants: Record<string, JobApplicant[]>;
   /** This person's own account id on the server ("" in demo mode). Chat ids are built from it. */
@@ -488,6 +491,7 @@ export const initialState = (): AppState => {
     adminFlagged: [],
     adminPayments: [],
     serverLive: false,
+    jobPostCredits: null,
     serverUserId: "",
     adminTickets: [],
     adminBusinesses: [],
@@ -1148,6 +1152,7 @@ export function reducer(state: AppState, action: Action): AppState {
         workRequests: [],
         notifications: [],
         payments: [],
+        jobPostCredits: null,
       };
     case "hydrate":
       // Merge saved fields over fresh seed data so older saves missing newer fields still load.
