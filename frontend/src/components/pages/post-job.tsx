@@ -261,7 +261,7 @@ function PostJobForm() {
     <PageFrame
       eyebrow="For businesses"
       title="Post a job"
-      description="Shops, restaurants, delivery and event teams. Candidates see your pay, shift, address and HR number before they apply."
+      description="Shops, restaurants, delivery and event teams. Candidates see your pay and shift before applying. Your address and HR contact are shared only after you invite someone to interview."
       action={
         <Button asChild variant="outline">
           <Link to="/business">
