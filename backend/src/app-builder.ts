@@ -445,15 +445,15 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
 
   // ---------- admin ----------
-  app.get("/admin/data", async (req) => (admin(req), core.adminData()));
-  app.get("/admin/overview", async (req) => (admin(req), core.adminOverview()));
-  app.get("/admin/users", async (req) => (admin(req), { users: await core.adminUsers() }));
-  app.get("/admin/workers", async (req) => (admin(req), { workers: await core.adminWorkers() }));
-  app.get("/admin/bookings", async (req) => (admin(req), { bookings: await core.adminBookings() }));
-  app.get("/admin/audit", async (req) => (admin(req), { audit: await core.auditLog() }));
+  app.get("/admin/data", async (req) => (admin(req, "admin"), core.adminData()));
+  app.get("/admin/overview", async (req) => (admin(req, "admin"), core.adminOverview()));
+  app.get("/admin/users", async (req) => (admin(req, "admin"), { users: await core.adminUsers() }));
+  app.get("/admin/workers", async (req) => (admin(req, "admin"), { workers: await core.adminWorkers() }));
+  app.get("/admin/bookings", async (req) => (admin(req, "admin"), { bookings: await core.adminBookings() }));
+  app.get("/admin/audit", async (req) => (admin(req, "admin"), { audit: await core.auditLog() }));
   app.get("/admin/reconcile", async (req) => (admin(req, "admin"), core.reconcile()));
   app.get("/admin/analytics", async (req) => {
-    admin(req);
+    admin(req, "admin");
     const days = Number((req.query as { days?: string }).days ?? 30);
     return core.analytics(Number.isFinite(days) ? days : 30);
   });
@@ -527,7 +527,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { booking };
   });
   // ----- staff accounts -----
-  app.get("/admin/admins", async (req) => (admin(req), { admins: core.adminList() }));
+  app.get("/admin/admins", async (req) => (admin(req, "owner"), { admins: core.adminList() }));
   app.post("/admin/admins", async (req) => {
     const a = admin(req, "owner");
     const b = parse(z.object({ email: z.string().email().max(120), name: z.string().max(60).default(""), role: z.enum(["owner", "admin", "reviewer"]) }), req.body);
