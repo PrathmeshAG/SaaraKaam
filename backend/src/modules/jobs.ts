@@ -9,7 +9,8 @@ import {
   type ApplicationDoc, type ApplicationStatus, type BusinessDoc, type ListingDoc, type PostedJob,
   cleanInterview, jobPostQuote, nextStatus, publicListing, statusForNewPost,
 } from "../domain/jobs.js";
-import type { PaymentDoc, UserDoc } from "../domain/docs.js";
+import type { MetaDoc, PaymentDoc, UserDoc } from "../domain/docs.js";
+import { jobPostCreditsId, type JobPostCredits } from "../shared/payments.js";
 import { newId } from "../security.js";
 import { TtlCache } from "../store/cache.js";
 import type { Core } from "../core.js";
@@ -139,39 +140,149 @@ export const jobsModule: Module = {
         if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
         return { listing: prev };
       }
-      const mine = await store.query<ListingDoc>("listings", { where: [["ownerId", "==", a.userId], ["kind", "==", "Job"]], limit: 1 });
-      const q = jobPostQuote(b.planId, settings, mine.length === 0);
-      if (!q) bad("That plan is not available.");
       const at = core.clock();
-      // With Razorpay on, the listing is created only after Razorpay itself says it was paid.
-      const real = await core.verifyPurchase(a.userId, "job-listing", { planId: b.planId }, b);
-      const paymentId = q!.quote.total > 0 ? (real ? real.paymentId : `demo_pay_${newId("x")}`) : "";
-      if (q!.quote.total > 0 && !real?.again)
-        await store.set<PaymentDoc>("payments", {
-          id: newId("p"), userId: a.userId, kind: "job-listing", ref: b.id, label: `Job listing · ${cleanText(b.title, 80)}`,
-          amount: real ? real.amount : q!.quote.total, gst: q!.quote.gst, method: real ? real.method : b.method, status: "Paid", at,
-          orderId: real ? real.orderId : `demo_order_${newId("o")}`, paymentId,
-          note: real ? "Paid through Razorpay." : "Demo payment. No money moved.",
-        });
+      const creditId = jobPostCreditsId(a.userId);
+      const creditRow = await store.get<MetaDoc<JobPostCredits>>("meta", creditId);
+      const hasCredits = Boolean(
+        creditRow?.value.remaining && creditRow.value.expiresAt > at,
+      );
+      const planId = hasCredits ? creditRow!.value.planId : b.planId;
+      if (hasCredits && b.planId !== planId) {
+        bad("You have posts remaining in another package. Refresh and use those credits first.");
+      }
+      const mine = await store.query<ListingDoc>("listings", {
+        where: [["ownerId", "==", a.userId], ["kind", "==", "Job"]],
+        limit: 1,
+      });
+      const q = jobPostQuote(planId, settings, mine.length === 0);
+      if (!q) bad("That plan is not available.");
+
+      // Package purchase is charged once; subsequent listings consume a package credit.
+      const real = hasCredits ? null : await core.verifyPurchase(a.userId, "job-listing", { planId }, b);
+      const paymentId = hasCredits || q.quote.total <= 0
+        ? ""
+        : real ? real.paymentId : `demo_pay_${newId("x")}`;
       const { status, reason } = statusForNewPost(text, settings);
-      const expiresAt = new Date(Date.parse(at) + q!.plan.days * 86_400_000).toISOString();
+      const expiresAt = new Date(Date.parse(at) + q.plan.days * 86_400_000).toISOString();
       const job: PostedJob = {
-        ...b.job, hrPhone: hr, hrName: cleanText(b.job.hrName, 60), address: cleanText(b.job.address, 200),
-        shift: cleanText(b.job.shift, 80), perks: b.job.perks.map((p) => cleanText(p, 60)), bring: b.job.bring.map((p) => cleanText(p, 40)),
-        experience: cleanText(b.job.experience, 60), salary: cleanText(b.job.salary, 60), planId: b.planId, expiresAt, paymentId,
+        ...b.job,
+        hrPhone: hr,
+        hrName: cleanText(b.job.hrName, 60),
+        address: cleanText(b.job.address, 200),
+        shift: cleanText(b.job.shift, 80),
+        perks: b.job.perks.map((p) => cleanText(p, 60)),
+        bring: b.job.bring.map((p) => cleanText(p, 40)),
+        experience: cleanText(b.job.experience, 60),
+        salary: cleanText(b.job.salary, 60),
+        planId,
+        expiresAt,
+        paymentId,
       };
       const doc: ListingDoc = {
-        id: b.id, kind: "Job", title: cleanText(b.title, 120), owner: (await store.get<BusinessDoc>("businesses", a.userId))?.name || (await ownerName(u)),
-        ownerId: a.userId, city: b.city, locality: b.area, category: b.category, price: job.salary, createdAt: at, updatedAt: at,
-        status, reason, source: "user", people: job.vacancies, when: "", budget: "", skills: b.skills.map((s) => cleanText(s, 40)),
-        workKind: job.jobType, description: cleanText(b.description, 1500), job, expiresAt,
+        id: b.id,
+        kind: "Job",
+        title: cleanText(b.title, 120),
+        owner: (await store.get<BusinessDoc>("businesses", a.userId))?.name || (await ownerName(u)),
+        ownerId: a.userId,
+        city: b.city,
+        locality: b.area,
+        category: b.category,
+        price: job.salary,
+        createdAt: at,
+        updatedAt: at,
+        status,
+        reason,
+        source: "user",
+        people: job.vacancies,
+        when: "",
+        budget: "",
+        skills: b.skills.map((s) => cleanText(s, 40)),
+        workKind: job.jobType,
+        description: cleanText(b.description, 1500),
+        job,
+        expiresAt,
       };
-      await store.set("listings", doc);
-      await core.notify(a.userId, { userId: a.userId, kind: "system", title: "Job post submitted", to: "/activity",
-        text: `“${doc.title}” ${status === "Live" ? "is live now." : status === "Flagged" ? "was held for a safety check." : "is waiting for review. You will be told once it is live."}` });
+
+      const saved = await store.tx(async (tx) => {
+        const existing = await tx.get<ListingDoc>("listings", b.id);
+        const balance = await tx.get<MetaDoc<JobPostCredits>>("meta", creditId);
+        if (existing) {
+          if (existing.ownerId !== a.userId) bad("That id is taken.", 409);
+          return { listing: existing, remaining: balance?.value.remaining ?? 0, duplicate: true };
+        }
+        const creditsNowActive = Boolean(
+          balance?.value.remaining && balance.value.expiresAt > at,
+        );
+        let nextCredits: JobPostCredits;
+        if (hasCredits) {
+          if (!creditsNowActive || balance!.value.planId !== planId) {
+            bad("Your package credits changed. Refresh and try again.");
+          }
+          nextCredits = { ...balance!.value, remaining: balance!.value.remaining - 1 };
+        } else {
+          if (creditsNowActive) {
+            bad("You already have included job posts. Refresh and use those credits before buying another package.");
+          }
+          nextCredits = {
+            planId,
+            total: q.plan.posts,
+            remaining: Math.max(0, q.plan.posts - 1),
+            purchasedAt: at,
+            expiresAt: new Date(Date.parse(at) + q.plan.days * 86_400_000).toISOString(),
+            orderId: real?.orderId ?? "",
+          };
+        }
+
+        if (!hasCredits && q.quote.total > 0) {
+          const existingPayment = real?.orderId
+            ? await tx.query<PaymentDoc>("payments", {
+                where: [["orderId", "==", real.orderId]],
+                limit: 1,
+              })
+            : [];
+          if (!existingPayment.length) {
+            await tx.set<PaymentDoc>("payments", {
+              id: newId("p"),
+              userId: a.userId,
+              kind: "job-listing",
+              ref: b.id,
+              label: `${q.plan.name} package · ${q.plan.posts} local job post(s)`,
+              amount: real ? real.amount : q.quote.total,
+              gst: q.quote.gst,
+              method: real ? real.method : b.method,
+              status: "Paid",
+              at,
+              orderId: real ? real.orderId : `demo_order_${newId("o")}`,
+              paymentId,
+              note: real ? "Paid through Razorpay." : "Demo payment. No money moved.",
+            });
+          }
+        }
+        await tx.set("listings", doc);
+        await tx.set<MetaDoc<JobPostCredits>>("meta", {
+          id: creditId,
+          value: nextCredits,
+          updatedAt: at,
+        });
+        return { listing: doc, remaining: nextCredits.remaining, duplicate: false };
+      });
+
+      if (!saved.duplicate) {
+        await core.notify(a.userId, {
+          userId: a.userId,
+          kind: "system",
+          title: "Job post submitted",
+          to: "/activity",
+          text: `“${doc.title}” ${status === "Live" ? "is live now." : status === "Flagged" ? "was held for a safety check." : "is waiting for review."}`,
+        });
+      }
       changed();
       await core.touch([a.userId]);
-      return { listing: doc, charged: q!.quote.total };
+      return {
+        listing: saved.listing,
+        charged: hasCredits ? 0 : q.quote.total,
+        creditsRemaining: saved.remaining,
+      };
     });
 
     app.post("/listings/:id/close", async (req) => {
@@ -360,13 +471,18 @@ export const jobsModule: Module = {
   },
 
   async snapshot(userId) {
-    const [listings, mine, theirs, saved, business] = await Promise.all([
+    const [listings, mine, theirs, saved, business, credits] = await Promise.all([
       coreRef.store.query<ListingDoc>("listings", { where: [["ownerId", "==", userId]], orderBy: ["createdAt", "desc"], limit: 50 }),
       coreRef.store.query<ApplicationDoc>("applications", { where: [["applicantId", "==", userId]], orderBy: ["at", "desc"], limit: 100 }),
       coreRef.store.query<ApplicationDoc>("applications", { where: [["ownerId", "==", userId]], orderBy: ["at", "desc"], limit: 200 }),
       coreRef.store.get<{ id: string; jobs: string[] }>("saved", userId),
       coreRef.store.get<BusinessDoc>("businesses", userId),
+      coreRef.store.get<MetaDoc<JobPostCredits>>("meta", jobPostCreditsId(userId)),
     ]);
+    const jobCredits =
+      credits?.value.remaining && credits.value.expiresAt > coreRef.clock()
+        ? credits.value
+        : null;
     return {
       listings,
       applications: mine,
@@ -377,6 +493,7 @@ export const jobsModule: Module = {
       })),
       saved: saved?.jobs ?? [],
       business: business ?? null,
+      jobCredits,
     };
   },
   adminCollections: ["listings"] as const,
