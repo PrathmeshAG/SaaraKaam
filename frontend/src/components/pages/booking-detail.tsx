@@ -165,8 +165,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
       description={`${day}, ${booking.time === "ASAP" ? "as soon as possible" : booking.time} · ${booking.area}, ${booking.city}`}
       action={
         <Button asChild variant="outline">
-          <Link to="/activity">
-            <ArrowLeft size={15} /> Activity
+          <Link to="/history">
+            <ArrowLeft size={15} /> Booking history
           </Link>
         </Button>
       }
@@ -182,7 +182,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         <Illustration name="rate-review" className="mb-4 h-40 w-full" />
       )}
       <div
-        className={`track-hero is-${closed ? "closed" : booking.status === "Completed" ? "done" : booking.status === "Awaiting payment" || booking.status === "Quote sent" || booking.status === "Awaiting confirmation" ? "action" : "live"}`}
+        className={`track-hero shadow-sm ring-1 ring-black/5 is-${closed ? "closed" : booking.status === "Completed" ? "done" : booking.status === "Awaiting payment" || booking.status === "Quote sent" || booking.status === "Awaiting confirmation" ? "action" : "live"}`}
       >
         <div className="track-hero-top">
           <span className="track-icon">
@@ -453,24 +453,36 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                     ? `${first} says the work is done`
                     : "Work report"}
                 </h3>
-                <dl className="grid gap-2 text-sm sm:grid-cols-3">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Final price</dt>
-                    <dd className="font-medium">{formatINR(finalAmount)}</dd>
+                <div className="mt-3 rounded-2xl border border-border bg-muted/20 p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Final work price</p>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">{formatINR(finalAmount)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Days taken</p>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">{booking.daysTaken}</p>
+                    </div>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Days taken</dt>
-                    <dd className="font-medium">{booking.daysTaken}</dd>
+                  <div className="mt-4 grid gap-2 border-t border-border/70 pt-3 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">Already paid directly</span>
+                      <strong className="tabular-nums">{formatINR(booking.receivedAmount)}</strong>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">Visit charge adjusted</span>
+                      <strong className="tabular-nums">{formatINR(booking.advance)}</strong>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
+                      <span className="font-medium">Remaining to pay {first}</span>
+                      <strong className="text-lg tabular-nums">{formatINR(dueToWorker)}</strong>
+                    </div>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Still to pay {first}</dt>
-                    <dd className="font-medium">{formatINR(dueToWorker)}</dd>
-                  </div>
-                </dl>
+                </div>
                 {booking.receivedAmount > 0 && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     {first} says you already paid {formatINR(booking.receivedAmount)} directly. If
-                    that is wrong, report a problem.
+                    this amount is incorrect, report a problem for the team to review.
                   </p>
                 )}
                 {booking.workerNote && <p className="mt-2 text-sm">“{booking.workerNote}”</p>}
@@ -737,8 +749,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           )}
         </div>
 
-        <aside className="booking-panel">
-          <span className="panel-kicker">Payment</span>
+        <aside className="booking-panel self-start rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <span className="panel-kicker">Booking payment</span>
           <div className="price-breakdown">
             <div>
               <span>Visit charge to {first}</span>
