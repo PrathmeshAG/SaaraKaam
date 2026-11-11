@@ -179,14 +179,14 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
       }
     >
       {booking.status === "Confirmed" && !visited && (
-        <Illustration name="booking-confirmed" className="mb-4 h-40 w-full" />
+        <Illustration name="booking-confirmed" className="booking-hero-image mb-4 w-full" />
       )}
       {(visited || booking.status === "In progress" || booking.status === "Quote sent") &&
         booking.status !== "Completed" && (
-          <Illustration name="booking-verified" className="mb-4 h-40 w-full" />
+          <Illustration name="booking-verified" className="booking-hero-image mb-4 w-full" />
         )}
       {booking.status === "Completed" && !booking.rating && (
-        <Illustration name="rate-review" className="mb-4 h-40 w-full" />
+        <Illustration name="rate-review" className="booking-hero-image mb-4 w-full" />
       )}
       <div
         className={`track-hero shadow-sm ring-1 ring-black/5 is-${closed ? "closed" : booking.status === "Completed" ? "done" : booking.status === "Awaiting payment" || booking.status === "Quote sent" || booking.status === "Awaiting confirmation" ? "action" : "live"}`}
