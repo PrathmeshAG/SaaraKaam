@@ -51,12 +51,12 @@ export function LegalPage({ slug }: { slug: string }) {
           title: draft.title,
           body: fillPage(draft.body, {
             companyName: "SaaraKaam",
-            companyAddress: "Nagpur",
-            gstin: "—",
-            jurisdiction: "Nagpur",
-            grievanceName: "Grievance Officer",
-            grievanceEmail: "—",
-            grievancePhone: "—",
+            companyAddress: "To be confirmed",
+            gstin: "To be confirmed",
+            jurisdiction: "To be confirmed",
+            grievanceName: "To be appointed",
+            grievanceEmail: "To be published",
+            grievancePhone: "To be published",
             freeCancelHours: 2,
           }),
           version: 1,
@@ -84,22 +84,31 @@ export function LegalPage({ slug }: { slug: string }) {
           : ""
       }
     >
-      <nav className="chip-row" aria-label="Legal pages">
+      <section className="legal-page-shell">
+      <div className="legal-page-meta">
+        <span className="legal-review-note">Policy information</span>
+        <span className="legal-version">Version {page?.version ?? 1}{page?.updatedAt ? ` · Updated ${page.updatedAt.slice(0, 10)}` : " · Draft for review"}</span>
+      </div>
+      <nav className="legal-nav" aria-label="Policies and legal pages">
         {SLUGS.map((s) => (
           <Link
             key={s}
             to="/legal/$slug"
             params={{ slug: s }}
-            className={s === slug ? "chip active" : "chip"}
+            className={s === slug ? "legal-nav-link active" : "legal-nav-link"}
           >
             {DEFAULT_PAGES.find((p) => p.id === s)?.title.split(" &")[0]}
           </Link>
         ))}
-        <Link to="/careers" className="chip">
+        <Link to="/careers" className={slug === "careers" ? "legal-nav-link active" : "legal-nav-link"}>
           Careers
         </Link>
       </nav>
-      {missing || !page ? <p>This page does not exist.</p> : <Prose text={page.body} />}
+      <article className="legal-document">
+        {missing || !page ? <p>This page does not exist.</p> : <Prose text={page.body} />}
+      </article>
+      <p className="legal-help-note">Questions about this policy? <Link to="/support">Contact SaaraKaam support</Link>.</p>
+      </section>
     </PageFrame>
   );
 }
