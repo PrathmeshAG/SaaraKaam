@@ -62,6 +62,7 @@ export async function performDelete(core: Core, u: UserDoc): Promise<void> {
   await store.delete("businesses", u.id);
   await store.delete("verifications", u.id);
   await store.delete("saved", u.id);
+  await store.delete("resumeFiles", u.id);
 
   // Drain paginated-by-requery collections and fail rather than silently leaving records behind.
   for (let pass = 0; pass < 100; pass += 1) {
@@ -79,8 +80,12 @@ export async function performDelete(core: Core, u: UserDoc): Promise<void> {
   await Promise.all(conversations.map((chat) => store.update("conversations", chat.id, { names: chat.names.map((n, i) => (chat.members[i] === u.id ? GONE : n)) })));
   const reviews = await store.query<{ id: string }>("shopReviews", { where: [["userId", "==", u.id]], limit: 500 });
   await Promise.all(reviews.map((review) => store.update("shopReviews", review.id, { name: GONE })));
-  const bookings = await store.query<BookingDoc>("bookings", { where: [["customerId", "==", u.id]], limit: 500 });
-  await Promise.all(bookings.map((b) => store.update("bookings", b.id, { customerName: GONE, customerPhone: "", address: "", mapsUrl: "", lat: 0, lng: 0, contactName: "", contactPhone: "" })));
+  const [customerBookings, workerBookings] = await Promise.all([
+    store.query<BookingDoc>("bookings", { where: [["customerId", "==", u.id]], limit: 500 }),
+    u.workerId ? store.query<BookingDoc>("bookings", { where: [["workerOwnerId", "==", u.id]], limit: 500 }) : Promise.resolve([] as BookingDoc[]),
+  ]);
+  await Promise.all(customerBookings.map((b) => store.update("bookings", b.id, { customerName: GONE, customerPhone: "", address: "", mapsUrl: "", lat: 0, lng: 0, contactName: "", contactPhone: "" })));
+  await Promise.all(workerBookings.map((b) => store.update("bookings", b.id, { workerName: GONE, workerPhone: "" })));
 
   // Remove the identity-provider account only after dependent records are clean.
   if (u.authUid && !u.authUid.startsWith("dev:") && core.removeAuthUser) await core.removeAuthUser(u.authUid);
