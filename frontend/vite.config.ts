@@ -1,22 +1,30 @@
 // @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
 // or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+//   - TanStack devtools (dev-only), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
+//     Nitro, VITE_* env injection, @ path alias, React/TanStack dedupe, error logger plugins,
+//     and sandbox detection (port/host/strictPort).
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { defineConfig as defineNitroConfig } from "nitro";
 
 export default defineConfig({
-  // Build the TanStack Start server for Cloudflare Workers (module worker output),
-  // not a static Pages asset directory. Wrangler deploys Nitro's generated worker config.
-  nitro: defineNitroConfig({
+  // Make the Cloudflare Workers target explicit for non-Lovable CI builds.
+  // Nitro generates the Worker entry and Wrangler config/assets manifest during build.
+  nitro: {
     preset: "cloudflare_module",
-    compatibilityDate: "2026-11-11",
-  }),
+    output: {
+      dir: "dist",
+      serverDir: "dist/server",
+      publicDir: "dist/client",
+    },
+    cloudflare: {
+      nodeCompat: true,
+      deployConfig: true,
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
     server: { entry: "server" },
+    // Render pages at request time in the Worker. Avoid the separate static prerender
+    // preview server, which can expect a Node server filename that Nitro does not emit.
+    prerender: { enabled: false },
   },
 });
