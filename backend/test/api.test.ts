@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { config } from "../src/config.js";
 import { Core } from "../src/core.js";
 import { seedWorkers } from "../src/shared/workers.js";
+import type { BookingDoc } from "../src/domain/docs.js";
 import { slotsFor } from "../src/shared/schedule.js";
 
 import { type Kind, setup } from "./helpers.js";
@@ -31,7 +32,7 @@ const profile = (over: Record<string, unknown> = {}) => ({
 describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store", (kind) => {
   it("runs request → accept → pay → visit code → work → done → rate", async () => {
     const s = await setup(kind);
-    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    await s.core.saveSettings({ requireWorkerReview: false, contactVisibility: "always" }, "test");
     const worker = await s.login("9000000001");
     const customer = await s.login("9000000002");
     const saved = await s.call("PUT", "/me/worker", worker.token, profile());
@@ -85,6 +86,36 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(fin.body["booking"].status).toBe("Completed");
     const rated = await s.call("POST", `/bookings/${id}/rate`, customer.token, { rating: 5 });
     expect(rated.body["booking"].rating).toBe(5);
+
+    const customerProfileAfterCompletion = await s.call("GET", `/workers/${wid}`, customer.token);
+    expect(customerProfileAfterCompletion.body["worker"].contact.phone).toBe("");
+    expect(customerProfileAfterCompletion.body["worker"].contact.whatsapp).toBe("");
+    const workerSnapshotAfterCompletion = (await s.call("GET", "/sync?since=0", worker.token)).body;
+    const completedWorkerView = workerSnapshotAfterCompletion["bookings"].find(
+      (b: any) => b.id === id && b.role === "worker",
+    );
+    expect(completedWorkerView.customerPhone).toBe("");
+
+    const storedBooking = await s.store.get<BookingDoc>("bookings", id);
+    expect(storedBooking).toBeTruthy();
+    const source = storedBooking!;
+    const activeView = s.core.view({ ...source, status: "Confirmed" }, "worker");
+    expect(activeView.customerPhone).not.toBe("");
+    for (const status of ["Completed", "Cancelled", "Disputed", "Expired", "Declined"] as const) {
+      const restricted = s.core.view(
+        { ...source, status, contactName: "Someone else", contactPhone: "9999999999" },
+        "worker",
+      );
+      expect(restricted.customerPhone).toBe("");
+      expect(restricted.contactName).toBeUndefined();
+      expect(restricted.contactPhone).toBeUndefined();
+    }
+    for (const status of ["Completed", "Cancelled", "Disputed", "Expired"] as const) {
+      await s.store.update("bookings", id, { status });
+      const restrictedProfile = await s.call("GET", `/workers/${wid}`, customer.token);
+      expect(restrictedProfile.body["worker"].contact.phone).toBe("");
+      expect(restrictedProfile.body["worker"].contact.whatsapp).toBe("");
+    }
 
     const me = (await s.call("GET", "/sync?since=0", worker.token)).body["worker"];
     expect(me.jobsDone).toBe(1);
