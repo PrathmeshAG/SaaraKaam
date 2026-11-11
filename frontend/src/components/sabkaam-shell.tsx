@@ -404,25 +404,9 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             <Link to="/careers">Careers</Link>
           </nav>
           <nav aria-label="Policies">
-            <h3>Policies</h3>
-            <Link to="/legal/$slug" params={{ slug: "terms" }}>
-              Terms & Conditions
-            </Link>
-            <Link to="/legal/$slug" params={{ slug: "privacy" }}>
-              Privacy Policy
-            </Link>
-            <Link to="/legal/$slug" params={{ slug: "refund" }}>
-              Refund & Cancellation
-            </Link>
-            <Link to="/legal/$slug" params={{ slug: "disclaimer" }}>
-              Disclaimer
-            </Link>
-            <Link to="/legal/$slug" params={{ slug: "rules" }}>
-              Platform Rules
-            </Link>
-            <Link to="/legal/$slug" params={{ slug: "grievance" }}>
-              Grievance Redressal
-            </Link>
+            <h3>Legal & policies</h3>
+            <Link to="/legal">Policies & Legal Centre</Link>
+            <Link to="/support">Help & grievance support</Link>
           </nav>
           <nav aria-label="Help">
             <h3>Help</h3>
