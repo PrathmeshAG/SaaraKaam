@@ -78,22 +78,22 @@ This policy explains how {{companyName}} handles your personal data under the Di
 - Account: name, Google email, mobile number (if you add it), city and area.
 - Bookings: address, date and time, messages, ratings and feedback, payment status (we never see your card or UPI PIN; Razorpay handles it).
 - Workers: profile, skills, prices, service areas, ID type and last 4 characters of an ID (checked manually; no ID photo or number is stored), withdrawal UPI id.
-- Job seekers: the basic resume you fill in.
-- Device and usage: browser type, errors, approximate location only if you choose "Use my live location".
+- Job seekers: your profile and resume details, plus any PDF or Word resume you upload. When you apply, your application and resume are shared with the employer for that vacancy.
+- Device and usage: browser type and error information. If you choose live location, we use your device location to show nearby services. If you place a booking, the address and map pin you submit are used to arrange that visit.
 
 ## Why we use it
 To run bookings and jobs, take and refund payments, keep the platform safe (fraud, abuse), send you alerts you agreed to, meet tax and legal duties, and improve the service. We do not sell your data.
 
 ## Who sees it
-- A worker sees your address and phone only after you pay and the booking is confirmed.
+- A worker sees the booking address, map pin and contact details only when the booking reaches the confirmed, paid stage. The employer receiving your job application can view the application and resume you submit.
 - Service providers who help us run the service: Google (sign-in, database, hosting), Razorpay (payments), SMS / WhatsApp / push providers, and error-monitoring tools.
 - Authorities when the law requires.
 
 ## How long we keep it
-Account data until you delete your account. Booking, payment and invoice records for up to 8 years because tax and accounting law requires it (without your name once you delete your account). Chat messages: the last 40 per conversation.
+We keep account and service data only as long as needed to provide the service, handle disputes and meet legal obligations. Payment, tax and accounting records may be retained for the period required by applicable law. Some conversation history may remain available to participants for service and safety purposes.
 
 ## Your rights
-You can see and download your data (Settings → Download my data), correct it, withdraw consent for SMS / WhatsApp / push at any time, and delete your account (Settings → Delete my account) once no payment or booking is open. You can complain to our Grievance Officer, and to the Data Protection Board of India.
+You can request access to or correction of your personal data, manage optional notifications, and request account deletion in Settings when there are no open bookings, payments or withdrawals. Some records may need to be retained where the law requires it. You can complain to our Grievance Officer, and to the Data Protection Board of India.
 
 ## Children
 SaaraKaam is for people 18 and older. We do not knowingly collect data of children.
