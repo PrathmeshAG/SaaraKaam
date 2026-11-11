@@ -572,10 +572,11 @@ type VisitProfile = Pick<Worker, "rating" | "reviews" | "jobsDone"> & {
 export function visitParts(w: VisitProfile, distanceKm: number | null = null): VisitParts {
   const veteran = !isNewWorker(w);
   const chosenRadius = w.travel?.localRadiusKm;
+  // Missing legacy profile radius is not permission to add a travel surcharge.
   const radius =
     typeof chosenRadius === "number" && Number.isFinite(chosenRadius) && chosenRadius > 0
       ? Math.min(chosenRadius, 25)
-      : 25;
+      : 0;
   const distance =
     veteran && typeof distanceKm === "number" && Number.isFinite(distanceKm)
       ? Math.round(Math.max(0, Math.min(distanceKm, radius, 25) - 3) * 7)
