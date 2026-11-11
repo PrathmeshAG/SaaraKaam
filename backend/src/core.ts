@@ -247,7 +247,25 @@ export class Core {
   async settings(): Promise<AdminSettings> {
     const s = await this.settingsCache.get("s", async () => {
       const row = await this.store.get<MetaDoc<AdminSettings>>("meta", "settings");
-      return { ...defaultAdminSettings(), ...(row?.value ?? {}) };
+      const value = { ...defaultAdminSettings(), ...(row?.value ?? {}) };
+      const migration = await this.store.get<MetaDoc<boolean>>("meta", "newWorkerVisitsV3DefaultApplied");
+      if (!migration?.value) {
+        // Migrate the previous default of five free visits to three only once.
+        if (row?.value?.newWorkerVisits === 5) {
+          value.newWorkerVisits = 3;
+          await this.store.set<MetaDoc<AdminSettings>>("meta", {
+            id: "settings",
+            value,
+            updatedAt: this.clock(),
+          });
+        }
+        await this.store.set<MetaDoc<boolean>>("meta", {
+          id: "newWorkerVisitsV3DefaultApplied",
+          value: true,
+          updatedAt: this.clock(),
+        });
+      }
+      return value;
     });
     return s ?? defaultAdminSettings();
   }
@@ -473,14 +491,19 @@ export class Core {
     if (w.status !== "Live" && !mine) return undefined;
     if (mine) return withoutMedia(w);
     const settings = await this.settings();
-    let open = settings.contactVisibility === "always";
-    if (!open && viewerId) {
-      const rows = await this.store.query<BookingDoc>("bookings", {
-        where: [["customerId", "==", viewerId], ["workerId", "==", id]],
-        limit: 20,
-      });
-      open = rows.some((b) => ["Confirmed", "In progress", "Quote sent", "Awaiting confirmation", "Completed"].includes(b.status));
-    }
+    const rows = viewerId
+      ? await this.store.query<BookingDoc>("bookings", {
+          where: [["customerId", "==", viewerId], ["workerId", "==", id]],
+          orderBy: ["updatedAt", "desc"],
+          limit: 100,
+        })
+      : [];
+    const activeBooking = rows.some((b) =>
+      ["Confirmed", "Quote sent", "In progress", "Awaiting confirmation"].includes(b.status),
+    );
+    // "Always" applies before the first booking. Once booking history exists, contacts
+    // are shown only while at least one booking with this worker is active.
+    const open = rows.length > 0 ? activeBooking : settings.contactVisibility === "always";
     return open ? withoutMedia(w) : noContact(withoutMedia(w));
   }
   async saveWorker(userId: string, incoming: Partial<Worker>): Promise<Worker> {
@@ -799,17 +822,19 @@ export class Core {
       return rest;
     }
     if (side !== "worker") return b;
-    const open = !["Requested", "Awaiting payment", "Declined", "Expired"].includes(b.status);
+    const addressOpen = !["Requested", "Awaiting payment", "Declined", "Expired"].includes(b.status);
+    const contactOpen = ["Confirmed", "Quote sent", "In progress", "Awaiting confirmation"].includes(b.status);
     const { lat, lng, contactName, contactPhone, risk: _risk, ...rest } = b;
     return {
       ...rest,
       visitCode: "",
-      address: open ? b.address : "",
-      mapsUrl: open ? b.mapsUrl : "",
-      // Booked for someone else: the worker deals with that person, so the customer's own number stays private.
-      customerPhone: open && !(contactName && contactPhone) ? b.customerPhone : "",
-      ...(open && lat !== undefined && lng !== undefined ? { lat, lng } : {}),
-      ...(open && contactName && contactPhone ? { contactName, contactPhone } : {}),
+      address: addressOpen ? b.address : "",
+      mapsUrl: addressOpen ? b.mapsUrl : "",
+      // Phone numbers are returned only while the booking is active, never after completion,
+      // cancellation, expiry or while a dispute is being reviewed.
+      customerPhone: contactOpen && !(contactName && contactPhone) ? b.customerPhone : "",
+      ...(addressOpen && lat !== undefined && lng !== undefined ? { lat, lng } : {}),
+      ...(contactOpen && contactName && contactPhone ? { contactName, contactPhone } : {}),
     };
   }
 
