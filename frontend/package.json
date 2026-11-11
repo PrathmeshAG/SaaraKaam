@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node e2e/journeys.mjs"
+    "test:e2e": "node e2e/journeys.mjs",
+    "deploy:cloudflare": "npm run build && wrangler deploy --config wrangler.toml"
   },
   "overrides": {
     "rolldown": "1.2.1"
@@ -99,6 +100,7 @@
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
     "vite": "8.1.5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "wrangler": "^4.157.0"
   }
 }
