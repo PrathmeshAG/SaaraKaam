@@ -92,14 +92,15 @@ export function LegalPage({ slug }: { slug?: string }) {
     };
   }, [slug]);
 
-  const selected = slug ? pages[slug] : null;
-  const validSlug = !slug || SLUGS.includes(slug as (typeof SLUGS)[number]);
+  const isHub = !slug || slug === "index";
+  const selected = !isHub && slug ? pages[slug] : null;
+  const validSlug = isHub || SLUGS.includes(slug as (typeof SLUGS)[number]);
   return (
     <PageFrame
       eyebrow="Policies & legal"
-      title={slug ? (selected?.title ?? "Policy not found") : "Policies & Legal Centre"}
+      title={!isHub ? (selected?.title ?? "Policy not found") : "Policies & Legal Centre"}
       description={
-        slug
+        !isHub
           ? "All SaaraKaam policies are available from this central page."
           : "Everything about using SaaraKaam, payments, privacy and support—together in one place."
       }
@@ -109,7 +110,7 @@ export function LegalPage({ slug }: { slug?: string }) {
         <p className="mt-1">These policy drafts need final company details and review by an India-qualified lawyer before public launch. Do not treat draft text as legal advice.</p>
       </div>
       <nav className="chip-row mb-4" aria-label="Legal pages">
-        <Link to="/legal" className={!slug ? "chip active" : "chip"}>All policies</Link>
+        <Link to="/legal/$slug" params={{ slug: "index" }} className={isHub ? "chip active" : "chip"}>All policies</Link>
         {SLUGS.map((id) => (
           <Link key={id} to="/legal/$slug" params={{ slug: id }} className={slug === id ? "chip active" : "chip"}>
             {DEFAULT_PAGES.find((p) => p.id === id)?.title}
@@ -119,7 +120,7 @@ export function LegalPage({ slug }: { slug?: string }) {
       </nav>
       {!validSlug ? (
         <p>This policy does not exist. <Link to="/legal">View all policies</Link>.</p>
-      ) : slug ? (
+      ) : !isHub ? (
         selected ? <Prose text={selected.body} /> : <p>{loading ? "Loading policy…" : "This policy is not available."}</p>
       ) : (
         <div className="grid gap-3">
