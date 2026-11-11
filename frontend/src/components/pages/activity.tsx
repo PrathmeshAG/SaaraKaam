@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BriefcaseBusiness, Star, UsersRound, Wrench } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { nowIso, useDemoState } from "@/lib/demo-state";
-import { formatINR, jobs, nextApplicationStatus } from "@/lib/sabkaam";
+import { jobs, nextApplicationStatus } from "@/lib/sabkaam";
 import { ConfirmDialog, EmptyState, StatusChip, Time } from "./shared";
 
-const TABS = ["All activity", "Applications", "My work posts", "Bookings", "Saved jobs"] as const;
+const TABS = ["All activity", "Applications", "My work posts", "Saved jobs"] as const;
 type Tab = (typeof TABS)[number];
 
 type Entry = {
@@ -150,60 +150,20 @@ export function ActivityPage() {
           </>
         ),
       }));
-    const bookings: Entry[] = state.bookings.map((b) => ({
-      id: b.id,
-      kind: "Bookings",
-      at: b.createdAt,
-      title: b.service,
-      context: `with ${b.provider} · ${b.date}, ${b.time} · ${formatINR(b.total)}`,
-      status: b.status,
-      actions: (
-        <>
-          {b.status === "Awaiting payment" && (
-            <Button asChild size="sm">
-              <Link to="/checkout" search={{ booking: b.id }}>
-                Pay now <ArrowRight size={13} />
-              </Link>
-            </Button>
-          )}
-          <Button asChild variant="outline" size="sm">
-            <Link to="/bookings/$bookingId" params={{ bookingId: b.id }}>
-              {b.status === "Completed" && !b.rating ? "Rate & receipt" : "View booking"}
-            </Link>
-          </Button>
-          {b.status === "Completed" && b.rating > 0 && (
-            <span className="rating-done">
-              <Star size={13} fill="currentColor" /> You rated {b.rating}/5
-            </span>
-          )}
-        </>
-      ),
-    }));
-    return [...apps, ...posts, ...bookings].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  }, [state.applications, state.listings, state.bookings, dispatch, getJob]);
+    return [...apps, ...posts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  }, [state.applications, state.listings, dispatch, getJob]);
 
   const shown = tab === "All activity" ? entries : entries.filter((e) => e.kind === tab);
   const counts: Record<Tab, number> = {
     "All activity": entries.length,
     Applications: state.applications.length,
     "My work posts": state.listings.filter((l) => l.source === "user").length,
-    Bookings: state.bookings.length,
     "Saved jobs": saved.length,
   };
   const icon = (kind: Entry["kind"]) =>
-    kind === "Bookings" ? (
-      <Wrench size={17} />
-    ) : kind === "Applications" ? (
-      <BriefcaseBusiness size={17} />
-    ) : (
-      <UsersRound size={17} />
-    );
+    kind === "Applications" ? <BriefcaseBusiness size={17} /> : <UsersRound size={17} />;
   const cls = (kind: Entry["kind"]) =>
-    kind === "Bookings"
-      ? "activity-booking"
-      : kind === "Applications"
-        ? "activity-job"
-        : "activity-post";
+    kind === "Applications" ? "activity-job" : "activity-post";
 
   return (
     <PageFrame
@@ -225,9 +185,6 @@ export function ActivityPage() {
           <small>Work posts</small>
         </span>
         <span>
-          <strong>{counts.Bookings}</strong>
-          <small>Bookings</small>
-        </span>
         <span>
           <strong>{counts["Saved jobs"]}</strong>
           <small>Saved jobs</small>
@@ -319,7 +276,7 @@ export function ActivityPage() {
           text="When you apply, post work or book a local professional, you’ll find it here."
           action={
             <Button asChild>
-              <Link to={tab === "Bookings" ? "/workers" : "/jobs"}>
+              <Link to="/jobs">
                 Explore what’s nearby <ArrowRight size={15} />
               </Link>
             </Button>
