@@ -9,7 +9,6 @@ import type { BookingDoc, PaymentDoc, PayoutDoc, UserDoc, WorkerDoc } from "../d
 import type { ListingDoc } from "../domain/jobs.js";
 import type { ReportDoc } from "../domain/social.js";
 import { bad } from "../errors.js";
-import { reportError } from "../monitoring.js";
 import type { Module } from "./index.js";
 
 export type DeletionDoc = {
