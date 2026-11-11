@@ -546,7 +546,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Only one eligible {trade.toLowerCase()} is available for this location and work size
+              Only one eligible {trade?.label.toLowerCase() ?? "worker"} is available for this location and work size
               right now. You can continue with {first}; more workers will appear here when they become
               available.
             </p>
