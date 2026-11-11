@@ -35,11 +35,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { CITY_NAMES, areasOf, isSafeMapsUrl } from "@/lib/geo";
 import { cleanText, digitsOnly } from "@/lib/contact";
-import { type Interview, normalizeIndianMobile, sampleApplicants, slugify } from "@/lib/sabkaam";
+import { type Interview, formatINR, normalizeIndianMobile, sampleApplicants, slugify } from "@/lib/sabkaam";
 import { emptyBusiness, enabledCategoryNames } from "@/lib/store";
 import { StatusChip } from "./shared";
 import { planQuote } from "@/lib/payments";
-import { formatINR } from "@/lib/sabkaam";
 
 const TABS = ["Overview", "Openings & applicants", "Plans & billing", "Business profile"] as const;
 type Tab = (typeof TABS)[number];
@@ -280,7 +279,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
             </div>
             <div className="grid gap-3 md:grid-cols-3">
               {state.adminSettings.jobPlans.map((p) => {
-                const firstListing = !state.listings.some((l) => l.ownerId === state.profile.id && l.kind === "Job" && l.source === "user");
+                const firstListing = openings.length === 0;
                 const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
                 return (
                   <article key={p.id} className={`relative flex flex-col gap-3 rounded-xl border p-4 ${p.highlight ? "border-primary ring-1 ring-primary/30" : "border-border"}`}>
