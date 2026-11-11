@@ -117,16 +117,15 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                     : steps.length - 1
                   : 0;
   const closed = ["Cancelled", "Declined", "Expired"].includes(booking.status);
-  const live = [
+  const contactActive = [
     "Confirmed",
     "Quote sent",
     "In progress",
     "Awaiting confirmation",
-    "Disputed",
-    "Completed",
   ].includes(booking.status);
   const completed = booking.status === "Completed";
-  const unlocked = !completed && (live || (state.adminSettings.contactVisibility === "always" && !closed));
+  // "Always" is for pre-booking profiles, not a bypass for a completed, cancelled or disputed booking.
+  const unlocked = contactActive;
   const msLeft = booking.expiresAt && now ? Date.parse(booking.expiresAt) - now : 0;
   const payLeft = booking.payBy && now ? Date.parse(booking.payBy) - now : 0;
   const lostToOther = booking.events.some((e) => e.label === "Taken by another worker");
