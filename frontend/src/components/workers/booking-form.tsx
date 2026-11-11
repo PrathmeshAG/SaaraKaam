@@ -74,9 +74,10 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
       ? { lat: state.profile.lat, lng: state.profile.lng }
       : null);
   const km = from ? workerDistanceKm(worker, { city, area, lat: from.lat, lng: from.lng }) : null;
-  const estimate = visit
-    ? visitCharge(worker, km)
-    : Math.max(worker.price, size ? sizeEstimate(size) : 0);
+  // Customer-facing work estimates come only from SaaraKaam's service-and-size price catalog.
+  // A worker's personal starting price must never change the platform estimate.
+  const platformWorkEstimate = size ? sizeEstimate(size) : 0;
+  const estimate = visit ? visitCharge(worker, km) : platformWorkEstimate;
   const fit = serveability(worker, city, estimate, area);
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
@@ -253,7 +254,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
               <strong>{s.label}</strong>
               <small>{s.hint}</small>
               <small className="mt-1 font-semibold text-primary">
-                Avg. {formatINR(sizeEstimate(s))}
+                Platform estimate: {formatINR(sizeEstimate(s))}
               </small>
               <small className="text-muted-foreground">
                 {formatINR(s.from)}–{formatINR(s.to)}
@@ -265,25 +266,25 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
           <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
             {size ? (
               <>
-                Typical estimate: {formatINR(sizeEstimate(size))} ({formatINR(size.from)}–
-                {formatINR(size.to)}).{" "}
+                SaaraKaam's indicative work estimate is {formatINR(platformWorkEstimate)} (
+                {formatINR(size.from)}–{formatINR(size.to)}).{" "}
               </>
             ) : null}
-            This is a SaaraKaam estimate, not a fixed price. {first} visits, checks the work and
-            sends the final price and days needed. You pay only the visit charge now (
-            {formatINR(visitCharge(worker, km))}). If you do not accept the quote, nothing more is
-            due.
+            This is a platform estimate, not a fixed quote or a historical average. {first} visits,
+            inspects the work and shares the final price and timeline. You pay only the visit charge
+            now ({formatINR(visitCharge(worker, km))}). If you do not accept the quote, no work
+            payment is due.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
             {size ? (
               <>
-                SaaraKaam's estimated average is {formatINR(sizeEstimate(size))} (typical range{" "}
-                {formatINR(size.from)}–{formatINR(size.to)}).{" "}
+                SaaraKaam's indicative platform estimate is {formatINR(platformWorkEstimate)} (
+                typical range {formatINR(size.from)}–{formatINR(size.to)}).{" "}
               </>
             ) : null}
-            This estimate is set by the platform, not the worker. Confirm the final amount with{" "}
-            {first} before the work starts.
+            This is a guide price, not a fixed quote or a historical average. {first} must confirm
+            the final amount with you before any work starts.
           </p>
         )}
 
@@ -581,14 +582,22 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
           </div>
           <div>
             <span>Work price</span>
-            <strong>{first} tells you after the visit</strong>
+            <strong>
+              {visit
+                ? "Final quote after inspection"
+                : size
+                  ? `${formatINR(platformWorkEstimate)} platform estimate`
+                  : "To be confirmed before work"}
+            </strong>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {freeVisit
             ? `${first} is new, so the visit is ₹0. `
             : `The visit charge (${formatINR(quote.advance)}) is adjusted in the final bill and reaches ${first} only after the job is finished. `}
-          The work price is agreed after the visit and paid directly to {first}.
+          {visit
+            ? "The final work quote is shared after inspection. Accept it before work begins; if you decline, no work payment is due."
+            : `The platform estimate is indicative. Agree on the final work price with ${first} before work begins. The work payment is made directly to the worker.`}
         </p>
         {!zone.open && (
           <p className="form-error" role="alert">
