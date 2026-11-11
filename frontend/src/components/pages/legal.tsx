@@ -38,68 +38,106 @@ export function Prose({ text }: { text: string }) {
   return <div className="prose-page">{blocks}</div>;
 }
 
-export function LegalPage({ slug }: { slug: string }) {
-  const draft = DEFAULT_PAGES.find((p) => p.id === slug);
-  const [page, setPage] = useState<{
-    title: string;
-    body: string;
-    version: number;
-    updatedAt: string;
-  } | null>(
-    draft
-      ? {
-          title: draft.title,
-          body: fillPage(draft.body, {
-            companyName: "SaaraKaam",
-            companyAddress: "Nagpur",
-            gstin: "—",
-            jurisdiction: "Nagpur",
-            grievanceName: "Grievance Officer",
-            grievanceEmail: "—",
-            grievancePhone: "—",
-            freeCancelHours: 2,
-          }),
-          version: 1,
-          updatedAt: "",
-        }
-      : null,
+type LegalDoc = { title: string; body: string; version: number; updatedAt: string };
+
+const draftPages = (): Record<string, LegalDoc> =>
+  Object.fromEntries(
+    DEFAULT_PAGES.map((p) => [
+      p.id,
+      {
+        title: p.title,
+        body: fillPage(p.body, {
+          companyName: "SaaraKaam",
+          companyAddress: "Company address to be confirmed",
+          gstin: "To be confirmed",
+          jurisdiction: "To be confirmed",
+          grievanceName: "Grievance Officer to be appointed",
+          grievanceEmail: "To be published",
+          grievancePhone: "To be published",
+          freeCancelHours: 2,
+        }),
+        version: p.version,
+        updatedAt: "",
+      },
+    ]),
   );
-  const [missing, setMissing] = useState(!draft);
+
+/** One public legal centre. Old /legal/:slug links remain valid and open the selected policy. */
+export function LegalPage({ slug }: { slug?: string }) {
+  const [pages, setPages] = useState<Record<string, LegalDoc>>(draftPages);
+  const [loading, setLoading] = useState(apiEnabled);
   useEffect(() => {
     if (!apiEnabled) return;
-    api<{ title: string; body: string; version: number; updatedAt: string }>(`/legal/${slug}`)
-      .then((p) => {
-        setPage(p);
-        setMissing(false);
-      })
-      .catch(() => undefined);
+    let live = true;
+    const ids = slug ? [slug] : [...SLUGS];
+    Promise.all(
+      ids.map(async (id) => {
+        try {
+          const page = await api<LegalDoc>(`/legal/${id}`);
+          return [id, page] as const;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((results) => {
+      if (!live) return;
+      setPages((current) => ({
+        ...current,
+        ...Object.fromEntries(results.filter((x): x is NonNullable<typeof x> => x !== null)),
+      }));
+      setLoading(false);
+    });
+    return () => {
+      live = false;
+    };
   }, [slug]);
+
+  const selected = slug ? pages[slug] : null;
+  const validSlug = !slug || SLUGS.includes(slug as (typeof SLUGS)[number]);
   return (
     <PageFrame
-      eyebrow="Legal"
-      title={page?.title ?? "Not found"}
+      eyebrow="Policies & legal"
+      title={slug ? (selected?.title ?? "Policy not found") : "Policies & Legal Centre"}
       description={
-        page
-          ? `Version ${page.version}${page.updatedAt ? ` · updated ${page.updatedAt.slice(0, 10)}` : " · draft text"}`
-          : ""
+        slug
+          ? "All SaaraKaam policies are available from this central page."
+          : "Everything about using SaaraKaam, payments, privacy and support—together in one place."
       }
     >
-      <nav className="chip-row" aria-label="Legal pages">
-        {SLUGS.map((s) => (
-          <Link
-            key={s}
-            to="/legal/$slug"
-            params={{ slug: s }}
-            className={s === slug ? "chip active" : "chip"}
-          >
-            {DEFAULT_PAGES.find((p) => p.id === s)?.title.split(" &")[0]}
+      <div className="mb-4 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
+        <strong>Policy review notice</strong>
+        <p className="mt-1">These policy drafts need final company details and review by an India-qualified lawyer before public launch. Do not treat draft text as legal advice.</p>
+      </div>
+      <nav className="chip-row mb-4" aria-label="Legal pages">
+        <Link to="/legal" className={!slug ? "chip active" : "chip"}>All policies</Link>
+        {SLUGS.map((id) => (
+          <Link key={id} to="/legal/$slug" params={{ slug: id }} className={slug === id ? "chip active" : "chip"}>
+            {DEFAULT_PAGES.find((p) => p.id === id)?.title}
           </Link>
         ))}
-        <Link to="/careers" className="chip">
-          Careers
-        </Link>
+        <Link to="/careers" className="chip">Careers</Link>
       </nav>
-      {missing || !page ? <p>This page does not exist.</p> : <Prose text={page.body} />}
+      {!validSlug ? (
+        <p>This policy does not exist. <Link to="/legal">View all policies</Link>.</p>
+      ) : slug ? (
+        selected ? <Prose text={selected.body} /> : <p>{loading ? "Loading policy…" : "This policy is not available."}</p>
+      ) : (
+        <div className="grid gap-3">
+          {SLUGS.map((id) => {
+            const page = pages[id];
+            return (
+              <details key={id} className="rounded-xl border border-border bg-card p-4" open={id === "terms"}>
+                <summary className="cursor-pointer list-none font-semibold">{page.title}<span className="float-right text-muted-foreground">＋</span></summary>
+                <div className="mt-3 border-t border-border pt-3">
+                  {loading && !page.updatedAt ? <p className="text-sm text-muted-foreground">Loading latest policy…</p> : null}
+                  <Prose text={page.body} />
+                  <Link to="/legal/$slug" params={{ slug: id }} className="mt-3 inline-flex text-sm font-semibold text-primary">Open this policy separately →</Link>
+                </div>
+              </details>
+            );
+          })}
+        </div>
+      )}
     </PageFrame>
   );
 }
