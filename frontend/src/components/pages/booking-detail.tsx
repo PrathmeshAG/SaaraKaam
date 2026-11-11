@@ -117,6 +117,14 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                     : steps.length - 1
                   : 0;
   const closed = ["Cancelled", "Declined", "Expired"].includes(booking.status);
+  const live = [
+    "Confirmed",
+    "Quote sent",
+    "In progress",
+    "Awaiting confirmation",
+    "Disputed",
+    "Completed",
+  ].includes(booking.status);
   const contactActive = [
     "Confirmed",
     "Quote sent",
