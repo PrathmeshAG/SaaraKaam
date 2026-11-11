@@ -45,6 +45,10 @@ describe("the visit charge is worked out between ₹100 and ₹500", () => {
     expect(visitParts(shortRange, 10).distance).toBe(14);
   });
 
+  it("does not assume a travel radius for legacy profiles that have none", () => {
+    expect(visitParts({ rating: 4.8, reviews: 30, jobsDone: 30 }, 25).distance).toBe(0);
+  });
+
   it("caps the platform's distance component at 25 km", () => {
     const longRange = w({ rating: 4.5, reviews: 20, jobsDone: 20, travel: { localRadiusKm: 25 } });
     expect(visitParts(longRange, 3).distance).toBe(0);
