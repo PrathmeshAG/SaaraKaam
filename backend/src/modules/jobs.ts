@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { cityDistanceKm } from "../shared/geo.js";
 /** Jobs farther than this are not shown as open to apply. */
@@ -228,8 +229,15 @@ export const jobsModule: Module = {
         const km = cityDistanceKm(u.city, listing.city);
         if (km !== null && km > MAX_JOB_KM) bad(`This job is ${km} km away. You can apply only within ${MAX_JOB_KM} km.`, 422);
       }
-      const mine = await store.query<ApplicationDoc>("applications", { where: [["applicantId", "==", a.userId], ["jobId", "==", b.jobId]], limit: 10 });
-      if (mine.some((m) => ACTIVE.includes(m.status))) bad("You have already applied to this job.", 409);
+      // Serialize applications for the same applicant + job. The deterministic guard document
+      // makes concurrent requests contend on one transaction rather than racing on a query.
+      const pairKey = createHash("sha256").update(`${a.userId}: ${b.jobId}`).digest("hex");
+      const guardId = `application-guard-${pairKey}`;
+      const guard = await store.get<{ id: string; applicationId: string }>("meta", guardId);
+      if (guard?.applicationId) {
+        const existing = await store.get<ApplicationDoc>("applications", guard.applicationId);
+        if (existing && ACTIVE.includes(existing.status)) bad("You have already applied to this job.", 409);
+      }
       if (containsPhoneNumber(b.note)) bad("Do not write phone numbers in the note. Add your number in the phone field.");
       const phone = b.phone.replace(/\D/g, "").slice(-10);
       if (phone && !/^[6-9]\d{9}$/.test(phone)) bad("Enter a 10-digit mobile number.");
@@ -242,7 +250,15 @@ export const jobsModule: Module = {
         ...(u.resume ? { resume: u.resume } : {}),
         resumeFileName: u.resumeFile?.name ?? "",
       };
-      await store.set("applications", doc);
+      await store.tx(async (tx) => {
+        const currentGuard = await tx.get<{ id: string; applicationId: string }>("meta", guardId);
+        if (currentGuard?.applicationId) {
+          const existing = await tx.get<ApplicationDoc>("applications", currentGuard.applicationId);
+          if (existing && ACTIVE.includes(existing.status)) bad("You have already applied to this job.", 409);
+        }
+        await tx.set("applications", doc);
+        await tx.set("meta", { id: guardId, applicationId: doc.id, applicantId: a.userId, jobId: b.jobId, updatedAt: at });
+      });
       await core.notify(a.userId, { userId: a.userId, kind: "job", title: "Application sent", text: `${doc.title} at ${doc.employer}`, to: "/activity" });
       if (doc.ownerId) await core.notify(doc.ownerId, { userId: doc.ownerId, kind: "job", title: "New applicant", text: `${doc.applicantName} applied for ${doc.title}.`, to: "/business" });
       await core.touch([a.userId, doc.ownerId]);
