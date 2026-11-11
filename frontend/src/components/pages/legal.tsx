@@ -78,11 +78,7 @@ export function LegalPage({ slug }: { slug: string }) {
     <PageFrame
       eyebrow="Legal"
       title={page?.title ?? "Not found"}
-      description={
-        page
-          ? `Version ${page.version}${page.updatedAt ? ` · updated ${page.updatedAt.slice(0, 10)}` : " · draft text"}`
-          : ""
-      }
+      description="Clear information about using SaaraKaam, payments, privacy and your rights."
     >
       <section className="legal-page-shell">
       <div className="legal-page-meta">
