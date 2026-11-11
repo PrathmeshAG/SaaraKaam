@@ -254,37 +254,22 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
               <strong>{s.label}</strong>
               <small>{s.hint}</small>
               <small className="mt-1 font-semibold text-primary">
-                Platform estimate: {formatINR(sizeEstimate(s))}
-              </small>
-              <small className="text-muted-foreground">
-                {formatINR(s.from)}–{formatINR(s.to)}
+                Starts from {formatINR(s.from)}
               </small>
             </button>
           ))}
         </div>
         {visit ? (
           <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
-            {size ? (
-              <>
-                SaaraKaam's indicative work estimate is {formatINR(platformWorkEstimate)} (
-                {formatINR(size.from)}–{formatINR(size.to)}).{" "}
-              </>
-            ) : null}
-            This is a platform estimate, not a fixed quote or a historical average. {first} visits,
-            inspects the work and shares the final price and timeline. You pay only the visit charge
-            now ({formatINR(visitCharge(worker, km))}). If you do not accept the quote, no work
-            payment is due.
+            {first} will inspect the work and share the final price and timeline. You pay only the
+            visit charge now ({formatINR(visitCharge(worker, km))}). If you do not accept the quote,
+            no work payment is due.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            {size ? (
-              <>
-                SaaraKaam's indicative platform estimate is {formatINR(platformWorkEstimate)} (
-                typical range {formatINR(size.from)}–{formatINR(size.to)}).{" "}
-              </>
-            ) : null}
-            This is a guide price, not a fixed quote or a historical average. {first} must confirm
-            the final amount with you before any work starts.
+            {size ? `Starts from ${formatINR(size.from)}. ` : ""}
+            This is an indicative starting price, not a fixed quote. {first} must confirm the final
+            amount with you before any work starts.
           </p>
         )}
 
@@ -586,7 +571,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
               {visit
                 ? "Final quote after inspection"
                 : size
-                  ? `${formatINR(platformWorkEstimate)} platform estimate`
+                  ? `Starts from ${formatINR(size.from)}`
                   : "To be confirmed before work"}
             </strong>
           </div>
@@ -597,7 +582,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
             : `The visit charge (${formatINR(quote.advance)}) is adjusted in the final bill and reaches ${first} only after the job is finished. `}
           {visit
             ? "The final work quote is shared after inspection. Accept it before work begins; if you decline, no work payment is due."
-            : `The platform estimate is indicative. Agree on the final work price with ${first} before work begins. The work payment is made directly to the worker.`}
+            : `The starting price is indicative. Agree on the final work price with ${first} before work begins. The work payment is made directly to the worker.`}
         </p>
         {!zone.open && (
           <p className="form-error" role="alert">
