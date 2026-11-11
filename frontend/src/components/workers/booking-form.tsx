@@ -520,14 +520,6 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
           </p>
           {others.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
-            <legend className="px-1 text-xs font-semibold">
-              Also ask other workers (optional, up to 2)
-            </legend>
-            <p className="mb-1.5 text-xs text-muted-foreground">
-              The first worker who says yes gets the job. The others are told it is taken. You pay
-              only once, after someone accepts.
-            </p>
-            <div className="flex flex-wrap gap-1.5">
               {others.map((o) => {
                 const on = also.includes(o.id);
                 return (
