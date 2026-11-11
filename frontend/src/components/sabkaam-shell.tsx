@@ -385,7 +385,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           <div className="v2-footer-brand">
             <BrandLogo size={30} />
             <p>Local people, good work. Book trusted workers and find jobs near you.</p>
-            <small>{apiEnabled ? "Payments are in demo mode." : "Demo mode: sample data."}</small>
+            <small>{apiEnabled ? "Connected to SaaraKaam services." : "Demo mode: sample data and simulated payments."}</small>
           </div>
           <nav aria-label="Book and work">
             <h3>SaaraKaam</h3>
