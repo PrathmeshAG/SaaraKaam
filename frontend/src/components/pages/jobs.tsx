@@ -119,13 +119,18 @@ export function JobsPage({
       description="Real opportunities, close to home."
     >
       <DemoNotice
-        live={
-          "Jobs posted by real businesses appear here once approved. Some listings are samples."
-        }
+        live="Approved jobs from businesses appear here alongside clearly marked sample opportunities."
       >
-        All listings are sample opportunities for this demo. Anything you post under Hire someone
-        shows up here once it is approved.
+        This preview uses sample opportunities. In the live app, approved business listings appear here.
       </DemoNotice>
+      <section className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-card to-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="max-w-xl">
+          <span className="text-xs font-semibold uppercase tracking-wide text-primary">Your next step</span>
+          <h2 className="mt-1 text-lg font-semibold">Find a role that fits your skills.</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Check the pay, shift and location before applying. Keep your resume ready.</p>
+        </div>
+        <Button asChild variant="outline" className="shrink-0"><Link to="/activity">Track my applications <ArrowRight size={14} /></Link></Button>
+      </section>
       <div className="search-controls">
         <label className="search-field">
           <Search size={18} />
