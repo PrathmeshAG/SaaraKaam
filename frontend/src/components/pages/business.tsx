@@ -1,3 +1,4 @@
+import { Illustration } from "@/components/illustration";
 import { api } from "@/lib/api";
 import { ResumeSummary } from "./resume-card";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -49,6 +50,7 @@ export function BusinessPage() {
   if (creating) return <BusinessWorkspace key="setup" setup />;
   return (
     <PageFrame eyebrow="SaaraKaam for business" title="Hire local people, fast." description="">
+      <Illustration name="shop-owner-counter" className="mb-4 h-40 w-full" />
       <section className="bz-hero" aria-label="Create your business profile">
         <div className="bz-orbit" aria-hidden="true">
           <span className="bz-ico i1">

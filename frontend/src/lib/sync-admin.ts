@@ -45,6 +45,8 @@ export const adminModule: ClientModule = {
             ...(a.outcome === "split" ? { refund: a.refund ?? 0, worker: a.worker ?? 0 } : {}),
           }),
         );
+      case "clearRisk":
+        return run(() => adminPost(`/admin/bookings/${a.id}/risk-clear`, {}));
       case "addStaff":
         return run(() =>
           adminPost("/admin/admins", { email: a.email, name: a.name, role: a.role }),

@@ -168,6 +168,7 @@ export function WorkerSetupPage() {
         description="Get bookings from people near you. Free to join."
       >
         <EmptyState
+          image="worker-profile"
           title="Sign in with your mobile number first."
           text="Customers reach you on this number once you accept their booking."
           action={

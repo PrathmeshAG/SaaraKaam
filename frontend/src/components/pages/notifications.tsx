@@ -172,6 +172,7 @@ export function NotificationsPage() {
         ))
       ) : (
         <EmptyState
+          image="notifications"
           title={filter === "unread" ? "You’re all caught up." : "Nothing here yet."}
           text="Book a worker, apply for a job or post a task and updates will show up here."
           action={

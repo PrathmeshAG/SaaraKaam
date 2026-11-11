@@ -66,6 +66,7 @@ function forStorage(s: AppState): AppState {
     audit: seed.audit,
     adminWorkers: [],
     adminDisputes: [],
+    adminFlagged: [],
     adminPayments: [],
     adminTickets: [],
     adminTeam: [],

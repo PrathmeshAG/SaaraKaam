@@ -1,3 +1,4 @@
+import { Illustration } from "@/components/illustration";
 import { BookingProcessing } from "@/components/processing";
 import { refCode } from "@/lib/sabkaam";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -170,6 +171,16 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         </Button>
       }
     >
+      {booking.status === "Confirmed" && !visited && (
+        <Illustration name="booking-confirmed" className="mb-4 h-40 w-full" />
+      )}
+      {(visited || booking.status === "In progress" || booking.status === "Quote sent") &&
+        booking.status !== "Completed" && (
+          <Illustration name="booking-verified" className="mb-4 h-40 w-full" />
+        )}
+      {booking.status === "Completed" && !booking.rating && (
+        <Illustration name="rate-review" className="mb-4 h-40 w-full" />
+      )}
       <div
         className={`track-hero is-${closed ? "closed" : booking.status === "Completed" ? "done" : booking.status === "Awaiting payment" || booking.status === "Quote sent" || booking.status === "Awaiting confirmation" ? "action" : "live"}`}
       >

@@ -58,6 +58,7 @@ export function PostJobPage() {
       description="Candidates want to know who is hiring and where to go."
     >
       <EmptyState
+        image="shop-owner-tablet"
         title="Your business profile is missing."
         text="It takes two minutes. After that you can post your first job."
         action={
@@ -136,6 +137,7 @@ function PostJobForm() {
         description="Reach local people looking for work today."
       >
         <EmptyState
+          image="shop-front-hiring"
           title="Sign in with your mobile number first."
           text="We use it to keep your listing and applicants together."
           action={

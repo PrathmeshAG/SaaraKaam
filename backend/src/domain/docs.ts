@@ -1,3 +1,4 @@
+import type { Risk } from "./risk.js";
 import type { AdminSettings } from "../shared/admin-data.js";
 import type { Flow } from "../shared/flow.js";
 import type { PaymentMethod } from "../shared/payments.js";
@@ -101,6 +102,8 @@ export type BookingDoc = Flow & {
   contactPhone?: string | undefined;
   /** Who opened the complaint. Missing means the customer. "worker" means the worker reached the address and nobody was there. */
   issueBy?: "customer" | "worker" | undefined;
+  /** The fraud check made when the booking was created. Missing means nothing unusual was seen. */
+  risk?: Risk | undefined;
   outstation: boolean;
   expiresAt: string;
   creditUsed: number;

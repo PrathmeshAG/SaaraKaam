@@ -328,7 +328,7 @@ Do alag phones/accounts par karo (ek customer, ek worker), slow network par bhi.
 - SMS/WhatsApp abhi band hain (DLT/template chahiye).
 
 ### 15.8 Jo maine asli duniya mein test nahi kiya
-Backend ke 117 aur frontend ke 110 tests pass hain, lekin ye sab **nakli Razorpay/RazorpayX** ke saath hain. Asli test aapko karna hai:
+Backend ke 144 aur frontend ke 125 tests pass hain, lekin ye sab **nakli Razorpay/RazorpayX** ke saath hain. Asli test aapko karna hai:
 - Test card/UPI se booking, recharge, Pro, job post ka payment. Razorpay Dashboard mein payment dikhe, aur worker ko credit mile.
 - Complaint > admin decision > customer ko refund Razorpay dashboard mein dikhe.
 - Map: phone par pin lagana, search, live location, aur worker ko map/directions dikhna (maine map asli browser mein nahi dekha, sirf code test kiya).
@@ -392,7 +392,7 @@ Worker form mein **Other prices** (optional) jod sakta hai: jaise "20 se 50 log"
 - Booking ka map pin ab **beech mein fix** hai: map ko hilate ho, pin wahi rehta hai, us jagah ka address neeche dikhta hai. Address search aur live location bhi chalte hain.
 - Admin mein live site par "Reset demo data" button nahi dikhta.
 
-### 16.9 Abhi baaki hai (agla round)
+### 16.9 (purani list, ab 17 dekho) Abhi baaki tha
 Ye sab abhi nahi hua. Isme se kaunsa pehle chahiye batao:
 1. **Login popup** (naye screen ki jagah) aur **Google login par naam "SaaraKaam"**: naam ka hissa **Firebase console ka setting** hai (Authentication > Settings > Public-facing name, aur Google Cloud > OAuth consent screen > App name). Code se nahi badalta. Images zip mein jodna alag kaam hai.
 2. **Mobile UI** poori tarah app jaisa (bottom bar, bade tap area), aur installed app mein rendering theek karna.
@@ -400,4 +400,71 @@ Ye sab abhi nahi hua. Isme se kaunsa pehle chahiye batao:
 4. **Accept hone ka waqt**: algorithm pehle se hai (worker ke aam jawab ke 2.5 guna, 10 se 30 minute ke beech). Customer ke liye 10 minute se kam rakhna ho to batao.
 5. **UPI ka QR / app chunna** Razorpay ke popup ka hissa hai. Live mode mein QR aata hai (test mode mein QR nahi). Dashboard mein UPI on rakho. Hamari taraf se popup mein UPI sabse upar rakha hai.
 6. **"Aur algorithms"**: jahan jahan ab algorithm hai: worker ranking (doori, rating, response), visit charge, accept window, complaint scoring (failed jobs). Aage: worker ki "no-show" pehchan, sasti/mehngi booking par fraud check, demand ke hisab se peak-time charge. Batao kaunsa chahiye.
+
+---
+
+## 17. Round 4: images, 3 workers ek saath, fraud check, phone UI
+
+### 17.1 Images ab code mein judi hain
+Zip mein `frontend/public/img/` ki images pehle kisi screen par lagi hi nahi thi (sirf trades ki). Ab:
+
+| Image | Kahan dikhti hai |
+|---|---|
+| `hero-banner` | Home ka bada banner (CSS purani, na-maujood `hero-home.webp` dhoondh rahi thi, theek kiya) |
+| `family-welcome` | Welcome / login page |
+| `notifications` | Khali notifications |
+| `schedule-service` | Khali bookings / activity |
+| `secure-payments` | Checkout khali |
+| `booking-confirmed` | Booking confirm hone par booking page |
+| `booking-verified` | Visit code verify hone ke baad / kaam chalu |
+| `rate-review` | Kaam khatam, rating baaki |
+| `quick-payout` | Worker ka wallet |
+| `worker-profile`, `worker-handshake` | Worker setup aur dashboard ke khali screen |
+| `shop-owner-counter` | Business page |
+| `shop-owner-tablet`, `shop-front-hiring` | Business ke job post / sign-in screen |
+| `jobs/*` (6) | Job card par category ke hisab se (delivery, security, kitchen, event, office, store). Category match na ho to koi image nahi, galat image kabhi nahi |
+
+Image na mile to wo jagah khali rehti hai, page nahi tootta. Naya image jodna ho to `frontend/public/img/<naam>.webp` rakho aur `frontend/src/components/illustration.tsx` ki list mein naam jodo.
+
+### 17.2 3 workers ko ek saath request: pehle accept karne wala jeete (train ticket jaisa)
+- Customer 3 workers chun kar ek hi request bhejta hai.
+- **Pehla accept karne wale ko booking milti hai.** Baaki do ki request turant band ho jati hai (customer ke saamne sirf ek booking rehti hai).
+- **Do ya teen worker ek hi pal par Accept dabayein** to bhi sirf ek jeetta hai (database transaction ek-ek karke chalata hai, jaise train ki ek hi seat). Doosre ko seedha jawab: "Another worker was faster", error code 409. 3 worker ek saath dabane wala test hai.
+- **Haarne wale workers ko:** turant alert ("Another worker was faster... answer another request in the next 25 seconds") aur unki screen par **25 second ka countdown wala card**, jisme baaki khuli requests ke "Open" button hain. 25 second baad card hat jata hai.
+- SMS nahi (aapke kehne par). Alert app ke andar aur phone push se jata hai.
+
+### 17.3 Sasti / mehngi booking par fraud check (algorithm)
+Har nayi booking par server ek score banata hai (0 se 100). Ye kabhi akela faisla nahi leta: sirf team ko batata hai, aur sabse upar wale score par worker ka visit charge rok deta hai jab tak team dekh na le.
+
+| Signal | Score |
+|---|---|
+| Fixed price booking jo us kaam ki aam price se bahut kam (aam price ke 40% se neeche) | +30 |
+| Aam price ke upper range ke 2 guna se zyada | +30 |
+| ₹1,00,000 se bada amount | +20 |
+| Nayi account (1 din se kam) aur ₹20,000 ya zyada | +25 |
+| 1 ghante mein 6 ya zyada bookings (ya 10 minute mein 3) | +30 / +20 |
+| 4 ya zyada bookings unpaid (bina payment expire/pending) | +15 |
+| Is hafte 3 ya zyada cancel | +15 |
+| Wahi phone number doosre account par bhi (1 / 3 ya zyada) | +20 / +35 |
+| Customer ka number worker ka apna number | +70, aur booking **band** ("You cannot book your own profile") |
+
+Level: **35 se** medium (team ko alert), **70 se** high (alert + visit charge hold). "Aam price" us trade ke job sizes ki table se aati hai (`sizesOf`), isliye har kaam ki apni sasti/mehngi hoti hai. Visit wali bookings par job price nahi hota, isliye price check nahi lagta.
+- **Team ko:** Complaints page par upar "Flagged by the fraud check" section, saare karan likhe hue, badge mein ginti, aur alert.
+- **Customer aur worker ko ye kabhi dikhta nahi.**
+- **High risk par:** kaam khatam hone par visit charge wallet mein nahi jata ("short check" ka message). Team "Looks fine, clear it" dabaye to usi pal wallet mein aa jata hai, ek hi baar. Team complaint "release" kare to hold apne aap hat jata hai.
+- Thresholds aur weights `backend/src/domain/risk.ts` mein hain. 8 tests hain. Shuru mein ye andaze hain: kuch galat flag aaye to unhe `RISK_MEDIUM` / `RISK_HIGH` aur weights se badal sakte ho.
+
+### 17.4 Phone par app jaisa UI
+Maine ye badla (asli phone par dekha nahi, sirf code aur build check hue):
+- **Location header se gayab ho jati thi** phone par (CSS use chhupa deti thi). Ab chhoti hokar dikhti hai.
+- Screen ke upar/neeche ke safe area (notch, home bar) ab sahi se lagte hain (`viewport-fit=cover`), header status bar ke neeche aata hai.
+- Dialog ab phone par **neeche se slide hone wali sheet** ki tarah khulte hain.
+- Input 16px (iPhone zoom nahi karega), buttons ki tap-jagah 44px, bottom bar mein bade tap area, pull-to-bounce band, hero ki fixed background (phone par jhatka deti thi) hata di.
+- Install karne par app standalone chalti hai (manifest pehle se tha).
+**Dhyan:** phone par ek baar poora chala kar dekho (Android Chrome aur iPhone Safari dono). Kuch aadha-adhura dikhe to screenshot bhejo, main wahi theek kar dunga.
+
+### 17.5 Ab bhi baaki
+1. **Login popup** (naye screen ki jagah) aur Google login par naam "SaaraKaam" (naam Firebase / Google Cloud ka setting hai, code ka nahi).
+2. UPI ka QR / app chunna (Razorpay popup ka hissa, live mode mein).
+3. Mobile UI ka aur gehra kaam (har page ko ek ek karke phone par dekh kar). Pehle phone par dekho, jo bura lage uski list bhejo.
 

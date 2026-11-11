@@ -503,6 +503,12 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     await core.audit(a.label ?? "admin", `Booking ${booking.id} marked done by staff`);
     return { booking };
   });
+  app.post("/admin/bookings/:id/risk-clear", async (req) => {
+    const a = admin(req, "admin");
+    const booking = await core.clearRisk(idParam(req), a);
+    await core.audit(a.label ?? "admin", `Fraud check on booking ${booking.id} cleared`);
+    return { booking };
+  });
   app.post("/admin/bookings/:id/resolve", async (req) => {
     const a = admin(req, "admin");
     const b = parse(

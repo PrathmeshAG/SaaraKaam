@@ -799,3 +799,154 @@ describe("cancelling, and a worker who reaches an empty house", () => {
   });
 });
 
+describe("three workers asked at once: the first to accept wins, like a train seat", () => {
+  async function three() {
+    const { s, c, w: w1, wid: wid1 } = await world();
+    const mk = async (phone: string, name: string) => {
+      const w = await s.login(phone);
+      const wid = (await s.call("PUT", "/me/worker", w.token, {
+        name, trade: "plumber", headline: "Leaks fixed fast", bio: "Ten years of work in Nagpur.", city: "Nagpur", area: "Dharampeth",
+        experienceYears: 5, languages: ["Hindi"], skills: ["Leaks"], price: 300, dayRate: 0, visitFee: 100, responseMins: 10, accepting: true,
+        availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
+      })).body["worker"].id as string;
+      return { w, wid };
+    };
+    const b = await mk("9500000011", "Second Plumber");
+    const d = await mk("9500000012", "Third Plumber");
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${wid1}`, null)).body["worker"];
+    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+    const made = await s.call("POST", "/bookings", c.token, {
+      workerIds: [wid1, b.wid, d.wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit",
+    });
+    expect(made.status).toBe(200);
+    const rows = made.body["bookings"] as { id: string; workerId: string }[];
+    expect(rows).toHaveLength(3);
+    const idOf = (wid: string) => rows.find((r) => r.workerId === wid)!.id;
+    const workers = [
+      { who: w1, id: idOf(wid1) },
+      { who: b.w, id: idOf(b.wid) },
+      { who: d.w, id: idOf(d.wid) },
+    ];
+    const customerView = async () => ((await s.call("GET", "/sync?since=0", c.token)).body["bookings"] as { id: string; status: string }[]).filter((x) => rows.some((r) => r.id === x.id));
+    return { s, c, workers, customerView };
+  }
+
+  it("when all three press Accept together, exactly one gets it and the others are told at once", async () => {
+    const { s, workers, customerView } = await three();
+    const results = await Promise.all(workers.map((x) => s.call("POST", `/bookings/${x.id}/accept`, x.who.token, {})));
+    const won = results.filter((r) => r.status === 200);
+    const lost = results.filter((r) => r.status === 409);
+    expect(won).toHaveLength(1);
+    expect(lost).toHaveLength(2);
+    for (const r of lost) expect(String(r.body["error"] ?? r.body["message"])).toMatch(/faster/i);
+    const mine = await customerView();
+    expect(mine.filter((x) => x.status === "Awaiting payment")).toHaveLength(1);
+    expect(mine.filter((x) => x.status === "Expired")).toHaveLength(2);
+  });
+
+  it("the workers who were too late get an alert and a clear 'taken' state, not a mystery", async () => {
+    const { s, workers } = await three();
+    await s.call("POST", `/bookings/${workers[1]!.id}/accept`, workers[1]!.who.token, {});
+    for (const loser of [workers[0]!, workers[2]!]) {
+      const sync = (await s.call("GET", "/sync?since=0", loser.who.token)).body as { notifications: { title: string }[]; requests?: { id: string; closedReason?: string }[]; bookings?: { id: string; closedReason?: string }[] };
+      expect(sync.notifications.some((n) => n.title === "Another worker was faster")).toBe(true);
+      const mine = [...(sync.requests ?? []), ...(sync.bookings ?? [])].find((x) => x.id === loser.id);
+      expect(mine?.closedReason).toBe("taken");
+    }
+    // trying to accept after losing is refused plainly
+    const late = await s.call("POST", `/bookings/${workers[0]!.id}/accept`, workers[0]!.who.token, {});
+    expect(late.status).toBe(409);
+  });
+});
+
+describe("the fraud check inside a real booking", () => {
+  const cfg = config as unknown as { adminEmails: string[] };
+  async function risky(estimate: number) {
+    cfg.adminEmails = ["boss@sab.in"];
+    const { s, w, c, wid } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    const staff = (await s.call("POST", "/auth/firebase", null, { idToken: "dev:boss@sab.in:Boss Person" })).body["token"] as string;
+    const adm = (await s.call("POST", "/auth/admin-google", null, { idToken: "dev:boss@sab.in:Boss Person" })).body["token"] as string;
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+    const made = await s.call("POST", "/bookings", c.token, {
+      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882, date, time, estimate, kind: "fixed", problem: "Big job",
+    });
+    return { s, w, c, wid, staff, adm, made };
+  }
+
+  it("flags a very expensive booking from a brand-new account, tells the team, and never shows it to the customer or the worker", async () => {
+    try {
+      const { s, w, c, staff, adm, made } = await risky(150_000);
+      expect(made.status).toBe(200);
+      const id = made.body["bookings"][0].id as string;
+      expect(made.body["bookings"][0].risk).toBeUndefined();
+      expect(((await s.call("GET", "/sync?since=0", c.token)).body["bookings"] as { risk?: unknown }[]).every((b) => b.risk === undefined)).toBe(true);
+      expect(((await s.call("GET", "/sync?since=0", w.token)).body["bookings"] as { risk?: unknown }[]).every((b) => b.risk === undefined)).toBe(true);
+      const alerts = (await s.call("GET", "/sync?since=0", staff)).body["notifications"] as { title: string }[];
+      expect(alerts.some((n) => /fraud check|look at/i.test(n.title))).toBe(true);
+      // the team sees the score and the reasons
+      const all = (await s.call("GET", "/admin/bookings", adm)).body as { bookings: { id: string; risk?: { level: string; reasons: string[] } }[] };
+      const row = all.bookings.find((b) => b.id === id)!;
+      expect(["medium", "high"]).toContain(row.risk?.level);
+      expect(row.risk?.reasons.join(" ")).toMatch(/expensive|large|new account/i);
+    } finally {
+      cfg.adminEmails = [];
+    }
+  });
+
+  it("an ordinary booking is not flagged at all", async () => {
+    try {
+      const { s, adm, made } = await risky(300);
+      expect(made.status).toBe(200);
+      const all = (await s.call("GET", "/admin/bookings", adm)).body as { bookings: { id: string; risk?: unknown }[] };
+      expect(all.bookings.find((b) => b.id === made.body["bookings"][0].id)?.risk).toBeUndefined();
+    } finally {
+      cfg.adminEmails = [];
+    }
+  });
+
+  it("cannot book your own profile", async () => {
+    const { s, w, wid } = await world();
+    const mine = (await s.call("GET", "/sync?since=0", w.token)).body["worker"];
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const time = slotsFor(mine, date, new Date(s.clock.t))[0];
+    const own = await s.call("POST", "/bookings", w.token, {
+      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit",
+    });
+    expect(own.status).toBe(400);
+  });
+
+  it("clearing a flag on a finished booking releases the held visit charge exactly once", async () => {
+    try {
+      const { s, w, c, adm } = await risky(300);
+      // make this booking high risk with a visit charge to hold, directly (the unit tests cover how the score is built)
+      const rows = await s.core.store.query<{ id: string; workerId: string }>("bookings", { limit: 5 });
+      const id = rows[0]!.id;
+      await s.core.store.update("bookings", id, { risk: { score: 90, level: "high", reasons: ["test"] }, advance: 150, total: 209, fee: 59 });
+      // drive the booking to done: the visit charge must NOT reach the wallet while it is held
+      await s.call("POST", `/bookings/${id}/accept`, w.token, {});
+      await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
+      const code = ((await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id) as { visitCode: string }).visitCode;
+      await s.call("POST", `/bookings/${id}/verify`, w.token, { code });
+      await s.call("POST", `/bookings/${id}/quote`, w.token, { amount: 300, days: 1, note: "" });
+      await s.call("POST", `/bookings/${id}/quote/accept`, c.token, {});
+      await s.call("POST", `/bookings/${id}/start`, w.token, { photoCount: 1 });
+      await s.call("POST", `/bookings/${id}/done`, w.token, { finalAmount: 300, receivedAmount: 0, note: "done", photoCount: 1 });
+      await s.call("POST", `/bookings/${id}/confirm`, c.token, {});
+      const wallet = async () => ((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance;
+      expect(await wallet()).toBe(0);
+      const cleared = await s.call("POST", `/admin/bookings/${id}/risk-clear`, adm, {});
+      expect(cleared.status).toBe(200);
+      expect(await wallet()).toBe(150);
+      // clearing twice is refused and pays nothing more
+      expect((await s.call("POST", `/admin/bookings/${id}/risk-clear`, adm, {})).status).toBe(400);
+      expect(await wallet()).toBe(150);
+    } finally {
+      cfg.adminEmails = [];
+    }
+  });
+});
+

@@ -68,6 +68,7 @@ export function applyAdminCore(state: AppState, data: AdminData): AppState {
     audit,
     adminWorkers: (data["workers"] as Worker[] | undefined) ?? [],
     adminDisputes: bookings.filter((b) => b.status === "Disputed"),
+    adminFlagged: bookings.filter((b) => b.risk && b.risk.level !== "low" && !b.risk.cleared),
     adminPayments: (data["payments"] as Payment[] | undefined) ?? [],
     adminTeam: (data["admins"] as AppState["adminTeam"] | undefined) ?? [],
     adminUsage: (data["usage"] as AppState["adminUsage"] | undefined) ?? null,

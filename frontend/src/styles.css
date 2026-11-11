@@ -8926,7 +8926,7 @@ button[class*="inline-flex"] {
   color: #fff;
   background:
     linear-gradient(95deg, rgb(1 52 94 / 0.96) 0%, rgb(1 52 94 / 0.82) 45%, rgb(1 52 94 / 0.25) 100%),
-    url("/img/hero-home.webp") center / cover fixed,
+    url("/img/hero-banner.webp") center / cover fixed,
     linear-gradient(140deg, #01345e, #0a6d8f);
 }
 .hp-banner > div {
@@ -9065,5 +9065,118 @@ button[class*="inline-flex"] {
   .hp-banner {
     padding: 32px 24px;
     background-attachment: scroll, scroll, scroll;
+  }
+}
+
+/* ===== Phone mode: feels like an installed app ===== */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+@media (max-width: 1023px) {
+  /* No rubber-band that shows blank space under the bars; the page scrolls, nothing bounces away */
+  body {
+    overscroll-behavior-y: none;
+  }
+  /* The header sits below the phone's status bar / notch */
+  .v2-header {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .v2-header-inner {
+    height: 56px;
+    padding: 0 14px;
+  }
+  .v2-main {
+    padding-right: 14px;
+    padding-left: 14px;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  /* iPhone zooms into any field smaller than 16px; stop that */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  /* A fixed background makes phones stutter while scrolling */
+  .hp-banner {
+    min-height: 220px;
+    margin-top: 28px;
+    padding: 28px 22px;
+    border-radius: 24px;
+    background-attachment: scroll !important;
+  }
+  /* The bottom bar: roomy tap targets, a soft shadow, clear of the home bar */
+  .mobile-bottom-nav {
+    box-shadow: 0 -6px 24px rgb(2 6 23 / 0.07);
+  }
+  .mobile-bottom-nav a {
+    min-height: 52px;
+    justify-content: center;
+  }
+  a,
+  button {
+    touch-action: manipulation;
+  }
+  button:not([role="switch"]):not([role="checkbox"]):not([role="radio"]):active {
+    opacity: 0.85;
+  }
+}
+/* Fingers need bigger targets than a mouse pointer */
+@media (pointer: coarse) {
+  button[class*="inline-flex"]:not([role="switch"]):not([role="checkbox"]):not([role="radio"]) {
+    min-height: 44px;
+  }
+}
+/* A centred dialog becomes a sheet that slides up from the bottom, as in a phone app */
+@media (max-width: 640px) {
+  [role="dialog"][class*="translate-y-"],
+  [role="alertdialog"][class*="translate-y-"] {
+    top: auto !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 88dvh;
+    overflow-y: auto;
+    transform: none !important;
+    border-radius: 22px 22px 0 0 !important;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+    animation: sk-sheet-up 0.22s ease-out;
+  }
+}
+@keyframes sk-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+/* The installed app already is the app: no "install it" nag */
+@media (display-mode: standalone) {
+  .install-nudge {
+    display: none;
+  }
+}
+
+/* The location used to disappear on phones. It now stays in the header, short enough to fit. */
+@media (max-width: 767px) {
+  .location-chip {
+    display: flex !important;
+    min-width: 0;
+    max-width: 44vw;
+    margin-right: auto;
+  }
+  .location-text {
+    min-width: 0;
+  }
+  .location-text strong,
+  .location-text small {
+    display: block;
+    max-width: 30vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

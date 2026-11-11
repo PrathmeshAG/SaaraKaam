@@ -310,6 +310,7 @@ export function ActivityPage() {
         </div>
       ) : (
         <EmptyState
+          image="schedule-service"
           title={
             tab === "All activity"
               ? "Your next step starts nearby."

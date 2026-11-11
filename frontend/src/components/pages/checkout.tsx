@@ -38,6 +38,7 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
         description="Pick a worker and a time, then come back here to pay."
       >
         <EmptyState
+          image="secure-payments"
           title="Nothing waiting for payment."
           text="Your bookings appear here once you choose a worker and a time."
           action={

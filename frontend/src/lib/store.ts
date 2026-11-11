@@ -339,6 +339,8 @@ export type AppState = {
   /** Every worker, for the admin queue (state.workers is the public list). */
   adminWorkers: Worker[];
   adminDisputes: Booking[];
+  /** Bookings the fraud check flagged and nobody has cleared yet. */
+  adminFlagged: Booking[];
   adminPayments: Payment[];
   /** True once the server has sent this person's data. */
   serverLive: boolean;
@@ -483,6 +485,7 @@ export const initialState = (): AppState => {
     adminLive: false,
     adminWorkers: [],
     adminDisputes: [],
+    adminFlagged: [],
     adminPayments: [],
     serverLive: false,
     serverUserId: "",
@@ -619,6 +622,8 @@ export type Action =
   | { type: "leftForVisit"; id: string; at: string }
   /** Worker reached the address and nobody was there. Handled by the server and the support team. */
   | { type: "reportNotHome"; id: string; at: string }
+  /** The team checked a flagged booking and it is fine. Releases a held visit charge. */
+  | { type: "clearRisk"; id: string; at: string }
   | { type: "rejectVisit"; id: string; at: string; reason?: string }
   | {
       type: "markDone";
@@ -2155,6 +2160,7 @@ export function reducer(state: AppState, action: Action): AppState {
       );
     }
     case "reportNotHome":
+    case "clearRisk":
       return state; // the server moves it to the support team; the screen updates from the server
     case "leftForVisit": {
       const t = findTarget(state, action.id);

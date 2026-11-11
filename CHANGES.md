@@ -100,3 +100,10 @@
 - Visit code alerts mein 4 boxes; phone alerts ka ek baar prompt.
 - Launch offer: list price struck-through, naye prices 99 par.
 - Reviews 3-3 karke; map pin beech mein fix; admin mein demo reset live par hata.
+
+## Round 4 (2026-11-09)
+
+- Images: zip ki saari images ab screens par (hero, welcome, empty states, booking stages, wallet, business, job cards). `hero-home.webp` ki galat CSS theek.
+- 3 workers: pehla accept jeeta (409 "Another worker was faster" baaki ko), haarne walon ko alert + 25 second ka "pick another" card.
+- Fraud check (`domain/risk.ts`): sasti/mehngi booking, nayi account, bursts, shared phone, apna profile. High par visit charge hold, admin "clear" se release. Customer/worker ko dikhta nahi.
+- Phone UI: location header mein wapas, safe area, bottom-sheet dialogs, tap targets, no fixed background.

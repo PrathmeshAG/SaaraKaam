@@ -45,6 +45,7 @@ import { formatINR, isDemoPhone } from "@/lib/sabkaam";
 import { leadsLeft, uid, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
 import { type WorkRequest, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
+import { PickAnother } from "@/components/workers/pick-another";
 import { ConfirmDialog, EmptyState, StatusChip, Time } from "./shared";
 
 export const WORKER_TABS = [
@@ -82,6 +83,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         description="Plumbers, electricians, carpenters, painters, photographers and more. Free to join."
       >
         <EmptyState
+          image="worker-handshake"
           title="You have not set up a worker profile."
           text="You can still book workers as a customer. One account does both."
           action={
@@ -255,6 +257,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
               </Button>
             }
           />
+          <PickAnother requests={requests} />
           {requests.filter((r) => !DONE_STATUSES.includes(r.status)).length === 0 ? (
             <EmptyState
               title="No requests yet."
@@ -489,7 +492,7 @@ function RequestCard({ r }: { r: WorkRequest }) {
   };
   const money = r.finalAmount || (visit ? r.quoteAmount : r.budget);
   return (
-    <article className="rounded-xl border border-border bg-card p-4">
+    <article id={`req-${r.id}`} className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold">{r.customer}</h3>

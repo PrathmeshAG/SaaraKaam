@@ -1,3 +1,4 @@
+import { Illustration } from "@/components/illustration";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowRight, Lock, MapPin, ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -97,7 +98,11 @@ export function WelcomePage() {
     >
       <div className="welcome-layout">
         <div className="welcome-copy">
-          <NeighbourhoodScene />
+          <Illustration
+            name="family-welcome"
+            eager
+            className="mx-auto max-h-[420px] w-full max-w-sm"
+          />
           <p>Good people, good work, right around the corner.</p>
           <div className="welcome-tags">
             <span>

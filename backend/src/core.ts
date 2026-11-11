@@ -3,6 +3,7 @@ import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js
 import { cleanText } from "./shared/contact.js";
 import { withGst } from "./shared/payments.js";
 import { jobPostQuote } from "./domain/jobs.js";
+import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
 import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, seedWorkers, type Worker } from "./shared/workers.js";
@@ -731,11 +732,30 @@ export class Core {
       const since = new Date(Date.parse(at) - 7 * 86_400_000).toISOString();
       let freeUsed = mine.some((b) => b.advance === 0 && !["Cancelled", "Declined", "Expired"].includes(b.status) && b.createdAt > since);
       const workers = await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id)));
+      // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
+      const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
+      const lately = new Date(Date.parse(at) - 30 * 86_400_000).toISOString();
+      const otherAccountsOnPhone = new Set(phoneRows.filter((b) => b.customerId !== userId && b.createdAt > lately).map((b) => b.customerId)).size;
       const out: BookingDoc[] = [];
       const notices: NotificationDoc[] = [];
       let skipped = 0;
       for (const [i, w] of workers.entries()) {
-        const input: CreateInput = { ...req.input, id: base, at };
+        const risk = w
+          ? assessRisk({
+              estimate: req.input.estimate,
+              kind: req.input.kind,
+              trade: w.trade,
+              now: at,
+              customerCreatedAt: user.createdAt,
+              customerPhone: user.phone,
+              recent: mine,
+              otherAccountsOnPhone,
+              workerPhones: [w.contact.phone, w.contact.whatsapp].filter(Boolean),
+            })
+          : undefined;
+        // Booking your own profile (same phone) is never allowed. It is how refunds and wallets get cycled.
+        if (risk?.reasons.some((r) => r.includes("worker's own number"))) bad("You cannot book your own profile.");
+        const input: CreateInput = { ...req.input, id: base, at, ...(risk ? { risk } : {}) };
         const problem = engine.bookingProblem(w, userId, input, settings, freeUsed);
         if (problem) {
           if (i === 0) bad(problem);
@@ -759,15 +779,28 @@ export class Core {
     if (!made.again) {
       await this.bump([userId, ...made.bookings.map((b) => b.workerOwnerId)]);
       for (const n of made.notices) this.channels.deliver(n);
+      // The team hears about anything the fraud check did not like, once per request.
+      const flagged = made.bookings.find((b) => b.risk && b.risk.level !== "low");
+      if (flagged?.risk)
+        await this.tellStaff(
+          flagged.risk.level === "high" ? "Booking held for a fraud check" : "Booking to look at",
+          `${flagged.risk.reasons[0] ?? "Something looked unusual."}`,
+          "/admin/disputes",
+        ).catch((e) => reportError(e, { where: "tellStaff" }));
     }
     return { bookings: made.bookings.map((b) => this.view(b, "customer")), skipped: made.skipped };
   }
 
   /** What each side may see. The visit code never goes to the worker; the address waits for payment. */
   view(b: BookingDoc, side: "customer" | "worker" | "admin"): BookingDoc {
+    // The fraud check is for the team only. Customers and workers never see it.
+    if (side === "customer") {
+      const { risk: _risk, ...rest } = b;
+      return rest;
+    }
     if (side !== "worker") return b;
     const open = !["Requested", "Awaiting payment", "Declined", "Expired"].includes(b.status);
-    const { lat, lng, contactName, contactPhone, ...rest } = b;
+    const { lat, lng, contactName, contactPhone, risk: _risk, ...rest } = b;
     return {
       ...rest,
       visitCode: "",
@@ -810,7 +843,19 @@ export class Core {
       const siblings = b.groupId && b.status === "Requested" ? await tx.query<BookingDoc>("bookings", { where: [["groupId", "==", b.groupId]] }) : [];
       const workerUser = await tx.get<UserDoc>("users", b.workerOwnerId);
       const out = decide({ b, worker: worker as WorkerDoc, customer: customer as UserDoc, settings, openLeads, at });
-      if (!out.ok) return bad(out.error);
+      if (!out.ok) return bad(out.error, out.status ?? 400);
+      // First to accept wins. Every other worker who was asked at the same time is told right away, with a nudge to
+      // answer another waiting request while it is still fresh.
+      if (b.status === "Requested" && out.booking.status === "Awaiting payment")
+        for (const sib of siblings)
+          if (sib.id !== b.id && sib.status === "Requested")
+            out.effects.notices.push({
+              userId: sib.workerOwnerId,
+              kind: "booking",
+              title: "Another worker was faster",
+              text: "The customer picked someone else for this request. Other requests are waiting for you: answer in the next 25 seconds to be first.",
+              to: "/worker",
+            });
       const refundDocs = await this.persist(tx, out.booking, out.effects, worker as WorkerDoc, customer as UserDoc, siblings, at, touched);
       // The visit charge moves into (or, after a refund, out of) the worker's wallet in the same transaction.
       const delta = Math.round((out.booking.released - b.released) * 100) / 100;
@@ -1114,6 +1159,10 @@ export class Core {
     const booking = await this.act(id, a, "customer", (c) => engine.raiseIssue(c.b, reason, c.at));
     await this.tellStaff("Complaint to review", `${booking.service} · ${booking.provider}: “${cleanText(reason, 80)}”`, "/admin/disputes").catch((e) => reportError(e, { where: "tellStaff" }));
     return booking;
+  }
+  /** Staff looked at a flagged booking and it is fine: a held visit charge is released. */
+  clearRisk(id: string, a: Actor) {
+    return this.act(id, a, "any", (c) => engine.clearRisk(c.b, c.at));
   }
   async reportNotHome(id: string, a: Actor) {
     const booking = await this.act(id, a, "worker", (c) => engine.reportNotHome(c.b, c.at));

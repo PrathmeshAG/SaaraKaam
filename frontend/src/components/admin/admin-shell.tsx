@@ -114,9 +114,12 @@ export function AdminLayout() {
   const who = useAdminWho();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { state, reviewQueue, openReports, pendingSuggestions, pendingWorkers } = useDemoState();
-  const openDisputes = (
-    state.adminLive ? state.adminDisputes : state.bookings.filter((b) => b.status === "Disputed")
-  ).filter((b) => b.issueStatus === "Open").length;
+  const openDisputes =
+    (state.adminLive
+      ? state.adminDisputes
+      : state.bookings.filter((b) => b.status === "Disputed")
+    ).filter((b) => b.issueStatus === "Open").length +
+    (state.adminLive ? state.adminFlagged.length : 0);
   const badge = (to: string) =>
     to === "/admin/disputes"
       ? openDisputes

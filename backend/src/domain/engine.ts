@@ -1,4 +1,5 @@
 // The booking rules, as pure functions. Nothing here reads or writes a database.
+import type { Risk } from "./risk.js";
 import { cancelBlockReason } from "../shared/schedule.js";
 import { containsPhoneNumber, cleanText, findContactLeak } from "../shared/contact.js";
 import { type AdminSettings } from "../shared/admin-data.js";
@@ -64,8 +65,8 @@ export const noEffects = (): Effects => ({
 });
 export type Outcome =
   | { ok: true; booking: BookingDoc; effects: Effects }
-  | { ok: false; error: string };
-const fail = (error: string): Outcome => ({ ok: false, error });
+  | { ok: false; error: string; status?: number };
+const fail = (error: string, status = 400): Outcome => ({ ok: false, error, status });
 
 const withEvent = (b: BookingDoc, at: string, label: string, patch: Partial<BookingDoc> = {}) =>
   addEvent({ ...b, ...patch, updatedAt: at }, at, label);
@@ -142,6 +143,8 @@ export type CreateInput = {
   /** Booking for someone else: the person the worker will meet at this address. */
   forName?: string | undefined;
   forPhone?: string | undefined;
+  /** The fraud check for this booking, made by the server. */
+  risk?: Risk | undefined;
   /** The customer's own mobile number (the worker sees it only after payment). */
   phone?: string;
   date: string;
@@ -259,6 +262,7 @@ export function buildBooking(
     lat: input.lat,
     lng: input.lng,
     ...(input.forName && input.forPhone ? { contactName: input.forName, contactPhone: input.forPhone } : {}),
+    ...(input.risk && input.risk.level !== "low" ? { risk: input.risk } : {}),
     outstation: fit.kind === "outstation",
     expiresAt: plan.deadline.toISOString(),
     creditUsed: 0,
@@ -293,6 +297,9 @@ export function respond(
   settings: AdminSettings,
   at: string,
 ): Outcome {
+  // Like a train seat: when two workers press Accept together, one gets it and the other is told at once, never both.
+  if (b.status === "Expired" && b.closedReason === "taken")
+    return fail("Another worker was faster. The customer picked someone else a moment ago.", 409);
   if (b.status !== "Requested") return fail("This request is no longer open.");
   if (b.expiresAt && b.expiresAt <= at) return fail("The time to answer has passed.");
   const fx = noEffects();
@@ -331,7 +338,7 @@ export function respond(
 
 /** Closes a sibling that lost the race. */
 export const closeSibling = (b: BookingDoc, at: string): BookingDoc =>
-  settled(withEvent(b, at, "Taken by another worker", { status: "Expired" }));
+  settled(withEvent(b, at, "Taken by another worker", { status: "Expired", closedReason: "taken" }));
 
 /** One hour before the appointment, if that is still ahead. Empty for urgent jobs (the worker is already coming). */
 export function reminderTime(b: BookingDoc, at: string): string {
@@ -379,6 +386,27 @@ export function reportNotHome(b: BookingDoc, at: string): Outcome {
         issueAt: at,
         issueStatus: "Open",
         issueBy: "worker",
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+/**
+ * Staff looked at a booking the fraud check flagged and found it fine. If the job is already done and the visit charge
+ * was held back, it is released to the worker now.
+ */
+export function clearRisk(b: BookingDoc, at: string): Outcome {
+  if (!b.risk || b.risk.level === "low" || b.risk.cleared) return fail("There is nothing to clear on this booking.");
+  const release = b.status === "Completed" && b.released === 0 && b.advance > 0 && b.issueStatus !== "Refunded";
+  const fx = noEffects();
+  if (release) fx.notices.push(toWorker(b, "Visit charge released", `The team checked this booking. Your visit charge of ₹${b.advance} is now in your wallet.`));
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, release ? "Team checked: visit charge released" : "Team checked: looks fine", {
+        risk: { ...b.risk, cleared: true },
+        ...(release ? { released: b.advance } : {}),
       }),
     ),
     effects: fx,
@@ -701,13 +729,17 @@ export function markDone(
 }
 
 /** The job is finished and accepted: by the customer, by silence, or by the team. */
+/** A booking the fraud check marked "high" keeps the worker's visit charge back until a person on the team clears it. */
+export const payoutHeld = (b: Pick<BookingDoc, "risk" | "advance">) => b.risk?.level === "high" && !b.risk.cleared && b.advance > 0;
+
 export function finish(b: BookingDoc, at: string, how: string): Outcome {
   const final = b.finalAmount || b.servicePrice;
   const fx = noEffects();
   fx.worker.jobsDone = 1;
+  const held = payoutHeld(b);
   fx.notices.push(
     toCustomer(b, "Job completed", `${b.provider} · ${rupees(final)}. The visit charge is adjusted in this price. Please rate the work.`),
-    toWorker(b, "Job completed", `${b.customerName || "Customer"} · job price ${rupees(final)}, settled directly with the customer.${b.advance > 0 ? ` Your visit charge of ₹${b.advance} is now in your wallet.` : ""}`),
+    toWorker(b, "Job completed", `${b.customerName || "Customer"} · job price ${rupees(final)}, settled directly with the customer.${b.advance > 0 ? (held ? ` Your visit charge of ₹${b.advance} is on a short check by the team and will reach your wallet soon.` : ` Your visit charge of ₹${b.advance} is now in your wallet.`) : ""}`),
   );
   return {
     ok: true,
@@ -716,7 +748,7 @@ export function finish(b: BookingDoc, at: string, how: string): Outcome {
         status: "Completed",
         confirmedAt: at,
         finalAmount: final,
-        released: b.advance,
+        released: held ? 0 : b.advance,
         commission: 0,
         owed: 0,
         issueStatus: b.issueStatus === "Open" ? "Resolved" : b.issueStatus,
@@ -771,7 +803,8 @@ export function resolveDispute(
 ): Outcome {
   if (b.status !== "Disputed" || b.issueStatus !== "Open") return fail("There is no open complaint.");
   if (outcome === "release") {
-    const done = finish(b, at, "Team decision: work accepted");
+    // The team has just looked at this booking, so a fraud hold is cleared by the same decision.
+    const done = finish(b.risk ? { ...b, risk: { ...b.risk, cleared: true } } : b, at, "Team decision: work accepted");
     if (!done.ok) return done;
     return {
       ...done,

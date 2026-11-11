@@ -823,6 +823,9 @@ export type RequestStatus =
   | "Cancelled";
 export type WorkRequest = {
   id: string;
+  /** "taken" when the customer asked three workers and another one answered first. */
+  closedReason?: "taken" | undefined;
+  updatedAt?: string | undefined;
   workerId: string;
   customer: string;
   /** Digits only. For sample customers this is a 90000xxxxx demo number. */

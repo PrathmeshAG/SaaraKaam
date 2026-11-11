@@ -1,3 +1,4 @@
+import { Illustration, type Pic, jobPic } from "@/components/illustration";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BadgeCheck, Clock3, Flag, Heart, MapPin, Star } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -77,16 +78,22 @@ export function EmptyState({
   title,
   text,
   action,
+  image,
 }: {
   title: string;
   text: string;
   action?: ReactNode;
+  image?: Pic;
 }) {
   return (
     <div className="empty-state">
-      <span className="empty-state-art">
-        <EmptyArt />
-      </span>
+      {image ? (
+        <Illustration name={image} className="mx-auto mb-3 h-40 w-full max-w-xs" />
+      ) : (
+        <span className="empty-state-art">
+          <EmptyArt />
+        </span>
+      )}
       <h2>{title}</h2>
       <p>{text}</p>
       {action}
@@ -96,10 +103,12 @@ export function EmptyState({
 
 export function JobCard({ job, compact = false }: { job: Job; compact?: boolean }) {
   const { state, dispatch } = useDemoState();
+  const pic = compact ? null : jobPic(job.category, job.title);
   const saved = state.savedJobs.includes(job.id);
   const applied = state.applications.some((a) => a.jobId === job.id && a.status !== "Withdrawn");
   return (
     <article className={`job-card ${compact ? "job-card-compact" : ""}`}>
+      {pic && <Illustration name={pic} className="mb-3 h-32 w-full" />}
       <Link
         to="/jobs/$jobId"
         params={{ jobId: job.id }}
