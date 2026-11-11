@@ -263,7 +263,12 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         </div>
         {visit ? (
           <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
-            Typical estimate: {formatINR(sizeEstimate(size))} ({formatINR(size.from)}–{formatINR(size.to)}).
+            {size ? (
+              <>
+                Typical estimate: {formatINR(sizeEstimate(size))} ({formatINR(size.from)}–
+                {formatINR(size.to)}).{" "}
+              </>
+            ) : null}
             This is a SaaraKaam estimate, not a fixed price. {first} visits, checks the work and
             sends the final price and days needed. You pay only the visit charge now (
             {formatINR(visitCharge(worker, km))}). If you do not accept the quote, nothing more is
@@ -271,9 +276,14 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            SaaraKaam's estimated average is {formatINR(sizeEstimate(size))} (typical range{" "}
-            {formatINR(size.from)}–{formatINR(size.to)}). This estimate is set by the platform, not
-            the worker. Confirm the final amount with {first} before the work starts.
+            {size ? (
+              <>
+                SaaraKaam's estimated average is {formatINR(sizeEstimate(size))} (typical range{" "}
+                {formatINR(size.from)}–{formatINR(size.to)}).{" "}
+              </>
+            ) : null}
+            This estimate is set by the platform, not the worker. Confirm the final amount with{" "}
+            {first} before the work starts.
           </p>
         )}
 
