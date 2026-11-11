@@ -112,12 +112,22 @@ function PostJobForm() {
   const toggle = (list: string[], v: string) =>
     list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 
+  const includedCredits =
+    state.serverLive &&
+    state.jobPostCredits?.remaining &&
+    state.jobPostCredits.expiresAt > nowIso()
+      ? state.jobPostCredits
+      : null;
   const plans = state.adminSettings.jobPlans;
-  const plan = plans.find((p) => p.id === f.planId) ?? plans[0];
+  const plan =
+    plans.find((p) => p.id === (includedCredits?.planId ?? f.planId)) ?? plans[0];
   const firstListing = !state.listings.some(
     (l) => l.source === "user" && l.kind === "Job" && l.job,
   );
-  const quote = plan ? planQuote(plan, firstListing, state.adminSettings.firstListingOffPct) : null;
+  const quote =
+    !includedCredits && plan
+      ? planQuote(plan, firstListing, state.adminSettings.firstListingOffPct)
+      : null;
 
   const salary = (() => {
     const min = Number(f.payMin);
@@ -607,17 +617,25 @@ function PostJobForm() {
 
         {step === 2 && (
           <>
-            {firstListing && state.adminSettings.firstListingOffPct > 0 && (
+            {includedCredits ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                <strong>{includedCredits.remaining} included {includedCredits.remaining === 1 ? "post" : "posts"} remaining</strong>
+                <p className="mt-1">
+                  Your {plan?.name ?? "local hiring"} package covers this post. Use the remaining credits by{" "}
+                  {new Date(includedCredits.expiresAt).toLocaleDateString("en-IN")}.
+                </p>
+              </div>
+            ) : firstListing && state.adminSettings.firstListingOffPct > 0 ? (
               <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
                 <Sparkles size={16} /> Launch offer: {state.adminSettings.firstListingOffPct}% off
-                your first job post.
+                your first individual job post.
               </p>
-            )}
-            <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Plan">
+            ) : null}
+            {!includedCredits && <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Plan">
               {plans.map((p) => {
                 const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
                 const planFeatures = [
-                  `1 job post for ${p.days} days`,
+                  `${p.posts} local job ${p.posts === 1 ? "post" : "posts"} · ${p.days} days each`,
                   ...p.features.filter((feature) => !/job posts?/i.test(feature)),
                 ];
                 const active = p.id === f.planId;
@@ -648,7 +666,7 @@ function PostJobForm() {
                       )}
                     </span>
                     <small className="text-muted-foreground">
-                      + GST · {p.days} days · 1 job post
+                      + GST · {p.posts} posts · {p.days} days each
                     </small>
                     <ul className="grid gap-1 text-xs">
                       {planFeatures.map((x) => (
@@ -660,7 +678,7 @@ function PostJobForm() {
                   </label>
                 );
               })}
-            </div>
+            </div>}
             {quote && plan && (
               <div className="price-breakdown">
                 <div>
@@ -690,21 +708,23 @@ function PostJobForm() {
             <Button
               type="button"
               size="lg"
-              disabled={blocked || !quote}
+              disabled={blocked || (!includedCredits && !quote)}
               onClick={() => {
                 if (!validate(0) || !validate(1)) {
                   toast.error("Please complete the earlier steps");
                   setStep(0);
                   return;
                 }
-                if (quote && quote.total <= 0) finish(null);
+                if (includedCredits || (quote && quote.total <= 0)) finish(null);
                 else setPay(true);
               }}
             >
               <Lock size={15} />{" "}
-              {quote && quote.total > 0
-                ? `Pay ${formatINR(quote.total)} and submit`
-                : "Submit for free"}
+              {includedCredits
+                ? "Use 1 included post and submit"
+                : quote && quote.total > 0
+                  ? `Pay ${formatINR(quote.total)} and submit`
+                  : "Submit for free"}
             </Button>
           </>
         )}
@@ -725,15 +745,15 @@ function PostJobForm() {
           )}
         </div>
       </form>
-      {quote && plan && (
+      {!includedCredits && quote && plan && (
         <PurchaseCheckout
           purchase={{ kind: "job-listing", planId: plan.id }}
           open={pay}
           onOpenChange={setPay}
           amount={quote.total}
-          title={`${plan.name} job listing · ${f.title || "New job"}`}
+          title={`${plan.name} · ${plan.posts}-post local hiring pack · ${f.title || "New job"}`}
           lines={[
-            { label: `${plan.name} plan`, value: formatINR(quote.price) },
+            { label: `${plan.name} · ${plan.posts}-post package`, value: formatINR(quote.price) },
             ...(quote.discount
               ? [{ label: "Launch offer", value: `−${formatINR(quote.discount)}` }]
               : []),

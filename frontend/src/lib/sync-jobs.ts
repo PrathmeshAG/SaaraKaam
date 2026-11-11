@@ -21,6 +21,7 @@ type JobsSnapshot = {
   applicants: ServerApplication[];
   saved: string[];
   business: Partial<AppState["business"]> | null;
+  jobCredits?: AppState["jobPostCredits"];
 };
 
 const asRecord = (l: ServerListing, mine: boolean): ListingRecord => ({
@@ -85,6 +86,7 @@ export const jobsModule: ClientModule = {
       business: s.business
         ? { ...state.business, ...s.business, ready: Boolean(s.business.name) }
         : emptyBusiness(),
+      jobPostCredits: s.jobCredits ?? null,
       jobApplicants: applicants,
       applicantDecisions: decisions,
       interviewInvites: invites,

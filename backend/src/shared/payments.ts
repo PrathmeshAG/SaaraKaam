@@ -105,9 +105,9 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
     mrp: 299,
     days: 15,
     posts: 1,
-    tagline: "One helper role, fast.",
+    tagline: "One local opening, simply.",
     features: [
-      "1 job post for 15 days",
+      "1 local job post for 15 days",
       "Up to 30 applications",
       "Interview invite with your shop's map pin",
       "Part-time and helper roles",
@@ -117,13 +117,13 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
   {
     id: "growth",
     name: "Growth",
-    price: 499,
-    mrp: 799,
+    price: 399,
+    mrp: 699,
     days: 30,
-    posts: 1,
-    tagline: "More people, more often.",
+    posts: 3,
+    tagline: "For shops hiring a small team.",
     features: [
-      "1 job post for 30 days",
+      "3 local job posts for 30 days",
       "Unlimited applications",
       "“Hiring now” tag and top of your area for 7 days",
       "WhatsApp alert to matching candidates nearby",
@@ -133,13 +133,13 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
   {
     id: "pro",
     name: "Pro",
-    price: 999,
-    mrp: 1499,
+    price: 599,
+    mrp: 999,
     days: 30,
     posts: 5,
-    tagline: "For chains and busy outlets.",
+    tagline: "Best value for multiple local roles.",
     features: [
-      "Up to 5 job posts for 30 days",
+      "5 local job posts for 30 days",
       "Unlimited applications",
       "“Urgent hiring” tag on every post",
       "Priority help from the SaaraKaam team",
@@ -149,10 +149,21 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
 ];
 export const DEFAULT_FIRST_LISTING_OFF_PCT = 50;
 
+export type JobPostCredits = {
+  planId: string;
+  total: number;
+  remaining: number;
+  purchasedAt: string;
+  expiresAt: string;
+  orderId: string;
+};
+export const jobPostCreditsId = (userId: string) => `job-post-credits_${userId}`;
+
 /** Quote for a plan: launch discount (first listing only) is applied before GST. */
 export function planQuote(plan: JobPlan, firstListing: boolean, offPct: number) {
+  // The launch offer applies to the first individual post in a bundle, not the whole package.
   const discount = firstListing
-    ? Math.round((plan.price * Math.min(100, Math.max(0, offPct))) / 100)
+    ? Math.round(((plan.price / Math.max(1, plan.posts)) * Math.min(100, Math.max(0, offPct))) / 100)
     : 0;
   const net = plan.price - discount;
   return { price: plan.price, discount, ...withGst(net) };

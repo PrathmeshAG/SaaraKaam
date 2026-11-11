@@ -274,7 +274,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
             <div className="rounded-xl border border-border bg-muted/30 p-4">
               <h3 className="font-semibold">Choose a job-posting plan</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Each plan covers one job listing. Purchase a separate plan for every additional role.
+                Affordable local hiring packs. Use each included post within the package period; every listing gets its own live duration.
               </p>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
@@ -282,13 +282,13 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                 const firstListing = openings.length === 0;
                 const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
                 const planFeatures = [
-                  `1 job post for ${p.days} days`,
+                  `${p.posts} local job ${p.posts === 1 ? "post" : "posts"} · ${p.days} days each`,
                   ...p.features.filter((feature) => !/job posts?/i.test(feature)),
                 ];
                 return (
                   <article key={p.id} className={`relative flex flex-col gap-3 rounded-xl border p-4 ${p.highlight ? "border-primary ring-1 ring-primary/30" : "border-border"}`}>
                     {p.highlight && <span className="w-fit rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">Popular</span>}
-                    <div><h3 className="text-lg font-semibold">{p.name}</h3><p className="text-xs text-muted-foreground">{p.days} days · 1 job post</p></div>
+                    <div><h3 className="text-lg font-semibold">{p.name}</h3><p className="text-xs text-muted-foreground">{p.posts} job post{p.posts === 1 ? "" : "s"} · {p.days} days each</p></div>
                     <div><strong className="text-2xl">{formatINR(q.base)}</strong><span className="ml-1 text-xs text-muted-foreground">+ 18% GST</span></div>
                     <ul className="grid flex-1 gap-2 text-sm">{planFeatures.map((feature) => <li key={feature} className="flex gap-2"><BadgeCheck size={15} className="mt-0.5 shrink-0 text-primary" />{feature}</li>)}</ul>
                     <Button asChild className="w-full"><Link to="/post-job">Choose when posting <ArrowRight size={14} /></Link></Button>
