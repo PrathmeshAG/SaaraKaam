@@ -494,7 +494,6 @@ export class Core {
     const rows = viewerId
       ? await this.store.query<BookingDoc>("bookings", {
           where: [["customerId", "==", viewerId], ["workerId", "==", id]],
-          orderBy: ["updatedAt", "desc"],
           limit: 100,
         })
       : [];
