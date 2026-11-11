@@ -64,12 +64,13 @@ const draftPages = (): Record<string, LegalDoc> =>
 
 /** One public legal centre. Old /legal/:slug links remain valid and open the selected policy. */
 export function LegalPage({ slug }: { slug?: string }) {
+  const isHub = !slug || slug === "index";
   const [pages, setPages] = useState<Record<string, LegalDoc>>(draftPages);
   const [loading, setLoading] = useState(apiEnabled);
   useEffect(() => {
     if (!apiEnabled) return;
     let live = true;
-    const ids = slug ? [slug] : [...SLUGS];
+    const ids = isHub ? [...SLUGS] : [slug!];
     Promise.all(
       ids.map(async (id) => {
         try {
@@ -92,7 +93,6 @@ export function LegalPage({ slug }: { slug?: string }) {
     };
   }, [slug]);
 
-  const isHub = !slug || slug === "index";
   const selected = !isHub && slug ? pages[slug] : null;
   const validSlug = isHub || SLUGS.includes(slug as (typeof SLUGS)[number]);
   return (
@@ -119,7 +119,7 @@ export function LegalPage({ slug }: { slug?: string }) {
         <Link to="/careers" className="chip">Careers</Link>
       </nav>
       {!validSlug ? (
-        <p>This policy does not exist. <Link to="/legal">View all policies</Link>.</p>
+        <p>This policy does not exist. <Link to="/legal/$slug" params={{ slug: "index" }}>View all policies</Link>.</p>
       ) : !isHub ? (
         selected ? <Prose text={selected.body} /> : <p>{loading ? "Loading policy…" : "This policy is not available."}</p>
       ) : (
