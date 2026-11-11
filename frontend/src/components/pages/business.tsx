@@ -38,8 +38,10 @@ import { cleanText, digitsOnly } from "@/lib/contact";
 import { type Interview, normalizeIndianMobile, sampleApplicants, slugify } from "@/lib/sabkaam";
 import { emptyBusiness, enabledCategoryNames } from "@/lib/store";
 import { StatusChip } from "./shared";
+import { planQuote } from "@/lib/payments";
+import { formatINR } from "@/lib/sabkaam";
 
-const TABS = ["Overview", "Openings & applicants", "Business profile"] as const;
+const TABS = ["Overview", "Openings & applicants", "Plans & billing", "Business profile"] as const;
 type Tab = (typeof TABS)[number];
 
 /** First screen of "Business": one clear step. Nothing else is shown until the profile exists. */
@@ -268,7 +270,32 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
             </Button>
           )}
         </div>
-        {tab === "Business profile" ? (
+        {tab === "Plans & billing" ? (
+          <div className="grid gap-4">
+            <div className="rounded-xl border border-border bg-muted/30 p-4">
+              <h3 className="font-semibold">Choose a job-posting plan</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Compare listing duration, post limits and included features. You can select and pay when you post a job.
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              {state.adminSettings.jobPlans.map((p) => {
+                const firstListing = !state.listings.some((l) => l.ownerId === state.profile.id && l.kind === "Job" && l.source === "user");
+                const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
+                return (
+                  <article key={p.id} className={`relative flex flex-col gap-3 rounded-xl border p-4 ${p.highlight ? "border-primary ring-1 ring-primary/30" : "border-border"}`}>
+                    {p.highlight && <span className="w-fit rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">Popular</span>}
+                    <div><h3 className="text-lg font-semibold">{p.name}</h3><p className="text-xs text-muted-foreground">{p.days} days · {p.posts} job post{p.posts > 1 ? "s" : ""}</p></div>
+                    <div><strong className="text-2xl">{formatINR(q.base)}</strong><span className="ml-1 text-xs text-muted-foreground">+ 18% GST</span></div>
+                    <ul className="grid flex-1 gap-2 text-sm">{p.features.map((feature) => <li key={feature} className="flex gap-2"><BadgeCheck size={15} className="mt-0.5 shrink-0 text-primary" />{feature}</li>)}</ul>
+                    <Button asChild className="w-full"><Link to="/post-job">Choose when posting <ArrowRight size={14} /></Link></Button>
+                  </article>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">Final amount, including GST and any eligible first-listing offer, is shown securely at checkout. No plan is purchased from this comparison screen.</p>
+          </div>
+        ) : tab === "Business profile" ? (
           <form className="business-form" onSubmit={saveProfile} noValidate>
             <label>
               <span>Business name</span>
