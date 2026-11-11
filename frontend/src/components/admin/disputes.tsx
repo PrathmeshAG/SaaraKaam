@@ -222,7 +222,7 @@ export function AdminDisputes() {
                   Customer paid {formatINR(deciding.total)} (platform charge {formatINR(deciding.fee ?? 0)}
                   {" "}+ visit charge {formatINR(deciding.advance ?? 0)}).
                   {decision === "refund"
-                    ? " Approving this sends the full eligible booking refund through the configured refund workflow."
+                    ? " This records the admin approval. Complete and verify the actual payment refund in the payment gateway before closing the case."
                     : " This confirms the work was accepted and closes the complaint without a refund."}
                 </p>
                 <label className="grid gap-1">
