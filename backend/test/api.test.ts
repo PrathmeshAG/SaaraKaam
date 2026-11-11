@@ -2,6 +2,7 @@ import { buildApp } from "../src/app-builder.js";
 import { describe, expect, it, vi } from "vitest";
 import { config } from "../src/config.js";
 import { Core } from "../src/core.js";
+import { defaultAdminSettings } from "../src/shared/admin-data.js";
 import { seedWorkers } from "../src/shared/workers.js";
 import type { BookingDoc } from "../src/domain/docs.js";
 import { slotsFor } from "../src/shared/schedule.js";
@@ -183,6 +184,22 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const pays = (await s.call("GET", "/sync?since=0", c.token)).body["payments"] as any[];
     const refund = pays.find((p) => p.kind === "refund");
     expect(refund.amount).toBe(b.advance); // never the platform charge
+  });
+});
+
+describe("new-worker free-visit setting migration", () => {
+  it("moves the previous default of five visits to three once, but preserves later admin choices", async () => {
+    const s = await setup("memory");
+    const previous = { ...defaultAdminSettings(), newWorkerVisits: 5 };
+    await s.store.set("meta", {
+      id: "settings",
+      value: previous,
+      updatedAt: new Date(s.clock.t).toISOString(),
+    });
+
+    expect((await s.core.settings()).newWorkerVisits).toBe(3);
+    await s.core.saveSettings({ newWorkerVisits: 5 }, "test");
+    expect((await s.core.settings()).newWorkerVisits).toBe(5);
   });
 });
 
