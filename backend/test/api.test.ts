@@ -442,3 +442,67 @@ describe("what customers can and cannot see about a worker", () => {
     expect(JSON.stringify(list)).not.toContain("9876543210");
   });
 });
+
+
+describe.each<Kind>(["memory", "firestore"])("local job-post bundles on the %s store", (kind) => {
+  it("charges once for a Growth bundle, consumes one credit per post and blocks another pack until used", async () => {
+    const s = await setup(kind);
+    const user = await s.login("9000000041");
+    await s.core.saveSettings({ firstListingOffPct: 0 }, "test");
+
+    const createJob = (id: string, title: string, planId = "growth") =>
+      s.call("POST", "/listings/job", user.token, {
+        id,
+        title,
+        category: "Retail jobs",
+        description: "Help customers, keep shelves tidy and manage the counter.",
+        skills: ["Customer service", "Billing"],
+        city: "Nagpur",
+        area: "Dharampeth",
+        planId,
+        method: "UPI",
+        job: {
+          address: "12 Main Road, Dharampeth",
+          mapsUrl: "",
+          hrName: "Store manager",
+          hrPhone: "9876543210",
+          shift: "10 AM – 7 PM",
+          vacancies: 2,
+          perks: [],
+          experience: "Fresher can apply",
+          interviewDays: "Mon – Sat",
+          interviewTime: "11 AM – 5 PM",
+          bring: [],
+          jobType: "Full-time",
+          salary: "₹12000 / mo",
+        },
+      });
+
+    const first = await createJob("bundle-job-0001", "Counter assistant one");
+    expect(first.status).toBe(200);
+    expect(first.body.charged).toBe(471); // ₹399 + rounded 18% GST
+    expect(first.body.creditsRemaining).toBe(2);
+
+    const secondPack = await s.call("POST", "/payments/order", user.token, {
+      kind: "job-listing",
+      planId: "pro",
+    });
+    expect(secondPack.status).toBe(400);
+
+    const second = await createJob("bundle-job-0002", "Counter assistant two");
+    expect(second.status).toBe(200);
+    expect(second.body.charged).toBe(0);
+    expect(second.body.creditsRemaining).toBe(1);
+
+    const third = await createJob("bundle-job-0003", "Counter assistant three");
+    expect(third.status).toBe(200);
+    expect(third.body.charged).toBe(0);
+    expect(third.body.creditsRemaining).toBe(0);
+
+    const balance = await s.store.get<{ id: string; value: { total: number; remaining: number } }>(
+      "meta",
+      "job-post-credits_" + user.id,
+    );
+    expect(balance?.value).toMatchObject({ total: 3, remaining: 0 });
+  });
+});
