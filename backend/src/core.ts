@@ -1,7 +1,7 @@
 // Everything the server does with data. Routes stay thin and call this.
 import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js";
 import { cleanText } from "./shared/contact.js";
-import { withGst } from "./shared/payments.js";
+import { jobPostCreditsId, type JobPostCredits, withGst } from "./shared/payments.js";
 import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
@@ -248,6 +248,31 @@ export class Core {
     const s = await this.settingsCache.get("s", async () => {
       const row = await this.store.get<MetaDoc<AdminSettings>>("meta", "settings");
       const value = { ...defaultAdminSettings(), ...(row?.value ?? {}) };
+      const bundlesMigration = await this.store.get<MetaDoc<boolean>>("meta", "jobPostBundlesV1DefaultApplied");
+      if (!bundlesMigration?.value) {
+        // Replace old bundle quantities/descriptions once, retaining prices an admin has customized.
+        const oldDefaultPrices: Record<string, number> = { starter: 199, growth: 499, pro: 999 };
+        const savedPlans = row?.value?.jobPlans ?? [];
+        value.jobPlans = defaultAdminSettings().jobPlans.map((plan) => {
+          const saved = savedPlans.find((candidate) => candidate.id === plan.id);
+          return {
+            ...plan,
+            price: saved && saved.price !== oldDefaultPrices[plan.id] ? saved.price : plan.price,
+          };
+        });
+        if (row?.value) {
+          await this.store.set<MetaDoc<AdminSettings>>("meta", {
+            id: "settings",
+            value,
+            updatedAt: this.clock(),
+          });
+        }
+        await this.store.set<MetaDoc<boolean>>("meta", {
+          id: "jobPostBundlesV1DefaultApplied",
+          value: true,
+          updatedAt: this.clock(),
+        });
+      }
       const migration = await this.store.get<MetaDoc<boolean>>("meta", "newWorkerVisitsV3DefaultApplied");
       if (!migration?.value) {
         // Migrate the previous default of five free visits to three only once.
@@ -604,6 +629,10 @@ export class Core {
     const s = await this.settings();
     if (kind === "lead-pack") return withGst(s.leadPackPrice).total;
     if (kind === "worker-pro") return withGst(o.days === 7 ? s.proWeekPrice : s.proPrice).total;
+    const credits = await this.store.get<MetaDoc<JobPostCredits>>("meta", jobPostCreditsId(userId));
+    if (credits?.value.remaining && credits.value.expiresAt > this.clock()) {
+      bad(`You have ${credits.value.remaining} included job post(s) left. Use them before buying another package.`);
+    }
     const mine = await this.store.query<{ id: string }>("listings", { where: [["ownerId", "==", userId], ["kind", "==", "Job"]], limit: 1 });
     const q = jobPostQuote(o.planId ?? "", s, mine.length === 0);
     if (!q) return bad("That plan is not available.");
