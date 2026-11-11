@@ -1,4 +1,4 @@
-import { CHAT_TEMPLATES } from "@/lib/contact";
+import { chatTemplatesFor } from "@/lib/contact";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Lock, MessageCircle, Phone, Plus, Search, SendHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -191,7 +191,7 @@ export function MessagesPage({ initialConversation = "" }: { initialConversation
               </p>
             )}
             <div className="ms-quick" aria-label="Quick questions">
-              {(locked ? CHAT_TEMPLATES : QUICK).map((q) => (
+              {(locked ? chatTemplatesFor(current.topic || current.role) : QUICK).map((q) => (
                 <button key={q} type="button" onClick={() => send(q)}>
                   {q}
                 </button>

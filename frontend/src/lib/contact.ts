@@ -159,8 +159,8 @@ export function findSplitLeak(before: string[], now: string): LeakKind | null {
   return best >= 8 ? "phone" : null;
 }
 
-/** Before a booking is paid and accepted, people can only pick one of these ready-made messages. */
-export const CHAT_TEMPLATES: readonly string[] = [
+/** Before a booking is paid and accepted, people can only pick ready-made messages. */
+const COMMON_CHAT_TEMPLATES: readonly string[] = [
   "Hello! Are you available?",
   "Are you available today?",
   "Are you available tomorrow?",
@@ -171,11 +171,130 @@ export const CHAT_TEMPLATES: readonly string[] = [
   "Do you work in my area?",
   "Please accept my booking.",
   "Thank you!",
-  "Yes, I am available.",
-  "Sorry, I am busy today.",
-  "Please book me from the app and I will confirm.",
 ];
-export const isChatTemplate = (text: string) => CHAT_TEMPLATES.includes(text.trim());
+
+const CATEGORY_CHAT_TEMPLATES: Record<string, readonly string[]> = {
+  plumber: [
+    "I have a leaking tap or pipe. Can you repair it?",
+    "My drain is blocked. Can you inspect it?",
+    "Can you repair a toilet flush or water tank?",
+    "Do you bring the required plumbing parts?",
+    "Can you check the issue before sharing the final price?",
+  ],
+  electrician: [
+    "I have a switch or socket problem. Can you fix it?",
+    "Can you install a fan or light?",
+    "There is a wiring or power issue. Can you inspect it?",
+    "Can you check an MCB or inverter problem?",
+    "Will you bring the required electrical materials?",
+  ],
+  carpenter: [
+    "I need a door or window repaired. Can you help?",
+    "Can you repair a bed, sofa or cupboard?",
+    "Can you make or assemble furniture?",
+    "Can you visit and measure before sharing the price?",
+    "Do you bring the required tools and materials?",
+  ],
+  painter: [
+    "I need one room painted. Can you take this work?",
+    "Can you do putty and wall repairs?",
+    "Do you provide paint and other materials?",
+    "Can you visit and estimate the area first?",
+    "How many days will this painting work take?",
+  ],
+  photographer: [
+    "Are you available for my event date?",
+    "Do you cover birthdays and small events?",
+    "Does your package include edited photos?",
+    "Do you provide both photography and video?",
+    "Can you share your event package details here?",
+  ],
+  "ac-repair": [
+    "My AC is not cooling. Can you inspect it?",
+    "Do you service split and window ACs?",
+    "Can you repair a fridge or washing machine?",
+    "Is inspection included in the visit charge?",
+    "Will you confirm parts cost before starting repairs?",
+  ],
+  cleaner: [
+    "I need a deep home cleaning. Can you help?",
+    "Do you clean kitchens and bathrooms?",
+    "Can you clean sofas or carpets too?",
+    "Do you bring your own cleaning materials?",
+    "How much time will this cleaning take?",
+  ],
+  mover: [
+    "I need to shift household items within the city. Can you help?",
+    "Can you arrange packing and loading?",
+    "Do you provide a vehicle and helpers?",
+    "Can you estimate the cost after checking the items?",
+    "Can you handle fragile furniture and appliances?",
+  ],
+  tutor: [
+    "Which school subjects and classes do you teach?",
+    "Do you offer home tuition in my area?",
+    "Can you take a demo class first?",
+    "How many classes per week do you recommend?",
+    "Do you teach spoken English too?",
+  ],
+  cook: [
+    "I need a cook for daily home meals. Are you available?",
+    "Can you arrange food for a small party?",
+    "How many people can you cook for?",
+    "Can you prepare food according to our menu?",
+    "Do you bring ingredients or should we arrange them?",
+  ],
+  gardener: [
+    "Can you maintain plants and a home garden?",
+    "Do you provide lawn mowing and trimming?",
+    "Can you help set up a terrace garden?",
+    "Do you bring gardening tools and materials?",
+    "Can you suggest a regular maintenance schedule?",
+  ],
+  "event-helper": [
+    "I need helpers for an event. Are you available?",
+    "Can you arrange serving staff or waiters?",
+    "Do you help with tent and decoration setup?",
+    "How many helpers can you provide?",
+    "Can you confirm the team size and charges here?",
+  ],
+};
+
+const CATEGORY_ALIASES: Record<string, string> = {
+  "plumber": "plumber",
+  "electrician": "electrician",
+  "carpenter": "carpenter",
+  "painter": "painter",
+  "photographer": "photographer",
+  "ac & appliance repair": "ac-repair",
+  "home cleaning": "cleaner",
+  "packers & movers": "mover",
+  "home tutor": "tutor",
+  "cook & catering": "cook",
+  "gardener": "gardener",
+  "event helpers": "event-helper",
+};
+
+const categoryKey = (topic: string) => {
+  const value = topic.toLowerCase().split("·")[0].trim();
+  return CATEGORY_ALIASES[value] ?? "";
+};
+
+export const chatTemplatesFor = (topic: string): readonly string[] => [
+  ...COMMON_CHAT_TEMPLATES,
+  ...(CATEGORY_CHAT_TEMPLATES[categoryKey(topic)] ?? []),
+];
+
+/** Accept only exact ready-made options before a booking is paid and accepted. */
+export const CHAT_TEMPLATES: readonly string[] = [
+  ...COMMON_CHAT_TEMPLATES,
+  ...Object.values(CATEGORY_CHAT_TEMPLATES).flat(),
+];
+export const isChatTemplate = (text: string, topic = "") =>
+  CHAT_TEMPLATES.includes(text.trim()) &&
+  (COMMON_CHAT_TEMPLATES.includes(text.trim()) ||
+    !topic ||
+    chatTemplatesFor(topic).includes(text.trim()));
 /** Statuses that mean the two people have a real booking, so free chat is allowed. */
 export const CHAT_OPEN_STATUSES: readonly string[] = [
   "Requested",
