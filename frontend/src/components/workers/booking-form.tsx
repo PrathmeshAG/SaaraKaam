@@ -261,15 +261,16 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         </div>
         {visit ? (
           <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
-            {first} will inspect the work and share the final price and timeline. You pay only the
-            visit charge now ({formatINR(visitCharge(worker, km))}). If you do not accept the quote,
-            no work payment is due.
+            {first} will inspect the work and share the final price and timeline. The visit charge is a
+            separate inspection/connection charge. It is not added to or deducted from the final work
+            price. You and {first} agree on the work price directly before work starts.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
             {size ? `Starts from ${formatINR(size.from)}. ` : ""}
             This is an indicative starting price, not a fixed quote. {first} must confirm the final
-            amount with you before any work starts.
+            amount with you before any work starts. SaaraKaam only connects you; work payment is made
+            directly to the worker.
           </p>
         )}
 
@@ -593,10 +594,10 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         <p className="text-xs text-muted-foreground">
           {freeVisit
             ? `${first} is new, so the visit is ₹0. `
-            : `The visit charge (${formatINR(quote.advance)}) is adjusted in the final bill and reaches ${first} only after the job is finished. `}
+            : `The visit charge (${formatINR(quote.advance)}) is a separate inspection/connection charge. It is not part of the final work bill and is not adjusted against the worker's price. Agree the work price directly with ${first} before work starts and pay the worker directly.`}
           {visit
-            ? "The final work quote is shared after inspection. Accept it before work begins; if you decline, no work payment is due."
-            : `The starting price is indicative. Agree on the final work price with ${first} before work begins. The work payment is made directly to the worker.`}
+            ? "The final work quote is shared after inspection. You and the worker agree on the work price directly before work begins. The visit charge is separate and is not adjusted against that price. Pay the worker directly for the work."
+            : `The starting price is indicative. Agree on the final work price with ${first} before work begins. SaaraKaam only connects you; pay the work amount directly to the worker.`}
         </p>
         {!zone.open && (
           <p className="form-error" role="alert">
