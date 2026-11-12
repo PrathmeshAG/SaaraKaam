@@ -75,8 +75,7 @@ export const verificationModule: Module = {
       const prev = await store.get<BusinessVerificationDoc>("businessVerifications", a.userId);
       if (prev?.status === "Submitted") bad("Your business verification is already under review.", 409);
       if (prev?.status === "Approved") bad("This business is already verified.", 409);
-      if (norm(b.legalName) !== norm(business!.name))
-        bad("The legal or registered name must match the business profile name.", 400);
+      // A registered legal name can differ from a shop's trading name; staff compare both during review.
       if ((prev?.tries ?? 0) >= MAX_TRIES) bad("Too many attempts. Contact support.", 429);
       const at = core.clock();
       const doc: BusinessVerificationDoc = {
