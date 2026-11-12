@@ -99,8 +99,7 @@ export const jobsModule: Module = {
         if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
         return { listing: prev };
       }
-      const business = await store.get<BusinessDoc>("businesses", a.userId);
-      const { status, reason } = statusForNewJob(text, settings, Boolean(business?.verified));
+      const { status, reason } = statusForNewPost(text, settings);
       const at = core.clock();
       const doc: ListingDoc = {
         id: b.id, kind: "Work post", title: cleanText(b.title, 120), owner: await ownerName(u), ownerId: a.userId,
@@ -167,7 +166,8 @@ export const jobsModule: Module = {
       const paymentId = hasCredits || firstPostFree || q.quote.total <= 0
         ? ""
         : real ? real.paymentId : `demo_pay_${newId("x")}`;
-      const { status, reason } = statusForNewPost(text, settings);
+      const business = await store.get<BusinessDoc>("businesses", a.userId);
+      const { status, reason } = statusForNewJob(text, settings, Boolean(business?.verified));
       const expiresAt = new Date(Date.parse(at) + q.plan.days * 86_400_000).toISOString();
       const job: PostedJob = {
         ...b.job,
