@@ -153,7 +153,7 @@ describe("manual employer verification", () => {
 describe("worker contact privacy", () => {
   it("does not expose phone or WhatsApp to guests or unrelated signed-in users", async () => {
     const s = await setup("memory");
-    await s.core.saveSettings({ contactVisibility: "always" }, "test");
+    await s.core.saveSettings({ contactVisibility: "always", requireWorkerReview: false }, "test");
     const worker = await s.login("9760000004");
     const created = await s.call("PUT", "/me/worker", worker.token, {
       trade: "plumber",
