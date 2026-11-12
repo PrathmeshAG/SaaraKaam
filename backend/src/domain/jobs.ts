@@ -47,6 +47,9 @@ export type ListingDoc = {
   job?: PostedJob;
   /** Empty for work posts and unpaid listings; watched by the sweep. */
   expiresAt: string;
+  /** Idempotency marker for a declined employer post compensation. */
+  rejectionCompensationAt?: string;
+  rejectionCompensation?: "credit-restored" | "credit-already-available" | "refund-pending" | "refund-complete" | "no-payment-record";
 };
 
 export type ApplicationStatus =
@@ -84,6 +87,8 @@ export type ApplicationDoc = {
 export type BusinessDoc = {
   id: string; name: string; category: string; city: string; locality: string; about: string;
   address: string; mapsUrl: string; hrName: string; hrPhone: string; hours: string; photos: string[];
+  /** True only after the business identity is manually checked by staff. */
+  verified?: boolean;
 };
 
 export const keywordHit = (text: string, keywords: string): string | null =>
@@ -109,6 +114,23 @@ export function publicListing(l: ListingDoc): ListingDoc {
   if (!l.job) return l;
   return { ...l, job: { ...l.job, address: "", mapsUrl: "", hrName: "", hrPhone: "" } };
 }
+
+
+/** Job posts have stricter employer-safety checks than ordinary work requests. */
+export const statusForNewJob = (text: string, s: AdminSettings, businessVerified: boolean): { status: ListingStatus; reason: string } => {
+  const base = statusForNewPost(text, s);
+  if (base.status === "Flagged") return base;
+  const value = text.toLowerCase();
+  const asksForMoney = /\b(?:registration|application|interview|joining|security|training|placement|processing|document|uniform)\s+(?:fee|deposit|charge|payment)\b/i.test(value)
+    || /\bpay\s+(?:to|for)\s+(?:apply|register|interview|get|secure)\b/i.test(value)
+    || /\b(?:deposit|fee)\s+(?:is\s+)?(?:required|mandatory|compulsory)\b/i.test(value);
+  if (asksForMoney) return { status: "Flagged", reason: "Job posts must never ask candidates for fees, deposits, training charges or payments." };
+  if (/\b(?:male|female|boys|girls)\s+only\b|\bonly\s+(?:male|female|boys|girls)\b/i.test(value))
+    return { status: "Flagged", reason: "The role includes a potentially discriminatory eligibility condition and needs staff review." };
+  if (s.requireListingReview) return { status: "Pending review", reason: "Waiting for moderation review." };
+  if (!businessVerified) return { status: "Pending review", reason: "Business identity verification is pending before this job can go live." };
+  return { status: "Live", reason: "" };
+};
 
 export const nextStatus = (s: ApplicationStatus): ApplicationStatus => {
   const i = APPLICATION_FLOW.indexOf(s);
