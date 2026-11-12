@@ -125,8 +125,8 @@ function PostJobForm() {
     (l) => l.source === "user" && l.kind === "Job" && l.job,
   );
   const quote =
-    !includedCredits && plan
-      ? planQuote(plan, firstListing, state.adminSettings.firstListingOffPct)
+    !includedCredits && !firstListing && plan
+      ? planQuote(plan, false, 0)
       : null;
 
   const salary = (() => {
@@ -617,7 +617,12 @@ function PostJobForm() {
 
         {step === 2 && (
           <>
-            {includedCredits ? (
+            {firstListing ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                <strong>Your first job post is FREE</strong>
+                <p className="mt-1">One free post for each new business account. No payment or package purchase is needed. Business verification and safety review may be required before it goes live.</p>
+              </div>
+            ) : includedCredits ? (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
                 <strong>{includedCredits.remaining} included {includedCredits.remaining === 1 ? "post" : "posts"} remaining</strong>
                 <p className="mt-1">
@@ -702,27 +707,28 @@ function PostJobForm() {
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              If the team rejects your job for breaking the rules (for example asking candidates for
-              money), the fee is refunded.
+              If our team rejects a paid job post, one unused package credit is restored. A legacy single-post Razorpay purchase may be refunded to the original payment method. Bundle refunds are handled without refunding already-used posts.
             </p>
             <Button
               type="button"
               size="lg"
-              disabled={blocked || (!includedCredits && !quote)}
+              disabled={blocked || (!includedCredits && !firstListing && !quote)}
               onClick={() => {
                 if (!validate(0) || !validate(1)) {
                   toast.error("Please complete the earlier steps");
                   setStep(0);
                   return;
                 }
-                if (includedCredits || (quote && quote.total <= 0)) finish(null);
+                if (firstListing || includedCredits || (quote && quote.total <= 0)) finish(null);
                 else setPay(true);
               }}
             >
               <Lock size={15} />{" "}
-              {includedCredits
-                ? "Use 1 included post and submit"
-                : quote && quote.total > 0
+              {firstListing
+                ? "Use your free first job post"
+                : includedCredits
+                  ? "Use 1 included post and submit"
+                  : quote && quote.total > 0
                   ? `Pay ${formatINR(quote.total)} and submit`
                   : "Submit for free"}
             </Button>
@@ -745,7 +751,7 @@ function PostJobForm() {
           )}
         </div>
       </form>
-      {!includedCredits && quote && plan && (
+      {!firstListing && !includedCredits && quote && plan && (
         <PurchaseCheckout
           purchase={{ kind: "job-listing", planId: plan.id }}
           open={pay}
