@@ -105,6 +105,9 @@ describe("employer first free post and rejection compensation", () => {
     const paidAfterFree = await s.call("POST", "/listings/job", owner.token, jobInput("job-paid-1003", "Delivery associate"));
     expect(paidAfterFree.status).toBe(200);
     expect(paidAfterFree.body["charged"]).toBeGreaterThan(0);
+
+    const rateLimited = await s.call("POST", "/listings/job", owner.token, jobInput("job-rate-limited-1004", "Evening cashier"));
+    expect(rateLimited.status).toBe(429);
   });
 });
 
@@ -120,6 +123,9 @@ describe("manual employer verification", () => {
     expect(submitted.body["verification"].status).toBe("Submitted");
 
     const admin = await testAdmin(s);
+    const queue = await s.call("GET", "/admin/business-verifications", admin);
+    expect(queue.status).toBe(200);
+    expect(queue.body["businessVerifications"].some((row: any) => row.id === owner.id)).toBe(true);
     const opened = await s.call("POST", `/admin/business-verifications/${owner.id}/open`, admin, {});
     expect(opened.status).toBe(200);
     expect(opened.body["details"].proofLast4).toBe("A123");
@@ -141,6 +147,32 @@ describe("manual employer verification", () => {
       decision: "approve",
     });
     expect(denied.status).toBe(401);
+  });
+});
+
+describe("worker contact privacy", () => {
+  it("does not expose phone or WhatsApp to guests or unrelated signed-in users", async () => {
+    const s = await setup("memory");
+    await s.core.saveSettings({ contactVisibility: "always" }, "test");
+    const worker = await s.login("9760000004");
+    const created = await s.call("PUT", "/me/worker", worker.token, {
+      trade: "plumber",
+      contact: { phone: "9760000004", whatsapp: "9760000004" },
+    });
+    expect(created.status).toBe(200);
+    const workerId = created.body["worker"].id as string;
+
+    const guest = await s.call("GET", `/workers/${workerId}`, null);
+    expect(guest.body["worker"].contact.phone).toBe("");
+    expect(guest.body["worker"].contact.whatsapp).toBe("");
+
+    const other = await s.login("9760000005");
+    const unrelated = await s.call("GET", `/workers/${workerId}`, other.token);
+    expect(unrelated.body["worker"].contact.phone).toBe("");
+    expect(unrelated.body["worker"].contact.whatsapp).toBe("");
+
+    const ownerView = await s.call("GET", `/workers/${workerId}`, worker.token);
+    expect(ownerView.body["worker"].contact.phone).toBe("9760000004");
   });
 });
 
