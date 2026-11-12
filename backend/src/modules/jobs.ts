@@ -164,7 +164,7 @@ export const jobsModule: Module = {
       // A new employer receives exactly one free listing, independent of the package size.
       // All later paid-package credits remain unchanged.
       const real = hasCredits || firstPostFree ? null : await core.verifyPurchase(a.userId, "job-listing", { planId }, b);
-      const paymentId = hasCredits || q.quote.total <= 0
+      const paymentId = hasCredits || firstPostFree || q.quote.total <= 0
         ? ""
         : real ? real.paymentId : `demo_pay_${newId("x")}`;
       const { status, reason } = statusForNewPost(text, settings);
@@ -520,7 +520,7 @@ export const jobsModule: Module = {
           const oldPlan = (await core.settings()).jobPlans.find((p) => p.id === current!.job!.planId);
           // Legacy single-post purchases can be refunded safely. A bundle cannot be refunded in full
           // after other posts may have consumed part of it, so we never refund a bundle blindly.
-          if (paid && oldPlan?.posts === 1 && paid.paymentId) {
+          if (paid && oldPlan?.posts === 1 && paid.paymentId && !paid.paymentId.startsWith("demo_pay_") && paid.note.includes("Razorpay")) {
             const priorRefund = await tx.query<PaymentDoc>("payments", {
               where: [["kind", "==", "refund"], ["ref", "==", current!.id]],
               limit: 1,
