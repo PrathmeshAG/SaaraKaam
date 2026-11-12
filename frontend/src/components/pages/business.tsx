@@ -305,6 +305,10 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
         </div>
         {tab === "Plans & billing" ? (
           <div className="grid gap-4">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+              <h3 className="font-semibold">Your first job post is free</h3>
+              <p className="mt-1">New business accounts get one free first job post. Additional listings use the paid 1, 3 or 5-post packages below.</p>
+            </div>
             <div className="rounded-xl border border-border bg-muted/30 p-4">
               <h3 className="font-semibold">Choose a job-posting plan</h3>
               <p className="mt-1 text-sm text-muted-foreground">
