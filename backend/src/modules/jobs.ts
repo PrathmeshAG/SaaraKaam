@@ -339,6 +339,16 @@ export const jobsModule: Module = {
       const next: BusinessDoc = { ...cur };
       for (const [k, v] of Object.entries(b)) if (typeof v === "string") (next as unknown as Record<string, string>)[k] = cleanText(v, 600);
       if (next.hrPhone) next.hrPhone = next.hrPhone.replace(/\D/g, "").slice(-10);
+      const identityChanged = Boolean(cur.name) && next.name.trim().toLowerCase() !== cur.name.trim().toLowerCase();
+      if (identityChanged) {
+        next.verified = false;
+        const verification = await store.get<{ id: string; status: string }>("businessVerifications", a.userId);
+        if (verification && verification.status !== "Rejected") {
+          await store.update("businessVerifications", a.userId, {
+            status: "Rejected", note: "Business name changed. Submit updated proof for review.", tries: 0,
+          });
+        }
+      }
       await store.set("businesses", next);
       await core.touch([a.userId]);
       return { business: next };
