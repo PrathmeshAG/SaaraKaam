@@ -111,8 +111,9 @@ export function jobPostQuote(planId: string, s: AdminSettings, firstListing: boo
 
 /** What anyone may see of a job: the shop address and HR number wait for an interview invite. */
 export function publicListing(l: ListingDoc): ListingDoc {
-  if (!l.job) return l;
-  return { ...l, job: { ...l.job, address: "", mapsUrl: "", hrName: "", hrPhone: "" } };
+  const { rejectionCompensationAt: _compensatedAt, rejectionCompensation: _compensation, ...safe } = l;
+  if (!l.job) return safe as ListingDoc;
+  return { ...safe, job: { ...l.job, address: "", mapsUrl: "", hrName: "", hrPhone: "" } };
 }
 
 
