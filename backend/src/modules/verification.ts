@@ -91,6 +91,27 @@ export const verificationModule: Module = {
       await core.touch([a.userId]);
       return { verification: { proofType: doc.proofType, status: doc.status, submittedAt: doc.submittedAt, note: "" } };
     });
+    app.get("/admin/business-verifications", async (req) => {
+      h.admin(req);
+      const rows = await store.query<BusinessVerificationDoc>("businessVerifications", {
+        orderBy: ["submittedAt", "desc"], limit: 100,
+      });
+      return { businessVerifications: rows.map((v) => ({
+        id: v.id, businessName: v.businessName, proofType: v.proofType, status: v.status,
+        note: v.note, tries: v.tries, submittedAt: v.submittedAt, decidedAt: v.decidedAt,
+      })) };
+    });
+    app.get("/admin/verifications", async (req) => {
+      h.admin(req);
+      const rows = await store.query<VerificationDoc>("verifications", {
+        orderBy: ["submittedAt", "desc"], limit: 100,
+      });
+      return { verifications: rows.map((v) => ({
+        id: v.id, workerName: v.workerName, idType: v.idType, status: v.status,
+        note: v.note, tries: v.tries, submittedAt: v.submittedAt, decidedAt: v.decidedAt,
+      })) };
+    });
+
     app.post("/admin/business-verifications/:id/open", async (req) => {
       const adm = h.admin(req);
       const v = await store.get<BusinessVerificationDoc>("businessVerifications", h.idParam(req));
