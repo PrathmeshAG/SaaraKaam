@@ -634,7 +634,9 @@ export class Core {
       bad(`You have ${credits.value.remaining} included job post(s) left. Use them before buying another package.`);
     }
     const mine = await this.store.query<{ id: string }>("listings", { where: [["ownerId", "==", userId], ["kind", "==", "Job"]], limit: 1 });
-    const q = jobPostQuote(o.planId ?? "", s, mine.length === 0);
+    // Every account's first real employer post is free. Eligibility is checked again inside the write transaction.
+    if (mine.length === 0) return 0;
+    const q = jobPostQuote(o.planId ?? "", s, false);
     if (!q) return bad("That plan is not available.");
     return q.quote.total;
   }
@@ -993,6 +995,13 @@ export class Core {
       return false;
     }
   }
+  /** Process a persisted pending refund requested by another domain module. */
+  async processPendingRefund(paymentId: string): Promise<boolean> {
+    const row = await this.store.get<PaymentDoc>("payments", paymentId);
+    if (!row || row.status !== "Refund pending") return false;
+    return this.tryRefund(row, row.label);
+  }
+
   /** Retries refunds that failed earlier. */
   private async retryRefunds(): Promise<void> {
     if (this.gateway.mode !== "razorpay") return;
