@@ -13,6 +13,7 @@ import type { MetaDoc, PaymentDoc, UserDoc } from "../domain/docs.js";
 import { jobPostCreditsId, type JobPostCredits } from "../shared/payments.js";
 import { newId } from "../security.js";
 import { TtlCache } from "../store/cache.js";
+import { RateLimit } from "../domain/social.js";
 import type { Core } from "../core.js";
 import type { Module } from "./index.js";
 import type { ListingStatus } from "../shared/admin-data.js";
@@ -66,6 +67,8 @@ export const jobsModule: Module = {
     coreRef = core;
     const store = core.store;
     const feed = new TtlCache<ListingDoc[]>(20_000, 1);
+    const jobPostLimit = new RateLimit(3, 86_400_000);
+    const applicationLimit = new RateLimit(25, 3_600_000);
     let feedVersion = 0;
     const changed = () => {
       feed.clear();
@@ -99,6 +102,7 @@ export const jobsModule: Module = {
         if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
         return { listing: prev };
       }
+      if (!jobPostLimit.allow(a.userId)) bad("You have posted several jobs today. Please try again tomorrow.", 429);
       const { status, reason } = statusForNewPost(text, settings);
       const at = core.clock();
       const doc: ListingDoc = {
@@ -140,6 +144,7 @@ export const jobsModule: Module = {
         if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
         return { listing: prev };
       }
+      if (!jobPostLimit.allow(a.userId)) bad("You have posted several jobs today. Please try again tomorrow.", 429);
       const at = core.clock();
       const creditId = jobPostCreditsId(a.userId);
       const firstFreeId = `first-free-job-post_${a.userId}`;
@@ -364,6 +369,7 @@ export const jobsModule: Module = {
         if (prev.applicantId !== a.userId) bad("That id is taken.", 409);
         return { application: prev };
       }
+      if (!applicationLimit.allow(a.userId)) bad("You have sent many applications recently. Please try again later.", 429);
       const listing = await store.get<ListingDoc>("listings", b.jobId);
       if (listing) {
         if (listing.status !== "Live" || (listing.expiresAt && listing.expiresAt <= core.clock())) bad("This job is not open any more.");
