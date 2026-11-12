@@ -205,6 +205,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     /^POST \/admin\/verifications\/[^/]+\/decide$/,
     /^POST \/admin\/business-verifications\/[^/]+\/open$/,
     /^POST \/admin\/business-verifications\/[^/]+\/decide$/,
+    /^GET \/admin\/business-verifications$/,
+    /^GET \/admin\/verifications$/,
   ];
   app.addHook("preHandler", async (req) => {
     const path = (req.url.split("?")[0] ?? "").replace(/\/$/, "") || "/";
