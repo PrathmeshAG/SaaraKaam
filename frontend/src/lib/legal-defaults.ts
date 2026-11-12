@@ -163,8 +163,12 @@ Wallet withdrawals are paid to your UPI id after staff approval. The minimum amo
 - Keep your profile true. Photos and ID details must be yours.
 
 ## For employers
-- Post real jobs with true pay and address. Never ask for a fee, deposit or advance from job seekers.
+- Post genuine, current jobs with accurate duties, pay, hours, vacancies and workplace address.
+- Complete business identity checks when requested. Keep the business name and supporting proof accurate.
+- Never ask applicants for registration, application, interview, placement, joining, training, uniform, document, security or any other fee, deposit, OTP, bank credential or advance.
+- Do not publish fake vacancies, misleading salaries, unlawful work, impersonation, pyramid schemes or discriminatory eligibility requirements.
 - Follow labour and shops-and-establishments laws that apply to you, including minimum wages and no child labour.
+- A job post rejected by SaaraKaam moderation receives one unused package credit back; eligible legacy single-post payments may be refunded.
 
 ## What happens if rules are broken
 Warning, hiding of posts or profiles, pausing of the account, and reporting to the police or authorities where the law requires.
