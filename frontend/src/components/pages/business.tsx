@@ -17,7 +17,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CountUp } from "@/components/motion";
 import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
@@ -109,6 +109,40 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
   const [invite, setInvite] = useState<{ key: string; name: string; job: string } | null>(null);
   const [iv, setIv] = useState({ date: "", time: "11:00", message: "" });
   const [ivErr, setIvErr] = useState("");
+  const [businessVerification, setBusinessVerification] = useState<{
+    proofType: string; status: "Submitted" | "Approved" | "Rejected"; note: string; submittedAt: string;
+  } | null>(null);
+  const [proofType, setProofType] = useState<"GSTIN" | "Shop licence" | "Udyam" | "Trade licence" | "Other">("GSTIN");
+  const [proofLast4, setProofLast4] = useState("");
+  const [legalName, setLegalName] = useState(form.name);
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  useEffect(() => {
+    if (!state.serverLive) return;
+    void api<{ verification: typeof businessVerification }>("/me/business-verification")
+      .then((result) => setBusinessVerification(result.verification))
+      .catch(() => undefined);
+  }, [state.serverLive]);
+  useEffect(() => setLegalName(form.name), [form.name]);
+  const submitBusinessVerification = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!/^[0-9A-Za-z]{4}$/.test(proofLast4)) {
+      toast.error("Enter the last 4 characters only.");
+      return;
+    }
+    setVerificationBusy(true);
+    try {
+      const result = await api<{ verification: NonNullable<typeof businessVerification> }>("/me/business-verification", {
+        body: { proofType, proofLast4, legalName },
+      });
+      setBusinessVerification(result.verification);
+      setProofLast4("");
+      toast.success("Business verification submitted");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not submit verification");
+    } finally {
+      setVerificationBusy(false);
+    }
+  };
   const today = new Date().toISOString().slice(0, 10);
 
   // The sample business shows three seeded openings plus anything the demo user has posted that is live.
@@ -299,7 +333,49 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
             <p className="text-xs text-muted-foreground">Final amount, including GST and any eligible first-listing offer, is shown securely at checkout. No plan is purchased from this comparison screen.</p>
           </div>
         ) : tab === "Business profile" ? (
-          <form className="business-form" onSubmit={saveProfile} noValidate>
+          <>
+            {!setup && state.serverLive && (
+              <section className="mb-4 rounded-xl border border-border bg-card p-4">
+                <div className="flex items-start gap-3">
+                  <BadgeCheck size={20} className="mt-0.5 text-primary" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold">Business verification</h3>
+                    {businessVerification?.status === "Approved" ? (
+                      <p className="mt-1 text-sm text-emerald-700">Your business is verified. Eligible job posts can go live after content checks.</p>
+                    ) : businessVerification?.status === "Submitted" ? (
+                      <p className="mt-1 text-sm text-muted-foreground">Verification is under review. Your first job post remains free; it may stay pending until the business is approved.</p>
+                    ) : (
+                      <>
+                        <p className="mt-1 text-sm text-muted-foreground">Submit your business proof for a manual review. Enter only the last 4 characters; do not upload or type the full document number here.</p>
+                        {businessVerification?.status === "Rejected" && businessVerification.note && (
+                          <p className="mt-2 text-sm text-destructive">Review note: {businessVerification.note}</p>
+                        )}
+                        <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={submitBusinessVerification}>
+                          <label className="grid gap-1 text-sm">
+                            Proof type
+                            <select className="full-select" value={proofType} onChange={(e) => setProofType(e.target.value as typeof proofType)}>
+                              <option>GSTIN</option><option>Shop licence</option><option>Udyam</option><option>Trade licence</option><option>Other</option>
+                            </select>
+                          </label>
+                          <label className="grid gap-1 text-sm">
+                            Last 4 characters
+                            <Input value={proofLast4} maxLength={4} onChange={(e) => setProofLast4(e.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 4))} placeholder="XXXX" autoComplete="off" />
+                          </label>
+                          <label className="grid gap-1 text-sm sm:col-span-2">
+                            Legal / registered name
+                            <Input value={legalName} maxLength={100} onChange={(e) => setLegalName(e.target.value)} />
+                          </label>
+                          <Button type="submit" disabled={verificationBusy || proofLast4.length !== 4} className="sm:col-span-2">
+                            {verificationBusy ? "Submitting…" : "Submit for verification"}
+                          </Button>
+                        </form>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+            <form className="business-form" onSubmit={saveProfile} noValidate>
             <label>
               <span>Business name</span>
               <Input
@@ -429,6 +505,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
               <Button type="submit">{setup ? "Create profile" : "Save business profile"}</Button>
             </div>
           </form>
+          </>
         ) : (
           <>
             <label className="search-field business-search">
