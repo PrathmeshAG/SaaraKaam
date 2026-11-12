@@ -241,9 +241,11 @@ function PostJobForm() {
           <Check size={48} className="text-emerald-600" />
           <h2>{done.title}</h2>
           <p>
-            {state.adminSettings.requireListingReview
-              ? "The team checks every job before it goes live, usually within a few hours. You will get a message here."
-              : "It is live now."}
+            {state.serverLive
+              ? "Your post is submitted. If business verification or content review is pending, it will stay under review until the team approves it. We will notify you here."
+              : state.adminSettings.requireListingReview
+                ? "The team checks every job before it goes live. You will get a message here."
+                : "It is live now."}
           </p>
           <div className="published-actions">
             <Button asChild>
@@ -630,13 +632,8 @@ function PostJobForm() {
                   {new Date(includedCredits.expiresAt).toLocaleDateString("en-IN")}.
                 </p>
               </div>
-            ) : firstListing && state.adminSettings.firstListingOffPct > 0 ? (
-              <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
-                <Sparkles size={16} /> Launch offer: {state.adminSettings.firstListingOffPct}% off
-                your first individual job post.
-              </p>
             ) : null}
-            {!includedCredits && <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Plan">
+            {!firstListing && !includedCredits && <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Plan">
               {plans.map((p) => {
                 const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
                 const planFeatures = [
