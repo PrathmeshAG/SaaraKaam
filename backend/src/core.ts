@@ -515,7 +515,6 @@ export class Core {
     const mine = viewerId !== null && w.ownerId === viewerId;
     if (w.status !== "Live" && !mine) return undefined;
     if (mine) return withoutMedia(w);
-    const settings = await this.settings();
     const rows = viewerId
       ? await this.store.query<BookingDoc>("bookings", {
           where: [["customerId", "==", viewerId], ["workerId", "==", id]],
@@ -525,9 +524,9 @@ export class Core {
     const activeBooking = rows.some((b) =>
       ["Confirmed", "Quote sent", "In progress", "Awaiting confirmation"].includes(b.status),
     );
-    // "Always" applies before the first booking. Once booking history exists, contacts
-    // are shown only while at least one booking with this worker is active.
-    const open = rows.length > 0 ? activeBooking : settings.contactVisibility === "always";
+    // Contact details are never public. Only the profile owner or a customer with an active,
+    // confirmed booking may receive the worker's phone / WhatsApp number.
+    const open = mine || (viewerId !== null && activeBooking);
     return open ? withoutMedia(w) : noContact(withoutMedia(w));
   }
   async saveWorker(userId: string, incoming: Partial<Worker>): Promise<Worker> {
@@ -634,7 +633,10 @@ export class Core {
       bad(`You have ${credits.value.remaining} included job post(s) left. Use them before buying another package.`);
     }
     const mine = await this.store.query<{ id: string }>("listings", { where: [["ownerId", "==", userId], ["kind", "==", "Job"]], limit: 1 });
-    const q = jobPostQuote(o.planId ?? "", s, mine.length === 0);
+    const freeClaim = await this.store.get<MetaDoc<boolean>>("meta", `first-free-job-post_${userId}`);
+    // Every account's first real employer post is free. A persisted claim survives listing deletion.
+    if (mine.length === 0 && !freeClaim?.value) return 0;
+    const q = jobPostQuote(o.planId ?? "", s, false);
     if (!q) return bad("That plan is not available.");
     return q.quote.total;
   }
@@ -993,6 +995,13 @@ export class Core {
       return false;
     }
   }
+  /** Process a persisted pending refund requested by another domain module. */
+  async processPendingRefund(paymentId: string): Promise<boolean> {
+    const row = await this.store.get<PaymentDoc>("payments", paymentId);
+    if (!row || row.status !== "Refund pending") return false;
+    return this.tryRefund(row, row.label);
+  }
+
   /** Retries refunds that failed earlier. */
   private async retryRefunds(): Promise<void> {
     if (this.gateway.mode !== "razorpay") return;

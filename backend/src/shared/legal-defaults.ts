@@ -47,7 +47,11 @@ Do not share or ask for phone numbers, WhatsApp, Instagram or other contact deta
 Workers must have the right to work in India, be 18 or older, give true details and may be asked to complete an ID check. Any visit/inspection charge payable through SaaraKaam is separate from the work price. Workers and customers agree the work price directly; customers pay workers directly for the work. If a visit charge is collected through SaaraKaam, its settlement is handled separately from the work payment. Withdrawals have a minimum amount and a transfer fee plus GST, shown before you confirm. Workers are responsible for their own taxes.
 
 ## 8. Employers and job posts
-Jobs must be real, legal, and must not ask job seekers for money, deposits or fees. We may remove posts that look unsafe or misleading.
+Jobs must be genuine, current and lawful. Employers must accurately state the business identity, work location, duties, hours, vacancies and pay. SaaraKaam may request supporting business proof and manually verify the employer before a listing goes live.
+
+Never ask candidates for registration, application, interview, placement, joining, training, uniform, document, security or any other fee, deposit or payment. Never ask for OTPs, bank credentials or original identity documents as a condition of applying or being selected. Fake vacancies, misleading salaries, unlawful work, impersonation, pyramid / money-circulation schemes and discriminatory eligibility conditions are prohibited. Do not publish another business's details without permission.
+
+We may flag, hold, reject or remove a listing, request more information, suspend repeat offenders and report suspected unlawful activity. When we reject a paid job post, we restore one unused package credit. For eligible legacy single-post payments, we initiate a refund to the original payment method. We do not refund a whole multi-post bundle where other posts may already have been used.
 
 ## 9. Not allowed
 Fake bookings or reviews, abuse, harassment, illegal work, work for anyone under 18, sharing another person's data, trying to break the service.
@@ -163,8 +167,12 @@ Wallet withdrawals are paid to your UPI id after staff approval. The minimum amo
 - Keep your profile true. Photos and ID details must be yours.
 
 ## For employers
-- Post real jobs with true pay and address. Never ask for a fee, deposit or advance from job seekers.
+- Post genuine, current jobs with accurate duties, pay, hours, vacancies and workplace address.
+- Complete business identity checks when requested. Keep the business name and supporting proof accurate.
+- Never ask applicants for registration, application, interview, placement, joining, training, uniform, document, security or any other fee, deposit, OTP, bank credential or advance.
+- Do not publish fake vacancies, misleading salaries, unlawful work, impersonation, pyramid schemes or discriminatory eligibility requirements.
 - Follow labour and shops-and-establishments laws that apply to you, including minimum wages and no child labour.
+- A job post rejected by SaaraKaam moderation receives one unused package credit back; eligible legacy single-post payments may be refunded.
 
 ## What happens if rules are broken
 Warning, hiding of posts or profiles, pausing of the account, and reporting to the police or authorities where the law requires.

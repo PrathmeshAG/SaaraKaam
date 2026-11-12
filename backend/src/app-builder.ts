@@ -189,6 +189,32 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const c = claims(req);
     return c?.role === "user" && typeof c.sub === "string" ? c.sub : null;
   };
+
+  // Defence in depth: every /admin request is role-checked here, even if a future handler
+  // accidentally omits its own check. Only explicitly designated review actions allow reviewers.
+  const reviewerOnlyRoutes = [
+    /^POST \/admin\/listings\/[^/]+\/moderate$/,
+    /^POST \/admin\/workers\/[^/]+\/status$/,
+    /^POST \/admin\/reports\/[^/]+$/,
+    /^POST \/admin\/tickets\/[^/]+\/answer$/,
+    /^POST \/admin\/categories$/,
+    /^POST \/admin\/categories\/[^/]+$/,
+    /^POST \/admin\/suggestions\/[^/]+$/,
+    /^GET \/admin\/me$/,
+    /^POST \/admin\/verifications\/[^/]+\/open$/,
+    /^POST \/admin\/verifications\/[^/]+\/decide$/,
+    /^POST \/admin\/business-verifications\/[^/]+\/open$/,
+    /^POST \/admin\/business-verifications\/[^/]+\/decide$/,
+    /^GET \/admin\/business-verifications$/,
+    /^GET \/admin\/verifications$/,
+  ];
+  app.addHook("preHandler", async (req) => {
+    const path = (req.url.split("?")[0] ?? "").replace(/\/$/, "") || "/";
+    if (path !== "/admin" && !path.startsWith("/admin/")) return;
+    const signature = req.method + " " + path;
+    const minimum: AdminRole = reviewerOnlyRoutes.some((route) => route.test(signature)) ? "reviewer" : "admin";
+    admin(req, minimum);
+  });
   const parse = <T extends z.ZodTypeAny>(s: T, v: unknown): z.infer<T> => s.parse(v);
   const idParam = (req: FastifyRequest, name = "id") => (req.params as Record<string, string>)[name] ?? "";
 

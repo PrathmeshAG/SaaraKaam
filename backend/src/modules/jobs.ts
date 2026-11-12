@@ -7,12 +7,13 @@ import { bad } from "../errors.js";
 import { cleanText, containsPhoneNumber } from "../shared/contact.js";
 import {
   type ApplicationDoc, type ApplicationStatus, type BusinessDoc, type ListingDoc, type PostedJob,
-  cleanInterview, jobPostQuote, nextStatus, publicListing, statusForNewPost,
+  cleanInterview, jobPostQuote, nextStatus, publicListing, statusForNewPost, statusForNewJob,
 } from "../domain/jobs.js";
 import type { MetaDoc, PaymentDoc, UserDoc } from "../domain/docs.js";
 import { jobPostCreditsId, type JobPostCredits } from "../shared/payments.js";
 import { newId } from "../security.js";
 import { TtlCache } from "../store/cache.js";
+import { RateLimit } from "../domain/social.js";
 import type { Core } from "../core.js";
 import type { Module } from "./index.js";
 import type { ListingStatus } from "../shared/admin-data.js";
@@ -66,6 +67,8 @@ export const jobsModule: Module = {
     coreRef = core;
     const store = core.store;
     const feed = new TtlCache<ListingDoc[]>(20_000, 1);
+    const jobPostLimit = new RateLimit(3, 86_400_000);
+    const applicationLimit = new RateLimit(25, 3_600_000);
     let feedVersion = 0;
     const changed = () => {
       feed.clear();
@@ -99,6 +102,7 @@ export const jobsModule: Module = {
         if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
         return { listing: prev };
       }
+      if (!jobPostLimit.allow(a.userId)) bad("You have posted several jobs today. Please try again tomorrow.", 429);
       const { status, reason } = statusForNewPost(text, settings);
       const at = core.clock();
       const doc: ListingDoc = {
@@ -140,8 +144,11 @@ export const jobsModule: Module = {
         if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
         return { listing: prev };
       }
+      if (!jobPostLimit.allow(a.userId)) bad("You have posted several jobs today. Please try again tomorrow.", 429);
       const at = core.clock();
       const creditId = jobPostCreditsId(a.userId);
+      const firstFreeId = `first-free-job-post_${a.userId}`;
+      const firstFreeMarker = await store.get<MetaDoc<boolean>>("meta", firstFreeId);
       const creditRow = await store.get<MetaDoc<JobPostCredits>>("meta", creditId);
       const hasCredits = Boolean(
         creditRow?.value.remaining && creditRow.value.expiresAt > at,
@@ -154,15 +161,18 @@ export const jobsModule: Module = {
         where: [["ownerId", "==", a.userId], ["kind", "==", "Job"]],
         limit: 1,
       });
-      const q = jobPostQuote(planId, settings, mine.length === 0);
+      const firstPostFree = !hasCredits && mine.length === 0 && !firstFreeMarker?.value;
+      const q = jobPostQuote(planId, settings, false);
       if (!q) bad("That plan is not available.");
 
-      // Package purchase is charged once; subsequent listings consume a package credit.
-      const real = hasCredits ? null : await core.verifyPurchase(a.userId, "job-listing", { planId }, b);
-      const paymentId = hasCredits || q.quote.total <= 0
+      // A new employer receives exactly one free listing, independent of the package size.
+      // All later paid-package credits remain unchanged.
+      const real = hasCredits || firstPostFree ? null : await core.verifyPurchase(a.userId, "job-listing", { planId }, b);
+      const paymentId = hasCredits || firstPostFree || q.quote.total <= 0
         ? ""
         : real ? real.paymentId : `demo_pay_${newId("x")}`;
-      const { status, reason } = statusForNewPost(text, settings);
+      const business = await store.get<BusinessDoc>("businesses", a.userId);
+      const { status, reason } = statusForNewJob(text, settings, Boolean(business?.verified));
       const expiresAt = new Date(Date.parse(at) + q.plan.days * 86_400_000).toISOString();
       const job: PostedJob = {
         ...b.job,
@@ -206,6 +216,7 @@ export const jobsModule: Module = {
       const saved = await store.tx(async (tx) => {
         const existing = await tx.get<ListingDoc>("listings", b.id);
         const balance = await tx.get<MetaDoc<JobPostCredits>>("meta", creditId);
+        const freeClaim = await tx.get<MetaDoc<boolean>>("meta", firstFreeId);
         if (existing) {
           if (existing.ownerId !== a.userId) bad("That id is taken.", 409);
           return { listing: existing, remaining: balance?.value.remaining ?? 0, duplicate: true };
@@ -219,6 +230,23 @@ export const jobsModule: Module = {
             bad("Your package credits changed. Refresh and try again.");
           }
           nextCredits = { ...balance!.value, remaining: balance!.value.remaining - 1 };
+        } else if (firstPostFree) {
+          const alreadyPosted = await tx.query<ListingDoc>("listings", {
+            where: [["ownerId", "==", a.userId], ["kind", "==", "Job"]],
+            limit: 1,
+          });
+          if (freeClaim?.value || alreadyPosted.length > 0) {
+            bad("Your first free job post has already been used. Choose a paid package.");
+          }
+          nextCredits = {
+            planId,
+            total: 1,
+            remaining: 0,
+            purchasedAt: at,
+            expiresAt: new Date(Date.parse(at) + q.plan.days * 86_400_000).toISOString(),
+            orderId: "",
+          };
+          await tx.set<MetaDoc<boolean>>("meta", { id: firstFreeId, value: true, updatedAt: at });
         } else {
           if (creditsNowActive) {
             bad("You already have included job posts. Refresh and use those credits before buying another package.");
@@ -233,7 +261,7 @@ export const jobsModule: Module = {
           };
         }
 
-        if (!hasCredits && q.quote.total > 0) {
+        if (!hasCredits && !firstPostFree && q.quote.total > 0) {
           const existingPayment = real?.orderId
             ? await tx.query<PaymentDoc>("payments", {
                 where: [["orderId", "==", real.orderId]],
@@ -280,8 +308,9 @@ export const jobsModule: Module = {
       await core.touch([a.userId]);
       return {
         listing: saved.listing,
-        charged: hasCredits ? 0 : q.quote.total,
+        charged: hasCredits || firstPostFree ? 0 : q.quote.total,
         creditsRemaining: saved.remaining,
+        freeFirstPost: firstPostFree,
       };
     });
 
@@ -315,6 +344,16 @@ export const jobsModule: Module = {
       const next: BusinessDoc = { ...cur };
       for (const [k, v] of Object.entries(b)) if (typeof v === "string") (next as unknown as Record<string, string>)[k] = cleanText(v, 600);
       if (next.hrPhone) next.hrPhone = next.hrPhone.replace(/\D/g, "").slice(-10);
+      const identityChanged = Boolean(cur.name) && next.name.trim().toLowerCase() !== cur.name.trim().toLowerCase();
+      if (identityChanged) {
+        next.verified = false;
+        const verification = await store.get<{ id: string; status: string }>("businessVerifications", a.userId);
+        if (verification && verification.status !== "Rejected") {
+          await store.update("businessVerifications", a.userId, {
+            status: "Rejected", note: "Business name changed. Submit updated proof for review.", tries: 0,
+          });
+        }
+      }
       await store.set("businesses", next);
       await core.touch([a.userId]);
       return { business: next };
@@ -330,6 +369,7 @@ export const jobsModule: Module = {
         if (prev.applicantId !== a.userId) bad("That id is taken.", 409);
         return { application: prev };
       }
+      if (!applicationLimit.allow(a.userId)) bad("You have sent many applications recently. Please try again later.", 429);
       const listing = await store.get<ListingDoc>("listings", b.jobId);
       if (listing) {
         if (listing.status !== "Live" || (listing.expiresAt && listing.expiresAt <= core.clock())) bad("This job is not open any more.");
@@ -459,14 +499,84 @@ export const jobsModule: Module = {
       const b = h.parse(z.object({ status: z.enum(["Pending review", "Live", "Flagged", "Rejected", "Removed", "Closed"]), reason: z.string().max(200).default("") }), req.body);
       const l = await store.get<ListingDoc>("listings", h.idParam(req));
       if (!l) bad("Listing not found.", 404);
-      await store.update("listings", l!.id, { status: b.status as ListingStatus, reason: cleanText(b.reason, 200), updatedAt: core.clock() });
+      const at = core.clock();
+      let refundId = "";
+      const outcome = await store.tx(async (tx) => {
+        const current = await tx.get<ListingDoc>("listings", h.idParam(req));
+        if (!current) bad("Listing not found.", 404);
+        if (current!.ownerId !== l!.ownerId) bad("Listing not found.", 404);
+        if (current!.status === "Rejected" && b.status !== "Rejected") {
+          // A rejection is final for compensation purposes; changing the status cannot mint another credit.
+          await tx.update("listings", current!.id, { status: b.status as ListingStatus, reason: cleanText(b.reason, 200), updatedAt: at });
+          return { compensation: current!.rejectionCompensation ?? "" };
+        }
+        if (b.status !== "Rejected" || current!.kind !== "Job" || current!.rejectionCompensationAt) {
+          await tx.update("listings", current!.id, { status: b.status as ListingStatus, reason: cleanText(b.reason, 200), updatedAt: at });
+          return { compensation: current!.rejectionCompensation ?? "" };
+        }
+        const creditId = jobPostCreditsId(current!.ownerId);
+        const balance = await tx.get<MetaDoc<JobPostCredits>>("meta", creditId);
+        let compensation: NonNullable<ListingDoc["rejectionCompensation"]> = "no-payment-record";
+        if (balance?.value && balance.value.total > 0 && balance.value.remaining < balance.value.total) {
+          const planDays = (await core.settings()).jobPlans.find((p) => p.id === balance.value.planId)?.days ?? 30;
+          const expiresAt = balance.value.expiresAt > at
+            ? balance.value.expiresAt
+            : new Date(Date.parse(at) + planDays * 86_400_000).toISOString();
+          await tx.set<MetaDoc<JobPostCredits>>("meta", {
+            id: creditId,
+            value: { ...balance.value, remaining: Math.min(balance.value.total, balance.value.remaining + 1), expiresAt },
+            updatedAt: at,
+          });
+          compensation = "credit-restored";
+        } else if (!balance?.value && current!.job) {
+          const [paid] = await tx.query<PaymentDoc>("payments", {
+            where: [["kind", "==", "job-listing"], ["ref", "==", current!.id], ["status", "==", "Paid"]],
+            limit: 1,
+          });
+          const oldPlan = (await core.settings()).jobPlans.find((p) => p.id === current!.job!.planId);
+          // Legacy single-post purchases can be refunded safely. A bundle cannot be refunded in full
+          // after other posts may have consumed part of it, so we never refund a bundle blindly.
+          if (paid && oldPlan?.posts === 1 && paid.paymentId && !paid.paymentId.startsWith("demo_pay_") && paid.note.includes("Razorpay")) {
+            const priorRefund = await tx.query<PaymentDoc>("payments", {
+              where: [["kind", "==", "refund"], ["ref", "==", current!.id]],
+              limit: 1,
+            });
+            if (!priorRefund.length) {
+              const refund = {
+                id: newId("p"), userId: current!.ownerId, kind: "refund" as const, ref: current!.id,
+                label: `Refund · rejected job post · ${current!.title}`, amount: paid.amount, gst: paid.gst,
+                method: paid.method, status: "Refund pending" as const, at, orderId: paid.orderId,
+                paymentId: paid.paymentId, note: "Job post rejected by SaaraKaam moderation.",
+              };
+              await tx.set<PaymentDoc>("payments", refund);
+              refundId = refund.id;
+              compensation = "refund-pending";
+            }
+          }
+        } else if (balance?.value && balance.value.remaining >= balance.value.total) {
+          compensation = "credit-already-available";
+        }
+        await tx.update("listings", current!.id, {
+          status: "Rejected", reason: cleanText(b.reason, 200), updatedAt: at,
+          rejectionCompensationAt: at, rejectionCompensation: compensation,
+        });
+        return { compensation };
+      });
+      if (refundId) {
+        const done = await core.processPendingRefund(refundId);
+        if (done) {
+          await store.update("listings", l!.id, { rejectionCompensation: "refund-complete", updatedAt: core.clock() });
+          outcome.compensation = "refund-complete";
+        }
+      }
       await core.notify(l!.ownerId, { userId: l!.ownerId, kind: "admin", to: "/activity",
         title: `Your ${l!.kind === "Job" ? "job post" : "work post"} ${b.status === "Live" ? "was approved" : "needs attention"}`,
-        text: `“${l!.title}” ${b.status === "Live" ? "is now live." : b.status === "Rejected" ? `was not approved. ${b.reason}` : `was ${b.status.toLowerCase()}. ${b.reason}`}` });
-      await core.audit(adm.label ?? "admin", `${l!.title} → ${b.status}`);
+        text: `“${l!.title}” ${b.status === "Live" ? "is now live." : b.status === "Rejected" ? `was not approved. ${b.reason} ${outcome.compensation === "credit-restored" ? "One job-post credit has been restored." : outcome.compensation === "refund-complete" ? "Your payment refund has been initiated." : ""}` : `was ${b.status.toLowerCase()}. ${b.reason}`}` });
+      await core.audit(adm.label ?? "admin", `${l!.title} → ${b.status}${b.status === "Rejected" ? ` (compensation: ${outcome.compensation || "none"})` : ""}`);
       changed();
       await core.touch([l!.ownerId]);
-      return { ok: true };
+      return { ok: true, compensation: outcome.compensation };
+
     });
   },
 
