@@ -107,3 +107,16 @@
 - 3 workers: pehla accept jeeta (409 "Another worker was faster" baaki ko), haarne walon ko alert + 25 second ka "pick another" card.
 - Fraud check (`domain/risk.ts`): sasti/mehngi booking, nayi account, bursts, shared phone, apna profile. High par visit charge hold, admin "clear" se release. Customer/worker ko dikhta nahi.
 - Phone UI: location header mein wapas, safe area, bottom-sheet dialogs, tap targets, no fixed background.
+
+**Round 4 (launch work on your updated zip)**
+- Backend did not compile (a stray `\n` in `verification.ts`, and `bad()` was not typed so TypeScript lost track). Fixed; tests that had gone stale were updated. Backend 155 tests, frontend 128 tests, both build.
+- Shared rule files (`payments`, `contact`, `legal-defaults`) were out of step between frontend and backend; reconciled.
+- New admin setting "Check business ID before a job goes live" (default on). Turn it off for fully open job posting.
+- Settings reads cut: the two one-time migration flags are no longer re-read every 2 minutes.
+- Cloudflare R2 storage for photos and voice (server checks type, size and real file signature; per-user folder; delete on replace).
+- Profile photo compulsory; 5 work photos (Pro 10); Instagram and Facebook for Pro only (locked in the form, hidden when Pro ends).
+- Google Maps replaces OpenStreetMap/Leaflet (pin picker, address search, address from pin).
+- Production mode now hides every demo control and demo label (Simulate, Reset demo data, demo profile tag, sample booking, demo referral, sample FAQ), and old demo data is not restored from a browser save.
+- Staff get an in-app/push alert for a new report, support request, ID check and withdrawal request.
+- `public/_headers` (caching and safe headers for Cloudflare), lazy-loaded avatars and thumbnails.
+- `LAUNCH.md`: key rotation, R2, Maps, free-limit budget, checklist.

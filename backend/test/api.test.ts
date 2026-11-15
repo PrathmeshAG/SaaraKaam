@@ -423,10 +423,11 @@ describe("sample data and real reviews", () => {
 });
 
 describe("what customers can and cannot see about a worker", () => {
-  it("never shows a phone number before a booking, but keeps Instagram and Facebook for seeing their work", async () => {
+  it("never shows a phone number before a booking, and shows Instagram and Facebook only for Pro workers", async () => {
     const { app, core } = await setup();
     const wid = (await core.listWorkers({ city: "Nagpur" })).items[0]!.id;
     await core.store.update("workers", wid, {
+      proUntil: "2099-01-01T00:00:00.000Z",
       contact: { phone: "9876543210", whatsapp: "9876543210", instagram: "ravi.paints", facebook: "ravi.paints", allowCall: true, allowSms: true, allowWhatsapp: true },
     });
     core.workers.upsert((await core.store.get("workers", wid)) as never);
@@ -440,6 +441,12 @@ describe("what customers can and cannot see about a worker", () => {
     expect(detail.worker.contact["phone"]).toBe("");
     expect(detail.worker.contact["instagram"]).toBe("ravi.paints");
     expect(JSON.stringify(list)).not.toContain("9876543210");
+    // Without Pro the links are hidden.
+    await core.store.update("workers", wid, { proUntil: "" });
+    core.workers.upsert((await core.store.get("workers", wid)) as never);
+    const plain = (await app.inject({ method: "GET", url: `/workers/${wid}` })).json() as { worker: { contact: Record<string, string> } };
+    expect(plain.worker.contact["instagram"]).toBe("");
+    expect(plain.worker.contact["facebook"]).toBe("");
   });
 });
 
@@ -448,7 +455,7 @@ describe.each<Kind>(["memory", "firestore"])("local job-post bundles on the %s s
   it("charges once for a Growth bundle, consumes one credit per post and blocks another pack until used", async () => {
     const s = await setup(kind);
     const user = await s.login("9000000041");
-    await s.core.saveSettings({ firstListingOffPct: 0 }, "test");
+    await s.core.saveSettings({ firstListingOffPct: 0, requireBusinessVerification: false }, "test");
 
     const createJob = (id: string, title: string, planId = "growth") =>
       s.call("POST", "/listings/job", user.token, {
@@ -478,10 +485,17 @@ describe.each<Kind>(["memory", "firestore"])("local job-post bundles on the %s s
         },
       });
 
+    // A new employer's first job post is free, whatever the package.
     const first = await createJob("bundle-job-0001", "Counter assistant one");
     expect(first.status).toBe(200);
-    expect(first.body.charged).toBe(471); // ₹399 + rounded 18% GST
-    expect(first.body.creditsRemaining).toBe(2);
+    expect(first.body["charged"]).toBe(0);
+    expect(first.body["creditsRemaining"]).toBe(0);
+
+    // The next post buys the Growth bundle: Rs 399 + 18% GST, one credit used, two left.
+    const second = await createJob("bundle-job-0002", "Counter assistant two");
+    expect(second.status).toBe(200);
+    expect(second.body["charged"]).toBe(471);
+    expect(second.body["creditsRemaining"]).toBe(2);
 
     const secondPack = await s.call("POST", "/payments/order", user.token, {
       kind: "job-listing",
@@ -489,20 +503,15 @@ describe.each<Kind>(["memory", "firestore"])("local job-post bundles on the %s s
     });
     expect(secondPack.status).toBe(400);
 
-    const second = await createJob("bundle-job-0002", "Counter assistant two");
-    expect(second.status).toBe(200);
-    expect(second.body.charged).toBe(0);
-    expect(second.body.creditsRemaining).toBe(1);
-
     const third = await createJob("bundle-job-0003", "Counter assistant three");
     expect(third.status).toBe(200);
-    expect(third.body.charged).toBe(0);
-    expect(third.body.creditsRemaining).toBe(0);
+    expect(third.body["charged"]).toBe(0);
+    expect(third.body["creditsRemaining"]).toBe(1);
 
     const balance = await s.store.get<{ id: string; value: { total: number; remaining: number } }>(
       "meta",
       "job-post-credits_" + user.id,
     );
-    expect(balance?.value).toMatchObject({ total: 3, remaining: 0 });
+    expect(balance?.value).toMatchObject({ total: 3, remaining: 1 });
   });
 });

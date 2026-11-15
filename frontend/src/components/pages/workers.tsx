@@ -214,9 +214,7 @@ export function WorkersPage({
                 );
               })}
             </div>
-            <DemoNotice
-              live={"Workers who joined SaaraKaam appear here along with some sample profiles."}
-            >
+            <DemoNotice live={null}>
               Worker profiles and reviews here are sample data. Real people join when you go live.
             </DemoNotice>
           </>

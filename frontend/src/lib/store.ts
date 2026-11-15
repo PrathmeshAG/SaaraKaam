@@ -937,10 +937,24 @@ export function sanitizeSaved(data: unknown): Partial<AppState> {
           typeof w.leadCredits === "number" ? w.leadCredits : w.source === "user" ? 1 : 99,
       })) as Worker[];
     const ids = new Set(saved.map((w) => w?.id));
-    out["workers"] = [
-      ...saved.filter((w) => w && typeof w.id === "string"),
-      ...seedWorkers().filter((w) => !ids.has(w.id)),
-    ];
+    out["workers"] = apiEnabled
+      ? // Live app: never bring sample workers back from an old save.
+        saved.filter((w) => w && typeof w.id === "string" && w.source !== "seed")
+      : [
+          ...saved.filter((w) => w && typeof w.id === "string"),
+          ...seedWorkers().filter((w) => !ids.has(w.id)),
+        ];
+  }
+  if (apiEnabled) {
+    // A save made while the app ran as a demo may hold sample jobs and a sample chat. Drop them in the live app.
+    if (Array.isArray(out["listings"]))
+      out["listings"] = (out["listings"] as { source?: string }[]).filter(
+        (l) => l?.source !== "seed",
+      );
+    if (Array.isArray(out["conversations"]))
+      out["conversations"] = (out["conversations"] as { id?: string }[]).filter(
+        (c) => c?.id !== "conv-ravi",
+      );
   }
   return out as Partial<AppState>;
 }

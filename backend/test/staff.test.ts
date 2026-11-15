@@ -26,7 +26,7 @@ describe.each<Kind>(["memory", "firestore"])("staff accounts on the %s store", (
       const rev = (await s.call("POST", "/auth/admin-google", null, tok("rev@sab.in", "Riya"))).body["token"] as string;
       const adm = (await s.call("POST", "/auth/admin-google", null, tok("adm@sab.in", "Amit"))).body["token"] as string;
       // roles
-      expect((await s.call("GET", "/admin/data", rev)).status).toBe(200);
+      expect((await s.call("GET", "/admin/data", rev)).status).toBe(403); // full admin data (payments, payouts, staff) is for admins only
       expect((await s.call("PUT", "/admin/settings", rev, { platformFee: 5 })).status).toBe(403);
       expect((await s.call("POST", "/admin/admins", adm, { email: "x@sab.in", role: "admin" })).status).toBe(403);
       expect((await s.call("POST", "/admin/users/nope/status", rev, { status: "Suspended" })).status).toBe(403);

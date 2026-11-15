@@ -129,7 +129,7 @@ export const statusForNewJob = (text: string, s: AdminSettings, businessVerified
   if (/\b(?:male|female|boys|girls)\s+only\b|\bonly\s+(?:male|female|boys|girls)\b/i.test(value))
     return { status: "Flagged", reason: "The role includes a potentially discriminatory eligibility condition and needs staff review." };
   if (s.requireListingReview) return { status: "Pending review", reason: "Waiting for moderation review." };
-  if (!businessVerified) return { status: "Pending review", reason: "Business identity verification is pending before this job can go live." };
+  if (s.requireBusinessVerification && !businessVerified) return { status: "Pending review", reason: "Business identity verification is pending before this job can go live." };
   return { status: "Live", reason: "" };
 };
 

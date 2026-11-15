@@ -1,3 +1,4 @@
+import { apiEnabled } from "@/lib/api";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Search, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -111,10 +112,12 @@ export function ExplorePage() {
           text="Try a different search or describe the work you need."
         />
       )}
-      <p className="results-footnote">
-        <BriefcaseBusiness size={11} /> Categories come from the demo admin’s category review, so
-        approved suggestions show up here.
-      </p>
+      {!apiEnabled && (
+        <p className="results-footnote">
+          <BriefcaseBusiness size={11} /> Categories come from the demo admin’s category review, so
+          approved suggestions show up here.
+        </p>
+      )}
     </PageFrame>
   );
 }

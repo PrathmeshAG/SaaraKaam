@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, Lock, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageFrame } from "@/components/sabkaam-shell";
@@ -13,6 +13,7 @@ import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
 import { CITY_NAMES, areasOf } from "@/lib/geo";
 import { compressImage, imageProblem } from "@/lib/image";
+import { mediaEnabled, storeMedia } from "@/lib/upload";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
 import { uid } from "@/lib/store";
 import {
@@ -27,11 +28,13 @@ import {
   type TradeKey,
   type Worker,
   WEEKDAY_OPTIONS,
+  canShowSocial,
   isTradeKey,
   profileChecks,
   profilePercent,
   startFrom,
   tradeOf,
+  workPhotoLimit,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
 
@@ -160,6 +163,13 @@ export function WorkerSetupPage() {
   const patch = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
   const trade = tradeOf(form.trade);
 
+  // Pro workers show 10 work photos and their Instagram / Facebook. Everyone else gets 5 and no social links.
+  const pro = canShowSocial({ proUntil: me?.proUntil ?? "" });
+  const photoLimit = workPhotoLimit({ proUntil: me?.proUntil ?? "" });
+  const [storageOn, setStorageOn] = useState(false);
+  useEffect(() => {
+    void mediaEnabled().then(setStorageOn);
+  }, []);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -210,11 +220,12 @@ export function WorkerSetupPage() {
         e["phone"] = "Enter a 10-digit mobile number starting with 6–9.";
       if (form.contact.whatsapp && !normalizeIndianMobile(form.contact.whatsapp))
         e["whatsapp"] = "Enter a valid WhatsApp number or leave it empty.";
-      if (form.contact.instagram && !parseInstagram(form.contact.instagram))
+      if (pro && form.contact.instagram && !parseInstagram(form.contact.instagram))
         e["instagram"] = "Use your Instagram username or profile link.";
-      if (form.contact.facebook && !parseFacebook(form.contact.facebook))
+      if (pro && form.contact.facebook && !parseFacebook(form.contact.facebook))
         e["facebook"] = "Use your Facebook page name or link.";
     }
+    if (i === 4 && storageOn && !form.photo) e["photo"] = "Add your profile photo. It is required.";
     if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -229,9 +240,9 @@ export function WorkerSetupPage() {
         const f = files[0];
         const problem = f && imageProblem(f);
         if (!f || problem) return void toast.error(problem || "Pick a photo");
-        patch({ photo: await compressImage(f, 320, 0.8, true) });
+        patch({ photo: await storeMedia("photo", await compressImage(f, 480, 0.78, true)) });
       } else {
-        const room = 4 - form.portfolio.length;
+        const room = photoLimit - form.portfolio.length;
         const picked: string[] = [];
         for (const f of Array.from(files).slice(0, room)) {
           const problem = imageProblem(f);
@@ -239,10 +250,15 @@ export function WorkerSetupPage() {
             toast.error(problem);
             continue;
           }
-          picked.push(await compressImage(f, 720, 0.72));
+          picked.push(await storeMedia("work", await compressImage(f, 800, 0.72)));
         }
         if (picked.length) patch({ portfolio: [...form.portfolio, ...picked] });
-        if (files.length > room) toast("You can add up to 4 work photos");
+        if (files.length > room)
+          toast(
+            pro
+              ? `You can add up to ${photoLimit} work photos`
+              : `You can add up to ${photoLimit} work photos. Pro workers can add ${workPhotoLimit({ proUntil: "2999-01-01" })}.`,
+          );
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not add the photo");
@@ -302,8 +318,8 @@ export function WorkerSetupPage() {
       ...form.contact,
       phone: normalizeIndianMobile(form.contact.phone) ?? "",
       whatsapp: normalizeIndianMobile(form.contact.whatsapp) ?? "",
-      instagram: parseInstagram(form.contact.instagram) ?? "",
-      facebook: parseFacebook(form.contact.facebook) ?? "",
+      instagram: pro ? (parseInstagram(form.contact.instagram) ?? "") : "",
+      facebook: pro ? (parseFacebook(form.contact.facebook) ?? "") : "",
     },
     notify: form.notify,
     portfolio: form.portfolio,
@@ -815,7 +831,18 @@ export function WorkerSetupPage() {
               </label>
               <div>
                 <span className="text-sm font-medium">Voice introduction</span>
-                <VoiceRecorder value={form.voiceIntro} onChange={(v) => patch({ voiceIntro: v })} />
+                <VoiceRecorder
+                  value={form.voiceIntro}
+                  onChange={(v) =>
+                    void storeMedia("voice", v)
+                      .then((url) => patch({ voiceIntro: url }))
+                      .catch((e: unknown) =>
+                        toast.error(
+                          e instanceof Error ? e.message : "Could not save the recording",
+                        ),
+                      )
+                  }
+                />
               </div>
               <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
                 <span>
@@ -920,52 +947,70 @@ export function WorkerSetupPage() {
                   Your number stays hidden until you accept a booking.
                 </p>
               </fieldset>
-              <label className="grid gap-1 text-sm font-medium">
-                Instagram{" "}
-                <span className="font-normal text-muted-foreground">
-                  optional · username or link
-                </span>
-                <Input
-                  value={form.contact.instagram}
-                  maxLength={80}
-                  placeholder="@yourname"
-                  onChange={(e) =>
-                    patch({ contact: { ...form.contact, instagram: e.target.value } })
-                  }
-                  aria-invalid={Boolean(errors["instagram"])}
-                />
-                {err("instagram")}
-              </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Facebook{" "}
-                <span className="font-normal text-muted-foreground">
-                  optional · page name or link
-                </span>
-                <Input
-                  value={form.contact.facebook}
-                  maxLength={80}
-                  placeholder="facebook.com/yourpage"
-                  onChange={(e) =>
-                    patch({ contact: { ...form.contact, facebook: e.target.value } })
-                  }
-                  aria-invalid={Boolean(errors["facebook"])}
-                />
-                {err("facebook")}
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Photographers, painters and carpenters: add your page so customers can see your work
-                before booking.
-              </p>
+              <div className={`social-lock ${pro ? "" : "is-locked"}`}>
+                <div className="social-lock-head">
+                  <strong>Instagram and Facebook</strong>
+                  {pro ? (
+                    <span className="pro-mark">Pro</span>
+                  ) : (
+                    <span className="lock-chip">
+                      <Lock size={12} /> Pro only
+                    </span>
+                  )}
+                </div>
+                <label className="grid gap-1 text-sm font-medium">
+                  Instagram{" "}
+                  <span className="font-normal text-muted-foreground">username or link</span>
+                  <Input
+                    value={pro ? form.contact.instagram : ""}
+                    maxLength={80}
+                    placeholder="@yourname"
+                    disabled={!pro}
+                    onChange={(e) =>
+                      patch({ contact: { ...form.contact, instagram: e.target.value } })
+                    }
+                    aria-invalid={Boolean(errors["instagram"])}
+                  />
+                  {err("instagram")}
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  Facebook{" "}
+                  <span className="font-normal text-muted-foreground">page name or link</span>
+                  <Input
+                    value={pro ? form.contact.facebook : ""}
+                    maxLength={80}
+                    placeholder="facebook.com/yourpage"
+                    disabled={!pro}
+                    onChange={(e) =>
+                      patch({ contact: { ...form.contact, facebook: e.target.value } })
+                    }
+                    aria-invalid={Boolean(errors["facebook"])}
+                  />
+                  {err("facebook")}
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {pro
+                    ? "Customers can open these before booking to see your work."
+                    : "Get Pro to show your Instagram and Facebook on your profile. Everything else works without it."}
+                </p>
+              </div>
             </>
           )}
 
           {step === 4 && (
             <>
               <div>
-                <p className="mb-2 text-sm font-medium">Your photo</p>
+                <p className="mb-2 text-sm font-medium">
+                  Your photo{" "}
+                  <span className="font-normal text-muted-foreground">
+                    {storageOn ? "required · a clear face photo" : "optional"}
+                  </span>
+                </p>
                 <div className="flex items-center gap-4">
                   {form.photo ? (
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={form.photo}
                       alt="Your profile"
                       className="h-20 w-20 rounded-full object-cover"
@@ -1006,11 +1051,18 @@ export function WorkerSetupPage() {
                     )}
                   </div>
                 </div>
+                {busy && (
+                  <p className="mt-2 text-xs text-muted-foreground">Uploading your photo…</p>
+                )}
+                {err("photo")}
               </div>
               <div>
                 <p className="mb-2 text-sm font-medium">
                   Photos of your work{" "}
-                  <span className="font-normal text-muted-foreground">up to 4</span>
+                  <span className="font-normal text-muted-foreground">
+                    {form.portfolio.length} of {photoLimit}
+                    {pro ? " (Pro)" : ""}
+                  </span>
                 </p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {form.portfolio.map((src, i) => (
@@ -1032,7 +1084,7 @@ export function WorkerSetupPage() {
                       </button>
                     </div>
                   ))}
-                  {form.portfolio.length < 4 && (
+                  {form.portfolio.length < photoLimit && (
                     <>
                       <input
                         ref={workRef}
@@ -1057,6 +1109,8 @@ export function WorkerSetupPage() {
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
                   Photos are shrunk on your phone and location data is removed before saving.
+                  {!pro &&
+                    ` Pro workers can show ${workPhotoLimit({ proUntil: "2999-01-01" })} photos.`}
                 </p>
               </div>
             </>

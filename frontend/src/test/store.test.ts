@@ -220,13 +220,16 @@ describe("money rules", () => {
   });
   it("prices job plans with GST and the first-listing discount", () => {
     const growth = DEFAULT_JOB_PLANS.find((p) => p.id === "growth")!;
+    // Growth is Rs 399 for 3 posts. The first-listing discount applies to one post (a third of the price).
     const first = planQuote(growth, true, 50);
-    expect(first.discount).toBe(250);
-    expect(first.gst).toBe(45);
-    expect(first.total).toBe(294);
+    expect(first.discount).toBe(67);
+    expect(first.gst).toBe(60);
+    expect(first.total).toBe(392);
     const later = planQuote(growth, false, 50);
-    expect(later.total).toBe(589);
-    expect(planQuote(growth, true, 100).total).toBe(0);
+    expect(later.total).toBe(471);
+    const full = planQuote(growth, true, 100);
+    expect(full.discount).toBe(133);
+    expect(full.total).toBe(314);
   });
   it("validates UPI ids and cards like a gateway form", () => {
     expect(isValidUpiId("success@razorpay")).toBe(true);

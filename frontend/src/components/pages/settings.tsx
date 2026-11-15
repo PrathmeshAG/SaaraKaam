@@ -1,3 +1,4 @@
+import { apiEnabled } from "@/lib/api";
 import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -64,9 +65,7 @@ export function SettingsPage() {
       title="Settings"
       description="Choose how SaaraKaam works for you."
     >
-      <DemoNotice
-        live={"Language switches the menus and home screen; other pages stay in English."}
-      >
+      <DemoNotice live={null}>
         These settings only affect the local prototype. Language switches the menus and home screen;
         other pages stay in English.
       </DemoNotice>
@@ -124,7 +123,11 @@ export function SettingsPage() {
           </span>
           <span>
             <strong>Profile visibility</strong>
-            <small>Let local businesses discover your demo profile</small>
+            <small>
+              {apiEnabled
+                ? "Let local businesses discover your profile"
+                : "Let local businesses discover your demo profile"}
+            </small>
           </span>
           <Toggle
             on={profileVisible}
@@ -145,36 +148,42 @@ export function SettingsPage() {
           </span>
           <ChevronRight size={18} />
         </Link>
-        <button type="button" onClick={exportData}>
-          <span className="settings-icon">
-            <Download size={18} />
-          </span>
-          <span>
-            <strong>Download my demo data</strong>
-            <small>Everything saved in this browser, as a JSON file</small>
-          </span>
-          <ChevronRight size={18} />
-        </button>
-        <button type="button" onClick={() => setDialog("reset")}>
-          <span className="settings-icon">
-            <RotateCcw size={18} />
-          </span>
-          <span>
-            <strong>Reset demo data</strong>
-            <small>Clear applications, bookings, posts and admin decisions</small>
-          </span>
-          <ChevronRight size={18} />
-        </button>
+        {!apiEnabled && (
+          <>
+            <button type="button" onClick={exportData}>
+              <span className="settings-icon">
+                <Download size={18} />
+              </span>
+              <span>
+                <strong>Download my demo data</strong>
+                <small>Everything saved in this browser, as a JSON file</small>
+              </span>
+              <ChevronRight size={18} />
+            </button>
+            <button type="button" onClick={() => setDialog("reset")}>
+              <span className="settings-icon">
+                <RotateCcw size={18} />
+              </span>
+              <span>
+                <strong>Reset demo data</strong>
+                <small>Clear applications, bookings, posts and admin decisions</small>
+              </span>
+              <ChevronRight size={18} />
+            </button>
+          </>
+        )}
         <button type="button" onClick={() => setDialog("signout")}>
           <span className="settings-icon">
             <ArrowLeft size={18} />
           </span>
           <span>
-            <strong>Sign out of demo</strong>
+            <strong>{apiEnabled ? "Sign out" : "Sign out of demo"}</strong>
             <small>
               {state.signedIn
-                ? "Ends the demo session on this device"
-                : "No demo account is signed in"}
+                ? apiEnabled
+                  ? "Signs you out on this device"
+                  : "Ends the demo session on this device"
+                : "You are not signed in"}
             </small>
           </span>
           <ChevronRight size={18} />
@@ -184,12 +193,16 @@ export function SettingsPage() {
       <ConfirmDialog
         open={dialog === "signout"}
         onOpenChange={(open) => !open && setDialog(null)}
-        title="End this demo session?"
-        description="Your local sample activity stays in this browser."
+        title={apiEnabled ? "Sign out?" : "End this demo session?"}
+        description={
+          apiEnabled
+            ? "You can sign in again any time."
+            : "Your local sample activity stays in this browser."
+        }
         confirmLabel="Sign out"
         onConfirm={() => {
           dispatch({ type: "signOut" });
-          toast("Signed out of the demo");
+          toast(apiEnabled ? "Signed out" : "Signed out of the demo");
           navigate({ to: "/welcome" });
         }}
       />

@@ -6,7 +6,8 @@ import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, seedWorkers, type Worker } from "./shared/workers.js";
+import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, seedWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { deleteMedia, isOwnMedia, mediaEnabled } from "./media.js";
 import { Channels } from "./channels.js";
 import { config } from "./config.js";
 import { type Gateway, makeGateway, toPaise } from "./gateway.js";
@@ -51,6 +52,8 @@ const withoutMedia = (w: Worker): Worker => ({
   photo: isData(w.photo) ? "" : w.photo,
   portfolio: w.portfolio.filter((p) => !isData(p)),
   voiceIntro: isData(w.voiceIntro) ? "" : w.voiceIntro,
+  // Instagram and Facebook links are a Pro feature: they disappear when Pro ends.
+  contact: isPro(w) ? w.contact : { ...w.contact, instagram: "", facebook: "" },
 });
 /**
  * What a customer may see before a booking is confirmed: no phone or WhatsApp number. A worker's place is only ever
@@ -159,6 +162,9 @@ export class Core {
   readonly usage: UsageMeter;
   private readonly userCache = new TtlCache<UserDoc>(config.serverless ? 3_000 : 120_000, 5000);
   private readonly settingsCache = new TtlCache<AdminSettings>(config.serverless ? 10_000 : 120_000, 2);
+  // One-time settings migrations. Once seen as done in this process they are not read again (saves 2 reads per refresh).
+  private bundlesMigrated = false;
+  private visitsMigrated = false;
   private readonly snapshots = new TtlCache<Snapshot>(60_000, 500);
   /** The admin screens poll often; one build of their data is shared for a few seconds. */
   private readonly adminAreas = new Map<string, { ver: number; at: number; value: unknown }>();
@@ -248,8 +254,10 @@ export class Core {
     const s = await this.settingsCache.get("s", async () => {
       const row = await this.store.get<MetaDoc<AdminSettings>>("meta", "settings");
       const value = { ...defaultAdminSettings(), ...(row?.value ?? {}) };
-      const bundlesMigration = await this.store.get<MetaDoc<boolean>>("meta", "jobPostBundlesV1DefaultApplied");
-      if (!bundlesMigration?.value) {
+      const bundlesMigration = this.bundlesMigrated
+        ? undefined
+        : await this.store.get<MetaDoc<boolean>>("meta", "jobPostBundlesV1DefaultApplied");
+      if (!this.bundlesMigrated && !bundlesMigration?.value) {
         // Replace old bundle quantities/descriptions once, retaining prices an admin has customized.
         const oldDefaultPrices: Record<string, number> = { starter: 199, growth: 499, pro: 999 };
         const savedPlans = row?.value?.jobPlans ?? [];
@@ -273,8 +281,11 @@ export class Core {
           updatedAt: this.clock(),
         });
       }
-      const migration = await this.store.get<MetaDoc<boolean>>("meta", "newWorkerVisitsV3DefaultApplied");
-      if (!migration?.value) {
+      this.bundlesMigrated = true;
+      const migration = this.visitsMigrated
+        ? undefined
+        : await this.store.get<MetaDoc<boolean>>("meta", "newWorkerVisitsV3DefaultApplied");
+      if (!this.visitsMigrated && !migration?.value) {
         // Migrate the previous default of five free visits to three only once.
         if (row?.value?.newWorkerVisits === 5) {
           value.newWorkerVisits = 3;
@@ -290,6 +301,7 @@ export class Core {
           updatedAt: this.clock(),
         });
       }
+      this.visitsMigrated = true;
       return value;
     });
     return s ?? defaultAdminSettings();
@@ -558,9 +570,35 @@ export class Core {
     const status: Worker["status"] = !existing
       ? settings.requireWorkerReview ? "Pending review" : "Live"
       : existing.status === "Rejected" ? "Pending review" : existing.status;
+    const pro = isPro(base);
+    const media = mediaEnabled();
+    // Only files this person uploaded through the server count. Anything else (links, inline data) is ignored.
+    const photo =
+      !media || incoming.photo === undefined
+        ? base.photo
+        : incoming.photo === "" || isOwnMedia(incoming.photo, userId)
+          ? incoming.photo
+          : base.photo;
+    const portfolio =
+      !media || incoming.portfolio === undefined
+        ? base.portfolio
+        : [...new Set(incoming.portfolio.filter((u) => isOwnMedia(u, userId)))].slice(0, workPhotoLimit(base));
+    const voiceIntro =
+      !media || incoming.voiceIntro === undefined
+        ? base.voiceIntro
+        : incoming.voiceIntro === "" || isOwnMedia(incoming.voiceIntro, userId)
+          ? incoming.voiceIntro
+          : base.voiceIntro;
+    // A profile photo is compulsory: customers should see who is coming to their door.
+    if (media && (!existing || incoming.photo !== undefined) && !photo)
+      throw new HttpError(400, "Add your profile photo. It is required so customers can trust who is coming.");
+    const rawContact = incoming.contact ?? base.contact;
     const record: WorkerDoc = withMediaKept(
       {
         ...base,
+        photo,
+        portfolio,
+        voiceIntro,
         // One name everywhere: the Google sign-in name is the worker name.
         name: user.name ? cleanText(user.name, 60) : text(incoming.name, 60, base.name),
         trade: incoming.trade ?? base.trade,
@@ -586,7 +624,8 @@ export class Core {
         visitFee: incoming.visitFee === undefined ? base.visitFee : incoming.visitFee <= 0 ? 0 : clampInt(incoming.visitFee, MIN_VISIT_FEE, MAX_VISIT_FEE, MIN_VISIT_FEE),
         priceTiers: incoming.priceTiers === undefined ? base.priceTiers : cleanTiers(incoming.priceTiers),
         travel: incoming.travel ?? base.travel,
-        contact: incoming.contact ?? base.contact,
+        // Instagram and Facebook links are for Pro workers only.
+        contact: pro ? rawContact : { ...rawContact, instagram: "", facebook: "" },
         notify: incoming.notify ?? base.notify,
         // These come from real work and payments, never from the form.
         id: base.id,
@@ -598,6 +637,9 @@ export class Core {
     );
     await this.store.set("workers", record);
     this.workers.upsert(record);
+    // Delete the files the worker removed, so storage stays small.
+    const kept = new Set([record.photo, record.voiceIntro, ...record.portfolio]);
+    void deleteMedia([base.photo, base.voiceIntro, ...base.portfolio].filter((u) => u && !kept.has(u)), userId);
     if (!existing) {
       await this.store.update("users", userId, { workerId: record.id });
       this.userCache.drop(userId);
@@ -718,6 +760,8 @@ export class Core {
   async setWorkerStatus(id: string, status: Worker["status"], reason: string, actor: string) {
     const w = await this.store.get<WorkerDoc>("workers", id);
     if (!w) bad("Worker not found.", 404);
+    if (status === "Live" && mediaEnabled() && !w!.photo)
+      bad("This worker has no profile photo yet. Ask them to add one before you approve.", 400);
     const next = await this.patchWorker(w!, { status, reason: cleanText(reason, 200) });
     await this.notify(next.ownerId, { userId: next.ownerId, kind: "worker", title: status === "Live" ? "Your profile is live" : `Profile ${status.toLowerCase()}`, text: reason || "", to: "/worker" });
     await this.bump([next.ownerId]);

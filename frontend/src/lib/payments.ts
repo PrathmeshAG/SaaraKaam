@@ -155,7 +155,9 @@ export type JobPostCredits = {
   remaining: number;
   purchasedAt: string;
   expiresAt: string;
+  orderId: string;
 };
+export const jobPostCreditsId = (userId: string) => `job-post-credits_${userId}`;
 
 /** Quote for a plan: launch discount (first listing only) is applied before GST. */
 export function planQuote(plan: JobPlan, firstListing: boolean, offPct: number) {

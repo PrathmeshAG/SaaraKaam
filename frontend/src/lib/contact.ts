@@ -276,7 +276,7 @@ const CATEGORY_ALIASES: Record<string, string> = {
 };
 
 const categoryKey = (topic: string) => {
-  const value = topic.toLowerCase().split("·")[0].trim();
+  const value = (topic.toLowerCase().split("·")[0] ?? "").trim();
   return CATEGORY_ALIASES[value] ?? "";
 };
 

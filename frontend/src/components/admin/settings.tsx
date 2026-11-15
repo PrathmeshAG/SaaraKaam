@@ -386,6 +386,17 @@ export function AdminSettingsPage() {
       </div>
       <div className="setting-row">
         <span>
+          <strong>Check business ID before a job goes live</strong>
+          <small>When off, job posts from every business go live at once (flagged words still hold a post)</small>
+        </span>
+        <Switch
+          on={form.requireBusinessVerification}
+          label="Check business ID before a job goes live"
+          onChange={(v) => set("requireBusinessVerification", v)}
+        />
+      </div>
+      <div className="setting-row">
+        <span>
           <strong>Allow category suggestions</strong>
           <small>People can suggest new categories when they post</small>
         </span>

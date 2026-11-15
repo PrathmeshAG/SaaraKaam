@@ -44,6 +44,8 @@ export function ProofPicker({
         {value.map((src, i) => (
           <span key={i} className="relative">
             <img
+              loading="lazy"
+              decoding="async"
               src={src}
               alt={`${label} ${i + 1}`}
               className="h-16 w-16 rounded-md object-cover"
@@ -95,6 +97,8 @@ export function ProofGallery({ title, photos }: { title: string; photos: string[
         {photos.map((src, i) => (
           <a key={i} href={src} target="_blank" rel="noopener noreferrer">
             <img
+              loading="lazy"
+              decoding="async"
               src={src}
               alt={`${title} ${i + 1}`}
               className="h-20 w-20 rounded-md object-cover"

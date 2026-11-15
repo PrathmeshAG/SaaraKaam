@@ -62,6 +62,8 @@ export function WorkerAvatar({ worker, size = 56 }: { worker: Worker; size?: num
   const tone = TONES[tradeOf(worker.trade)?.tone ?? "mint"] ?? "";
   return worker.photo ? (
     <img
+      loading="lazy"
+      decoding="async"
       src={worker.photo}
       alt=""
       width={size}

@@ -9431,3 +9431,36 @@ html {
     border-radius: 12px;
   }
 }
+
+/* ---------- Pro-only social links ---------- */
+.social-lock {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--v2-line);
+  background: #fff;
+}
+.social-lock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.social-lock.is-locked {
+  background: repeating-linear-gradient(135deg, #f7f9fc, #f7f9fc 10px, #f2f5f9 10px, #f2f5f9 20px);
+}
+.social-lock.is-locked input {
+  background: #eef2f6 !important;
+  cursor: not-allowed;
+}
+.lock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #fff4de;
+  color: #8a5a00;
+}

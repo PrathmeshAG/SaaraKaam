@@ -1,3 +1,4 @@
+import { apiEnabled } from "@/lib/api";
 import { ResumeCard } from "./resume-card";
 import { Link } from "@tanstack/react-router";
 import { BadgeCheck, Check, ChevronRight, Gift, ShieldCheck, Sparkles } from "lucide-react";
@@ -60,7 +61,7 @@ export function ProfilePage() {
       title="A little about you."
       description="Keep your details up to date and make it easy to find the right fit."
     >
-      <DemoNotice>
+      <DemoNotice live={null}>
         This sample profile is not verified. No real identity checks have taken place.
       </DemoNotice>
       <div className="profile-layout">
@@ -68,7 +69,7 @@ export function ProfilePage() {
           <div className="profile-main-top">
             <span className="profile-avatar large">{form.name.charAt(0) || "A"}</span>
             <div>
-              <span className="eyebrow">Demo profile</span>
+              <span className="eyebrow">{apiEnabled ? "Your profile" : "Demo profile"}</span>
               <h2>{state.profile.name}</h2>
               <p>
                 {state.profile.locality}, {state.profile.city}
@@ -349,19 +350,21 @@ function ReferralCard() {
           </Button>
         </form>
       )}
-      <details className="mt-3 text-xs">
-        <summary className="cursor-pointer text-muted-foreground">Demo: a friend joins</summary>
-        <Button
-          className="mt-1"
-          size="sm"
-          variant="outline"
-          onClick={() =>
-            dispatch({ type: "demoReferralJoin", name: "Sample friend", at: nowIso() })
-          }
-        >
-          Simulate a friend joining
-        </Button>
-      </details>
+      {!apiEnabled && (
+        <details className="mt-3 text-xs">
+          <summary className="cursor-pointer text-muted-foreground">Demo: a friend joins</summary>
+          <Button
+            className="mt-1"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              dispatch({ type: "demoReferralJoin", name: "Sample friend", at: nowIso() })
+            }
+          >
+            Simulate a friend joining
+          </Button>
+        </details>
+      )}
     </div>
   );
 }

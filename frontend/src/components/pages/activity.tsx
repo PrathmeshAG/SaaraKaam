@@ -1,3 +1,4 @@
+import { apiEnabled } from "@/lib/api";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BriefcaseBusiness, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -51,7 +52,8 @@ export function ActivityPage() {
               View job
             </Link>
           </Button>
-          {!["Withdrawn", "Not selected", "Interview scheduled"].includes(app.status) && (
+          {!apiEnabled &&
+            !["Withdrawn", "Not selected", "Interview scheduled"].includes(app.status) && (
             <Button
               variant="outline"
               size="sm"
@@ -171,7 +173,7 @@ export function ActivityPage() {
       title="Activity"
       description="A clear view of the work, people and plans you’re moving forward."
     >
-      <DemoNotice live={"Payments are demo only. “Simulate” controls are for testing."}>
+      <DemoNotice live={null}>
         Activity is saved locally in this browser for your demo. “Simulate” and “Mark as done” are
         demo controls standing in for other people.
       </DemoNotice>

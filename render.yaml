@@ -49,3 +49,14 @@ services:
         sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false
+      # Cloudflare R2 for photos and voice intros. All five together switch uploads on.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_BASE
+        sync: false

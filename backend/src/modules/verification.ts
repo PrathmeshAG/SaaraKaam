@@ -43,7 +43,7 @@ export type BusinessVerificationDoc = {
   openedBy: string;
   openedAt: string;
 };
-\nconst norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const MAX_TRIES = 5;
 let coreRef: Core;
 
@@ -178,6 +178,7 @@ export const verificationModule: Module = {
         submittedAt: core.clock(), decidedAt: "", decidedBy: "", openedBy: "", openedAt: "",
       };
       await store.set("verifications", doc);
+      void core.tellStaff("ID check submitted", `${w!.name} sent an ID for checking.`, "/admin/workers").catch(() => undefined);
       await core.notify(a.userId, { userId: a.userId, kind: "worker", title: "ID check requested", text: "We will call you on your profile number to check your ID. Keep it ready.", to: "/worker" });
       await core.touch([a.userId]);
       return { verification: pub(doc) };

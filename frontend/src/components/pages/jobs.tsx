@@ -118,9 +118,7 @@ export function JobsPage({
       title="Find work"
       description="Real opportunities, close to home."
     >
-      <DemoNotice
-        live="Approved jobs from businesses appear here alongside clearly marked sample opportunities."
-      >
+      <DemoNotice live={null}>
         This preview uses sample opportunities. In the live app, approved business listings appear here.
       </DemoNotice>
       <section className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-card to-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -235,7 +233,9 @@ export function JobsPage({
           action={<Button onClick={reset}>See all opportunities</Button>}
         />
       )}
-      <div className="results-footnote">Showing example listings for the SaaraKaam prototype.</div>
+      {!apiEnabled && (
+        <div className="results-footnote">Showing example listings for the SaaraKaam prototype.</div>
+      )}
     </PageFrame>
   );
 }

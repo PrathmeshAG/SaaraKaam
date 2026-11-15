@@ -1,4 +1,5 @@
 import { Illustration } from "@/components/illustration";
+import { apiEnabled } from "@/lib/api";
 import { BookingProcessing } from "@/components/processing";
 import { refCode } from "@/lib/sabkaam";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -816,7 +817,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               </p>
             )}
           </div>
-          {(live || booking.status === "Requested" || booking.status === "Awaiting payment") &&
+          {!apiEnabled &&
+            (live || booking.status === "Requested" || booking.status === "Awaiting payment") &&
             booking.status !== "Completed" && (
               <details className="mt-4 rounded-lg border border-dashed border-border p-2.5 text-xs">
                 <summary className="cursor-pointer font-medium">Demo controls</summary>

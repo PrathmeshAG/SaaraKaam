@@ -3,12 +3,48 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
+// A stand-in for Google Maps, so the test needs no network or key.
+const made = vi.hoisted(() => ({
+  maps: [] as { draggable?: boolean }[],
+  markers: [] as { draggable?: boolean }[],
+}));
+vi.mock("@/lib/google-maps", () => ({
+  mapsConfigured: true,
+  loadGoogleMaps: async () => ({
+    Map: class {
+      constructor(el: HTMLElement) {
+        el.setAttribute("data-fake-map", "1");
+        made.maps.push({});
+      }
+      addListener() {}
+      setCenter() {}
+      setZoom() {}
+    },
+    Marker: class {
+      constructor(o: { draggable?: boolean }) {
+        made.markers.push({ draggable: Boolean(o.draggable) });
+      }
+      addListener() {}
+      setPosition() {}
+      getPosition() {
+        return null;
+      }
+    },
+    Geocoder: class {
+      async geocode() {
+        return { results: [] };
+      }
+    },
+  }),
+}));
+
 describe("map pin", () => {
   it("draws a read-only map with the pin for the worker", async () => {
     const { PinView } = await import("@/components/location-pin-picker");
     const { container, unmount } = render(<PinView pin={{ lat: 21.1458, lng: 79.0882 }} />);
-    await waitFor(() => expect(container.querySelector(".leaflet-container")).toBeTruthy());
-    expect(container.querySelectorAll(".leaflet-marker-icon")).toHaveLength(1);
+    await waitFor(() => expect(container.querySelector("[data-fake-map]")).toBeTruthy());
+    await waitFor(() => expect(made.markers).toHaveLength(1));
+    expect(made.markers[0]?.draggable).toBe(false); // read-only for the worker
     unmount();
   });
 
@@ -18,7 +54,8 @@ describe("map pin", () => {
     const { container, getByRole } = render(
       <LocationPinPicker value={null} city="Nagpur" onPick={picked} />,
     );
-    await waitFor(() => expect(container.querySelector(".leaflet-container")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-fake-map]")).toBeTruthy());
+    await waitFor(() => expect(made.markers.at(-1)?.draggable).toBe(true));
     expect(getByRole("button", { name: /search/i })).toHaveProperty("disabled", true);
     expect(getByRole("button", { name: /use my current location/i })).toBeTruthy();
     expect(picked).not.toHaveBeenCalled();

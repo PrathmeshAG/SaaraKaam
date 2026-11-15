@@ -576,6 +576,8 @@ export type AdminSettings = {
   /** Credit a new user gets for a friend's referral code, and a referrer gets per first booking. */
   referralCredit: number;
   requireListingReview: boolean;
+  /** When on, a job from a business without approved ID proof waits for staff. When off, jobs go live straight away. */
+  requireBusinessVerification: boolean;
   requireWorkerReview: boolean;
   allowCategorySuggestions: boolean;
   autoFlagKeywords: string;
@@ -630,6 +632,7 @@ export const defaultAdminSettings = (): AdminSettings => ({
   proWeekMrp: 149,
   referralCredit: 100,
   requireListingReview: false,
+  requireBusinessVerification: true,
   requireWorkerReview: true,
   allowCategorySuggestions: true,
   autoFlagKeywords: "deposit, advance fee, registration fee, security money",

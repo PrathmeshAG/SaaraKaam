@@ -534,6 +534,13 @@ export const isNewWorker = (w: Pick<Worker, "jobsDone" | "reviews">) =>
   w.jobsDone < 15 && w.reviews < 10;
 export const isPro = (w: Pick<Worker, "proUntil">, now: Date = new Date()) =>
   Boolean(w.proUntil) && new Date(w.proUntil).getTime() > now.getTime();
+/** Work photos a worker may show: 5 for everyone, 10 with Pro. */
+export const FREE_WORK_PHOTOS = 5;
+export const PRO_WORK_PHOTOS = 10;
+export const workPhotoLimit = (w: Pick<Worker, "proUntil">, now: Date = new Date()) =>
+  isPro(w, now) ? PRO_WORK_PHOTOS : FREE_WORK_PHOTOS;
+/** Instagram and Facebook links are a Pro feature. */
+export const canShowSocial = (w: Pick<Worker, "proUntil">, now: Date = new Date()) => isPro(w, now);
 /** Does the worker go to this neighbourhood? A worker with no list goes anywhere in the city. */
 export const servesArea = (w: Pick<Worker, "serviceAreas" | "area">, area: string) =>
   w.serviceAreas.length ? w.serviceAreas.includes(area) : w.area === area;
@@ -756,7 +763,7 @@ export const matchesWorker = (w: Worker, query: string) =>
 // ---------- Profile completeness ----------
 export type Check = { key: string; label: string; done: boolean; hint: string };
 export function profileChecks(w: Worker): Check[] {
-  return [
+  const checks: Check[] = [
     {
       key: "photo",
       label: "Profile photo",
@@ -806,6 +813,8 @@ export function profileChecks(w: Worker): Check[] {
       hint: "Helps customers feel comfortable.",
     },
   ];
+  // Instagram and Facebook links are a Pro feature, so only Pro workers are asked for them.
+  return isPro(w) ? checks : checks.filter((c) => c.key !== "social");
 }
 export const profilePercent = (w: Worker) => {
   const checks = profileChecks(w);

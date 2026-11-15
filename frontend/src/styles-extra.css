@@ -1452,8 +1452,14 @@
 .pin-map--small {
   height: 180px;
 }
-.leaflet-container {
-  font: inherit;
+.pin-map--off {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 0.85rem;
+  background: #f5f8fb;
+  color: #5b6f86;
 }
 
 /* The pin stays in the middle of the map while the map moves under it */

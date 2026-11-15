@@ -6,6 +6,7 @@ export class HttpError extends Error {
     super(message);
   }
 }
-export const bad = (message: string, status = 400): never => {
+// A function declaration (not an arrow) so TypeScript knows code after `if (!x) bad(...)` cannot continue.
+export function bad(message: string, status = 400): never {
   throw new HttpError(status, message);
-};
+}

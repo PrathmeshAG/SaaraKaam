@@ -3,6 +3,7 @@ const BASE = (import.meta.env["VITE_API_URL"] as string | undefined)?.replace(/\
 const TOKEN_KEY = "sab-kaam-token";
 
 export const apiEnabled = BASE !== "";
+export const API_BASE = BASE;
 
 const ADMIN_KEY = "sab-kaam-admin-token";
 export const getAdminToken = (): string => {

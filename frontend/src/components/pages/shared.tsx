@@ -1,3 +1,4 @@
+import { apiEnabled } from "@/lib/api";
 import { Illustration, type Pic, jobPic } from "@/components/illustration";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BadgeCheck, Clock3, Flag, Heart, MapPin, Star } from "lucide-react";
@@ -128,7 +129,7 @@ export function JobCard({ job, compact = false }: { job: Job; compact?: boolean 
           {job.employer}
           {job.ownerListing ? (
             <span className="verified-mark">your post</span>
-          ) : (
+          ) : apiEnabled ? null : (
             <span className="verified-mark">
               <BadgeCheck size={13} /> demo profile
             </span>
@@ -218,9 +219,16 @@ export function ReportButton({
     });
     setOpen(false);
     setDetails("");
-    toast.success("Report sent to the demo review team", {
-      action: { label: "Admin view", onClick: () => navigate({ to: "/admin/reports" }) },
-    });
+    toast.success(
+      apiEnabled
+        ? "Report sent. Our team will look into it."
+        : "Report sent to the demo review team",
+      {
+        ...(apiEnabled
+          ? {}
+          : { action: { label: "Admin view", onClick: () => navigate({ to: "/admin/reports" }) } }),
+      },
+    );
   };
   return (
     <>
@@ -239,7 +247,9 @@ export function ReportButton({
             <DialogHeader>
               <DialogTitle>Report “{targetName}”</DialogTitle>
               <DialogDescription>
-                This goes to the demo admin queue. No real person receives it.
+                {apiEnabled
+                  ? "This goes to the SaaraKaam team. They may contact you for details."
+                  : "This goes to the demo admin queue. No real person receives it."}
               </DialogDescription>
             </DialogHeader>
             <label className="field-label" htmlFor="report-reason">

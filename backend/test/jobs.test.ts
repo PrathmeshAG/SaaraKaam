@@ -19,6 +19,8 @@ describe.each<Kind>(["memory", "firestore"])("jobs on the %s store", (kind) => {
     (config as { adminPasscode: string }).adminPasscode = ADMIN;
     try {
       const s = await setup(kind);
+      // This test walks the open flow. The business ID check has its own test in launch-readiness.
+      await s.core.saveSettings({ requireBusinessVerification: false }, "t");
       const admin = (await s.call("POST", "/auth/admin", null, { passcode: ADMIN })).body["token"] as string;
       const biz = await s.login("jobsbiz");
       const seeker = await s.login("jobsseek");
@@ -31,12 +33,12 @@ describe.each<Kind>(["memory", "firestore"])("jobs on the %s store", (kind) => {
       const made = await s.call("POST", "/listings/job", biz.token, jobBody("job_one1", { planId }));
       expect(made.status).toBe(200);
       expect(made.body["listing"].status).toBe("Live"); // job posts go live straight away
-      expect(made.body["charged"]).toBeGreaterThan(0); // server worked out the price
+      expect(made.body["charged"]).toBe(0); // the first job post of a new business is free
       // posting again with the same id does not charge twice
       expect((await s.call("POST", "/listings/job", biz.token, jobBody("job_one1", { planId }))).body["charged"]).toBeUndefined();
       expect((await s.call("POST", "/listings/job", seeker.token, jobBody("job_one1", { planId }))).status).toBe(409);
       const pays = (await s.call("GET", "/sync?since=0", biz.token)).body["payments"] as { kind: string }[];
-      expect(pays.filter((p) => p.kind === "job-listing")).toHaveLength(1);
+      expect(pays.filter((p) => p.kind === "job-listing")).toHaveLength(0); // the first post is free, so there is no payment
 
       expect(((await s.call("GET", "/jobs", null)).body["listings"] as unknown[]).length).toBe(1);
       expect((await s.call("POST", "/admin/listings/job_one1/moderate", seeker.token, { status: "Live" })).status).toBe(401);
@@ -111,7 +113,7 @@ describe.each<Kind>(["memory", "firestore"])("jobs on the %s store", (kind) => {
     (config as { adminPasscode: string }).adminPasscode = ADMIN;
     try {
       const s = await setup(kind);
-      await s.core.saveSettings({ requireListingReview: false }, "t");
+      await s.core.saveSettings({ requireListingReview: false, requireBusinessVerification: false }, "t");
       const biz = await s.login("jobsexp");
       const planId = ((await s.call("GET", "/settings", null)).body["settings"].jobPlans[0].id) as string;
       await s.call("POST", "/listings/job", biz.token, jobBody("job_exp11", { planId }));

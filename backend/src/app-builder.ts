@@ -47,9 +47,14 @@ const bookingInput = z.object({
   note: z.string().max(300).default(""),
 });
 
+// A photo or voice intro is a link to a file this person uploaded. Inline data or other links become "" (the server ignores them).
+const mediaUrl = z.string().max(200_000).transform((v) => (/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(v) && v.length <= 300 ? v : ""));
 const workerBody = z
   .object({
     name: z.string().max(60),
+    photo: mediaUrl,
+    portfolio: z.array(mediaUrl).max(12).transform((a) => a.filter(Boolean)),
+    voiceIntro: mediaUrl,
     trade: z.string().max(30),
     headline: z.string().max(100),
     bio: z.string().max(600),
@@ -98,7 +103,7 @@ const settingsPatch = z
     contactVisibility: z.enum(["after-booking", "always"]),
     workerResponseMins: num(1, 30), scheduledResponseMins: num(1, 30), confirmHours: num(1, 168),
     proPrice: num(0, 100000), proMrp: num(0, 100000), proWeekPrice: num(0, 100000), proWeekMrp: num(0, 100000), referralCredit: num(0, 5000),
-    requireListingReview: z.boolean(), requireWorkerReview: z.boolean(), allowCategorySuggestions: z.boolean(),
+    requireListingReview: z.boolean(), requireBusinessVerification: z.boolean(), requireWorkerReview: z.boolean(), allowCategorySuggestions: z.boolean(),
     autoFlagKeywords: text(500), supportEmail: text(120), supportPhone: text(20),
     bannerEnabled: z.boolean(), bannerText: text(200), firstListingOffPct: num(0, 100),
     openByDefault: z.boolean(),

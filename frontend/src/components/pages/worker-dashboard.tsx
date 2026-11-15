@@ -237,24 +237,26 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           <SectionHeading
             title="Booking requests"
             action={
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={me.status !== "Live"}
-                onClick={() => {
-                  dispatch({
-                    type: "receiveWorkRequest",
-                    id: uid("req"),
-                    at: nowIso(),
-                    customerIndex: requests.length,
-                  });
-                  toast("Sample booking added", {
-                    description: "This stands in for a real customer paying and booking you.",
-                  });
-                }}
-              >
-                <Send size={14} /> Send me a sample booking
-              </Button>
+              apiEnabled ? undefined : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={me.status !== "Live"}
+                  onClick={() => {
+                    dispatch({
+                      type: "receiveWorkRequest",
+                      id: uid("req"),
+                      at: nowIso(),
+                      customerIndex: requests.length,
+                    });
+                    toast("Sample booking added", {
+                      description: "This stands in for a real customer paying and booking you.",
+                    });
+                  }}
+                >
+                  <Send size={14} /> Send me a sample booking
+                </Button>
+              )
             }
           />
           <PickAnother requests={requests} />

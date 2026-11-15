@@ -160,30 +160,32 @@ export function AdminOverview() {
           </ol>
         </section>
       </div>
-      <section className="admin-card admin-howto">
-        <h2>Try the whole loop</h2>
-        <ol>
-          <li>As the demo user, book a worker under Book a worker.</li>
-          <li>
-            Come back to{" "}
-            <Link to="/admin/listings" className="text-link">
-              Listings
-            </Link>{" "}
-            and approve or reject it.
-          </li>
-          <li>
-            Open{" "}
-            <Link to="/notifications" className="text-link">
-              Notifications
-            </Link>{" "}
-            and{" "}
-            <Link to="/jobs" className="text-link">
-              Find work
-            </Link>{" "}
-            to see the result.
-          </li>
-        </ol>
-      </section>
+      {!state.adminLive && (
+        <section className="admin-card admin-howto">
+          <h2>Try the whole loop</h2>
+          <ol>
+            <li>As the demo user, book a worker under Book a worker.</li>
+            <li>
+              Come back to{" "}
+              <Link to="/admin/listings" className="text-link">
+                Listings
+              </Link>{" "}
+              and approve or reject it.
+            </li>
+            <li>
+              Open{" "}
+              <Link to="/notifications" className="text-link">
+                Notifications
+              </Link>{" "}
+              and{" "}
+              <Link to="/jobs" className="text-link">
+                Find work
+              </Link>{" "}
+              to see the result.
+            </li>
+          </ol>
+        </section>
+      )}
     </>
   );
 }

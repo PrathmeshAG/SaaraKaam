@@ -1,3 +1,4 @@
+import { apiEnabled } from "@/lib/api";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown, MessageCircle } from "lucide-react";
 import { useState } from "react";
@@ -33,9 +34,37 @@ const QUESTIONS = [
   },
 ];
 
+const LIVE_QUESTIONS = [
+  {
+    q: "How does a booking work?",
+    a: "Pick a worker and send a request. When the worker accepts, you pay the visit charge and a small platform charge. When the worker arrives, share the 4-digit visit code. The work price is agreed with the worker and paid to them directly, in cash or UPI.",
+  },
+  {
+    q: "What do I pay on SaaraKaam?",
+    a: "The visit charge and a small platform charge. The visit charge is held safely and reaches the worker once the job is finished. SaaraKaam takes no commission on the work price.",
+  },
+  {
+    q: "How do refunds work?",
+    a: "If you cancel before paying, nothing is charged. If you cancel after paying and early enough before the visit, the visit charge goes back to your original payment method, usually within 2 to 24 hours (some banks take up to 5 working days). The platform charge is not refunded. A very late cancel keeps the visit charge for the worker.",
+  },
+  {
+    q: "Are workers verified?",
+    a: "A green tick means our staff checked the worker's original ID. Workers without a tick have not been checked yet, so ask questions in chat before you book.",
+  },
+  {
+    q: "Why is my job post waiting?",
+    a: "A job from a business whose ID proof is not yet approved waits for staff. Send your proof from the Business page. Once it is approved, your jobs go live.",
+  },
+  {
+    q: "How do I reach the SaaraKaam team?",
+    a: "Send a request with the form below. Our reply shows up on this page.",
+  },
+];
+
 export function SupportPage() {
   const { state, dispatch } = useDemoState();
-  const [open, setOpen] = useState(QUESTIONS[0]?.q ?? "");
+  const questions = apiEnabled ? LIVE_QUESTIONS : QUESTIONS;
+  const [open, setOpen] = useState(questions[0]?.q ?? "");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<{ subject?: string; message?: string }>({});
@@ -57,20 +86,28 @@ export function SupportPage() {
     });
     setSubject("");
     setMessage("");
-    toast.success("Request saved", { description: "This is a demo, so no real ticket is sent." });
+    toast.success("Request saved", {
+      description: apiEnabled
+        ? "We will reply here."
+        : "This is a demo, so no real ticket is sent.",
+    });
   };
 
   return (
     <PageFrame
       eyebrow="Here to help"
       title="Support, made simple."
-      description="A few useful answers about the SaaraKaam prototype."
+      description={
+        apiEnabled
+          ? "Answers to common questions, or send us a message."
+          : "A few useful answers about the SaaraKaam prototype."
+      }
     >
-      <DemoNotice live={"Send a request and the SaaraKaam team replies here."}>
+      <DemoNotice live={null}>
         Prototype support: requests are saved in this browser and shown in the demo admin overview.
       </DemoNotice>
       <section className="support-panel">
-        {QUESTIONS.map(({ q, a }) => (
+        {questions.map(({ q, a }) => (
           <div key={q} className="faq-item">
             <button
               type="button"
@@ -144,11 +181,15 @@ export function SupportPage() {
         </span>
         <span>
           <strong>Prefer to chat?</strong>
-          <small>Messages here are automatic samples.</small>
+          <small>
+            {apiEnabled
+              ? "Chat with workers and employers."
+              : "Messages here are automatic samples."}
+          </small>
         </span>
         <Button asChild variant="outline">
           <Link to="/messages">
-            Open demo messages <ArrowRight size={14} />
+            {apiEnabled ? "Open messages" : "Open demo messages"} <ArrowRight size={14} />
           </Link>
         </Button>
       </section>

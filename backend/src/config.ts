@@ -59,6 +59,22 @@ export const config = {
   })(),
   /** True on Vercel. Many short-lived copies of the server run at once there, so memory caches must be short. */
   serverless: Boolean(env["VERCEL"]) || env["SERVERLESS"] === "1",
+  /**
+   * Cloudflare R2 holds photos and voice intros (nothing else). Switches on when all five values are present.
+   * R2_PUBLIC_BASE is the public address of the bucket, for example https://media.yourdomain.com (a Cloudflare custom domain).
+   */
+  media: {
+    accountId: env["R2_ACCOUNT_ID"] ?? "",
+    accessKeyId: env["R2_ACCESS_KEY_ID"] ?? "",
+    secretAccessKey: env["R2_SECRET_ACCESS_KEY"] ?? "",
+    bucket: env["R2_BUCKET"] ?? "",
+    /** Only for tests or a self-hosted store (MinIO). Leave empty to use Cloudflare. */
+    endpoint: (env["R2_ENDPOINT"] ?? "").trim().replace(/\/+$/, ""),
+    publicBase: (env["R2_PUBLIC_BASE"] ?? "").trim().replace(/\/+$/, ""),
+    /** Per file. The app shrinks photos to about 100 KB and voice notes to about 150 KB before sending. */
+    imageMaxBytes: Number(env["MEDIA_IMAGE_MAX_KB"] ?? 400) * 1024,
+    audioMaxBytes: Number(env["MEDIA_AUDIO_MAX_KB"] ?? 600) * 1024,
+  },
   sessionDays: 30,
   limits: {
     /** Per address and minute. Generous, because many people can share one phone network address. */

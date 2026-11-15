@@ -222,6 +222,8 @@ export const socialModule: Module = {
         reporterId: a.userId, reporter: nameOf(u), status: "Open", createdAt: core.clock(), resolution: "", notes: [],
       });
       await autoHide(b.targetType, b.targetId, b.targetName);
+      // The team hears about it at once, so a report never waits unseen.
+      void core.tellStaff("New report", `${b.targetType}: ${cleanText(b.targetName, 60)} · ${cleanText(b.reason, 60)}`, "/admin/reports").catch(() => undefined);
       await core.notify(a.userId, { userId: a.userId, kind: "system", title: "Report received", text: `Thanks. The team will review “${cleanText(b.targetName, 60)}”.`, to: "/notifications" });
       await core.touch([a.userId]);
       return { ok: true };
@@ -236,6 +238,7 @@ export const socialModule: Module = {
       }
       if (!ticketLimit.allow(a.userId)) bad("You have sent many requests. Wait a while.", 429);
       await store.set<TicketDoc>("tickets", { id: b.id, userId: a.userId, subject: cleanText(b.subject, 120), message: cleanText(b.message, 1500), at: core.clock(), status: "Received", answer: "", answeredAt: "" });
+      void core.tellStaff("New support request", cleanText(b.subject, 80), "/admin/reports").catch(() => undefined);
       await core.notify(a.userId, { userId: a.userId, kind: "system", title: "Support request received", text: `“${cleanText(b.subject, 60)}”. We will reply here.`, to: "/support" });
       await core.touch([a.userId]);
       return { ok: true };

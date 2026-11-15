@@ -1,55 +1,67 @@
 import { Check, LocateFixed, Search } from "lucide-react";
-import type { Map as LeafletMap, Marker } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCity } from "@/lib/geo";
+import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
 import { type PlaceHit, locate, reverseGeocode, searchPlaces, validPin } from "@/lib/place";
 
 export type Pin = { lat: number; lng: number };
 
-const PIN_HTML =
-  '<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#0f766e;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);transform:rotate(-45deg)"></div>';
+type Handles = { map: google.maps.Map; marker: google.maps.Marker };
 
-/** Loads the map library and OpenStreetMap tiles only in the browser (never on the server). */
+/** Draws a Google map with one pin. With onMove the pin can be dragged, and a tap on the map moves it. */
 async function draw(
   el: HTMLElement,
   start: Pin,
   zoom: number,
   onMove?: (p: Pin) => void,
-  fixedCentre = false,
-) {
-  const L = (await import("leaflet")).default;
-  await import("leaflet/dist/leaflet.css");
-  const map = L.map(el, { scrollWheelZoom: false }).setView([start.lat, start.lng], zoom);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "© OpenStreetMap contributors",
-  }).addTo(map);
-  const icon = L.divIcon({
-    html: PIN_HTML,
-    className: "",
-    iconSize: [26, 26],
-    iconAnchor: [4, 26],
+): Promise<Handles> {
+  const maps = await loadGoogleMaps();
+  const map = new maps.Map(el, {
+    center: { lat: start.lat, lng: start.lng },
+    zoom,
+    gestureHandling: "cooperative",
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: false,
+    clickableIcons: false,
   });
-  const marker = L.marker([start.lat, start.lng], { icon, draggable: Boolean(onMove) }).addTo(map);
+  const marker = new maps.Marker({
+    position: { lat: start.lat, lng: start.lng },
+    map,
+    draggable: Boolean(onMove),
+  });
   if (onMove) {
-    marker.on("dragend", () => {
-      const ll = marker.getLatLng();
-      onMove({ lat: ll.lat, lng: ll.lng });
+    marker.addListener("dragend", () => {
+      const ll = marker.getPosition();
+      if (ll) onMove({ lat: ll.lat(), lng: ll.lng() });
     });
-    map.on("click", (e) => {
-      marker.setLatLng(e.latlng);
-      onMove({ lat: e.latlng.lat, lng: e.latlng.lng });
+    map.addListener("click", (e: google.maps.MapMouseEvent) => {
+      if (!e.latLng) return;
+      marker.setPosition(e.latLng);
+      onMove({ lat: e.latLng.lat(), lng: e.latLng.lng() });
     });
   }
   return { map, marker };
 }
 
+/** Shown when no Google Maps key is set, or the map cannot load: the address box still works. */
+function MapUnavailable({ small = false }: { small?: boolean }) {
+  return (
+    <div className={`pin-map ${small ? "pin-map--small" : ""} pin-map--off`} role="note">
+      <span>
+        The map is not available right now. You can still type the full address and use your current
+        location.
+      </span>
+    </div>
+  );
+}
+
 /**
  * Pick the exact spot where the work is needed: search an address, use the live location, or drag the pin.
- * `onPick` also gets a suggested address line for the spot (when the free address service answers).
+ * `onPick` also gets a suggested address line for the spot (when Google can name it).
  */
 export function LocationPinPicker({
   value,
@@ -61,7 +73,8 @@ export function LocationPinPicker({
   onPick: (p: Pin, suggestedAddress?: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const handles = useRef<{ map: LeafletMap; marker: Marker } | null>(null);
+  const handles = useRef<Handles | null>(null);
+  const [mapFailed, setMapFailed] = useState(!mapsConfigured);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
   const [query, setQuery] = useState("");
@@ -76,7 +89,11 @@ export function LocationPinPicker({
     }
     // The pin stays in the middle; moving the map is how the spot changes.
     // The map's own "moveend" then reports the new centre, which is the pin.
-    if (center) handles.current?.map.setView([p.lat, p.lng], 17);
+    if (center && handles.current) {
+      handles.current.map.setCenter({ lat: p.lat, lng: p.lng });
+      handles.current.map.setZoom(17);
+      handles.current.marker.setPosition({ lat: p.lat, lng: p.lng });
+    }
     const r = await reverseGeocode(p);
     setNamed(r?.line ?? "");
     pickRef.current(p, r?.line);
@@ -93,15 +110,15 @@ export function LocationPinPicker({
           ? { lat: c.lat, lng: c.lng }
           : { lat: 21.1458, lng: 79.0882 };
     let gone = false;
-    let made: { map: LeafletMap; marker: Marker } | null = null;
-    void draw(el, start, value ? 17 : 12, (p) => void settle(p, false), true).then((h) => {
-      if (gone) return void h.map.remove();
-      made = h;
-      handles.current = h;
-    });
+    if (!mapsConfigured) return;
+    void draw(el, start, value ? 17 : 12, (p) => void settle(p, false))
+      .then((h) => {
+        if (gone) return;
+        handles.current = h;
+      })
+      .catch(() => setMapFailed(true));
     return () => {
       gone = true;
-      made?.map.remove();
       handles.current = null;
     };
     // The map is drawn once; later changes move the existing pin.
@@ -174,12 +191,16 @@ export function LocationPinPicker({
           ))}
         </ul>
       )}
-      <div
-        ref={box}
-        className="pin-map"
-        role="application"
-        aria-label="Map: drag the pin to the exact spot"
-      />
+      {mapFailed ? (
+        <MapUnavailable />
+      ) : (
+        <div
+          ref={box}
+          className="pin-map"
+          role="application"
+          aria-label="Map: drag the pin to the exact spot"
+        />
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={useGps} disabled={busy !== ""}>
           {busy === "gps" ? (
@@ -205,20 +226,17 @@ export function LocationPinPicker({
 /** A small read-only map showing one pin, with a button to open it in the maps app. */
 export function PinView({ pin }: { pin: Pin }) {
   const box = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(!mapsConfigured);
   useEffect(() => {
     const el = box.current;
-    if (!el || !validPin(pin)) return;
+    if (!el || !validPin(pin) || !mapsConfigured) return;
     let gone = false;
-    let made: { map: LeafletMap } | null = null;
-    void draw(el, pin, 16).then((h) => {
-      if (gone) return void h.map.remove();
-      made = h;
-    });
+    void draw(el, pin, 16).catch(() => !gone && setFailed(true));
     return () => {
       gone = true;
-      made?.map.remove();
     };
   }, [pin.lat, pin.lng]);
+  if (failed) return <MapUnavailable small />;
   return (
     <div
       ref={box}

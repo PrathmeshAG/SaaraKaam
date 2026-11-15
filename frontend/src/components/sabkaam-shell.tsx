@@ -226,7 +226,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       {blocked && (
         <div className="status-banner banner-warn" role="alert">
           <span>
-            Your demo account is suspended. You can browse, but applying, posting and booking are
+            Your account is suspended. You can browse, but applying, posting and booking are
             paused.
           </span>
           <Link to="/support">Get help</Link>
@@ -385,7 +385,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           <div className="v2-footer-brand">
             <BrandLogo size={30} />
             <p>Local people, good work. Book trusted workers and find jobs near you.</p>
-            <small>{apiEnabled ? "Payments are in demo mode." : "Demo mode: sample data."}</small>
+            {!apiEnabled && <small>Demo mode: sample data.</small>}
           </div>
           <nav aria-label="Book and work">
             <h3>SaaraKaam</h3>

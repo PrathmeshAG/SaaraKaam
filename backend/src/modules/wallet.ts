@@ -56,6 +56,7 @@ export const walletModule: Module = {
         });
       });
       core.dropUser(a.userId);
+      void core.tellStaff("Withdrawal requested", `₹${b.amount} to ${b.upi.trim()}`, "/admin/money").catch(() => undefined);
       await core.touch([a.userId]);
       return { ok: true, ...q };
     });

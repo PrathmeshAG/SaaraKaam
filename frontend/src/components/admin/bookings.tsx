@@ -70,7 +70,7 @@ export function AdminBookings() {
           </strong>
         </span>
         <span>
-          <small>Booked value (demo)</small>
+          <small>{state.adminLive ? "Booked value" : "Booked value (demo)"}</small>
           <strong>
             <CountUp value={value} format={formatINR} />
           </strong>
