@@ -1,3 +1,5 @@
+import { apiEnabled } from "@/lib/api";
+import { FreeJobCard, JobPlanCard } from "@/components/plan-cards";
 import { Illustration } from "@/components/illustration";
 import { api } from "@/lib/api";
 import { ResumeSummary } from "./resume-card";
@@ -35,7 +37,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { CITY_NAMES, areasOf, isSafeMapsUrl } from "@/lib/geo";
 import { cleanText, digitsOnly } from "@/lib/contact";
-import { type Interview, formatINR, normalizeIndianMobile, sampleApplicants, slugify } from "@/lib/sabkaam";
+import {
+  type Interview,
+  formatINR,
+  normalizeIndianMobile,
+  sampleApplicants,
+  slugify,
+} from "@/lib/sabkaam";
 import { emptyBusiness, enabledCategoryNames } from "@/lib/store";
 import { StatusChip } from "./shared";
 import { planQuote } from "@/lib/payments";
@@ -110,9 +118,14 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
   const [iv, setIv] = useState({ date: "", time: "11:00", message: "" });
   const [ivErr, setIvErr] = useState("");
   const [businessVerification, setBusinessVerification] = useState<{
-    proofType: string; status: "Submitted" | "Approved" | "Rejected"; note: string; submittedAt: string;
+    proofType: string;
+    status: "Submitted" | "Approved" | "Rejected";
+    note: string;
+    submittedAt: string;
   } | null>(null);
-  const [proofType, setProofType] = useState<"GSTIN" | "Shop licence" | "Udyam" | "Trade licence" | "Other">("GSTIN");
+  const [proofType, setProofType] = useState<
+    "GSTIN" | "Shop licence" | "Udyam" | "Trade licence" | "Other"
+  >("GSTIN");
   const [proofLast4, setProofLast4] = useState("");
   const [legalName, setLegalName] = useState(form.name);
   const [verificationBusy, setVerificationBusy] = useState(false);
@@ -131,9 +144,12 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
     }
     setVerificationBusy(true);
     try {
-      const result = await api<{ verification: NonNullable<typeof businessVerification> }>("/me/business-verification", {
-        body: { proofType, proofLast4, legalName },
-      });
+      const result = await api<{ verification: NonNullable<typeof businessVerification> }>(
+        "/me/business-verification",
+        {
+          body: { proofType, proofLast4, legalName },
+        },
+      );
       setBusinessVerification(result.verification);
       setProofLast4("");
       toast.success("Business verification submitted");
@@ -292,7 +308,11 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                   ? "See how your listings are doing."
                   : tab === "Business profile"
                     ? "How local people see your business."
-                    : "Review sample applicants and decide who to shortlist."}
+                    : tab === "Plans & billing"
+                      ? "Free first post, then simple monthly plans."
+                      : apiEnabled
+                        ? "See who applied and decide who to shortlist."
+                        : "Review sample applicants and decide who to shortlist."}
             </p>
           </div>
           {!setup && (
@@ -305,36 +325,43 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
         </div>
         {tab === "Plans & billing" ? (
           <div className="grid gap-4">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-              <h3 className="font-semibold">Your first job post is free</h3>
-              <p className="mt-1">New business accounts get one free first job post. Additional listings use the paid 1, 3 or 5-post packages below.</p>
-            </div>
             <div className="rounded-xl border border-border bg-muted/30 p-4">
-              <h3 className="font-semibold">Choose a job-posting plan</h3>
+              <h3 className="font-semibold">Plans for hiring</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Affordable local hiring packs. Use each included post within the package period; every listing gets its own live duration.
+                Your first job post is free. After that, pick a monthly plan. Each plan has a limit
+                of applications on every job, so reviewing stays easy. Prices include GST.
               </p>
             </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              {state.adminSettings.jobPlans.map((p) => {
-                const firstListing = openings.length === 0;
-                const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
-                const planFeatures = [
-                  `${p.posts} local job ${p.posts === 1 ? "post" : "posts"} · ${p.days} days each`,
-                  ...p.features.filter((feature) => !/job posts?/i.test(feature)),
-                ];
-                return (
-                  <article key={p.id} className={`relative flex flex-col gap-3 rounded-xl border p-4 ${p.highlight ? "border-primary ring-1 ring-primary/30" : "border-border"}`}>
-                    {p.highlight && <span className="w-fit rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">Popular</span>}
-                    <div><h3 className="text-lg font-semibold">{p.name}</h3><p className="text-xs text-muted-foreground">{p.posts} job post{p.posts === 1 ? "" : "s"} · {p.days} days each</p></div>
-                    <div><strong className="text-2xl">{formatINR(q.base)}</strong><span className="ml-1 text-xs text-muted-foreground">+ 18% GST</span></div>
-                    <ul className="grid flex-1 gap-2 text-sm">{planFeatures.map((feature) => <li key={feature} className="flex gap-2"><BadgeCheck size={15} className="mt-0.5 shrink-0 text-primary" />{feature}</li>)}</ul>
-                    <Button asChild className="w-full"><Link to="/post-job">Choose when posting <ArrowRight size={14} /></Link></Button>
-                  </article>
-                );
-              })}
+            <div className="plan-grid is-four">
+              <FreeJobCard
+                smallest={state.adminSettings.jobPlans[0]!}
+                status={
+                  openings.length === 0
+                    ? "Your free job post is ready to use."
+                    : "Your free job post has been used."
+                }
+              />
+              {state.adminSettings.jobPlans.map((p) => (
+                <JobPlanCard
+                  key={p.id}
+                  plan={p}
+                  action={
+                    <Button
+                      asChild
+                      className="w-full"
+                      variant={p.highlight ? "default" : "outline"}
+                    >
+                      <Link to="/post-job">
+                        Choose when posting <ArrowRight size={14} />
+                      </Link>
+                    </Button>
+                  }
+                />
+              ))}
             </div>
-            <p className="text-xs text-muted-foreground">Final amount, including GST and any eligible first-listing offer, is shown securely at checkout. No plan is purchased from this comparison screen.</p>
+            <p className="text-xs text-muted-foreground">
+              Businesses whose ID is checked by our team get a “Verified business” tag on every job.
+            </p>
           </div>
         ) : tab === "Business profile" ? (
           <>
@@ -345,31 +372,72 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                   <div className="min-w-0 flex-1">
                     <h3 className="font-semibold">Business verification</h3>
                     {businessVerification?.status === "Approved" ? (
-                      <p className="mt-1 text-sm text-emerald-700">Your business is verified. Eligible job posts can go live after content checks.</p>
+                      <p className="mt-1 text-sm text-emerald-700">
+                        Your business is verified. Eligible job posts can go live after content
+                        checks.
+                      </p>
                     ) : businessVerification?.status === "Submitted" ? (
-                      <p className="mt-1 text-sm text-muted-foreground">Verification is under review. Your first job post remains free; it may stay pending until the business is approved.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Verification is under review. Your first job post remains free; it may stay
+                        pending until the business is approved.
+                      </p>
                     ) : (
                       <>
-                        <p className="mt-1 text-sm text-muted-foreground">Submit your business proof for a manual review. Enter only the last 4 characters; do not upload or type the full document number here.</p>
-                        {businessVerification?.status === "Rejected" && businessVerification.note && (
-                          <p className="mt-2 text-sm text-destructive">Review note: {businessVerification.note}</p>
-                        )}
-                        <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={submitBusinessVerification}>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Submit your business proof for a manual review. Enter only the last 4
+                          characters; do not upload or type the full document number here.
+                        </p>
+                        {businessVerification?.status === "Rejected" &&
+                          businessVerification.note && (
+                            <p className="mt-2 text-sm text-destructive">
+                              Review note: {businessVerification.note}
+                            </p>
+                          )}
+                        <form
+                          className="mt-3 grid gap-2 sm:grid-cols-2"
+                          onSubmit={submitBusinessVerification}
+                        >
                           <label className="grid gap-1 text-sm">
                             Proof type
-                            <select className="full-select" value={proofType} onChange={(e) => setProofType(e.target.value as typeof proofType)}>
-                              <option>GSTIN</option><option>Shop licence</option><option>Udyam</option><option>Trade licence</option><option>Other</option>
+                            <select
+                              className="full-select"
+                              value={proofType}
+                              onChange={(e) => setProofType(e.target.value as typeof proofType)}
+                            >
+                              <option>GSTIN</option>
+                              <option>Shop licence</option>
+                              <option>Udyam</option>
+                              <option>Trade licence</option>
+                              <option>Other</option>
                             </select>
                           </label>
                           <label className="grid gap-1 text-sm">
                             Last 4 characters
-                            <Input value={proofLast4} maxLength={4} onChange={(e) => setProofLast4(e.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 4))} placeholder="XXXX" autoComplete="off" />
+                            <Input
+                              value={proofLast4}
+                              maxLength={4}
+                              onChange={(e) =>
+                                setProofLast4(
+                                  e.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 4),
+                                )
+                              }
+                              placeholder="XXXX"
+                              autoComplete="off"
+                            />
                           </label>
                           <label className="grid gap-1 text-sm sm:col-span-2">
                             Legal / registered name
-                            <Input value={legalName} maxLength={100} onChange={(e) => setLegalName(e.target.value)} />
+                            <Input
+                              value={legalName}
+                              maxLength={100}
+                              onChange={(e) => setLegalName(e.target.value)}
+                            />
                           </label>
-                          <Button type="submit" disabled={verificationBusy || proofLast4.length !== 4} className="sm:col-span-2">
+                          <Button
+                            type="submit"
+                            disabled={verificationBusy || proofLast4.length !== 4}
+                            className="sm:col-span-2"
+                          >
                             {verificationBusy ? "Submitting…" : "Submit for verification"}
                           </Button>
                         </form>
@@ -380,135 +448,137 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
               </section>
             )}
             <form className="business-form" onSubmit={saveProfile} noValidate>
-            <label>
-              <span>Business name</span>
-              <Input
-                value={form.name}
-                onChange={(event) => setForm({ ...form, name: event.target.value })}
-                aria-invalid={Boolean(nameError)}
-              />
-              {nameError && (
-                <em className="form-error" role="alert">
-                  {nameError}
-                </em>
-              )}
-            </label>
-            <label>
-              <span>Category</span>
-              <select
-                className="full-select"
-                value={form.category}
-                onChange={(event) => setForm({ ...form, category: event.target.value })}
-              >
-                {enabledCategoryNames(state).map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>City</span>
-              <input
-                className="full-select"
-                value={form.city}
-                onChange={(event) =>
-                  setForm({
-                    ...form,
-                    city: event.target.value,
-                    locality: areasOf(event.target.value)[0] ?? "",
-                  })
-                }
-                list="sk-city-list"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              <span>Area</span>
-              <input
-                className="full-select"
-                value={form.locality}
-                onChange={(event) => setForm({ ...form, locality: event.target.value })}
-                list="sk-area-list"
-                autoComplete="off"
-              />
-            </label>
-            <label className="business-form-wide">
-              <span>Shop address</span>
-              <Input
-                value={form.address}
-                maxLength={200}
-                onChange={(event) => setForm({ ...form, address: event.target.value })}
-                placeholder="Shop no., street, landmark, pincode"
-              />
-              {fieldErr["address"] && (
-                <em className="form-error" role="alert">
-                  {fieldErr["address"]}
-                </em>
-              )}
-            </label>
-            <label className="business-form-wide">
-              <span>Google Maps link</span>
-              <Input
-                value={form.mapsUrl}
-                maxLength={300}
-                onChange={(event) => setForm({ ...form, mapsUrl: event.target.value })}
-                placeholder="https://maps.app.goo.gl/…"
-              />
-              {fieldErr["mapsUrl"] && (
-                <em className="form-error" role="alert">
-                  {fieldErr["mapsUrl"]}
-                </em>
-              )}
-            </label>
-            <label>
-              <span>HR / contact person</span>
-              <Input
-                value={form.hrName}
-                maxLength={60}
-                onChange={(event) => setForm({ ...form, hrName: event.target.value })}
-              />
-            </label>
-            <label>
-              <span>HR mobile number</span>
-              <Input
-                inputMode="numeric"
-                value={form.hrPhone}
-                onChange={(event) => setForm({ ...form, hrPhone: digitsOnly(event.target.value) })}
-              />
-              {fieldErr["hrPhone"] && (
-                <em className="form-error" role="alert">
-                  {fieldErr["hrPhone"]}
-                </em>
-              )}
-            </label>
-            <label>
-              <span>Opening hours</span>
-              <Input
-                value={form.hours}
-                maxLength={60}
-                onChange={(event) => setForm({ ...form, hours: event.target.value })}
-                placeholder="10 AM – 9 PM, Mon – Sat"
-              />
-            </label>
-            <div className="business-form-wide">
-              <span className="mb-1 block text-sm font-medium">Shop photos (up to 4)</span>
-              <ProofPicker
-                value={form.photos}
-                onChange={(photos) => setForm({ ...form, photos })}
-                label="Add photo"
-              />
-            </div>
-            <label className="business-form-wide">
-              <span>About the business</span>
-              <Textarea
-                rows={3}
-                value={form.about}
-                onChange={(event) => setForm({ ...form, about: event.target.value })}
-              />
-            </label>
-            <div className="business-form-wide">
-              <Button type="submit">{setup ? "Create profile" : "Save business profile"}</Button>
-            </div>
-          </form>
+              <label>
+                <span>Business name</span>
+                <Input
+                  value={form.name}
+                  onChange={(event) => setForm({ ...form, name: event.target.value })}
+                  aria-invalid={Boolean(nameError)}
+                />
+                {nameError && (
+                  <em className="form-error" role="alert">
+                    {nameError}
+                  </em>
+                )}
+              </label>
+              <label>
+                <span>Category</span>
+                <select
+                  className="full-select"
+                  value={form.category}
+                  onChange={(event) => setForm({ ...form, category: event.target.value })}
+                >
+                  {enabledCategoryNames(state).map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>City</span>
+                <input
+                  className="full-select"
+                  value={form.city}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      city: event.target.value,
+                      locality: areasOf(event.target.value)[0] ?? "",
+                    })
+                  }
+                  list="sk-city-list"
+                  autoComplete="off"
+                />
+              </label>
+              <label>
+                <span>Area</span>
+                <input
+                  className="full-select"
+                  value={form.locality}
+                  onChange={(event) => setForm({ ...form, locality: event.target.value })}
+                  list="sk-area-list"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="business-form-wide">
+                <span>Shop address</span>
+                <Input
+                  value={form.address}
+                  maxLength={200}
+                  onChange={(event) => setForm({ ...form, address: event.target.value })}
+                  placeholder="Shop no., street, landmark, pincode"
+                />
+                {fieldErr["address"] && (
+                  <em className="form-error" role="alert">
+                    {fieldErr["address"]}
+                  </em>
+                )}
+              </label>
+              <label className="business-form-wide">
+                <span>Google Maps link</span>
+                <Input
+                  value={form.mapsUrl}
+                  maxLength={300}
+                  onChange={(event) => setForm({ ...form, mapsUrl: event.target.value })}
+                  placeholder="https://maps.app.goo.gl/…"
+                />
+                {fieldErr["mapsUrl"] && (
+                  <em className="form-error" role="alert">
+                    {fieldErr["mapsUrl"]}
+                  </em>
+                )}
+              </label>
+              <label>
+                <span>HR / contact person</span>
+                <Input
+                  value={form.hrName}
+                  maxLength={60}
+                  onChange={(event) => setForm({ ...form, hrName: event.target.value })}
+                />
+              </label>
+              <label>
+                <span>HR mobile number</span>
+                <Input
+                  inputMode="numeric"
+                  value={form.hrPhone}
+                  onChange={(event) =>
+                    setForm({ ...form, hrPhone: digitsOnly(event.target.value) })
+                  }
+                />
+                {fieldErr["hrPhone"] && (
+                  <em className="form-error" role="alert">
+                    {fieldErr["hrPhone"]}
+                  </em>
+                )}
+              </label>
+              <label>
+                <span>Opening hours</span>
+                <Input
+                  value={form.hours}
+                  maxLength={60}
+                  onChange={(event) => setForm({ ...form, hours: event.target.value })}
+                  placeholder="10 AM – 9 PM, Mon – Sat"
+                />
+              </label>
+              <div className="business-form-wide">
+                <span className="mb-1 block text-sm font-medium">Shop photos (up to 4)</span>
+                <ProofPicker
+                  value={form.photos}
+                  onChange={(photos) => setForm({ ...form, photos })}
+                  label="Add photo"
+                />
+              </div>
+              <label className="business-form-wide">
+                <span>About the business</span>
+                <Textarea
+                  rows={3}
+                  value={form.about}
+                  onChange={(event) => setForm({ ...form, about: event.target.value })}
+                />
+              </label>
+              <div className="business-form-wide">
+                <Button type="submit">{setup ? "Create profile" : "Save business profile"}</Button>
+              </div>
+            </form>
           </>
         ) : (
           <>

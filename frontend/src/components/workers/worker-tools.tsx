@@ -381,7 +381,26 @@ export function ProTab({ me }: { me: Worker }) {
           There is no commission on your work price.
         </p>
       </div>
-      <div className="plan-grid">
+      <div className="plan-grid is-four">
+        <article className={`plan-card is-free ${tier === 0 ? "is-active" : ""}`}>
+          <span className="plan-flag is-free">Free</span>
+          <h3>Free</h3>
+          <p className="plan-tag">Join and get your first customer.</p>
+          <p className="plan-price">
+            <strong>₹0</strong>
+            <small>when you join</small>
+          </p>
+          <p className="plan-customers">
+            {state.adminSettings.freeLeads} customer{state.adminSettings.freeLeads === 1 ? "" : "s"}
+          </p>
+          <ul>
+            <li>{state.adminSettings.freeLeads} customer free, used first</li>
+            <li>Your profile is listed after approval</li>
+            <li>5 work photos</li>
+            <li>No commission on your work price</li>
+          </ul>
+          <p className="plan-note">Included for every new worker.</p>
+        </article>
         {WORKER_PLANS.map((plan, i) => {
           const total = withGst(plan.price).total;
           const lower = tier > i + 1; // a higher plan is running

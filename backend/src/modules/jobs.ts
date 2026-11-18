@@ -153,15 +153,17 @@ export const jobsModule: Module = {
       const hasCredits = Boolean(
         creditRow?.value.remaining && creditRow.value.expiresAt > at,
       );
-      const planId = hasCredits ? creditRow!.value.planId : b.planId;
-      if (hasCredits && b.planId !== planId) {
-        bad("You have posts remaining in another package. Refresh and use those credits first.");
-      }
       const mine = await store.query<ListingDoc>("listings", {
         where: [["ownerId", "==", a.userId], ["kind", "==", "Job"]],
         limit: 1,
       });
       const firstPostFree = !hasCredits && mine.length === 0 && !firstFreeMarker?.value;
+      if (!hasCredits && !settings.jobPlans.some((p) => p.id === b.planId)) bad("That plan is not available.");
+      // The free first post always gets the smallest plan's days and applicant limit, whatever was picked on screen.
+      const planId = hasCredits ? creditRow!.value.planId : firstPostFree ? (settings.jobPlans[0]?.id ?? b.planId) : b.planId;
+      if (hasCredits && b.planId !== planId) {
+        bad("You have posts remaining in another package. Refresh and use those credits first.");
+      }
       const q = jobPostQuote(planId, settings, false);
       if (!q) bad("That plan is not available.");
 

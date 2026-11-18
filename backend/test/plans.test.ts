@@ -95,4 +95,20 @@ describe("applications per job", () => {
     expect(ok.status).toBe(200);
     expect(((await s.store.get("listings", "job_cap1")) as { applicantCount?: number }).applicantCount).toBe(40);
   });
+
+  it("gives the free first post only the smallest plan's limits, even if Premium was picked on screen", async () => {
+    const s2 = await setup("memory");
+    await s2.core.saveSettings({ requireBusinessVerification: false }, "t");
+    const biz = await s2.login("freebiz");
+    const body = {
+      id: "job_free1", title: "Helper", category: "Food & restaurants", description: "Help at the shop.", skills: ["Billing"],
+      city: "Nagpur", area: "Dharampeth", planId: "premium",
+      job: { address: "Shop 4, Laxmi Nagar, Nagpur", mapsUrl: "", hrName: "Meera", hrPhone: "9876501234", shift: "Evening", vacancies: 1, perks: [], experience: "Any", interviewDays: "Mon-Sat", interviewTime: "11 AM", bring: ["Aadhaar"], jobType: "Part-time", salary: "₹8,000 / month" },
+    };
+    const made = await s2.call("POST", "/listings/job", biz.token, body);
+    expect(made.status).toBe(200);
+    expect(made.body["charged"]).toBe(0);
+    const doc = (await s2.store.get("listings", "job_free1")) as { job?: { planId?: string } };
+    expect(doc.job?.planId).toBe("basic");
+  });
 });

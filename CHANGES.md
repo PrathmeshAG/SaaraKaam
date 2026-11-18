@@ -127,3 +127,8 @@
 - "Verified business" tag on jobs of businesses whose ID staff approved.
 - Free typing in chat now closes again after a booking is completed, declined, cancelled or disputed; only ready-made messages remain. Before a booking it is already ready-made messages only.
 - Staff are told when a withdrawal goes to a UPI ID the worker has not used before.
+
+**Round 5b**
+- Free card: workers see "Free: 1 customer" before the paid plans; businesses see "Free: 1 job post" before Basic, Pro and Premium (Business page and the post-job screen).
+- Business plan cards show the final price with GST (499, 999, 1999 per month) and the applicant limit per job. New businesses now see the paid plans too (greyed, "from your next post").
+- The free first job post always gets the smallest plan's days and application limit, even if Premium was picked on screen.

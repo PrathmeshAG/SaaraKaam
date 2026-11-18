@@ -1,3 +1,4 @@
+import { FreeJobCard, JobPlanCard } from "@/components/plan-cards";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Lock, MapPin, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -113,21 +114,15 @@ function PostJobForm() {
     list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 
   const includedCredits =
-    state.serverLive &&
-    state.jobPostCredits?.remaining &&
-    state.jobPostCredits.expiresAt > nowIso()
+    state.serverLive && state.jobPostCredits?.remaining && state.jobPostCredits.expiresAt > nowIso()
       ? state.jobPostCredits
       : null;
   const plans = state.adminSettings.jobPlans;
-  const plan =
-    plans.find((p) => p.id === (includedCredits?.planId ?? f.planId)) ?? plans[0];
+  const plan = plans.find((p) => p.id === (includedCredits?.planId ?? f.planId)) ?? plans[0];
   const firstListing = !state.listings.some(
     (l) => l.source === "user" && l.kind === "Job" && l.job,
   );
-  const quote =
-    !includedCredits && !firstListing && plan
-      ? planQuote(plan, false, 0)
-      : null;
+  const quote = !includedCredits && !firstListing && plan ? planQuote(plan, false, 0) : null;
 
   const salary = (() => {
     const min = Number(f.payMin);
@@ -622,65 +617,61 @@ function PostJobForm() {
             {firstListing ? (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
                 <strong>Your first job post is FREE</strong>
-                <p className="mt-1">One free post for each new business account. No payment or package purchase is needed. Business verification and safety review may be required before it goes live.</p>
+                <p className="mt-1">
+                  One free post for each new business account. No payment or package purchase is
+                  needed. Business verification and safety review may be required before it goes
+                  live.
+                </p>
               </div>
             ) : includedCredits ? (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-                <strong>{includedCredits.remaining} included {includedCredits.remaining === 1 ? "post" : "posts"} remaining</strong>
+                <strong>
+                  {includedCredits.remaining} included{" "}
+                  {includedCredits.remaining === 1 ? "post" : "posts"} remaining
+                </strong>
                 <p className="mt-1">
-                  Your {plan?.name ?? "local hiring"} package covers this post. Use the remaining credits by{" "}
-                  {new Date(includedCredits.expiresAt).toLocaleDateString("en-IN")}.
+                  Your {plan?.name ?? "local hiring"} package covers this post. Use the remaining
+                  credits by {new Date(includedCredits.expiresAt).toLocaleDateString("en-IN")}.
                 </p>
               </div>
             ) : null}
-            {!firstListing && !includedCredits && <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Plan">
-              {plans.map((p) => {
-                const q = planQuote(p, firstListing, state.adminSettings.firstListingOffPct);
-                const planFeatures = [
-                  `${p.posts} local job ${p.posts === 1 ? "post" : "posts"} · ${p.days} days each`,
-                  ...p.features.filter((feature) => !/job posts?/i.test(feature)),
-                ];
-                const active = p.id === f.planId;
-                return (
-                  <label
-                    key={p.id}
-                    className={`relative flex cursor-pointer flex-col gap-2 rounded-xl border p-4 ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
-                  >
-                    <input
-                      type="radio"
-                      name="plan"
-                      className="sr-only"
-                      checked={active}
-                      onChange={() => set({ planId: p.id })}
-                    />
-                    {p.highlight && (
-                      <span className="absolute -top-2.5 right-3 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-950">
-                        Popular
-                      </span>
-                    )}
-                    <strong>{p.name}</strong>
-                    <span className="text-2xl font-bold">
-                      {formatINR(q.base)}
-                      {(q.discount > 0 || (p.mrp ?? 0) > p.price) && (
-                        <s className="ml-2 text-sm font-normal text-muted-foreground">
-                          {formatINR(q.discount > 0 ? p.price : (p.mrp ?? p.price))}
-                        </s>
-                      )}
-                    </span>
-                    <small className="text-muted-foreground">
-                      + GST · {p.posts} posts · {p.days} days each
-                    </small>
-                    <ul className="grid gap-1 text-xs">
-                      {planFeatures.map((x) => (
-                        <li key={x} className="flex gap-1.5">
-                          <Check size={12} className="mt-0.5 shrink-0 text-emerald-600" /> {x}
-                        </li>
-                      ))}
-                    </ul>
-                  </label>
-                );
-              })}
-            </div>}
+            {!includedCredits && (
+              <div className="plan-grid is-four" role="radiogroup" aria-label="Plan">
+                <FreeJobCard
+                  smallest={plans[0]!}
+                  status={
+                    firstListing
+                      ? "Selected: your first job post is free."
+                      : "Your free job post has been used."
+                  }
+                />
+                {plans.map((p) => {
+                  const active = p.id === f.planId && !firstListing;
+                  return (
+                    <label key={p.id} className={`plan-pick ${firstListing ? "is-locked" : ""}`}>
+                      <input
+                        type="radio"
+                        name="plan"
+                        className="sr-only"
+                        checked={active}
+                        disabled={firstListing}
+                        onChange={() => set({ planId: p.id })}
+                      />
+                      <JobPlanCard
+                        plan={p}
+                        active={active}
+                        dim={firstListing}
+                        action={
+                          firstListing ? (
+                            <p className="plan-note">Available from your next post.</p>
+                          ) : undefined
+                        }
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            )}
             {quote && plan && (
               <div className="price-breakdown">
                 <div>
@@ -704,7 +695,9 @@ function PostJobForm() {
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              If our team rejects a paid job post, one unused package credit is restored. A legacy single-post Razorpay purchase may be refunded to the original payment method. Bundle refunds are handled without refunding already-used posts.
+              If our team rejects a paid job post, one unused package credit is restored. A legacy
+              single-post Razorpay purchase may be refunded to the original payment method. Bundle
+              refunds are handled without refunding already-used posts.
             </p>
             <Button
               type="button"
@@ -726,8 +719,8 @@ function PostJobForm() {
                 : includedCredits
                   ? "Use 1 included post and submit"
                   : quote && quote.total > 0
-                  ? `Pay ${formatINR(quote.total)} and submit`
-                  : "Submit for free"}
+                    ? `Pay ${formatINR(quote.total)} and submit`
+                    : "Submit for free"}
             </Button>
           </>
         )}
