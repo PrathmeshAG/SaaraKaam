@@ -1,5 +1,4 @@
-import { PriceTag } from "@/components/price-tag";
-import { Crown, Mic, Plus, Square, Trash2, X, Zap } from "lucide-react";
+import { Mic, Plus, Square, Trash2, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PurchaseCheckout } from "@/components/checkout/purchase-checkout";
@@ -10,10 +9,10 @@ import { Switch } from "@/components/ui/switch";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { type Action, leadsLeft } from "@/lib/store";
 import { areasOf } from "@/lib/geo";
-import { withGst } from "@/lib/payments";
+import { WORKER_PLANS, type WorkerPlan, withGst } from "@/lib/payments";
 import { formatINR } from "@/lib/sabkaam";
 import { availabilityText, formatDay, isoDate, isReachableNow, parseIsoDate } from "@/lib/schedule";
-import { HOURS_OPTIONS, WEEKDAY_OPTIONS, type Worker, isPro } from "@/lib/workers";
+import { HOURS_OPTIONS, WEEKDAY_OPTIONS, type Worker, planTier } from "@/lib/workers";
 
 type SchedulePatch = Extract<Action, { type: "setWorkerSchedule" }>["patch"];
 const MAX_VOICE_BYTES = 500_000;
@@ -364,141 +363,102 @@ export function ScheduleTab({ me }: { me: Worker }) {
 /** Paid "Pro" listing: shown in a Featured strip, with a badge. */
 export function ProTab({ me }: { me: Worker }) {
   const { state, dispatch } = useDemoState();
-  const [pay, setPay] = useState(false);
-  const [payPack, setPayPack] = useState(false);
-  const [days, setDays] = useState<7 | 30>(30);
-  const price = days === 7 ? state.adminSettings.proWeekPrice : state.adminSettings.proPrice;
-  const { gst, total } = withGst(price);
-  const packPrice = state.adminSettings.leadPackPrice;
-  const pack = withGst(packPrice);
+  const [buying, setBuying] = useState<WorkerPlan | null>(null);
   const left = leadsLeft(state, me);
-  const active = isPro(me);
+  const tier = planTier(me);
+  const running = tier > 0 ? WORKER_PLANS[tier - 1] : undefined;
   return (
     <section className="grid gap-3">
-      <SectionHeading title="Recharge and Pro" />
-      <div className="rounded-xl border border-border bg-card p-4">
+      <SectionHeading title="Your plan" />
+      <div className="plan-status">
         <p className="text-lg font-semibold">
           {left} customer{left === 1 ? "" : "s"} left
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Your first customer is free. After that,{" "}
-          <PriceTag price={packPrice} mrp={state.adminSettings.leadPackMrp} /> + GST adds{" "}
-          {state.adminSettings.leadPackCredits} customers. A customer is used when you reach and
-          enter their visit code. There is no commission on your work price.
+          {running
+            ? `${running.name} plan is on. Its perks last until ${me.planLeft ?? 0} more customer${(me.planLeft ?? 0) === 1 ? " is" : "s are"} used.`
+            : "Your first customer is free. Pick a plan to get more customers. A customer is used when you reach and enter their visit code."}{" "}
+          There is no commission on your work price.
         </p>
-        <Button className="mt-3" disabled={me.status !== "Live"} onClick={() => setPayPack(true)}>
-          Recharge · add {state.adminSettings.leadPackCredits} customers · {formatINR(pack.total)}
-        </Button>
       </div>
-      <PurchaseCheckout
-        purchase={{ kind: "lead-pack" }}
-        open={payPack}
-        onOpenChange={setPayPack}
-        amount={pack.total}
-        title={`${state.adminSettings.leadPackCredits} customers`}
-        lines={[
-          { label: "Customer pack", value: formatINR(packPrice) },
-          { label: "GST 18%", value: formatINR(pack.gst) },
-        ]}
-        onSuccess={(r) => {
-          dispatch({
-            type: "buyLeadPack",
-            at: nowIso(),
-            payment: {
-              amount: pack.total,
-              gst: pack.gst,
-              method: r.method,
-              orderId: r.orderId,
-              paymentId: r.paymentId,
-              ...(r.signature ? { signature: r.signature } : {}),
-            },
-          });
-          toast.success("Customers added");
-        }}
-      />
-      <SectionHeading title="Top spot in your area" />
-      <div className="rounded-xl border border-border bg-card p-4">
-        <div
-          className="mb-3 inline-flex rounded-xl bg-muted p-1"
-          role="radiogroup"
-          aria-label="Plan length"
-        >
-          {([7, 30] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              role="radio"
-              aria-checked={days === d}
-              onClick={() => setDays(d)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${days === d ? "bg-card shadow-sm" : "text-muted-foreground"}`}
+      <div className="plan-grid">
+        {WORKER_PLANS.map((plan, i) => {
+          const total = withGst(plan.price).total;
+          const lower = tier > i + 1; // a higher plan is running
+          return (
+            <article
+              key={plan.id}
+              className={`plan-card ${plan.highlight ? "is-best" : ""} ${plan.id === "ustaad" ? "is-premium" : ""}`}
             >
-              {d === 7 ? "1 week" : "30 days"}
-            </button>
-          ))}
-        </div>
-        <p className="flex items-center gap-2 text-lg font-semibold">
-          <Crown size={18} />{" "}
-          <PriceTag
-            price={price}
-            mrp={days === 7 ? state.adminSettings.proWeekMrp : state.adminSettings.proMrp}
-          />{" "}
-          <span className="text-sm font-normal text-muted-foreground">+ GST for {days} days</span>
-        </p>
-        <ul className="mt-2 grid gap-1 text-sm">
-          <li>Your profile is shown first in a “Featured” strip in your area.</li>
-          <li>A Pro badge on your card and profile.</li>
-          <li>
-            Pro shows at most a few cards, so it does not push out other workers. It does not change
-            reviews or ratings.
-          </li>
-        </ul>
-        {active ? (
-          <p className="mt-3 text-sm font-medium text-emerald-700">
-            Pro is on until{" "}
-            {new Date(me.proUntil).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-            .
-          </p>
-        ) : null}
-        <Button className="mt-3" disabled={me.status !== "Live"} onClick={() => setPay(true)}>
-          {active ? `Add ${days} more days` : `Go Pro for ${days} days`} · {formatINR(total)}
-        </Button>
-        {me.status !== "Live" && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            Available once your profile is approved.
-          </p>
-        )}
+              {plan.highlight && <span className="plan-flag">Most popular</span>}
+              {plan.id === "ustaad" && <span className="plan-flag is-gold">Premium</span>}
+              <h3>{plan.name}</h3>
+              <p className="plan-tag">{plan.tagline}</p>
+              <p className="plan-price">
+                <s>{formatINR(plan.mrp)}</s> <strong>{formatINR(total)}</strong>
+                <small>GST included</small>
+              </p>
+              <p className="plan-customers">{plan.customers} customers</p>
+              <ul>
+                {plan.features.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+              <Button
+                className="w-full"
+                size="lg"
+                variant={plan.highlight || plan.id === "ustaad" ? "default" : "outline"}
+                disabled={me.status !== "Live" || lower}
+                onClick={() => setBuying(plan)}
+              >
+                {lower
+                  ? "Higher plan running"
+                  : running
+                    ? tier === i + 1
+                      ? `Add ${plan.customers} more customers`
+                      : `Upgrade to ${plan.name}`
+                    : `Get ${plan.name}`}
+              </Button>
+            </article>
+          );
+        })}
       </div>
-      <PurchaseCheckout
-        purchase={{ kind: "worker-pro", days }}
-        open={pay}
-        onOpenChange={setPay}
-        amount={total}
-        title={`SaaraKaam Pro · ${days} days`}
-        lines={[
-          { label: "Pro listing", value: formatINR(price) },
-          { label: "GST 18%", value: formatINR(gst) },
-        ]}
-        onSuccess={(r) => {
-          dispatch({
-            type: "subscribePro",
-            at: nowIso(),
-            days,
-            payment: {
-              amount: total,
-              gst,
-              method: r.method,
-              orderId: r.orderId,
-              paymentId: r.paymentId,
-              ...(r.signature ? { signature: r.signature } : {}),
-            },
-          });
-          toast.success("You are a Pro worker");
-        }}
-      />
+      {me.status !== "Live" && (
+        <p className="text-xs text-muted-foreground">
+          Plans are available once your profile is approved.
+        </p>
+      )}
+      {buying && (
+        <PurchaseCheckout
+          purchase={{ kind: "worker-plan", planId: buying.id }}
+          open
+          onOpenChange={(o) => !o && setBuying(null)}
+          amount={withGst(buying.price).total}
+          title={`${buying.name} plan · ${buying.customers} customers`}
+          lines={[
+            { label: `${buying.name} plan`, value: formatINR(buying.price) },
+            { label: "GST 18%", value: formatINR(withGst(buying.price).gst) },
+          ]}
+          onSuccess={(r) => {
+            const g = withGst(buying.price);
+            dispatch({
+              type: "buyWorkerPlan",
+              at: nowIso(),
+              planId: buying.id,
+              payment: {
+                amount: g.total,
+                gst: g.gst,
+                method: r.method,
+                orderId: r.orderId,
+                paymentId: r.paymentId,
+                ...(r.signature ? { signature: r.signature } : {}),
+              },
+            });
+            toast.success(`${buying.name} plan is on`);
+            setBuying(null);
+          }}
+        />
+      )}
     </section>
   );
 }

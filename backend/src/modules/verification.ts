@@ -142,6 +142,9 @@ export const verificationModule: Module = {
         status, note, decidedAt: core.clock(), decidedBy: adm.label ?? "admin",
       });
       await store.update("businesses", v!.businessId, { verified: status === "Approved" });
+      // Show or hide the "Verified business" tag on this business's jobs.
+      for (const l of await store.query<{ id: string }>("listings", { where: [["ownerId", "==", v!.businessId], ["kind", "==", "Job"]], limit: 50 }))
+        await store.update("listings", l.id, { employerVerified: status === "Approved" });
       await core.audit(adm.label ?? "admin", `Business ${v!.businessName} ${status.toLowerCase()}`);
       await core.notify(v!.businessId, { userId: v!.businessId, kind: "job",
         title: status === "Approved" ? "Business verified" : "Business verification needs attention",

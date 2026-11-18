@@ -32,7 +32,7 @@ const jobInput = (id: string, title = "Counter staff") => ({
   skills: ["Billing", "Customer service"],
   city: "Nagpur",
   area: "Dharampeth",
-  planId: "starter",
+  planId: "basic",
   method: "UPI",
   job: {
     address: "12 Ring Road, Dharampeth, Nagpur",

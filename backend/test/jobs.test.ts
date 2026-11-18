@@ -5,7 +5,7 @@ import { type Kind, setup, uploadResume } from "./helpers.js";
 const ADMIN = "correct-horse-battery";
 const jobBody = (id: string, over: Record<string, unknown> = {}) => ({
   id, title: "Counter staff", category: "Food & restaurants", description: "Help at the counter.", skills: ["Billing"],
-  city: "Nagpur", area: "Dharampeth", planId: "starter",
+  city: "Nagpur", area: "Dharampeth", planId: "basic",
   job: {
     address: "Shop 4, Laxmi Nagar, Nagpur", mapsUrl: "", hrName: "Meera", hrPhone: "9876501234", shift: "Evening",
     vacancies: 2, perks: [], experience: "Any", interviewDays: "Mon-Sat", interviewTime: "11 AM", bring: ["Aadhaar"],

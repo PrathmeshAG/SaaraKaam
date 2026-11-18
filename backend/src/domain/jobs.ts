@@ -23,6 +23,10 @@ export type PostedJob = {
   paymentId: string;
 };
 export type ListingDoc = {
+  /** The employer's business ID was checked by staff. Shown as a "Verified business" tag. */
+  employerVerified?: boolean | undefined;
+  /** Applications received so far, checked against the plan's limit. */
+  applicantCount?: number | undefined;
   id: string;
   kind: "Job" | "Work post";
   title: string;
@@ -116,6 +120,10 @@ export function publicListing(l: ListingDoc): ListingDoc {
   return { ...safe, job: { ...l.job, address: "", mapsUrl: "", hrName: "", hrPhone: "" } };
 }
 
+
+/** Most applications a job may receive: set by the plan it was posted under (40 when unknown, such as a free first post). */
+export const jobApplicantCap = (s: AdminSettings, l: ListingDoc): number =>
+  s.jobPlans.find((p) => p.id === l.job?.planId)?.applicantsPerJob ?? 40;
 
 /** Job posts have stricter employer-safety checks than ordinary work requests. */
 export const statusForNewJob = (text: string, s: AdminSettings, businessVerified: boolean): { status: ListingStatus; reason: string } => {

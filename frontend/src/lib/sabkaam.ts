@@ -37,6 +37,8 @@ export type Job = {
   tone: string;
   category: string;
   ownerListing?: boolean;
+  /** The employer's business ID was checked by staff. */
+  employerVerified?: boolean;
   extras?: JobExtras;
 };
 

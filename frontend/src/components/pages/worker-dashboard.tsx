@@ -64,7 +64,7 @@ const TAB_LABEL: Record<WorkerTab, string> = {
   requests: "Requests",
   completed: "Completed",
   time: "My time & area",
-  pro: "Pro & Recharge",
+  pro: "Plans",
   alerts: "How you get alerts",
   profile: "My profile",
   earnings: "Earnings",
@@ -143,13 +143,13 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
               You have 0 customers left. You are hidden from customers.
             </strong>
             <small>
-              Every day without a recharge, new customers book someone else. Recharge now to be
-              listed again.
+              Every day without a plan, new customers book someone else. Get a plan now to be listed
+              again.
             </small>
           </span>
           <Button asChild size="sm" variant="destructive">
             <Link to="/worker" search={{ tab: "pro" }}>
-              Recharge now
+              Get a plan
             </Link>
           </Button>
         </div>

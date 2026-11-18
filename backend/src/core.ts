@@ -6,8 +6,9 @@ import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, seedWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
 import { deleteMedia, isOwnMedia, mediaEnabled } from "./media.js";
+import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
 import { config } from "./config.js";
 import { type Gateway, makeGateway, toPaise } from "./gateway.js";
@@ -141,7 +142,7 @@ export const publicUser = (u: UserDoc) => ({
   locality: u.locality,
 });
 
-export type PurchaseKind = "lead-pack" | "worker-pro" | "job-listing";
+export type PurchaseKind = "lead-pack" | "worker-pro" | "job-listing" | "worker-plan";
 type PurchaseOpts = { days?: 7 | 30; planId?: string };
 export type PaymentProof = { razorpay_order_id?: string | undefined; razorpay_payment_id?: string | undefined; razorpay_signature?: string | undefined };
 type OrderMeta = { userId: string; kind: PurchaseKind; amount: number; days?: number; planId?: string; paymentId: string; used: boolean };
@@ -165,6 +166,7 @@ export class Core {
   // One-time settings migrations. Once seen as done in this process they are not read again (saves 2 reads per refresh).
   private bundlesMigrated = false;
   private visitsMigrated = false;
+  private plansMigrated = false;
   private readonly snapshots = new TtlCache<Snapshot>(60_000, 500);
   /** The admin screens poll often; one build of their data is shared for a few seconds. */
   private readonly adminAreas = new Map<string, { ver: number; at: number; value: unknown }>();
@@ -302,6 +304,16 @@ export class Core {
         });
       }
       this.visitsMigrated = true;
+      // Business plans became Basic, Pro and Premium (monthly, with an applicant limit per job). Applied once.
+      const plansMig = this.plansMigrated
+        ? undefined
+        : await this.store.get<MetaDoc<boolean>>("meta", "businessPlansV2DefaultApplied");
+      if (!this.plansMigrated && !plansMig?.value) {
+        value.jobPlans = defaultAdminSettings().jobPlans;
+        if (row?.value) await this.store.set<MetaDoc<AdminSettings>>("meta", { id: "settings", value, updatedAt: this.clock() });
+        await this.store.set<MetaDoc<boolean>>("meta", { id: "businessPlansV2DefaultApplied", value: true, updatedAt: this.clock() });
+      }
+      this.plansMigrated = true;
       return value;
     });
     return s ?? defaultAdminSettings();
@@ -669,6 +681,10 @@ export class Core {
   private async purchaseAmount(userId: string, kind: PurchaseKind, o: PurchaseOpts): Promise<number> {
     const s = await this.settings();
     if (kind === "lead-pack") return withGst(s.leadPackPrice).total;
+    if (kind === "worker-plan") {
+      const plan = workerPlanById(o.planId ?? "");
+      return plan ? withGst(plan.price).total : bad("That plan is not available.");
+    }
     if (kind === "worker-pro") return withGst(o.days === 7 ? s.proWeekPrice : s.proPrice).total;
     const credits = await this.store.get<MetaDoc<JobPostCredits>>("meta", jobPostCreditsId(userId));
     if (credits?.value.remaining && credits.value.expiresAt > this.clock()) {
@@ -741,6 +757,28 @@ export class Core {
     await this.patchWorker(w, { leadCredits: w.leadCredits + s.leadPackCredits });
     await this.recordPayment(userId, "lead-pack", w.id, `${s.leadPackCredits} customers pack`, s.leadPackPrice, method, undefined, real);
     await this.notify(userId, { userId, kind: "worker", title: "Customers added", text: `${s.leadPackCredits} more customers can now book you.`, to: "/worker" });
+    await this.bump([userId]);
+  }
+  /**
+   * Mistri, Karigar or Ustaad. The plan brings customers and its perks last until those customers are used.
+   * A running plan can be topped up or upgraded, never replaced by a lower one.
+   */
+  async buyWorkerPlan(userId: string, planId: string, method: PaymentDoc["method"], proof?: PaymentProof) {
+    const plan = workerPlanById(planId);
+    if (!plan) bad("That plan is not available.");
+    const w = await this.ownWorker(userId);
+    const tier = (id: string) => WORKER_PLANS.findIndex((p) => p.id === id) + 1;
+    if (planTier(w) > tier(plan!.id)) bad("A higher plan is still running. Use its customers first, or upgrade.", 409);
+    const real = await this.verifyPurchase(userId, "worker-plan", { planId: plan!.id }, proof);
+    if (real?.again) return;
+    const running = planTier(w) > 0;
+    await this.patchWorker(w, {
+      leadCredits: w.leadCredits + plan!.customers,
+      plan: plan!.id,
+      planLeft: (running ? (w.planLeft ?? 0) : 0) + plan!.customers,
+    });
+    await this.recordPayment(userId, "worker-plan", w.id, `${plan!.name} plan · ${plan!.customers} customers`, plan!.price, method, undefined, real);
+    await this.notify(userId, { userId, kind: "worker", title: `${plan!.name} plan is on`, text: `${plan!.customers} more customers can now book you.`, to: "/worker" });
     await this.bump([userId]);
   }
   async subscribePro(userId: string, days: 7 | 30, method: PaymentDoc["method"], proof?: PaymentProof) {
@@ -1004,6 +1042,8 @@ export class Core {
       if (w.jobsDone) patch.jobsDone = worker.jobsDone + w.jobsDone;
       if (w.failedJobs) patch.failedJobs = (worker.failedJobs ?? 0) + w.failedJobs;
       if (w.leadCredits) patch.leadCredits = Math.max(0, worker.leadCredits + w.leadCredits);
+      // The plan's perks last until its customers are used. Free customers are used first.
+      if (patch.leadCredits !== undefined) Object.assign(patch, planAfterCredits(worker, patch.leadCredits));
       if (w.rating) {
         const total = worker.rating * worker.reviews + w.rating.value;
         patch.reviews = worker.reviews + 1;

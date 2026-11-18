@@ -457,7 +457,7 @@ describe.each<Kind>(["memory", "firestore"])("local job-post bundles on the %s s
     const user = await s.login("9000000041");
     await s.core.saveSettings({ firstListingOffPct: 0, requireBusinessVerification: false }, "test");
 
-    const createJob = (id: string, title: string, planId = "growth") =>
+    const createJob = (id: string, title: string, planId = "pro") =>
       s.call("POST", "/listings/job", user.token, {
         id,
         title,
@@ -491,11 +491,11 @@ describe.each<Kind>(["memory", "firestore"])("local job-post bundles on the %s s
     expect(first.body["charged"]).toBe(0);
     expect(first.body["creditsRemaining"]).toBe(0);
 
-    // The next post buys the Growth bundle: Rs 399 + 18% GST, one credit used, two left.
+    // The next post buys the Pro plan: Rs 847 + 18% GST = Rs 999, one of five posts used, four left.
     const second = await createJob("bundle-job-0002", "Counter assistant two");
     expect(second.status).toBe(200);
-    expect(second.body["charged"]).toBe(471);
-    expect(second.body["creditsRemaining"]).toBe(2);
+    expect(second.body["charged"]).toBe(999);
+    expect(second.body["creditsRemaining"]).toBe(4);
 
     const secondPack = await s.call("POST", "/payments/order", user.token, {
       kind: "job-listing",
@@ -506,12 +506,12 @@ describe.each<Kind>(["memory", "firestore"])("local job-post bundles on the %s s
     const third = await createJob("bundle-job-0003", "Counter assistant three");
     expect(third.status).toBe(200);
     expect(third.body["charged"]).toBe(0);
-    expect(third.body["creditsRemaining"]).toBe(1);
+    expect(third.body["creditsRemaining"]).toBe(3);
 
     const balance = await s.store.get<{ id: string; value: { total: number; remaining: number } }>(
       "meta",
       "job-post-credits_" + user.id,
     );
-    expect(balance?.value).toMatchObject({ total: 3, remaining: 1 });
+    expect(balance?.value).toMatchObject({ total: 5, remaining: 3 });
   });
 });

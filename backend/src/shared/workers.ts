@@ -385,6 +385,10 @@ export type Worker = {
   serviceAreas: string[];
   /** Pro listing is paid until this time. Empty when not subscribed. */
   proUntil: string;
+  /** The customer plan bought last: mistri, karigar or ustaad. Its perks last while planLeft is above 0. */
+  plan?: string | undefined;
+  /** Customers still left in the plan that is running. Perks end when this reaches 0. */
+  planLeft?: number | undefined;
   /** Short spoken introduction, a small audio data URL. Empty when not recorded. */
   voiceIntro: string;
   /** Takes "Abhi chahiye" (urgent) jobs when on duty. */
@@ -532,15 +536,34 @@ export const adjustedRating = (w: Pick<Worker, "rating" | "reviews">) =>
 /** A worker with little history on the platform. They get a guaranteed share of the list so good newcomers get first jobs. */
 export const isNewWorker = (w: Pick<Worker, "jobsDone" | "reviews">) =>
   w.jobsDone < 15 && w.reviews < 10;
-export const isPro = (w: Pick<Worker, "proUntil">, now: Date = new Date()) =>
-  Boolean(w.proUntil) && new Date(w.proUntil).getTime() > now.getTime();
+type PlanFields = Pick<Worker, "proUntil" | "plan" | "planLeft">;
+const PLAN_TIER: Record<string, number> = { mistri: 1, karigar: 2, ustaad: 3 };
+/** 0 when no plan is running, else 1 (Mistri), 2 (Karigar) or 3 (Ustaad). A plan runs until its customers are used. */
+export const planTier = (w: Pick<Worker, "plan" | "planLeft">): number =>
+  (w.planLeft ?? 0) > 0 ? (PLAN_TIER[w.plan ?? ""] ?? 0) : 0;
+/** Full unlock: Instagram and Facebook, 10 work photos, Pro badge. Karigar and Ustaad plans (or an older Pro subscription). */
+export const isPro = (w: PlanFields, now: Date = new Date()) =>
+  (Boolean(w.proUntil) && new Date(w.proUntil).getTime() > now.getTime()) || planTier(w) >= 2;
+/**
+ * After a customer is used: the plan's perks last until its customers are used, and the free customer goes first.
+ * Returns only the fields to change (none while the free customer is being used).
+ */
+export const planAfterCredits = (
+  w: Pick<Worker, "plan" | "planLeft">,
+  credits: number,
+): { planLeft?: number; plan?: string } => {
+  if ((w.planLeft ?? 0) <= credits) return {};
+  return credits === 0 ? { planLeft: 0, plan: "" } : { planLeft: credits };
+};
+/** Ustaad: premium tag and a place among the top three in the list. */
+export const isPremium = (w: Pick<Worker, "plan" | "planLeft">) => planTier(w) >= 3;
 /** Work photos a worker may show: 5 for everyone, 10 with Pro. */
 export const FREE_WORK_PHOTOS = 5;
 export const PRO_WORK_PHOTOS = 10;
-export const workPhotoLimit = (w: Pick<Worker, "proUntil">, now: Date = new Date()) =>
+export const workPhotoLimit = (w: PlanFields, now: Date = new Date()) =>
   isPro(w, now) ? PRO_WORK_PHOTOS : FREE_WORK_PHOTOS;
 /** Instagram and Facebook links are a Pro feature. */
-export const canShowSocial = (w: Pick<Worker, "proUntil">, now: Date = new Date()) => isPro(w, now);
+export const canShowSocial = (w: PlanFields, now: Date = new Date()) => isPro(w, now);
 /** Does the worker go to this neighbourhood? A worker with no list goes anywhere in the city. */
 export const servesArea = (w: Pick<Worker, "serviceAreas" | "area">, area: string) =>
   w.serviceAreas.length ? w.serviceAreas.includes(area) : w.area === area;
@@ -743,8 +766,13 @@ export function fairOrder(sorted: readonly Worker[], every = 3): Worker[] {
   return [...out, ...fresh];
 }
 export function sortWorkers(list: readonly Worker[], sort: WorkerSort, ctx: RankContext): Worker[] {
-  if (sort === "Best match")
-    return fairOrder([...list].sort((a, b) => matchScore(b, ctx) - matchScore(a, ctx)));
+  if (sort === "Best match") {
+    // Karigar gets a small lift. Up to three Ustaad (premium) workers are shown first.
+    const score = (w: Worker) => matchScore(w, ctx) + (planTier(w) === 2 ? 5 : 0);
+    const sorted = [...list].sort((a, b) => score(b) - score(a));
+    const top = sorted.filter(isPremium).slice(0, 3);
+    return [...top, ...fairOrder(sorted.filter((w) => !top.includes(w)))];
+  }
   const by: Record<WorkerSort, (a: Worker, b: Worker) => number> = {
     "Best match": () => 0,
     "Top rated": (a, b) => adjustedRating(b) - adjustedRating(a) || b.reviews - a.reviews,

@@ -217,6 +217,13 @@ export async function sendToServer(
         ...proofOf(a.payment),
       });
       return true;
+    case "buyWorkerPlan":
+      await post("/me/worker/plan", {
+        planId: a.planId,
+        method: a.payment.method || "UPI",
+        ...proofOf(a.payment),
+      });
+      return true;
     case "buyLeadPack":
       await post("/me/worker/lead-pack", {
         method: a.payment.method || "UPI",

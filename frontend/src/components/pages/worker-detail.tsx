@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BookingForm } from "@/components/workers/booking-form";
-import { RatingBadge, SocialLinks, WorkerAvatar } from "@/components/workers/worker-ui";
+import { PlanBadge, RatingBadge, SocialLinks, WorkerAvatar } from "@/components/workers/worker-ui";
 import { api, apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
 import { bestMapsLink, areasOf, CITY_NAMES, isSafeMapsUrl, mapsPinUrl } from "@/lib/geo";
@@ -153,7 +153,7 @@ export function WorkerDetailPage({
                       <BadgeCheck size={14} /> ID verified
                     </span>
                   )}
-                  {isPro(worker) && <span className="pro-mark">Pro</span>}
+                  <PlanBadge worker={worker} />
                   {isNewWorker(worker) && <span className="new-mark">New on SaaraKaam</span>}
                 </div>
                 <RatingBadge worker={worker} />

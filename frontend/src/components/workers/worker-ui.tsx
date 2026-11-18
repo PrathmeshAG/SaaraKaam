@@ -37,7 +37,9 @@ import {
   type RankContext,
   type Worker,
   highlights,
+  isPremium,
   isPro,
+  planTier,
   serveability,
   tradeOf,
   travelLabel,
@@ -80,6 +82,13 @@ export function WorkerAvatar({ worker, size = 56 }: { worker: Worker; size?: num
       {initials(worker.name)}
     </span>
   );
+}
+
+/** Ustaad: gold premium tag. Karigar: a smaller badge. Other plans show nothing. */
+export function PlanBadge({ worker }: { worker: Pick<Worker, "plan" | "planLeft" | "proUntil"> }) {
+  if (isPremium(worker)) return <span className="plan-badge is-ustaad">★ Ustaad</span>;
+  if (planTier(worker) === 2) return <span className="plan-badge is-karigar">Karigar</span>;
+  return isPro(worker) ? <span className="pro-mark">Pro</span> : null;
 }
 
 export function RatingBadge({ worker }: { worker: Pick<Worker, "rating" | "reviews"> }) {
@@ -139,7 +148,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
           <h3>
             <span className="truncate">{worker.name}</span>
             {worker.verified && <BadgeCheck size={16} className="wc-tick" aria-label="Verified" />}
-            {isPro(worker) && <span className="pro-mark">Pro</span>}
+            <PlanBadge worker={worker} />
           </h3>
           <p>
             {trade?.label} · {worker.experienceYears} yrs · {worker.jobsDone} jobs

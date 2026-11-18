@@ -401,6 +401,13 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     await core.buyLeadPack(a.userId, b.method, b);
     return { ok: true };
   });
+  // Mistri, Karigar or Ustaad: customers and perks that last until those customers are used.
+  app.post("/me/worker/plan", async (req) => {
+    const a = await user(req);
+    const b = parse(z.object({ planId: z.string().max(20), method, ...paymentProof }), req.body);
+    await core.buyWorkerPlan(a.userId, b.planId, b.method, b);
+    return { ok: true };
+  });
   app.post("/me/worker/pro", async (req) => {
     const a = await user(req);
     const b = parse(z.object({ days: z.union([z.literal(7), z.literal(30)]), method, ...paymentProof }), req.body);
@@ -410,7 +417,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   // Step 1 of paying for a recharge, Pro or a job post. Step 2 is the same request as before, with Razorpay's answer attached.
   app.post("/payments/order", async (req) => {
     const a = await user(req);
-    const b = parse(z.object({ kind: z.enum(["lead-pack", "worker-pro", "job-listing"]), days: z.union([z.literal(7), z.literal(30)]).optional(), planId: z.string().max(40).optional() }), req.body);
+    const b = parse(z.object({ kind: z.enum(["lead-pack", "worker-pro", "job-listing", "worker-plan"]), days: z.union([z.literal(7), z.literal(30)]).optional(), planId: z.string().max(40).optional() }), req.body);
     return core.createPurchaseOrder(a.userId, b.kind, { ...(b.days ? { days: b.days } : {}), ...(b.planId ? { planId: b.planId } : {}) });
   });
 

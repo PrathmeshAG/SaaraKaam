@@ -392,16 +392,16 @@ describe("paying for a recharge, Pro and a job post with Razorpay", () => {
 
   it("publishes a paid job post only after the payment is verified", async () => {
     const { s, rz, c } = await world();
-    const plan = (await s.call("GET", "/settings", null)).body["settings"].jobPlans.find((p: { id: string }) => p.id === "starter");
+    const plan = (await s.call("GET", "/settings", null)).body["settings"].jobPlans.find((p: { id: string }) => p.id === "basic");
     expect(plan).toBeTruthy();
     // the very first listing has a launch discount; take the order the server prices for this person
-    const order = await s.call("POST", "/payments/order", c.token, { kind: "job-listing", planId: "starter" });
+    const order = await s.call("POST", "/payments/order", c.token, { kind: "job-listing", planId: "basic" });
     expect(order.status).toBe(200);
     if (order.body["free"]) return; // a free first post needs no payment at all
-    expect((await s.call("POST", "/listings/job", c.token, jobBody("job_pay_a", "starter"))).status).toBe(402);
+    expect((await s.call("POST", "/listings/job", c.token, jobBody("job_pay_a", "basic"))).status).toBe(402);
     expect((await s.call("GET", "/jobs", null)).body["listings"]).toHaveLength(0);
     const proof = proofOf(rz, order.body["orderId"], order.body["amount"], "pay_job");
-    const made = await s.call("POST", "/listings/job", c.token, { ...jobBody("job_pay_a", "starter"), ...proof });
+    const made = await s.call("POST", "/listings/job", c.token, { ...jobBody("job_pay_a", "basic"), ...proof });
     expect(made.status).toBe(200);
     expect(made.body["listing"].status).toBe("Live");
     const pays = (await s.call("GET", "/sync?since=0", c.token)).body["payments"] as { kind: string; paymentId: string }[];

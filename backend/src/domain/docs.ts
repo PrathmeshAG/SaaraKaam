@@ -128,7 +128,7 @@ export type NotificationDoc = {
 export type PaymentDoc = {
   id: string;
   userId: string;
-  kind: "booking" | "job-listing" | "worker-pro" | "lead-pack" | "refund";
+  kind: "booking" | "job-listing" | "worker-pro" | "lead-pack" | "worker-plan" | "refund";
   ref: string;
   label: string;
   amount: number;

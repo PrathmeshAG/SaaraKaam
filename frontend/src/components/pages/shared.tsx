@@ -129,6 +129,10 @@ export function JobCard({ job, compact = false }: { job: Job; compact?: boolean 
           {job.employer}
           {job.ownerListing ? (
             <span className="verified-mark">your post</span>
+          ) : job.employerVerified ? (
+            <span className="verified-mark">
+              <BadgeCheck size={13} /> Verified business
+            </span>
           ) : apiEnabled ? null : (
             <span className="verified-mark">
               <BadgeCheck size={13} /> demo profile

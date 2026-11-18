@@ -120,3 +120,10 @@
 - Staff get an in-app/push alert for a new report, support request, ID check and withdrawal request.
 - `public/_headers` (caching and safe headers for Cloudflare), lazy-loaded avatars and thumbnails.
 - `LAUNCH.md`: key rotation, R2, Maps, free-limit budget, checklist.
+
+**Round 5 (plans, chat, applicant limits)**
+- Worker plans (customers, not time): Mistri Rs 129 (3 customers), Karigar Rs 199 (5), Ustaad Rs 499 (10), GST included. Perks last until the plan's customers are used. Karigar and Ustaad unlock Instagram/Facebook and 10 work photos; Karigar gets a lift in the list; Ustaad gets a gold tag and a place among the first 3 workers. A lower plan cannot be bought while a higher one runs; buying again tops up or upgrades.
+- Business plans (monthly): Basic Rs 499 (2 posts, 40 applications per job), Pro Rs 999 (5 posts, 100 per job), Premium Rs 1999 (12 posts, 250 per job), GST included. The server stops applications at the limit. Stored plans in the live database are replaced once with these.
+- "Verified business" tag on jobs of businesses whose ID staff approved.
+- Free typing in chat now closes again after a booking is completed, declined, cancelled or disputed; only ready-made messages remain. Before a booking it is already ready-made messages only.
+- Staff are told when a withdrawal goes to a UPI ID the worker has not used before.

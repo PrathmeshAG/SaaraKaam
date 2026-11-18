@@ -7,7 +7,7 @@ import { bad } from "../errors.js";
 import { cleanText, containsPhoneNumber } from "../shared/contact.js";
 import {
   type ApplicationDoc, type ApplicationStatus, type BusinessDoc, type ListingDoc, type PostedJob,
-  cleanInterview, jobPostQuote, nextStatus, publicListing, statusForNewPost, statusForNewJob,
+  cleanInterview, jobApplicantCap, jobPostQuote, nextStatus, publicListing, statusForNewPost, statusForNewJob,
 } from "../domain/jobs.js";
 import type { MetaDoc, PaymentDoc, UserDoc } from "../domain/docs.js";
 import { jobPostCreditsId, type JobPostCredits } from "../shared/payments.js";
@@ -211,6 +211,8 @@ export const jobsModule: Module = {
         description: cleanText(b.description, 1500),
         job,
         expiresAt,
+        applicantCount: 0,
+        employerVerified: Boolean(business?.verified),
       };
 
       const saved = await store.tx(async (tx) => {
@@ -374,6 +376,9 @@ export const jobsModule: Module = {
       if (listing) {
         if (listing.status !== "Live" || (listing.expiresAt && listing.expiresAt <= core.clock())) bad("This job is not open any more.");
         if (listing.ownerId === a.userId) bad("You cannot apply to your own job.");
+        // Each plan allows a number of applications per job, so a post cannot grow without limit.
+        const cap = jobApplicantCap(await core.settings(), listing);
+        if ((listing.applicantCount ?? 0) >= cap) bad(`This job already has ${cap} applications and is not taking more. Please look at other jobs.`, 409);
       }
       if (!u.resumeFile) bad("Upload your resume (PDF or Word) before applying.", 422);
       if (listing?.city && u.city) {
@@ -406,6 +411,14 @@ export const jobsModule: Module = {
         if (currentGuard?.applicationId) {
           const existing = await tx.get<ApplicationDoc>("applications", currentGuard.applicationId);
           if (existing && ACTIVE.includes(existing.status)) bad("You have already applied to this job.", 409);
+        }
+        if (listing) {
+          const cur = await tx.get<ListingDoc>("listings", b.jobId);
+          if (cur) {
+            const cap = jobApplicantCap(await core.settings(), cur);
+            if ((cur.applicantCount ?? 0) >= cap) bad(`This job already has ${cap} applications and is not taking more. Please look at other jobs.`, 409);
+            await tx.update("listings", cur.id, { applicantCount: (cur.applicantCount ?? 0) + 1 });
+          }
         }
         await tx.set("applications", doc);
         await tx.set("meta", { id: guardId, applicationId: doc.id, applicantId: a.userId, jobId: b.jobId, updatedAt: at });

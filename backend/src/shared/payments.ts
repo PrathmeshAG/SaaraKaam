@@ -89,6 +89,8 @@ export type JobPlan = {
   days: number;
   /** How many job posts the plan covers. */
   posts: number;
+  /** Most applications one job can receive. Keeps storage and review work in check. */
+  applicantsPerJob?: number | undefined;
   tagline: string;
   features: string[];
   highlight: boolean;
@@ -99,54 +101,119 @@ export type JobPlan = {
  */
 export const DEFAULT_JOB_PLANS: JobPlan[] = [
   {
-    id: "starter",
-    name: "Starter",
-    price: 199,
-    mrp: 299,
-    days: 15,
-    posts: 1,
-    tagline: "One local opening, simply.",
+    id: "basic",
+    name: "Basic",
+    price: 423, // 423 + 18% GST = Rs 499 a month
+    days: 30,
+    posts: 2,
+    applicantsPerJob: 40,
+    tagline: "For one shop with a small need.",
     features: [
-      "1 local job post for 15 days",
-      "Up to 30 applications",
+      "2 job posts for 30 days",
+      "Up to 40 applications on each job",
+      "“Verified business” tag once your ID is checked",
       "Interview invite with your shop's map pin",
-      "Part-time and helper roles",
     ],
     highlight: false,
   },
   {
-    id: "growth",
-    name: "Growth",
-    price: 399,
-    mrp: 699,
+    id: "pro",
+    name: "Pro",
+    price: 847, // 847 + 18% GST = Rs 999 a month
     days: 30,
-    posts: 3,
+    posts: 5,
+    applicantsPerJob: 100,
     tagline: "For shops hiring a small team.",
     features: [
-      "3 local job posts for 30 days",
-      "Unlimited applications",
+      "5 job posts for 30 days",
+      "Up to 100 applications on each job",
       "“Hiring now” tag and top of your area for 7 days",
+      "“Verified business” tag once your ID is checked",
       "WhatsApp alert to matching candidates nearby",
     ],
     highlight: true,
   },
   {
-    id: "pro",
-    name: "Pro",
-    price: 599,
-    mrp: 999,
+    id: "premium",
+    name: "Premium",
+    price: 1694, // 1694 + 18% GST = Rs 1999 a month
     days: 30,
-    posts: 5,
-    tagline: "Best value for multiple local roles.",
+    posts: 12,
+    applicantsPerJob: 250,
+    tagline: "For busy shops and several roles.",
     features: [
-      "5 local job posts for 30 days",
-      "Unlimited applications",
-      "“Urgent hiring” tag on every post",
+      "12 job posts for 30 days",
+      "Up to 250 applications on each job",
+      "“Urgent hiring” tag and top of your area for 30 days",
+      "“Verified business” tag once your ID is checked",
       "Priority help from the SaaraKaam team",
     ],
     highlight: false,
   },
 ];
+
+// ---------- Worker plans (customers, not time) ----------
+export type WorkerPlanId = "mistri" | "karigar" | "ustaad";
+export type WorkerPlan = {
+  id: WorkerPlanId;
+  name: string;
+  /** Price before GST. With GST it comes to exactly the price people see. */
+  price: number;
+  /** List price shown struck through. Display only. */
+  mrp: number;
+  /** Customers the plan brings. Its perks last until these are used. */
+  customers: number;
+  tagline: string;
+  features: string[];
+  highlight: boolean;
+};
+/** Mistri Rs 129, Karigar Rs 199, Ustaad Rs 499, each with GST included. */
+export const WORKER_PLANS: WorkerPlan[] = [
+  {
+    id: "mistri",
+    name: "Mistri",
+    price: 109,
+    mrp: 199,
+    customers: 3,
+    tagline: "Start getting bookings.",
+    features: ["3 customers", "5 work photos on your profile", "Chat support", "No commission on your work price"],
+    highlight: false,
+  },
+  {
+    id: "karigar",
+    name: "Karigar",
+    price: 169,
+    mrp: 299,
+    customers: 5,
+    tagline: "Show your full work and get noticed.",
+    features: [
+      "5 customers",
+      "Instagram and Facebook on your profile",
+      "10 work photos",
+      "Karigar badge and a lift in the list",
+      "Priority support: we reply first",
+    ],
+    highlight: true,
+  },
+  {
+    id: "ustaad",
+    name: "Ustaad",
+    price: 423,
+    mrp: 599,
+    customers: 10,
+    tagline: "Be seen first. Get booked first.",
+    features: [
+      "10 customers",
+      "Premium Ustaad tag, shown in the top 3 workers",
+      "Priority for booking requests",
+      "Instagram and Facebook, 10 work photos",
+      "Special support: our team helps you directly",
+      "Perks last until your 10 customers are done",
+    ],
+    highlight: false,
+  },
+];
+export const workerPlanById = (id: string): WorkerPlan | undefined => WORKER_PLANS.find((p) => p.id === id);
 export const DEFAULT_FIRST_LISTING_OFF_PCT = 50;
 
 export type JobPostCredits = {
@@ -171,7 +238,7 @@ export function planQuote(plan: JobPlan, firstListing: boolean, offPct: number) 
 
 // ---------- Payment records ----------
 export type PaymentMethod = "UPI" | "Card" | "Netbanking" | "Wallet";
-export type PaymentKind = "booking" | "job-listing" | "worker-pro" | "lead-pack" | "refund";
+export type PaymentKind = "booking" | "job-listing" | "worker-pro" | "lead-pack" | "worker-plan" | "refund";
 export type PaymentStatus = "Paid" | "Failed" | "Refunded";
 export type Payment = {
   id: string;

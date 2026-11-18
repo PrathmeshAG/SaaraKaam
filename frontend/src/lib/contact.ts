@@ -295,15 +295,16 @@ export const isChatTemplate = (text: string, topic = "") =>
   (COMMON_CHAT_TEMPLATES.includes(text.trim()) ||
     !topic ||
     chatTemplatesFor(topic).includes(text.trim()));
-/** Statuses that mean the two people have a real booking, so free chat is allowed. */
+/**
+ * Statuses that mean the two people have a live booking, so free typing is allowed.
+ * When a booking is completed, declined, cancelled or goes to dispute, typing closes again and only the ready-made messages remain.
+ */
 export const CHAT_OPEN_STATUSES: readonly string[] = [
   "Requested",
   "Confirmed",
   "Quote sent",
   "In progress",
   "Awaiting confirmation",
-  "Completed",
-  "Disputed",
 ];
 export const TEMPLATE_ONLY_MESSAGE =
   "Before your booking is confirmed you can send only the ready-made messages. Book to chat freely.";

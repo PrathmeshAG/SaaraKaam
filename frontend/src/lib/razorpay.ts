@@ -61,7 +61,7 @@ export type RazorpayOutcome =
   | { kind: "failed"; reason: string };
 
 export type PurchaseRequest = {
-  kind: "lead-pack" | "worker-pro" | "job-listing";
+  kind: "lead-pack" | "worker-pro" | "job-listing" | "worker-plan";
   days?: 7 | 30;
   planId?: string;
 };

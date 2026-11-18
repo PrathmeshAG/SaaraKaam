@@ -56,7 +56,10 @@ export const walletModule: Module = {
         });
       });
       core.dropUser(a.userId);
-      void core.tellStaff("Withdrawal requested", `₹${b.amount} to ${b.upi.trim()}`, "/admin/money").catch(() => undefined);
+      // A UPI ID the worker has not used before is a risk (a stolen account could redirect money), so staff are told.
+      const before = await core.store.query<{ id: string; upi?: string }>("payouts", { where: [["userId", "==", a.userId]], limit: 5 });
+      const fresh = before.length > 0 && !before.some((p) => p.upi === b.upi.trim());
+      void core.tellStaff("Withdrawal requested", `₹${b.amount} to ${b.upi.trim()}${fresh ? " (NEW UPI ID: check the name before paying)" : ""}`, "/admin/money").catch(() => undefined);
       await core.touch([a.userId]);
       return { ok: true, ...q };
     });

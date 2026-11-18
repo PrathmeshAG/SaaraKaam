@@ -171,6 +171,10 @@ export type ListingRecord = {
   description?: string;
   /** Present for jobs posted through the business job-post flow. */
   job?: PostedJob;
+  /** The employer's business ID has been checked by staff. */
+  employerVerified?: boolean | undefined;
+  /** How many applications this job has received. Used for the plan's limit. */
+  applicantCount?: number | undefined;
   /** Neighbourhood of the shop, so other people see where the job is. */
   locality?: string;
 };

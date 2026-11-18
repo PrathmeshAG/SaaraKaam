@@ -70,6 +70,8 @@ import {
   visitQuote,
   planQuote,
 } from "./payments";
+import { WORKER_PLANS, withGst, workerPlanById } from "./payments";
+import { planAfterCredits, planTier } from "./workers";
 import {
   type Worker,
   type WorkerStatus,
@@ -613,6 +615,7 @@ export type Action =
   | { type: "customerPaid"; id: string; at: string }
   | { type: "verifyVisit"; id: string; code: string; at: string }
   | { type: "buyLeadPack"; at: string; payment: PaymentInput }
+  | { type: "buyWorkerPlan"; at: string; planId: string; payment: PaymentInput }
   | {
       type: "workerQuote";
       id: string;
@@ -2063,7 +2066,13 @@ export function reducer(state: AppState, action: Action): AppState {
         {
           ...next,
           workers: next.workers.map((w) =>
-            w.id === t.rec.workerId ? { ...w, leadCredits: Math.max(0, w.leadCredits - 1) } : w,
+            w.id === t.rec.workerId
+              ? {
+                  ...w,
+                  leadCredits: Math.max(0, w.leadCredits - 1),
+                  ...planAfterCredits(w, Math.max(0, w.leadCredits - 1)),
+                }
+              : w,
           ),
         },
         t,
@@ -2071,6 +2080,49 @@ export function reducer(state: AppState, action: Action): AppState {
         t.kind === "booking"
           ? `${t.rec.provider} reached and the code matched. Next: the price for the work.`
           : "Code matched. Visit charge is yours. Now send the price or start the work.",
+        action.at,
+      );
+    }
+    case "buyWorkerPlan": {
+      const me = state.workers.find((w) => w.ownerId === YOU_ID);
+      const plan = workerPlanById(action.planId);
+      if (!me || !plan || action.payment.amount < withGst(plan.price).total) return state;
+      if (planTier(me) > WORKER_PLANS.findIndex((p) => p.id === plan.id) + 1) return state;
+      const record = paymentRecord(
+        {
+          kind: "worker-plan",
+          ref: me.id,
+          label: `${plan.name} plan · ${plan.customers} customers`,
+          amount: action.payment.amount,
+          gst: action.payment.gst,
+          method: action.payment.method,
+          status: "Paid",
+          at: action.at,
+          orderId: action.payment.orderId,
+          paymentId: action.payment.paymentId,
+        },
+        state.payments.length,
+      );
+      const running = planTier(me) > 0;
+      return notify(
+        {
+          ...state,
+          payments: [record, ...state.payments],
+          workers: state.workers.map((w) =>
+            w.id === me.id
+              ? {
+                  ...w,
+                  leadCredits: w.leadCredits + plan.customers,
+                  plan: plan.id,
+                  planLeft: (running ? (w.planLeft ?? 0) : 0) + plan.customers,
+                }
+              : w,
+          ),
+        },
+        "worker",
+        `${plan.name} plan is on`,
+        `${plan.customers} more customers can now book you.`,
+        "/worker",
         action.at,
       );
     }
@@ -2993,6 +3045,7 @@ export function visibleJobs(s: AppState): Job[] {
       tone: "mint",
       category: l.category,
       ownerListing: l.ownerId === YOU_ID,
+      ...(l.employerVerified ? { employerVerified: true } : {}),
     }));
   return [...own, ...legacy, ...seeded];
 }
@@ -3023,6 +3076,7 @@ const jobFromListing =
       tone: "mint",
       category: l.category,
       ownerListing: l.ownerId === YOU_ID,
+      ...(l.employerVerified ? { employerVerified: true } : {}),
       ...(j
         ? {
             extras: {
