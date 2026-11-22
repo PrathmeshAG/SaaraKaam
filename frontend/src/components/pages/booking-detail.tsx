@@ -273,6 +273,20 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           </div>
         )}
       </div>
+      {booking.closedReason === "no-show" && (
+        <div
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+          role="alert"
+        >
+          <strong className="block">{first} did not arrive</strong>
+          <span>
+            The worker did not reach you within one hour of the booked time, so we cancelled the
+            booking. You get back everything you paid: {formatINR(booking.total)} (visit charge and
+            platform charge), to your original payment method, usually within 2 to 24 hours. The
+            worker has been penalised. Sorry for the trouble.
+          </span>
+        </div>
+      )}
       <div className="detail-grid">
         <div className="detail-main">
           <section className="detail-section">
@@ -465,7 +479,9 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <p className="text-xs text-muted-foreground">Final work price</p>
-                      <p className="mt-1 text-xl font-semibold tabular-nums">{formatINR(finalAmount)}</p>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">
+                        {formatINR(finalAmount)}
+                      </p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Days taken</p>

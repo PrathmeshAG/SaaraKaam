@@ -1007,7 +1007,7 @@ export class Core {
     await this.sendRefunds(result.booking, result.refundDocs);
     touched.add(result.booking.customerId);
     touched.add(result.booking.workerOwnerId);
-    if (result.effects.worker.jobsDone || result.effects.worker.failedJobs || result.effects.worker.leadCredits || result.effects.worker.rating || result.effects.worker.responseMins) {
+    if (result.effects.worker.jobsDone || result.effects.worker.failedJobs || result.effects.worker.noShow || result.effects.worker.leadCredits || result.effects.worker.rating || result.effects.worker.responseMins) {
       const w = await this.store.get<WorkerDoc>("workers", result.booking.workerId);
       if (w) this.workers.upsert(w);
     }
@@ -1036,11 +1036,21 @@ export class Core {
     }
     if (fx.creditBack) await tx.update("users", customer.id, { referralCredit: Math.max(0, customer.referralCredit + fx.creditBack) });
     const w = fx.worker;
-    if (w.jobsDone || w.failedJobs || w.leadCredits || w.rating || w.responseMins) {
+    if (w.jobsDone || w.failedJobs || w.noShow || w.leadCredits || w.rating || w.responseMins) {
       const patch: Partial<WorkerDoc> = { updatedAt: at };
       if (w.responseMins) patch.responseMins = w.responseMins;
       if (w.jobsDone) patch.jobsDone = worker.jobsDone + w.jobsDone;
       if (w.failedJobs) patch.failedJobs = (worker.failedJobs ?? 0) + w.failedJobs;
+      if (w.noShow) {
+        const strikes = (worker.noShows ?? 0) + w.noShow;
+        patch.noShows = strikes;
+        // Three missed bookings pause the profile until the team has looked at it.
+        if (strikes >= 3 && worker.status === "Live") {
+          patch.status = "Suspended";
+          patch.reason = "Three missed bookings. Our team will review your profile.";
+          void this.tellStaff("Worker paused: 3 no-shows", `${worker.name} missed three bookings and was paused.`, "/admin/workers").catch(() => undefined);
+        }
+      }
       if (w.leadCredits) patch.leadCredits = Math.max(0, worker.leadCredits + w.leadCredits);
       // The plan's perks last until its customers are used. Free customers are used first.
       if (patch.leadCredits !== undefined) Object.assign(patch, planAfterCredits(worker, patch.leadCredits));

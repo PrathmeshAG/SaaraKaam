@@ -128,6 +128,19 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             : me.reason || "Edit your profile and submit again."}
         </div>
       )}
+      {(me.noShows ?? 0) > 0 && (
+        <div
+          className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+          role="alert"
+        >
+          <strong className="block">
+            You have missed {me.noShows} booked visit{me.noShows === 1 ? "" : "s"}.
+          </strong>
+          If you do not reach the customer within one hour of the booked time, the booking is
+          cancelled, the customer gets a full refund, and you lose 1 customer. Three missed bookings
+          pause your profile. Message the customer in chat if you will be late.
+        </div>
+      )}
       {me.status === "Live" && !me.verified && (
         <div className="mb-4">
           <IdCheckCard verified={false} name={me.name} />

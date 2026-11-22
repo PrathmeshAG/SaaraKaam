@@ -9637,3 +9637,160 @@ html {
 .plan-pick .plan-card {
   height: 100%;
 }
+
+/* ---------- About page ---------- */
+.about {
+  display: grid;
+  gap: 34px;
+}
+.about h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+.about-lead {
+  padding: 24px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #f0fbf8, #fff 60%);
+  border: 1px solid var(--v2-line);
+}
+.about-lead p,
+.about-p {
+  max-width: 760px;
+  color: var(--v2-soft);
+  line-height: 1.6;
+}
+.about-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.about-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 900px) {
+  .about-steps {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+.about-steps li {
+  display: grid;
+  gap: 5px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid var(--v2-line);
+}
+.about-steps li span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand-mint-soft);
+  color: #00826c;
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+.about-steps small {
+  color: var(--v2-soft);
+  font-size: 0.8rem;
+}
+.about-grid {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 700px) {
+  .about-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.about-grid article {
+  display: grid;
+  gap: 6px;
+  padding: 18px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid var(--v2-line);
+  box-shadow: var(--v2-card-shadow);
+}
+.about-grid svg {
+  color: #00a98d;
+}
+.about-grid h3 {
+  font-size: 1rem;
+  font-weight: 800;
+}
+.about-grid p {
+  color: var(--v2-soft);
+  font-size: 0.86rem;
+}
+.about-plans {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+}
+@media (min-width: 800px) {
+  .about-plans {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.about-plans article {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 18px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid var(--v2-line);
+}
+.about-plans h3 {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.about-price strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.about-price s {
+  color: #8aa0b4;
+}
+.about-note {
+  width: fit-content;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--brand-mint-soft);
+  color: #00826c;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+.about-plans ul,
+.about-fair ul {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+}
+.about-fair {
+  padding: 22px;
+  border-radius: 22px;
+  background: #fff7e8;
+  border: 1px solid #f3dcae;
+}
+.about-fair p {
+  margin-top: 12px;
+  font-size: 0.88rem;
+}
+.about-fair a {
+  text-decoration: underline;
+  font-weight: 650;
+}

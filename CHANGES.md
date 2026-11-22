@@ -132,3 +132,8 @@
 - Free card: workers see "Free: 1 customer" before the paid plans; businesses see "Free: 1 job post" before Basic, Pro and Premium (Business page and the post-job screen).
 - Business plan cards show the final price with GST (499, 999, 1999 per month) and the applicant limit per job. New businesses now see the paid plans too (greyed, "from your next post").
 - The free first job post always gets the smallest plan's days and application limit, even if Premium was picked on screen.
+
+**Round 6 (no-show rule, About, legal)**
+- If a worker has not entered the visit code one hour after the booked time (urgent bookings: two hours after payment), the booking is cancelled automatically, the customer gets a full refund (visit charge and platform charge), the worker loses 1 customer, gets a failed job and a missed-booking strike. The third strike pauses the profile and alerts staff. Both sides get an alert; the booking page and the worker dashboard show a notice.
+- New About page (/about) with how it works, trust and safety, worker and business plans, and the fair rules; linked in the footer.
+- Terms, Privacy, Refund & Cancellation, Disclaimer, Rules and Grievance pages rewritten for the whole project (plans, no-show rule, platform charge never refunded after the visit code, photos in R2, Google Maps, chat rules). Version 2. Pages a team member saved before this are replaced by the new text; later edits are kept.

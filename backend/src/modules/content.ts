@@ -24,7 +24,12 @@ const fill = (text: string, s: Record<string, unknown>) => text.replace(/\{\{(\w
 async function pages(core: Core): Promise<PageDoc[]> {
   const rows = await core.store.query<PageDoc>("pages", { limit: 50 });
   const byId = new Map(rows.map((r) => [r.id, r]));
-  return DEFAULT_PAGES.map((d) => byId.get(d.id) ?? { ...d, updatedAt: "", updatedBy: "default draft" });
+  // A saved page counts only if it was edited from the current text (version above the default's). Older saved drafts
+  // were written for the first version of SaaraKaam and are replaced by the launch text.
+  return DEFAULT_PAGES.map((d) => {
+    const saved = byId.get(d.id);
+    return saved && saved.version > d.version ? saved : { ...d, updatedAt: "", updatedBy: "default draft" };
+  });
 }
 
 export const contentModule: Module = {

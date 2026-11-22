@@ -226,8 +226,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       {blocked && (
         <div className="status-banner banner-warn" role="alert">
           <span>
-            Your account is suspended. You can browse, but applying, posting and booking are
-            paused.
+            Your account is suspended. You can browse, but applying, posting and booking are paused.
           </span>
           <Link to="/support">Get help</Link>
         </div>
@@ -401,6 +400,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             <Link to="/worker/setup">Become a worker</Link>
             <Link to="/business">For businesses</Link>
             <Link to="/post-job">Post a job</Link>
+            <Link to="/about">About us</Link>
             <Link to="/careers">Careers</Link>
           </nav>
           <nav aria-label="Policies">

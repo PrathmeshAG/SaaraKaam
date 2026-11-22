@@ -135,6 +135,59 @@ describe("Razorpay payment", () => {
     expect(rz.refunds).toHaveLength(1); // never twice
   });
 
+  it("cancels a paid booking an hour after the booked time if the worker never came, refunds everything and penalises the worker", async () => {
+    const { s, rz, c, book } = await world();
+    const pay = async (id: string, n: number) => {
+      const total = (await s.call("POST", `/bookings/${id}/order`, c.token, {})).body["amount"] as number;
+      rz.payments.set(`pay_ns${n}`, { order_id: `order_${n}`, amount: total * 100, status: "captured" });
+      const r = await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: `order_${n}`, razorpay_payment_id: `pay_ns${n}`, razorpay_signature: signPayment(SECRET, `order_${n}`, `pay_ns${n}`) });
+      expect(r.status).toBe(200);
+      return total;
+    };
+    const id = await book();
+    const total = await pay(id, 1);
+    // before the deadline nothing happens
+    await s.core.sweep();
+    expect(((await s.call("GET", "/sync?since=0", c.token)).body["bookings"] as { id: string; status: string }[]).find((b) => b.id === id)?.status).toBe("Confirmed");
+
+    // two days later: well past the booked time plus one hour
+    s.clock.t += 2 * 86_400_000;
+    await s.core.sweep();
+    await s.core.sweep();
+    const mine = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"] as { id: string; status: string; closedReason?: string }[];
+    const done = mine.find((b) => b.id === id)!;
+    expect(done.status).toBe("Cancelled");
+    expect(done.closedReason).toBe("no-show");
+    // the customer gets back everything: visit charge and platform charge
+    expect(rz.refunds).toHaveLength(1);
+    // the worker lost a customer, has a failed job and one strike
+    const wk = ((await s.store.query("workers", { limit: 100 })) as unknown as { source: string; failedJobs: number; noShows: number; leadCredits: number; status: string }[]).find((w) => w.source === "user")!;
+    expect(wk.failedJobs).toBe(1);
+    expect(wk.noShows).toBe(1);
+    expect(wk.leadCredits).toBe(19);
+    expect(wk.status).toBe("Live");
+  });
+
+  it("pauses a worker on the third missed booking", async () => {
+    const { s, rz, c, book } = await world();
+    const find = async () =>
+      ((await s.store.query("workers", { limit: 100 })) as unknown as { id: string; source: string; noShows: number; status: string; reason: string }[]).find((w) => w.source === "user")!;
+    // two earlier strikes, then one more
+    await s.store.update("workers", (await find()).id, { noShows: 2 });
+    s.core.workers.upsert((await s.store.get("workers", (await find()).id)) as never);
+    const id = await book();
+    const total = (await s.call("POST", `/bookings/${id}/order`, c.token, {})).body["amount"] as number;
+    rz.payments.set("pay_ns9", { order_id: "order_1", amount: total * 100, status: "captured" });
+    await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_ns9", razorpay_signature: signPayment(SECRET, "order_1", "pay_ns9") });
+    s.clock.t += 2 * 86_400_000;
+    await s.core.sweep();
+    await s.core.sweep();
+    const wk = await find();
+    expect(wk.noShows).toBe(3);
+    expect(wk.status).toBe("Suspended");
+    expect(wk.reason).toContain("Three missed bookings");
+  });
+
   it("webhook: bad signature refused, a payment confirms a waiting booking, a replay is ignored, a late payment is refunded", async () => {
     const { s, rz, c, book } = await world();
     const id = await book();

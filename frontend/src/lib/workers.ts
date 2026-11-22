@@ -389,6 +389,8 @@ export type Worker = {
   plan?: string | undefined;
   /** Customers still left in the plan that is running. Perks end when this reaches 0. */
   planLeft?: number | undefined;
+  /** Booked visits the worker did not turn up for. Three pause the profile. */
+  noShows?: number | undefined;
   /** Short spoken introduction, a small audio data URL. Empty when not recorded. */
   voiceIntro: string;
   /** Takes "Abhi chahiye" (urgent) jobs when on duty. */
@@ -865,7 +867,7 @@ export type RequestStatus =
 export type WorkRequest = {
   id: string;
   /** "taken" when the customer asked three workers and another one answered first. */
-  closedReason?: "taken" | undefined;
+  closedReason?: "taken" | "no-show" | undefined;
   updatedAt?: string | undefined;
   workerId: string;
   customer: string;

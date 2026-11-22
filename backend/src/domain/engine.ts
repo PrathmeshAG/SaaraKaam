@@ -52,7 +52,15 @@ export type Effects = {
   /** Referral credit given back to the customer. */
   creditBack: number;
   /** Changes to the worker's counters. */
-  worker: { jobsDone?: number; failedJobs?: number; leadCredits?: number; rating?: { value: number }; responseMins?: number };
+  worker: {
+    jobsDone?: number;
+    failedJobs?: number;
+    leadCredits?: number;
+    rating?: { value: number };
+    responseMins?: number;
+    /** The worker did not turn up for a paid booking. */
+    noShow?: number;
+  };
   /** Other bookings sent together that are now closed. */
   closeSiblings: string;
 };
@@ -86,6 +94,19 @@ const toWorker = (b: BookingDoc, title: string, text: string): Notice => ({
   to: "/worker?tab=requests",
 });
 
+/** A worker who has not entered the visit code this long after the booked time has missed the booking. */
+export const NO_SHOW_GRACE_MIN = 60;
+/** Urgent ("abhi chahiye") bookings have no fixed time: the worker has this long after the booking is paid. */
+export const URGENT_ARRIVAL_MIN = 120;
+/** When a paid booking counts as missed (ISO time), or "" when it has no deadline. */
+export function noShowDeadline(b: BookingDoc): string {
+  if (b.status !== "Confirmed" || b.visitedAt) return "";
+  const when = b.urgent ? undefined : appointmentDate(b.date, b.time)?.getTime();
+  if (when) return new Date(when + NO_SHOW_GRACE_MIN * 60000).toISOString();
+  const from = b.acceptedAt || b.createdAt;
+  return from ? new Date(Date.parse(from) + URGENT_ARRIVAL_MIN * 60000).toISOString() : "";
+}
+
 /** Time the sweep must look at this booking again: the earliest deadline that applies to its status. */
 export function watchTime(b: BookingDoc): string {
   switch (b.status) {
@@ -97,8 +118,10 @@ export function watchTime(b: BookingDoc): string {
       return b.confirmBy;
     case "Quote sent":
       return b.quoteAt ? plusHours(b.quoteAt, 72) : "";
-    case "Confirmed":
-      return b.remindAt;
+    case "Confirmed": {
+      const miss = noShowDeadline(b);
+      return b.remindAt && (!miss || b.remindAt < miss) ? b.remindAt : miss;
+    }
     default:
       return "";
   }
@@ -476,6 +499,35 @@ export function expire(b: BookingDoc, at: string): Outcome | null {
       toCustomer(b, "Booking expired", "You did not pay in time, so the worker was released. Nothing was charged."),
     );
     return { ok: true, booking: settled(withEvent(b, at, "Not paid in time. The slot was released", { status: "Expired" })), effects: fx };
+  }
+  // The worker never came: one hour after the booked time the booking is cancelled and everything is refunded.
+  const missed = noShowDeadline(b);
+  if (missed && missed <= at) {
+    fx.creditBack = b.creditUsed;
+    fx.refunds.push({
+      amount: b.total,
+      why: "The worker did not arrive. We refunded the visit charge and the platform charge in full.",
+    });
+    fx.worker.failedJobs = 1;
+    fx.worker.noShow = 1;
+    fx.worker.leadCredits = -1; // the worker loses one customer
+    fx.notices.push(
+      toCustomer(
+        b,
+        `${b.provider} did not arrive`,
+        `We cancelled your booking and are refunding ₹${b.total}, the visit charge and the platform charge, to your original payment method. Sorry for the trouble.`,
+      ),
+      toWorker(
+        b,
+        "You missed a booking",
+        "You did not reach the customer within an hour of the booked time, so the booking was cancelled and fully refunded. You lost 1 customer and your reliability score dropped. Three missed bookings pause your profile.",
+      ),
+    );
+    return {
+      ok: true,
+      booking: settled(withEvent(b, at, "Worker did not arrive. Cancelled and fully refunded", { status: "Cancelled", closedReason: "no-show" })),
+      effects: fx,
+    };
   }
   if (b.status === "Quote sent" && b.quoteStatus === "Sent" && b.quoteAt && plusHours(b.quoteAt, 72) <= at)
     return respondQuote(b, false, at);
