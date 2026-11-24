@@ -240,7 +240,7 @@ export const socialModule: Module = {
       const user = await core.mustUser(a.userId);
       const worker = user.workerId ? await store.get<{ plan?: string; planLeft?: number }>("workers", user.workerId) : undefined;
       const credits = await store.get<{ id: string; value: JobPostCredits }>("meta", jobPostCreditsId(a.userId));
-      const businessPremium = credits?.value.planId === "premium" && credits.value.remaining > 0 && credits.value.expiresAt > core.clock();
+      const businessPremium = credits?.value.planId === "premium" && credits.value.expiresAt > core.clock();
       const workerTier = (worker?.planLeft ?? 0) > 0 ? worker?.plan : "";
       const priority = businessPremium || workerTier === "ustaad" ? "Urgent" : workerTier === "karigar" ? "Priority" : "Standard";
       await store.set<TicketDoc>("tickets", { id: b.id, userId: a.userId, subject: cleanText(b.subject, 120), message: cleanText(b.message, 1500), at: core.clock(), status: "Received", answer: "", answeredAt: "", priority });
