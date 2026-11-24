@@ -215,6 +215,12 @@ export const jobsModule: Module = {
         expiresAt,
         applicantCount: 0,
         employerVerified: Boolean(business?.verified),
+        ...(planId === "pro" || planId === "premium"
+          ? {
+              promotionTier: planId === "premium" ? 2 : 1,
+              promotionUntil: new Date(Date.parse(at) + (planId === "premium" ? 30 : 7) * 86_400_000).toISOString(),
+            }
+          : {}),
       };
 
       const saved = await store.tx(async (tx) => {
@@ -307,6 +313,27 @@ export const jobsModule: Module = {
           to: "/activity",
           text: `“${doc.title}” ${status === "Live" ? "is live now." : status === "Flagged" ? "was held for a safety check." : "is waiting for review."}`,
         });
+      }
+
+      // Pro and Premium include nearby-candidate alerts. Only active job seekers with a
+      // saved resume and matching skills in the same city receive an alert.
+      if (!saved.duplicate && status === "Live" && doc.promotionTier && doc.promotionTier > 0) {
+        const candidates = await store.query<UserDoc>("users", { where: [["city", "==", doc.city]], limit: 250 });
+        const terms = [doc.title, doc.category, ...doc.skills].join(" ").toLowerCase();
+        const words = terms.split(/[^a-z0-9+#.]+/).filter((word) => word.length >= 3);
+        const matched = candidates.filter((candidate) => {
+          if (candidate.id === a.userId || candidate.status !== "Active" || !candidate.resumeFile || !candidate.resume) return false;
+          const resumeText = [candidate.resume.lastJob, candidate.resume.about, ...candidate.resume.skills]
+            .join(" ").toLowerCase();
+          return words.some((word) => resumeText.includes(word));
+        }).slice(0, 100);
+        await Promise.all(matched.map((candidate) => core.notify(candidate.id, {
+          userId: candidate.id,
+          kind: "job",
+          title: doc.promotionTier === 2 ? "Urgent job opening nearby" : "A new job matching your skills",
+          text: `${doc.title} · ${doc.city}${doc.locality ? `, ${doc.locality}` : ""}`,
+          to: "/jobs",
+        })));
       }
       changed();
       await core.touch([a.userId]);
