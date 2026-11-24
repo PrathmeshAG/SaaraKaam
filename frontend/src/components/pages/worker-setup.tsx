@@ -283,7 +283,7 @@ export function WorkerSetupPage() {
     headline: form.headline.trim().slice(0, 90),
     bio: form.bio.trim().slice(0, 500),
     city: normalizeCityName(form.city),
-    area: form.area.trim().replace(/\\s+/g, " "),
+    area: form.area.trim().replace(/\s+/g, " "),
     experienceYears: Math.max(0, Math.min(60, Math.round(form.experienceYears))),
     languages: form.languages,
     skills: form.skills,
