@@ -1,7 +1,5 @@
 name: Dependency remediation
 on:
-  push:
-    branches: [security/dependency-remediation-final]
   workflow_dispatch:
 permissions:
   contents: write
