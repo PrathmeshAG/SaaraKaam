@@ -430,7 +430,7 @@ export class Core {
       authUid: who.uid,
       phone: "",
       name: cleanText(who.name, 60),
-      city: "Nagpur",
+      city: "",
       locality: "",
       status: "Active",
       workerId: "",
