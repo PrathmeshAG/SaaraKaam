@@ -354,7 +354,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                 smallest={state.adminSettings.jobPlans[0]!}
                 status={
                   state.serverLive
-                    ? state.listings.some((listing) => listing.source === "user" && listing.kind === "Job")
+                    ? state.freeFirstPostUsed
                       ? "Your free job post has been used."
                       : "Your free job post is ready to use."
                     : openings.length === 0
