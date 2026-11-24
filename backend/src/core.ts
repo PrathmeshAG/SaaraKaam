@@ -747,18 +747,34 @@ export class Core {
   async verifyPurchase(userId: string, kind: PurchaseKind, o: PurchaseOpts, proof?: PaymentProof) {
     const amount = await this.purchaseAmount(userId, kind, o);
     if (this.gateway.mode === "demo" || amount <= 0) return null;
-    const orderId = proof?.razorpay_order_id ?? "";
-    const paymentId = proof?.razorpay_payment_id ?? "";
+    let orderId = proof?.razorpay_order_id ?? "";
+    let paymentId = proof?.razorpay_payment_id ?? "";
     const signature = proof?.razorpay_signature ?? "";
-    if (!orderId || !paymentId || !signature) return bad("Payment is required. Please pay first.", 402);
+    // If the browser callback was lost, resolve the most recently webhook-confirmed job package
+    // for this employer and plan. The webhook has already authenticated the capture; we still
+    // fetch the payment from Razorpay and verify its order, amount and captured status below.
+    if (!orderId && kind === "job-listing") {
+      const capture = await this.store.get<MetaDoc<{ orderId: string; paymentId: string }>>(
+        "meta", `job_listing_capture_${userId}_${o.planId ?? ""}`,
+      );
+      orderId = capture?.value.orderId ?? "";
+      paymentId = capture?.value.paymentId ?? "";
+    }
+    if (!orderId) return bad("Payment is required. Please pay first.", 402);
     const row = await this.store.get<MetaDoc<OrderMeta>>("meta", `order_${orderId}`);
     const m = row?.value;
     if (!m || m.userId !== userId || m.kind !== kind || (o.days && m.days !== o.days) || (o.planId && m.planId !== o.planId))
       return bad("This payment is for a different purchase.", 400);
+    if (!paymentId && kind === "job-listing") paymentId = m.capturedPaymentId ?? "";
+    if (!paymentId) return bad("Payment is required. Please pay first.", 402);
     if (m.used && m.paymentId === paymentId) return { again: true as const, orderId, paymentId, amount: m.amount, method: "UPI" as PaymentDoc["method"] };
     if (m.used) return bad("This order was already paid.", 400);
-    if (!this.gateway.verifySignature(orderId, paymentId, signature)) {
-      await this.audit("system", `Bad payment signature on a ${kind} purchase by ${userId}`).catch(() => undefined);
+    if (signature) {
+      if (!this.gateway.verifySignature(orderId, paymentId, signature)) {
+        await this.audit("system", `Bad payment signature on a ${kind} purchase by ${userId}`).catch(() => undefined);
+        return bad("The payment could not be verified. If money was taken it will be refunded.", 400);
+      }
+    } else if (!(kind === "job-listing" && m.capturedPaymentId === paymentId)) {
       return bad("The payment could not be verified. If money was taken it will be refunded.", 400);
     }
     const p = await this.gateway.fetchPayment(paymentId);
@@ -767,7 +783,9 @@ export class Core {
     // Use the order exactly once, even if two requests arrive together.
     const first = await this.store.tx(async (tx) => {
       const cur = await tx.get<MetaDoc<OrderMeta>>("meta", `order_${orderId}`);
-      if (!cur || cur.value.used) return false;
+      if (!cur) return false;
+      if (cur.value.used) return cur.value.paymentId === paymentId;
+      if (kind === "job-listing" && cur.value.capturedPaymentId !== paymentId && !signature) return false;
       await tx.set<MetaDoc<OrderMeta>>("meta", { ...cur, value: { ...cur.value, used: true, paymentId }, updatedAt: this.clock() });
       return true;
     });
@@ -1341,12 +1359,21 @@ export class Core {
         // A job-listing order needs the employer's full listing form. Preserve the captured payment
         // reference so the authenticated listing submission can finish the purchase after a reload.
         if (meta?.kind === "job-listing" && pay.amount === toPaise(meta.amount)) {
-          await this.store.set<MetaDoc<OrderMeta>>("meta", {
-            id: `order_${pay.order_id}`,
-            value: { ...meta, capturedPaymentId: pay.id },
-            updatedAt: this.clock(),
+          await this.store.tx(async (tx) => {
+            const latest = await tx.get<MetaDoc<OrderMeta>>("meta", `order_${pay.order_id}`);
+            if (!latest || latest.value.userId !== meta.userId || latest.value.kind !== "job-listing") return;
+            await tx.set<MetaDoc<OrderMeta>>("meta", {
+              ...latest,
+              value: { ...latest.value, capturedPaymentId: pay.id },
+              updatedAt: this.clock(),
+            });
+            await tx.set<MetaDoc<{ orderId: string; paymentId: string }>>("meta", {
+              id: `job_listing_capture_${meta.userId}_${latest.value.planId ?? ""}`,
+              value: { orderId: pay.order_id, paymentId: pay.id },
+              updatedAt: this.clock(),
+            });
           });
-          return complete("job listing payment captured; listing submission still required");
+          return complete("job listing payment captured; employer can resume submission");
         }
         return complete("unknown order");
       }
