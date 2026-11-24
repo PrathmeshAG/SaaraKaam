@@ -82,7 +82,14 @@ export const jobsModule: Module = {
         store.query<ListingDoc>("listings", { where: [["status", "==", "Live"]], orderBy: ["createdAt", "desc"], limit: 100 }),
       );
       const now = core.clock();
-      const live = (rows ?? []).filter((l) => !l.expiresAt || l.expiresAt > now).map(publicListing);
+      const live = (rows ?? [])
+        .filter((l) => !l.expiresAt || l.expiresAt > now)
+        .map(publicListing)
+        .sort((a, b) => {
+          const aTier = a.promotionUntil && a.promotionUntil > now ? (a.promotionTier ?? 0) : 0;
+          const bTier = b.promotionUntil && b.promotionUntil > now ? (b.promotionTier ?? 0) : 0;
+          return bTier - aTier || b.createdAt.localeCompare(a.createdAt);
+        });
       const etag = `W/"j${feedVersion}-${live.length}-${live[0]?.id ?? ""}"`;
       void reply.header("etag", etag).header("cache-control", "public, max-age=15");
       if (req.headers["if-none-match"] === etag) return reply.code(304).send();
