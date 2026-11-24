@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_JOB_PLANS, WORKER_PLANS, withGst } from "../src/shared/payments.js";
-import { isPremium, isPro, planAfterCredits, planTier } from "../src/shared/workers.js";
+import { canShowSocial, isPremium, isPro, planAfterCredits, planTier, workPhotoLimit } from "../src/shared/workers.js";
 import { setup, uploadResume } from "./helpers.js";
 
 const worker = () => ({
@@ -30,6 +30,15 @@ describe("worker plans", () => {
     expect(isPro({ proUntil: "", plan: "karigar", planLeft: 1 })).toBe(true);
     expect(isPremium({ plan: "ustaad", planLeft: 4 })).toBe(true);
     expect(isPremium({ plan: "karigar", planLeft: 4 })).toBe(false);
+    expect(isPremium({ plan: "ustaad", planLeft: 0 })).toBe(false);
+    expect(workPhotoLimit({ proUntil: "", plan: "mistri", planLeft: 3 })).toBe(5);
+    expect(workPhotoLimit({ proUntil: "", plan: "karigar", planLeft: 5 })).toBe(10);
+    expect(workPhotoLimit({ proUntil: "", plan: "ustaad", planLeft: 10 })).toBe(10);
+    expect(workPhotoLimit({ proUntil: "", plan: "ustaad", planLeft: 0 })).toBe(5);
+    expect(canShowSocial({ proUntil: "", plan: "mistri", planLeft: 3 })).toBe(false);
+    expect(canShowSocial({ proUntil: "", plan: "karigar", planLeft: 5 })).toBe(true);
+    expect(canShowSocial({ proUntil: "", plan: "ustaad", planLeft: 10 })).toBe(true);
+    expect(canShowSocial({ proUntil: "", plan: "ustaad", planLeft: 0 })).toBe(false);
     // the free customer is used first, so perks only start to run down after it
     expect(planAfterCredits({ plan: "ustaad", planLeft: 10 }, 10)).toEqual({});
     expect(planAfterCredits({ plan: "ustaad", planLeft: 10 }, 9)).toEqual({ planLeft: 9 });

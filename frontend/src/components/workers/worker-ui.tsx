@@ -39,7 +39,6 @@ import {
   highlights,
   isPremium,
   isPro,
-  planTier,
   serveability,
   tradeOf,
   travelLabel,
@@ -84,11 +83,9 @@ export function WorkerAvatar({ worker, size = 56 }: { worker: Worker; size?: num
   );
 }
 
-/** Ustaad: gold premium tag. Karigar: a smaller badge. Other plans show nothing. */
+/** Only an active Ustaad plan receives the premium badge. */
 export function PlanBadge({ worker }: { worker: Pick<Worker, "plan" | "planLeft" | "proUntil"> }) {
-  if (isPremium(worker)) return <span className="plan-badge is-ustaad">★ Ustaad</span>;
-  if (planTier(worker) === 2) return <span className="plan-badge is-karigar">Karigar</span>;
-  return isPro(worker) ? <span className="pro-mark">Pro</span> : null;
+  return isPremium(worker) ? <span className="plan-badge is-ustaad">★ Ustaad</span> : null;
 }
 
 export function RatingBadge({ worker }: { worker: Pick<Worker, "rating" | "reviews"> }) {
@@ -305,6 +302,7 @@ export function ContactActions({ worker, unlocked, message = "" }: ContactProps)
  * A worker without one still gets a dimmed button, so the customer can see it was not added.
  */
 export function SocialLinks({ worker }: { worker: Worker }) {
+  if (!isPro(worker)) return null;
   const ig = parseInstagram(worker.contact.instagram);
   const fb = parseFacebook(worker.contact.facebook);
   const demo = worker.source === "seed";

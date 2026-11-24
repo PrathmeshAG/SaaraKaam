@@ -34,6 +34,7 @@ import {
   visitCharge,
   isNewWorker,
   isPro,
+  workPhotoLimit,
   profilePercent,
   sampleReviews,
   serveability,
@@ -261,7 +262,7 @@ export function WorkerDetailPage({
             <h3>Work and portfolio</h3>
             {worker.portfolio.length ? (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {worker.portfolio.map((src, i) => (
+                {worker.portfolio.slice(0, workPhotoLimit(worker)).map((src, i) => (
                   <img
                     key={i}
                     src={src}
@@ -276,12 +277,14 @@ export function WorkerDetailPage({
                 <Art name={trade?.art ?? "store"} />
               </div>
             )}
-            <div className="mt-3">
-              <p className="mb-2 text-sm text-muted-foreground">
-                See more of {first}&rsquo;s work before you book:
-              </p>
-              <SocialLinks worker={worker} />
-            </div>
+            {isPro(worker) && (
+              <div className="mt-3">
+                <p className="mb-2 text-sm text-muted-foreground">
+                  See more of {first}&rsquo;s work before you book:
+                </p>
+                <SocialLinks worker={worker} />
+              </div>
+            )}
           </section>
 
           <WorkerReviews worker={worker} />
