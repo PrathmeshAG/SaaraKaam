@@ -1462,7 +1462,7 @@
   color: #5b6f86;
 }
 
-/* The pin stays in the middle of the map while the map moves under it */
+/* Uber-style fixed map pin: the map pans beneath the centre point */
 .pin-wrap {
   position: relative;
 }
@@ -1470,10 +1470,40 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  margin-left: -13px;
-  margin-top: -30px;
+  width: 0;
+  height: 0;
   pointer-events: none;
   z-index: 500;
+}
+.pin-center__head {
+  position: absolute;
+  left: -12px;
+  top: -28px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #01c5a5;
+  box-shadow: 0 2px 8px rgb(1 52 94 / 28%);
+}
+.pin-center__head span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #01345e;
+}
+.pin-center__tip {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  background: #01c5a5;
+  box-shadow: 2px 2px 3px rgb(1 52 94 / 14%);
 }
 
 /* A visit code inside an alert: four large boxes */
