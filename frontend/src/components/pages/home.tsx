@@ -16,7 +16,7 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
-import { Art, NeighbourhoodScene } from "@/components/art";
+
 import { SectionHeading } from "@/components/sabkaam-shell";
 import { WorkerAvatar, WorkerCard } from "@/components/workers/worker-ui";
 import { TRADES, type Trade, sortWorkers, startFrom, tradeFromText } from "@/lib/workers";
@@ -140,10 +140,8 @@ export function HomePage() {
         </div>
 
         <div className="hp-visual hp-hero-visual">
-          <div className="hp-hero-art" aria-hidden="true">
-            <span className="hp-hero-orbit hp-hero-orbit-one" />
-            <span className="hp-hero-orbit hp-hero-orbit-two" />
-            <NeighbourhoodScene className="hp-neighbourhood-scene" />
+          <div className="hp-hero-art hp-hero-photo-wrap">
+            <img className="hp-hero-photo" src="/img/hero-banner.webp" alt="SaaraKaam local service professionals ready to help" fetchPriority="high" />
             <span className="hp-hero-caption">
               <ShieldCheck size={16} aria-hidden="true" />
               Local help. One trusted place.
@@ -226,7 +224,7 @@ export function HomePage() {
         <div className="hp-cats" id="hp-services">
           {services.map((tr) => (
             <Link key={tr.key} to="/workers" search={{ trade: tr.key }} className="hp-cat">
-              <span className="hp-cat-art"><Art name={tr.art} /></span>
+              <span className="hp-cat-art"><img src={`/img/trades/${tr.key}.webp`} alt={`${tr.label} service`} loading="lazy" /></span>
               <span className="hp-cat-text">
                 <strong>{tr.label}</strong>
                 <small>From {formatINR(tr.from)}</small>
