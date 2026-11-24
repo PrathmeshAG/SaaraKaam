@@ -102,7 +102,8 @@ export function HomePage() {
             {state.profile.locality ? `${state.profile.locality}, ` : ""}{ctx.city || "Choose your city"}
           </p>
           <h1 id="hp-title" className="hp-title">
-            Har kaam ke liye, sahi insaan.
+            Har kaam ke liye,
+            <span className="hp-title-accent">sahi insaan.</span>
           </h1>
           <p className="hp-sub">
             Book ID-checked plumbers, electricians, cleaners and more near you. You pay only after
