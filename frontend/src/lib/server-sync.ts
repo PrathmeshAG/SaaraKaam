@@ -196,6 +196,10 @@ export async function sendToServer(
           travel: w.travel,
           contact: w.contact,
           notify: w.notify,
+          // Uploaded R2 URLs must be sent with the profile save; otherwise the backend never stores them.
+          photo: w.photo,
+          portfolio: w.portfolio,
+          voiceIntro: w.voiceIntro,
         },
         "PUT",
       );
