@@ -1,5 +1,6 @@
 import { Illustration } from "@/components/illustration";
-import { apiEnabled } from "@/lib/api";
+import { api, apiEnabled } from "@/lib/api";
+import type { Worker } from "@/lib/workers";
 import { BookingProcessing } from "@/components/processing";
 import { refCode } from "@/lib/sabkaam";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -63,7 +64,17 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const [issueOpen, setIssueOpen] = useState(false);
   const [issue, setIssue] = useState("");
   const booking = state.bookings.find((b) => b.id === bookingId);
-  const worker = booking ? state.workers.find((w) => w.id === booking.workerId) : undefined;
+  const cachedWorker = booking ? state.workers.find((w) => w.id === booking.workerId) : undefined;
+  const [remoteWorker, setRemoteWorker] = useState<Worker | undefined>(undefined);
+  useEffect(() => {
+    if (!apiEnabled || !booking || cachedWorker) return;
+    let cancelled = false;
+    api<{ worker: Worker }>(`/workers/${encodeURIComponent(booking.workerId)}`)
+      .then((res) => { if (!cancelled) setRemoteWorker(res.worker); })
+      .catch(() => { /* keep the booking usable if profile loading fails */ });
+    return () => { cancelled = true; };
+  }, [booking?.workerId, cachedWorker]);
+  const worker = cachedWorker ?? remoteWorker;
 
   if (!booking && isBusy("createBooking", bookingId)) return <BookingProcessing />;
   if (!booking)
