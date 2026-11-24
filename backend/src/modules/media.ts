@@ -34,6 +34,10 @@ export const mediaModule: Module = {
     app.post("/uploads/:kind", { bodyLimit: 800 * 1024 }, async (req) => {
       const a = await h.user(req);
       const kind = h.parse(kinds, (req.params as { kind?: string }).kind) as MediaKind;
+      const account = await core.mustUser(a.userId);
+      if (!account.workerId) bad("Create your worker profile before uploading profile media.", 403);
+      const worker = await core.store.get<{ id: string; ownerId: string }>("workers", account.workerId);
+      if (!worker || worker.ownerId !== a.userId) bad("A valid worker profile is required for media uploads.", 403);
       if (!mediaEnabled()) bad("Photo upload is not switched on yet.", 503);
       const type = baseType(String(req.headers["content-type"] ?? ""));
       if (!allowedType(kind, type)) bad(kind === "voice" ? "Use a short voice recording." : "Use a JPG, PNG or WebP photo.", 415);
