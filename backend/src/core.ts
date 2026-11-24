@@ -1224,7 +1224,10 @@ export class Core {
     try {
       // A refund that was sent but not recorded (a crash, a timeout) must not be sent twice.
       const done = (await this.gateway.refundsOf(d.paymentId)).find((r) => r.note === d.id);
-      const r = done ?? (await this.gateway.refund(d.paymentId, d.amount, { ref: d.id, booking: d.ref }));
+      // The stable key is reused for every retry of this exact refund operation. Razorpay
+      // guarantees that concurrent requests with this key cannot create multiple refunds.
+      const idempotencyKey = `saara_refund_${d.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`.slice(0, 64);
+      const r = done ?? (await this.gateway.refund(d.paymentId, d.amount, { ref: d.id, booking: d.ref }, idempotencyKey));
       await this.store.update("payments", d.id, { status: "Refunded", gatewayRefundId: r.id });
       this.invalidateAdmin("payments");
       await this.bump([d.userId]);
@@ -1448,14 +1451,22 @@ export class Core {
     await this.touch([out.userId]);
   }
   private async refundStray(b: BookingDoc, paymentId: string, amountPaise: number, why: string) {
-    // Razorpay can tell us about the same payment twice (payment.captured and order.paid). Refund it once.
+    // Reuse an existing refund row (including legacy random IDs) or atomically create one
+    // deterministic row per captured payment. Concurrent webhook deliveries therefore converge.
     const already = await this.store.query<PaymentDoc>("payments", { where: [["paymentId", "==", paymentId]], limit: 10 });
-    if (already.some((d) => d.kind === "refund")) return { ok: true, note: "already refunded" };
-    const doc: PaymentDoc = {
-      id: newId("p"), userId: b.customerId, kind: "refund", ref: b.id, label: `Refund · ${b.service}`,
-      amount: amountPaise / 100, gst: 0, method: "UPI", status: "Refund pending", at: this.clock(), orderId: b.orderId, paymentId, note: why,
-    };
-    await this.store.set("payments", doc);
+    const prior = already.find((d) => d.kind === "refund");
+    const doc = prior ?? await this.store.tx(async (tx) => {
+      const id = `refund_${paymentId}`.slice(0, 240);
+      const current = await tx.get<PaymentDoc>("payments", id);
+      if (current) return current;
+      const created: PaymentDoc = {
+        id, userId: b.customerId, kind: "refund", ref: b.id, label: `Refund · ${b.service}`,
+        amount: amountPaise / 100, gst: 0, method: "UPI", status: "Refund pending", at: this.clock(), orderId: b.orderId, paymentId, note: why,
+      };
+      await tx.set("payments", created);
+      return created;
+    });
+    if (doc.status === "Refunded") return { ok: true, note: "already refunded" };
     await this.tryRefund(doc, b.service);
     await this.notify(b.customerId, { userId: b.customerId, kind: "payment", title: "Payment refunded", text: `We could not use your payment for ${b.service}. ₹${doc.amount} is going back to you.`, to: "/payments" });
     await this.bump([b.customerId]);

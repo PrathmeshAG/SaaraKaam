@@ -12,10 +12,11 @@ const HOOK = "whsec_123";
 function fakeRazorpay() {
   const calls: string[] = [];
   const payments = new Map<string, { order_id: string; amount: number; status: string }>();
-  const refunds: { id: string; payment: string; ref: string }[] = [];
+  const refunds: { id: string; payment: string; ref: string; key: string }[] = [];
+  const refundKeys = new Map<string, { id: string; status: string }>();
   let failRefunds = 0;
   let orders = 0;
-  const http = async (url: string, init: { method: string; body?: string }) => {
+  const http = async (url: string, init: { method: string; body?: string; headers?: Record<string, string> }) => {
     const path = url.replace("https://api.razorpay.com/v1", "");
     calls.push(`${init.method} ${path}`);
     const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
@@ -31,10 +32,14 @@ function fakeRazorpay() {
           failRefunds -= 1;
           return { ok: false, status: 500, json: async () => ({ error: { description: "gateway down" } }) };
         }
+        const key = init.headers?.["X-Refund-Idempotency"] ?? "";
+        const prior = refundKeys.get(key);
+        if (prior) return ok(prior);
         const notes = (JSON.parse(init.body ?? "{}") as { notes?: { ref?: string } }).notes ?? {};
-        const r = { id: `rfnd_${refunds.length + 1}`, payment: id, ref: notes.ref ?? "" };
-        refunds.push(r);
-        return ok({ id: r.id, status: "processed" });
+        const response = { id: `rfnd_${refunds.length + 1}`, status: "processed" };
+        refunds.push({ id: response.id, payment: id, ref: notes.ref ?? "", key });
+        if (key) refundKeys.set(key, response);
+        return ok(response);
       }
       if (pm[2] === "/refunds") return ok({ items: refunds.filter((r) => r.payment === id).map((r) => ({ id: r.id, status: "processed", notes: { ref: r.ref } })) });
       const p = payments.get(id);
@@ -1164,5 +1169,37 @@ describe("business job-package webhook recovery", () => {
     const ledger = await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 });
     expect(ledger).toHaveLength(1);
     expect(ledger[0]!.status).toBe("Paid");
+  });
+});
+
+
+describe("concurrent stray payment refunds", () => {
+  it("creates one refund ledger row and sends one idempotent gateway refund for concurrent webhook events", async () => {
+    const { s, rz, c, book } = await world();
+    const id = await book();
+    const order = await s.call("POST", `/bookings/${id}/order`, c.token, {});
+    const amount = order.body["amount"] as number;
+    const orderId = order.body["orderId"] as string;
+    const paymentId = "pay_concurrent_refund";
+    rz.payments.set(paymentId, { order_id: orderId, amount: amount * 100, status: "captured" });
+
+    // Close the booking before the captured payment arrives, so both events enter refundStray.
+    s.clock.t += 3 * 86_400_000;
+    await s.core.sweep();
+    const raw = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amount * 100, method: "upi", status: "captured" } } },
+    });
+    const signature = signWebhook(HOOK, raw);
+    await Promise.all([
+      s.core.handleWebhook(raw, signature, "evt_refund_race_a"),
+      s.core.handleWebhook(raw, signature, "evt_refund_race_b"),
+    ]);
+
+    const refundRows = await s.store.query("payments", { where: [["paymentId", "==", paymentId]], limit: 10 });
+    expect(refundRows.filter((p: any) => p.kind === "refund")).toHaveLength(1);
+    expect(rz.refunds).toHaveLength(1);
+    expect(rz.refunds[0]!.key).toMatch(/^saara_refund_/);
+    expect(rz.refunds[0]!.key.length).toBeGreaterThanOrEqual(10);
   });
 });
