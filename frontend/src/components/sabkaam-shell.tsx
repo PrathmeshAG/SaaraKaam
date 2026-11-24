@@ -524,7 +524,7 @@ export function DemoNotice({
   );
 }
 
-export function pageHead(title: string, description: string) {
+export function pageHead(title: string, description: string, canonicalPath?: string) {
   return {
     meta: [
       { title },
@@ -539,5 +539,8 @@ export function pageHead(title: string, description: string) {
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
     ],
+    links: canonicalPath
+      ? [{ rel: "canonical", href: `https://saarakaam.in${canonicalPath}` }]
+      : [],
   };
 }

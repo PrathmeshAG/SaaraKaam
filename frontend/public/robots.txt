@@ -22,3 +22,5 @@ Disallow: /staff
 Disallow: /checkout
 Disallow: /payments
 Disallow: /bookings/
+
+Sitemap: https://saarakaam.in/sitemap.xml

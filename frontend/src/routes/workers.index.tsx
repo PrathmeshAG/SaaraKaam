@@ -11,6 +11,7 @@ export const Route = createFileRoute("/workers/")({
     pageHead(
       "Book a worker | SaaraKaam",
       "Find plumbers, electricians, carpenters, painters and photographers near you.",
+      "/workers",
     ),
   component: WorkersRoute,
 });
