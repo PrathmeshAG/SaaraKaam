@@ -339,7 +339,7 @@ export function HomePage() {
             <p className="hp-empty">
               {allWorkersHere
                 ? "No worker is free right now."
-                : `We are coming soon to ${ctx.city}.`}
+                : "No workers listed in this city yet. Workers can join from anywhere in India."}
             </p>
           )}
         </div>
