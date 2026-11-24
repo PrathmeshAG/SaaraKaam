@@ -1003,3 +1003,42 @@ describe("the fraud check inside a real booking", () => {
   });
 });
 
+
+
+describe("Razorpay webhook retries", () => {
+  it("does not permanently consume an event when its handler fails before processing", async () => {
+    const { s, rz, c, book } = await world();
+    const id = await book();
+    const total = (await s.call("POST", `/bookings/${id}/order`, c.token, {})).body["amount"] as number;
+    const raw = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_retry_1", order_id: "order_1", amount: total * 100, method: "upi", status: "captured" } } },
+    });
+    rz.payments.set("pay_retry_1", { order_id: "order_1", amount: total * 100, status: "captured" });
+    const originalQuery = s.store.query.bind(s.store);
+    let failOnce = true;
+    s.store.query = (async (coll: any, query: any) => {
+      if (failOnce && coll === "bookings") {
+        failOnce = false;
+        throw new Error("temporary database read failure");
+      }
+      return originalQuery(coll, query);
+    }) as typeof s.store.query;
+    const send = () => s.app.inject({
+      method: "POST",
+      url: "/webhooks/razorpay",
+      payload: raw,
+      headers: {
+        "content-type": "application/json",
+        "x-razorpay-signature": signWebhook(HOOK, raw),
+        "x-razorpay-event-id": "evt_retry_1",
+      },
+    });
+    expect((await send()).statusCode).toBeGreaterThanOrEqual(500);
+    expect((await send()).statusCode).toBe(200);
+    const booking = (await s.store.get("bookings", id)) as { status: string; txn: string };
+    expect(booking.status).toBe("Confirmed");
+    expect(booking.txn).toBe("pay_retry_1");
+    expect((await send()).statusCode).toBe(200);
+  });
+});
