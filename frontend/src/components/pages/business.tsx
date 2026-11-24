@@ -35,7 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
-import { CITY_NAMES, areasOf, isSafeMapsUrl } from "@/lib/geo";
+import { areasOf, isSafeMapsUrl } from "@/lib/geo";
 import { cleanText, digitsOnly } from "@/lib/contact";
 import {
   type Interview,
@@ -499,6 +499,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                 <input
                   className="full-select"
                   value={form.city}
+                  placeholder="Enter any city in India"
                   onChange={(event) =>
                     setForm({
                       ...form,
@@ -507,8 +508,10 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                     })
                   }
                   list="sk-city-list"
-                  autoComplete="off"
+                  autoComplete="address-level2"
+                  required
                 />
+                {fieldErr["city"] && <em className="form-error" role="alert">{fieldErr["city"]}</em>}
               </label>
               <label>
                 <span>Area</span>
