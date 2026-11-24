@@ -162,6 +162,7 @@ export type Ticket = {
   /** The team's reply, once there is one. */
   answer?: string;
   answeredAt?: string;
+  priority?: "Standard" | "Priority" | "Urgent";
 };
 export type AdminRole = "owner" | "admin" | "reviewer";
 export type AdminAccount = {
