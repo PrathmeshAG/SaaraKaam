@@ -59,7 +59,7 @@ export function isOwnMedia(url: string, userId: string): boolean {
   const prefix = `${config.media.publicBase}/${folder(userId)}`;
   if (!url.startsWith(prefix) || url.length > 300) return false;
   const rest = url.slice(prefix.length);
-  return /^[a-z]+-[a-z0-9]+-[A-Za-z0-9]+\.(jpg|webp|png|webm|ogg|m4a|mp3)$/.test(rest);
+  return /^[a-z]+-[a-z0-9]+-[A-Za-z0-9_-]+\.(jpg|webp|png|webm|ogg|m4a|mp3)$/.test(rest);
 }
 export const keyOf = (url: string) => url.slice(config.media.publicBase.length + 1);
 
