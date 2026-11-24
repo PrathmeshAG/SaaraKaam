@@ -22,7 +22,7 @@ export function AdminDisputes() {
   const [note, setNote] = useState("");
   const live = state.adminLive;
   const disputes = (
-    live ? state.adminDisputes : state.bookings.filter((b) => b.status === "Disputed")
+    live ? state.adminDisputes : []
   ).filter((b) => b.issueStatus === "Open");
 
   const open = (b: Booking, outcome: "refund" | "release") => {
