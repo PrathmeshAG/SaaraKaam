@@ -17,7 +17,7 @@ import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
-import { CITY_NAMES, areasOf } from "@/lib/geo";
+import { areasOf } from "@/lib/geo";
 import { isValidBudget } from "@/lib/sabkaam";
 import {
   SORTS,
@@ -332,7 +332,7 @@ export function WorkersPage({
           title={
             cityHasWorkers
               ? "Currently no worker is available at this time."
-              : `We are coming soon to ${city}.`
+              : "No workers listed in this city yet. Workers can join from anywhere in India."
           }
           text={
             cityHasWorkers

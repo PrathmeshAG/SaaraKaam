@@ -43,7 +43,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
-import { CITY_NAMES, areasOf } from "@/lib/geo";
+import { CITIES, CITY_NAMES } from "@/lib/geo";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -94,11 +94,8 @@ function PlaceActions({ onDone }: { onDone: () => void }) {
           placeSet: true,
         },
       });
-      if (p.known) toast.success(`Showing workers near you in ${city}`);
-      else
-        toast("SaaraKaam is not open in your city yet", {
-          description: `We are starting in Nagpur. You can still browse.`,
-        });
+      if (city) toast.success(`Location set to ${city}`);
+      else toast.success("Location updated. Enter your city in your profile if needed.");
       onDone();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not get your location.");
@@ -134,13 +131,12 @@ function LocationPrompt() {
         <DialogHeader>
           <DialogTitle>Where do you need help?</DialogTitle>
           <DialogDescription>
-            Allow your live location so we show workers and jobs close to you. Right now we are
-            starting in Nagpur and growing across India.
+            Allow your live location to find workers and jobs nearby. You can also enter any city in India in your profile.
           </DialogDescription>
         </DialogHeader>
         <PlaceActions onDone={close} />
         <Button variant="ghost" size="sm" onClick={close}>
-          Not now, show {state.profile.city}
+          Not now, browse without location
         </Button>
       </DialogContent>
     </Dialog>
@@ -161,18 +157,19 @@ function LocalityPicker() {
         >
           <span className="location-dot" />
           <span className="location-text">
-            <strong>{city}</strong>
-            <small>{locality}</small>
+            <strong>{city || "Choose city"}</strong>
+            <small>{locality || "Set your location"}</small>
           </span>
           <ChevronDown size={14} />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="locality-popover">
-        <p className="popover-title">Your live location</p>
+        <p className="popover-title">Your location</p>
         <p className="px-1 pb-2 text-xs text-muted-foreground">
-          {locality ? `${locality}, ${city}` : city}. Tap below to update it from where you are now.
+          {locality ? `${locality}, ${city}` : city || "No city selected"}. Use live location or enter your city manually.
         </p>
         <PlaceActions onDone={() => setOpen(false)} />
+        <Link to="/profile" className="block px-1 py-2 text-sm font-medium text-primary">Enter city manually</Link>
       </PopoverContent>
     </Popover>
   );
@@ -367,6 +364,8 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <datalist id="sk-city-list">{CITY_NAMES.map((name) => <option key={name} value={name} />)}</datalist>
+      <datalist id="sk-area-list">{[...new Set(CITIES.flatMap((city) => city.areas))].map((name) => <option key={name} value={name} />)}</datalist>
       <main id="main-content" className="v2-main">
         <MotionConfig reducedMotion="user">
           <motion.div

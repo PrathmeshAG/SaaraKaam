@@ -93,13 +93,13 @@ export const CITIES: readonly City[] = [
 ];
 
 export const CITY_NAMES: readonly string[] = CITIES.map((c) => c.name);
-export const DEFAULT_CITY = "Nagpur";
-export const DEFAULT_AREA = "Dharampeth";
+export const DEFAULT_CITY = "";
+export const DEFAULT_AREA = "";
 
 export const findCity = (name: string): City | undefined =>
   CITIES.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
 export const areasOf = (city: string): readonly string[] =>
-  findCity(city)?.areas ?? ["City centre"];
+  findCity(city)?.areas ?? [];
 
 type Point = { lat: number; lng: number };
 const rad = (deg: number) => (deg * Math.PI) / 180;

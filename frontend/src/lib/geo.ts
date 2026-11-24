@@ -92,14 +92,29 @@ export const CITIES: readonly City[] = [
   },
 ];
 
-export const CITY_NAMES: readonly string[] = CITIES.map((c) => c.name);
-export const DEFAULT_CITY = "Nagpur";
-export const DEFAULT_AREA = "Dharampeth";
+// Suggestions only. The city field remains free text for every Indian city or town.
+export const CITY_NAMES: readonly string[] = [...new Set([
+  ...CITIES.map((c) => c.name),
+  "Agra", "Ahmedabad", "Ajmer", "Akola", "Aligarh", "Amritsar", "Aurangabad",
+  "Bareilly", "Belagavi", "Bhopal", "Bhubaneswar", "Chandigarh", "Chennai",
+  "Coimbatore", "Cuttack", "Dehradun", "Dhanbad", "Faridabad", "Gandhinagar",
+  "Ghaziabad", "Gorakhpur", "Gurugram", "Guwahati", "Gwalior", "Howrah",
+  "Jabalpur", "Jaipur", "Jalandhar", "Jammu", "Jamnagar", "Jamshedpur",
+  "Jhansi", "Jodhpur", "Kanpur", "Kochi", "Kolhapur", "Kolkata", "Kota",
+  "Kozhikode", "Latur", "Lucknow", "Ludhiana", "Madurai", "Mangaluru",
+  "Meerut", "Mysuru", "Navi Mumbai", "Noida", "Panaji", "Patna", "Prayagraj",
+  "Raipur", "Rajkot", "Ranchi", "Rourkela", "Salem", "Sangli", "Shimla",
+  "Siliguri", "Solapur", "Srinagar", "Surat", "Thane", "Thiruvananthapuram",
+  "Tiruchirappalli", "Udaipur", "Ujjain", "Vadodara", "Varanasi", "Vasai-Virar",
+  "Vijayawada", "Visakhapatnam"
+])];
+export const DEFAULT_CITY = "";
+export const DEFAULT_AREA = "";
 
 export const findCity = (name: string): City | undefined =>
   CITIES.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
 export const areasOf = (city: string): readonly string[] =>
-  findCity(city)?.areas ?? ["City centre"];
+  findCity(city)?.areas ?? [];
 
 type Point = { lat: number; lng: number };
 const rad = (deg: number) => (deg * Math.PI) / 180;
