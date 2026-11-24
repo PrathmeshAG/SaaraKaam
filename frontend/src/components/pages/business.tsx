@@ -309,7 +309,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                   : tab === "Business profile"
                     ? "How local people see your business."
                     : tab === "Plans & billing"
-                      ? "Free first post, then simple monthly plans."
+                      ? "Track your free post and paid job-post credits."
                       : apiEnabled
                         ? "See who applied and decide who to shortlist."
                         : "Review sample applicants and decide who to shortlist."}
@@ -328,17 +328,38 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
             <div className="rounded-xl border border-border bg-muted/30 p-4">
               <h3 className="font-semibold">Plans for hiring</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Your first job post is free. After that, pick a monthly plan. Each plan has a limit
-                of applications on every job, so reviewing stays easy. Prices include GST.
+                Your first job post is free. Paid plans are one-time job-post credit packages, not
+                recurring subscriptions. Credits are valid for 30 days. Each plan sets the
+                application limit per job. Prices include GST.
               </p>
             </div>
+            {state.serverLive && state.jobPostCredits && (
+              <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold">Your active job-post package</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {state.jobPostCredits.remaining} of {state.jobPostCredits.total} job-post credits remaining.
+                      Valid until {new Date(state.jobPostCredits.expiresAt).toLocaleDateString("en-IN")}.
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-background px-3 py-1 text-sm font-medium">
+                    {state.adminSettings.jobPlans.find((p) => p.id === state.jobPostCredits?.planId)?.name ?? "Paid package"}
+                  </span>
+                </div>
+              </div>
+            )}
             <div className="plan-grid is-four">
               <FreeJobCard
                 smallest={state.adminSettings.jobPlans[0]!}
                 status={
-                  openings.length === 0
-                    ? "Your free job post is ready to use."
-                    : "Your free job post has been used."
+                  state.serverLive
+                    ? state.listings.some((listing) => listing.source === "user" && listing.kind === "Job")
+                      ? "Your free job post has been used."
+                      : "Your free job post is ready to use."
+                    : openings.length === 0
+                      ? "Your free job post is ready to use."
+                      : "Your free job post has been used."
                 }
               />
               {state.adminSettings.jobPlans.map((p) => (
