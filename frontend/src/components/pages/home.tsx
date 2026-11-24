@@ -140,12 +140,37 @@ export function HomePage() {
         </div>
 
         <div className="hp-visual hp-hero-visual">
-          <div className="hp-hero-art hp-hero-photo-wrap">
-            <img className="hp-hero-photo" src="/img/hero-banner.webp" alt="SaaraKaam local service professionals ready to help" fetchPriority="high" />
-            <span className="hp-hero-caption">
-              <ShieldCheck size={16} aria-hidden="true" />
-              Local help. One trusted place.
-            </span>
+          <div className="hp-hero-gallery" aria-label="Local professionals and trusted service">
+            <figure className="hp-hero-main-photo">
+              <img
+                src="/img/worker-handshake.webp"
+                alt="A local service professional greeting a customer"
+                fetchPriority="high"
+                decoding="async"
+              />
+              <figcaption className="hp-hero-photo-caption">
+                <span className="hp-hero-caption-icon"><ShieldCheck size={17} aria-hidden="true" /></span>
+                <span>
+                  <strong>Good work starts with trust.</strong>
+                  <small>Local help, all in one place.</small>
+                </span>
+              </figcaption>
+            </figure>
+            <figure className="hp-hero-side-photo">
+              <img
+                src="/img/worker-profile.webp"
+                alt="A skilled local worker ready to help"
+                loading="lazy"
+                decoding="async"
+              />
+              <figcaption><span className="hp-hero-side-check"><ShieldCheck size={13} aria-hidden="true" /></span> Verified professionals</figcaption>
+            </figure>
+            <div className="hp-hero-proof">
+              <span className="hp-hero-proof-icon"><KeyRound size={17} aria-hidden="true" /></span>
+              <span><strong>You're in control</strong><small>Share your visit code on arrival</small></span>
+            </div>
+            <span className="hp-hero-orbit hp-hero-orbit-one" aria-hidden="true" />
+            <span className="hp-hero-orbit hp-hero-orbit-two" aria-hidden="true" />
           </div>
           <aside className="hp-float" aria-label="Workers near you">
             <header>
