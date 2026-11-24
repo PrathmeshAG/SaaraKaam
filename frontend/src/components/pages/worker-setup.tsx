@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
-import { CITY_NAMES, areasOf } from "@/lib/geo";
+import { areasOf } from "@/lib/geo";
 import { compressImage, imageProblem } from "@/lib/image";
 import { mediaEnabled, storeMedia } from "@/lib/upload";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
@@ -209,6 +209,7 @@ export function WorkerSetupPage() {
       if (form.languages.length < 1) e["languages"] = "Pick at least one language.";
     }
     if (i === 1) {
+      if (!form.city.trim()) e["city"] = "Enter your city in India.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
       if (form.travel.mode === "nearby" && form.travel.maxTripKm < 20)
@@ -533,12 +534,15 @@ export function WorkerSetupPage() {
                   <input
                     className="full-select"
                     value={form.city}
+                    placeholder="Enter any city in India"
                     onChange={(e) =>
                       patch({ city: e.target.value, area: areasOf(e.target.value)[0] ?? "" })
                     }
                     list="sk-city-list"
-                    autoComplete="off"
+                    autoComplete="address-level2"
+                    required
                   />
+                  {err("city")}
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
                   Your area
