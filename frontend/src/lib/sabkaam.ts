@@ -39,6 +39,9 @@ export type Job = {
   ownerListing?: boolean;
   /** The employer's business ID was checked by staff. */
   employerVerified?: boolean;
+  /** Active paid promotion: 1 = Hiring now, 2 = Urgent hiring. */
+  promotionTier?: number;
+
   extras?: JobExtras;
 };
 
