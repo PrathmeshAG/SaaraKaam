@@ -593,7 +593,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           {worker && (
             <section className="detail-section">
               <div className="flex items-center gap-3">
-                <WorkerAvatar worker={worker} size={52} />
+                <WorkerAvatar worker={worker} size={64} />
                 <div className="min-w-0 flex-1">
                   <Link
                     to="/workers/$workerId"
@@ -612,6 +612,22 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                   </Button>
                 )}
               </div>
+              {worker.portfolio?.length > 0 && (
+                <div className="mt-4">
+                  <h4 className="mb-2 text-sm font-semibold">Work &amp; portfolio</h4>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {worker.portfolio.map((src, i) => (
+                      <img
+                        key={i}
+                        src={src}
+                        alt={`${worker.name} portfolio photo ${i + 1}`}
+                        loading="lazy"
+                        className="aspect-square w-full rounded-lg object-cover"
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
               {!completed ? (
                 <>
                   <div className="mt-4">
