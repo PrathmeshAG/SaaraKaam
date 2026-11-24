@@ -118,11 +118,11 @@ export const areasOf = (city: string): readonly string[] =>
 
 /** Normalize a user-entered Indian city/town without restricting it to the suggestion list. */
 export const normalizeCityName = (value: string): string =>
-  value.trim().replace(/\\s+/g, " ");
+  value.trim().replace(/\s+/g, " ");
 
 export const isValidCityName = (value: string): boolean => {
   const city = normalizeCityName(value);
-  return city.length >= 2 && city.length <= 80 && /^[\\p{L}][\\p{L} .'-]*[\\p{L}]$|^[\\p{L}]{2}$/u.test(city);
+  return city.length >= 2 && city.length <= 80 && /^[\p{L}][\p{L} .'-]*[\p{L}]$|^[\p{L}]{2}$/u.test(city);
 };
 
 const editDistance = (a: string, b: string): number => {
