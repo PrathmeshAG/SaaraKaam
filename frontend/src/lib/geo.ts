@@ -116,6 +116,43 @@ export const findCity = (name: string): City | undefined =>
 export const areasOf = (city: string): readonly string[] =>
   findCity(city)?.areas ?? [];
 
+/** Normalize a user-entered Indian city/town without restricting it to the suggestion list. */
+export const normalizeCityName = (value: string): string =>
+  value.trim().replace(/\s+/g, " ");
+
+export const isValidCityName = (value: string): boolean => {
+  const city = normalizeCityName(value);
+  return city.length >= 2 && city.length <= 80 && /^[\p{L}][\p{L} .'-]*[\p{L}]$|^[\p{L}]{2}$/u.test(city);
+};
+
+const editDistance = (a: string, b: string): number => {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diagonal = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const above = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return row[b.length];
+};
+
+/** Suggest a likely typo only; callers must ask the user before applying it. */
+export const suggestCityName = (value: string): string | undefined => {
+  const city = normalizeCityName(value);
+  if (city.length < 4 || !isValidCityName(city)) return undefined;
+  const lower = city.toLocaleLowerCase();
+  let best: { name: string; distance: number } | undefined;
+  for (const name of CITY_NAMES) {
+    const distance = editDistance(lower, name.toLocaleLowerCase());
+    if (distance > Math.max(1, Math.floor(lower.length * 0.2))) continue;
+    if (!best || distance < best.distance) best = { name, distance };
+  }
+  return best && best.name.toLocaleLowerCase() !== lower ? best.name : undefined;
+};
+
 type Point = { lat: number; lng: number };
 const rad = (deg: number) => (deg * Math.PI) / 180;
 /** Great-circle distance in km. Roads are longer, so callers treat it as "at least this far". */

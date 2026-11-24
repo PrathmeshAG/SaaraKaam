@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
-import { areasOf } from "@/lib/geo";
+import { areasOf, isValidCityName, normalizeCityName, suggestCityName } from "@/lib/geo";
 import { compressImage, imageProblem } from "@/lib/image";
 import { mediaEnabled, storeMedia } from "@/lib/upload";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
@@ -209,7 +209,7 @@ export function WorkerSetupPage() {
       if (form.languages.length < 1) e["languages"] = "Pick at least one language.";
     }
     if (i === 1) {
-      if (!form.city.trim()) e["city"] = "Enter your city in India.";
+      if (!isValidCityName(form.city)) e["city"] = "Enter a valid city or town name (letters only).";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
       if (form.travel.mode === "nearby" && form.travel.maxTripKm < 20)
@@ -282,8 +282,8 @@ export function WorkerSetupPage() {
     trade: form.trade,
     headline: form.headline.trim().slice(0, 90),
     bio: form.bio.trim().slice(0, 500),
-    city: form.city,
-    area: form.area,
+    city: normalizeCityName(form.city),
+    area: form.area.trim().replace(/\s+/g, " "),
     experienceYears: Math.max(0, Math.min(60, Math.round(form.experienceYears))),
     languages: form.languages,
     skills: form.skills,
@@ -339,6 +339,14 @@ export function WorkerSetupPage() {
   });
 
   const submit = () => {
+    const city = normalizeCityName(form.city);
+    const suggestion = suggestCityName(city);
+    if (suggestion && window.confirm(`Did you mean "${suggestion}" instead of "${city}"? Choose Cancel to keep your entered city.`)) {
+      patch({ city: suggestion });
+      toast.info(`City changed to ${suggestion}. Review and submit again.`);
+      setStep(1);
+      return;
+    }
     for (let i = 0; i <= 5; i += 1)
       if (!validate(i)) {
         setStep(i);

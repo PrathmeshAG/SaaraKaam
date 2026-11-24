@@ -35,7 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
-import { areasOf, isSafeMapsUrl } from "@/lib/geo";
+import { areasOf, isSafeMapsUrl, isValidCityName, normalizeCityName, suggestCityName } from "@/lib/geo";
 import { cleanText, digitsOnly } from "@/lib/contact";
 import {
   type Interview,
@@ -175,12 +175,19 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
 
   const saveProfile = (event: React.FormEvent) => {
     event.preventDefault();
+    const city = normalizeCityName(form.city);
+    const suggestion = suggestCityName(city);
+    if (suggestion && window.confirm(`Did you mean "${suggestion}" instead of "${city}"? Choose Cancel to keep your entered city.`)) {
+      setForm((current) => ({ ...current, city: suggestion }));
+      toast.info(`City changed to ${suggestion}. Review and save again.`);
+      return;
+    }
     if (form.name.trim().length < 2) {
       setNameError("Enter a business name.");
       return;
     }
     const e: Record<string, string> = {};
-    if (!form.city.trim()) e["city"] = "Enter your city in India.";
+    if (!isValidCityName(form.city)) e["city"] = "Enter a valid city or town name (letters only).";
     if (form.address.trim() && form.address.trim().length < 10)
       e["address"] = "Enter the full address.";
     if (form.mapsUrl.trim() && !isSafeMapsUrl(form.mapsUrl))
@@ -194,6 +201,8 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
       type: "updateBusiness",
       patch: {
         ...form,
+        city,
+        locality: cleanText(form.locality, 80),
         name: cleanText(form.name, 80),
         about: cleanText(form.about, 500),
         address: cleanText(form.address, 200),
