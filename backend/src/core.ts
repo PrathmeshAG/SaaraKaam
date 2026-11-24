@@ -58,11 +58,18 @@ const withoutMedia = (w: Worker): Worker => ({
 });
 /**
  * What a customer may see before a booking is confirmed: no phone or WhatsApp number. A worker's place is only ever
- * the area and city they chose, never an exact position. Instagram and Facebook stay: they are only there to see past work.
+ * the area and city they chose, never an exact position. Social links and expanded portfolio are plan-gated.
  */
 const noContact = (w: Worker): Worker => ({
   ...w,
-  contact: { ...w.contact, phone: "", whatsapp: "" },
+  // Public profiles only expose the active plan's photo allowance and social links.
+  portfolio: w.portfolio.slice(0, workPhotoLimit(w)),
+  contact: {
+    ...w.contact,
+    phone: "",
+    whatsapp: "",
+    ...(isPro(w) ? {} : { instagram: "", facebook: "" }),
+  },
 });
 
 /** Live workers kept in memory. Loaded once, then topped up with only what changed. */
