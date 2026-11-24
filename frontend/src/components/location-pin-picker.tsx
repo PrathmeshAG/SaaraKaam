@@ -9,7 +9,7 @@ import { type PlaceHit, locate, reverseGeocode, searchPlaces, validPin } from "@
 
 export type Pin = { lat: number; lng: number };
 
-type Handles = { map: google.maps.Map; marker: google.maps.Marker };
+type Handles = { map: google.maps.Map; marker?: google.maps.Marker };
 
 /** Draws a Google map with one pin. With onMove the pin can be dragged, and a tap on the map moves it. */
 async function draw(
@@ -22,28 +22,23 @@ async function draw(
   const map = new maps.Map(el, {
     center: { lat: start.lat, lng: start.lng },
     zoom,
-    gestureHandling: "cooperative",
+    gestureHandling: onMove ? "greedy" : "cooperative",
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
     clickableIcons: false,
   });
-  const marker = new maps.Marker({
-    position: { lat: start.lat, lng: start.lng },
-    map,
-    draggable: Boolean(onMove),
-  });
   if (onMove) {
-    marker.addListener("dragend", () => {
-      const ll = marker.getPosition();
-      if (ll) onMove({ lat: ll.lat(), lng: ll.lng() });
+    // Uber-style picker: the pin is fixed in the viewport while the map moves underneath it.
+    let firstIdle = true;
+    map.addListener("idle", () => {
+      if (firstIdle) { firstIdle = false; return; }
+      const center = map.getCenter();
+      if (center) onMove({ lat: center.lat(), lng: center.lng() });
     });
-    map.addListener("click", (e: google.maps.MapMouseEvent) => {
-      if (!e.latLng) return;
-      marker.setPosition(e.latLng);
-      onMove({ lat: e.latLng.lat(), lng: e.latLng.lng() });
-    });
+    return { map };
   }
+  const marker = new maps.Marker({ position: { lat: start.lat, lng: start.lng }, map });
   return { map, marker };
 }
 
@@ -194,12 +189,10 @@ export function LocationPinPicker({
       {mapFailed ? (
         <MapUnavailable />
       ) : (
-        <div
-          ref={box}
-          className="pin-map"
-          role="application"
-          aria-label="Map: drag the pin to the exact spot"
-        />
+        <div className="pin-wrap">
+          <div ref={box} className="pin-map" role="application" aria-label="Map: move the map to place the fixed pin at the exact spot" />
+          <div className="pin-center" aria-hidden="true"><span className="pin-center__head"><span /></span><span className="pin-center__tip" /></div>
+        </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={useGps} disabled={busy !== ""}>
@@ -214,8 +207,8 @@ export function LocationPinPicker({
         </Button>
         <span className="text-xs text-muted-foreground">
           {value
-            ? "Pin set. Drag it or tap the map to adjust."
-            : "Tap the map or drag the pin to the exact spot."}
+            ? "Pin is fixed in the centre. Move the map to adjust the spot."
+            : "Move the map until the exact spot sits under the centre pin."}
         </span>
       </div>
       {named && value && <p className="text-xs text-muted-foreground">Pin is near: {named}</p>}
