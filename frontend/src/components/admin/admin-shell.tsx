@@ -115,9 +115,7 @@ export function AdminLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { state, reviewQueue, openReports, pendingSuggestions, pendingWorkers } = useDemoState();
   const openDisputes =
-    (state.adminLive
-      ? state.adminDisputes
-      : state.bookings.filter((b) => b.status === "Disputed")
+    (state.adminLive ? state.adminDisputes : [])
     ).filter((b) => b.issueStatus === "Open").length +
     (state.adminLive ? state.adminFlagged.length : 0);
   const badge = (to: string) =>
@@ -162,7 +160,7 @@ export function AdminLayout() {
                     "exact" in item && item.exact
                       ? pathname === item.to
                       : pathname === item.to || pathname.startsWith(`${item.to}/`);
-                  const count = badge(item.to);
+                  const count = state.adminLive ? badge(item.to) : 0;
                   return (
                     <Link
                       key={item.to}

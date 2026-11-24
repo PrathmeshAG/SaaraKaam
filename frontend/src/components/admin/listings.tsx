@@ -39,7 +39,8 @@ export function AdminListings() {
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState("");
 
-  const rows = state.listings
+  const liveListings = state.adminLive ? state.listings : [];
+  const rows = liveListings
     .filter(
       (l) =>
         inTab(l, tab) &&
@@ -47,7 +48,7 @@ export function AdminListings() {
         `${l.title} ${l.owner} ${l.category}`.toLowerCase().includes(query.trim().toLowerCase()),
     )
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const count = (t: Tab) => state.listings.filter((l) => inTab(l, t)).length;
+  const count = (t: Tab) => liveListings.filter((l) => inTab(l, t)).length;
   const decide = (listing: ListingRecord, status: ListingStatus, why = "") => {
     dispatch({ type: "moderateListing", id: listing.id, status, reason: why, at: nowIso() });
     toast.success(`“${listing.title}” → ${status.toLowerCase()}`);
@@ -126,7 +127,7 @@ export function AdminListings() {
           title={tab === "Needs review" ? "The queue is clear." : "Nothing here."}
           text={
             tab === "Needs review"
-              ? "New and flagged posts show up here. Post work as the demo user to add one."
+              ? "No live listings are available yet. Sync to load current records."
               : "No listings match these filters."
           }
         />

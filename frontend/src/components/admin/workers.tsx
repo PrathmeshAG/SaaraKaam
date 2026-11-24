@@ -20,7 +20,7 @@ export function AdminWorkers() {
   const { state, dispatch } = useDemoState();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("All");
-  const rows = (state.adminLive ? state.adminWorkers : state.workers).filter(
+  const rows = (state.adminLive ? state.adminWorkers : []).filter(
     (w) =>
       `${w.name} ${w.city} ${w.area} ${tradeOf(w.trade)?.label ?? w.trade}`
         .toLowerCase()

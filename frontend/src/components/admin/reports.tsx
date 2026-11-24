@@ -178,7 +178,7 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
 
 function SupportRequests() {
   const { state } = useDemoState();
-  const tickets = state.adminLive ? state.adminTickets : state.tickets;
+  const tickets = state.adminLive ? state.adminTickets : [];
   if (tickets.length === 0) return null;
   return (
     <section className="admin-card">
@@ -197,7 +197,7 @@ export function AdminReports() {
   const [filter, setFilter] = useState<Filter>("Open");
   const matches = (r: Report, f: Filter) =>
     f === "All" ? true : f === "Open" ? r.status === "Open" : r.status === f;
-  const rows = state.reports.filter((r) => matches(r, filter));
+  const rows = (state.adminLive ? state.reports : []).filter((r) => matches(r, filter));
   return (
     <>
       <section className="admin-card">
@@ -212,7 +212,7 @@ export function AdminReports() {
               onClick={() => setFilter(f)}
             >
               {f}{" "}
-              <span className="tab-count">{state.reports.filter((r) => matches(r, f)).length}</span>
+              <span className="tab-count">{(state.adminLive ? state.reports : []).filter((r) => matches(r, f)).length}</span>
             </Button>
           ))}
         </div>

@@ -24,8 +24,9 @@ export function AdminUsers() {
   const [role, setRole] = useState<"All" | UserRole>("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<AdminUser | null>(null);
-  const selected = state.users.find((u) => u.id === selectedId) ?? null;
-  const rows = state.users.filter(
+  const liveUsers = state.adminLive ? state.users : [];
+  const selected = liveUsers.find((u) => u.id === selectedId) ?? null;
+  const rows = liveUsers.filter(
     (u) =>
       `${u.name} ${u.city} ${u.role}`.toLowerCase().includes(query.trim().toLowerCase()) &&
       (status === "All" || u.status === status) &&
@@ -73,7 +74,7 @@ export function AdminUsers() {
         </select>
       </div>
       <p className="table-count">
-        {rows.length} of {state.users.length} people
+        {rows.length} of {liveUsers.length} people
       </p>
       <div className="table-scroll">
         <table className="data-table">
@@ -149,7 +150,7 @@ export function AdminUsers() {
                 </div>
                 <div className="sheet-row">
                   <span>Listings</span>
-                  <strong>{state.listings.filter((l) => l.ownerId === selected.id).length}</strong>
+                  <strong>{(state.adminLive ? state.listings : []).filter((l) => l.ownerId === selected.id).length}</strong>
                 </div>
                 {selected.note && <p className="sheet-note">{selected.note}</p>}
                 <label className="field-label" htmlFor="user-role">
