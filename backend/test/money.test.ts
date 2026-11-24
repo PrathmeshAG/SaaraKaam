@@ -1071,7 +1071,7 @@ describe("booking payment ledger recovery", () => {
     }) as typeof s.store.set;
     const payload = { method: "UPI", razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature };
     expect((await s.call("POST", `/bookings/${id}/pay`, c.token, payload)).status).toBeGreaterThanOrEqual(500);
-    const confirmed = (await s.store.get("bookings", id)) as { status: string; txn: string };
+    const confirmed = (await s.store.get("bookings", id)) as unknown as BookingDoc;
     expect(confirmed.status).toBe("Confirmed");
     expect(confirmed.txn).toBe(paymentId);
     expect((await s.call("POST", `/bookings/${id}/pay`, c.token, payload)).status).toBe(200);
@@ -1095,7 +1095,7 @@ describe("worker purchase webhook fulfilment", () => {
     });
     const first = await s.core.handleWebhook(raw, signWebhook(HOOK, raw), "evt_worker_plan_webhook");
     expect(first.note).toBe("worker purchase fulfilled");
-    const after = (await s.store.get("workers", wid)) as { leadCredits: number; plan: string; planLeft: number };
+    const after = (await s.store.get("workers", wid)) as unknown as WorkerDoc;
     expect(after.leadCredits).toBe(before.leadCredits + 3);
     expect(after.plan).toBe("mistri");
     expect(after.planLeft).toBe(3);
@@ -1124,7 +1124,7 @@ describe("worker purchase webhook fulfilment", () => {
       payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amount * 100, method: "upi", status: "captured" } } },
     });
     await s.core.handleWebhook(raw, signWebhook(HOOK, raw), "evt_lead_pack_recovery");
-    const after = (await s.store.get("workers", wid)) as { leadCredits: number };
+    const after = (await s.store.get("workers", wid)) as unknown as WorkerDoc;
     expect(after.leadCredits).toBeGreaterThan(before.leadCredits);
     expect(await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 })).toHaveLength(1);
   });
