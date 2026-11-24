@@ -1200,35 +1200,43 @@ export class Core {
   async handleWebhook(raw: string, signature: string, eventId: string): Promise<{ ok: boolean; note: string }> {
     if (this.gateway.mode !== "razorpay" || !this.gateway.verifyWebhook(raw, signature)) throw new HttpError(401, "Bad signature.");
     if (!eventId) throw new HttpError(400, "Missing event id.");
-    const seen = await this.store.tx(async (tx) => {
-      const key = `whk_${eventId}`.slice(0, 120);
-      if (await tx.get<MetaDoc<number>>("meta", key)) return true;
-      await tx.set<MetaDoc<number>>("meta", { id: key, value: 1, updatedAt: this.clock() });
-      return false;
-    });
-    if (seen) return { ok: true, note: "duplicate" };
+    // Do not mark an event as completed before its business operation succeeds.
+    // A failed handler must remain eligible for Razorpay's retry.
+    const webhookKey = `whk_${eventId}`.slice(0, 120);
+    const complete = async (note: string): Promise<{ ok: boolean; note: string }> => {
+      await this.store.tx(async (tx) => {
+        const prior = await tx.get<MetaDoc<string>>("meta", webhookKey);
+        if (!prior || prior.value !== "completed") {
+          await tx.set<MetaDoc<string>>("meta", { id: webhookKey, value: "completed", updatedAt: this.clock() });
+        }
+      });
+      return { ok: true, note };
+    };
+    const prior = await this.store.get<MetaDoc<string>>("meta", webhookKey);
+    if (prior?.value === "completed") return { ok: true, note: "duplicate" };
     const ev = JSON.parse(raw) as { event?: string; payload?: { payment?: { entity?: { id: string; order_id: string; amount: number; method?: string; status?: string } }; refund?: { entity?: { id: string; payment_id: string; status: string; notes?: { ref?: string } } }; payout?: { entity?: { id: string; reference_id?: string; status?: string; utr?: string | null; failure_reason?: string | null } } } };
     const pay = ev.payload?.payment?.entity;
     if ((ev.event === "payment.captured" || ev.event === "order.paid") && pay) {
       const [b] = await this.store.query<BookingDoc>("bookings", { where: [["orderId", "==", pay.order_id]], limit: 1 });
-      if (!b) return { ok: true, note: "unknown order" };
+      if (!b) return complete("unknown order");
       // This payment is already on the booking, whatever stage the booking is in now. Never a stray payment.
-      if (b.txn === pay.id) return { ok: true, note: "already confirmed" };
+      if (b.txn === pay.id) return complete("already confirmed");
       if (b.status === "Awaiting payment" && pay.amount === toPaise(b.total)) {
         try {
           await this.confirmPaid(b.id, { userId: "system", admin: true }, realMethod(pay.method ?? "", "UPI"), { orderId: pay.order_id, paymentId: pay.id }, "Paid through Razorpay (confirmed by webhook).");
-          return { ok: true, note: "confirmed" };
+          return complete("confirmed");
         } catch {
           // The customer's own confirmation may have won the race a moment ago. Check before refunding anything.
           const fresh = await this.store.get<BookingDoc>("bookings", b.id);
-          if (fresh && fresh.txn === pay.id) return { ok: true, note: "already confirmed" };
+          if (fresh && fresh.txn === pay.id) return complete("already confirmed");
         }
       }
-      return this.refundStray(b, pay.id, pay.amount, "The booking was no longer open when the payment arrived.");
+      const refunded = await this.refundStray(b, pay.id, pay.amount, "The booking was no longer open when the payment arrived.");
+      return complete(refunded.note);
     }
     if (ev.event === "payment.failed" && pay) {
       await this.audit("system", `Payment failed for order ${pay.order_id}`);
-      return { ok: true, note: "failed noted" };
+      return complete("failed noted");
     }
     // RazorpayX: a withdrawal we sent has finished, or bounced.
     const po = ev.payload?.payout?.entity;
@@ -1237,7 +1245,7 @@ export class Core {
         await this.finishPayout(po.reference_id, "paid", `RazorpayX ${po.id}${po.utr ? ` · UTR ${po.utr}` : ""}`, "RazorpayX");
       else if (["payout.rejected", "payout.reversed", "payout.failed", "payout.cancelled"].includes(ev.event))
         await this.finishPayout(po.reference_id, "failed", `RazorpayX ${po.status ?? "failed"}${po.failure_reason ? `: ${po.failure_reason}` : ""}`, "RazorpayX");
-      return { ok: true, note: ev.event };
+      return complete(ev.event ?? "payout event");
     }
     const rf = ev.payload?.refund?.entity;
     if ((ev.event === "refund.processed" || ev.event === "refund.failed") && rf?.notes?.ref) {
@@ -1248,9 +1256,9 @@ export class Core {
         this.invalidateAdmin("payments");
         await this.bump([d.userId]);
       }
-      return { ok: true, note: ev.event };
+      return complete(ev.event ?? "refund event");
     }
-    return { ok: true, note: "ignored" };
+    return complete("ignored");
   }
   /**
    * A withdrawal sent through the gateway finished. Only a payout that is "Processing" moves, so a repeated webhook
