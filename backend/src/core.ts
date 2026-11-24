@@ -152,7 +152,7 @@ export const publicUser = (u: UserDoc) => ({
 export type PurchaseKind = "lead-pack" | "worker-pro" | "job-listing" | "worker-plan";
 type PurchaseOpts = { days?: 7 | 30; planId?: string };
 export type PaymentProof = { razorpay_order_id?: string | undefined; razorpay_payment_id?: string | undefined; razorpay_signature?: string | undefined };
-type OrderMeta = { userId: string; kind: PurchaseKind; amount: number; days?: number; planId?: string; paymentId: string; used: boolean };
+type OrderMeta = { userId: string; kind: PurchaseKind; amount: number; days?: number; planId?: string; paymentId: string; used: boolean; fulfilled?: boolean; capturedPaymentId?: string };
 /** Razorpay says "upi", "card", "netbanking" or "wallet". Keep what the person really used. */
 /** Price tiers a worker adds ("20 to 50 people", from ₹10,000): a few, short, with a real price. */
 const cleanTiers = (tiers: { label: string; from: number }[]) =>
@@ -775,11 +775,101 @@ export class Core {
     return { again: false as const, orderId, paymentId, amount: m.amount, method: realMethod(p.method, "UPI") };
   }
 
+  /**
+   * Fulfil a captured worker purchase exactly once. The worker update, payment ledger row and
+   * order fulfilment marker are committed together, so a webhook or browser retry can recover safely.
+   */
+  private async fulfilWorkerPurchaseOrder(orderId: string, paymentId: string, method: PaymentDoc["method"]) {
+    const at = this.clock();
+    const result = await this.store.tx(async (tx) => {
+      const key = `order_${orderId}`;
+      const row = await tx.get<MetaDoc<OrderMeta>>("meta", key);
+      const meta = row?.value;
+      if (!meta || !["lead-pack", "worker-plan", "worker-pro"].includes(meta.kind)) return null;
+      if (meta.paymentId && meta.paymentId !== paymentId) bad("This order belongs to a different payment.", 409);
+      if (meta.fulfilled) return { duplicate: true as const, worker: null as WorkerDoc | null, title: "", text: "" };
+      const user = await tx.get<UserDoc>("users", meta.userId);
+      const worker = user?.workerId ? await tx.get<WorkerDoc>("workers", user.workerId) : undefined;
+      if (!user || !worker) bad("The worker profile for this purchase could not be found.", 404);
+
+      let next: WorkerDoc;
+      let label: string;
+      let title: string;
+      let text: string;
+      let price: number;
+      let kind: PaymentDoc["kind"];
+      if (meta.kind === "lead-pack") {
+        const settings = await this.settings();
+        next = { ...worker, leadCredits: worker.leadCredits + settings.leadPackCredits, updatedAt: at };
+        label = `${settings.leadPackCredits} customers pack`;
+        title = "Customers added";
+        text = `${settings.leadPackCredits} more customers can now book you.`;
+        price = settings.leadPackPrice;
+        kind = "lead-pack";
+      } else if (meta.kind === "worker-plan") {
+        const plan = workerPlanById(meta.planId ?? "");
+        if (!plan) bad("The purchased worker plan is no longer available.", 409);
+        const currentTier = planTier(worker);
+        const purchasedTier = WORKER_PLANS.findIndex((p) => p.id === plan!.id) + 1;
+        next = {
+          ...worker,
+          leadCredits: worker.leadCredits + plan!.customers,
+          plan: currentTier > purchasedTier ? worker.plan : plan!.id,
+          planLeft: (worker.planLeft ?? 0) + plan!.customers,
+          updatedAt: at,
+        };
+        label = `${plan!.name} plan · ${plan!.customers} customers`;
+        title = `${plan!.name} plan is on`;
+        text = `${plan!.customers} more customers can now book you.`;
+        price = plan!.price;
+        kind = "worker-plan";
+      } else {
+        const settings = await this.settings();
+        const days = meta.days === 7 ? 7 : 30;
+        const now = new Date(at);
+        const from = isPro(worker, now) ? Date.parse(worker.proUntil) : now.getTime();
+        next = { ...worker, proUntil: new Date(from + days * 86_400_000).toISOString(), updatedAt: at };
+        label = `SaaraKaam Pro · ${days} days`;
+        title = "You are a Pro worker";
+        text = `Your profile is featured in your area for ${days} days.`;
+        price = days === 7 ? settings.proWeekPrice : settings.proPrice;
+        kind = "worker-pro";
+      }
+
+      const payment: PaymentDoc = {
+        id: `purchase_${orderId}`.slice(0, 240), userId: meta.userId, kind, ref: worker.id, label,
+        amount: meta.amount, gst: Math.round((meta.amount - meta.amount / 1.18) * 100) / 100,
+        method, status: "Paid", at, orderId, paymentId, note: "Paid through Razorpay (fulfilled by webhook or retry).",
+      };
+      await tx.set("workers", next);
+      await tx.set("payments", payment);
+      await tx.set<MetaDoc<OrderMeta>>("meta", {
+        id: key,
+        value: { ...meta, used: true, paymentId, fulfilled: true },
+        updatedAt: at,
+      });
+      return { duplicate: false as const, worker: next, title, text };
+    });
+    if (!result) return false;
+    if (result.duplicate) return true;
+    if (result.worker) {
+      this.workers.upsert(result.worker);
+      await this.notify(result.worker.ownerId, {
+        userId: result.worker.ownerId, kind: "worker", title: result.title, text: result.text, to: "/worker",
+      });
+      await this.bump([result.worker.ownerId]);
+    }
+    return true;
+  }
+
   async buyLeadPack(userId: string, method: PaymentDoc["method"], proof?: PaymentProof) {
     const s = await this.settings();
     const w = await this.ownWorker(userId);
     const real = await this.verifyPurchase(userId, "lead-pack", {}, proof);
-    if (real?.again) return;
+    if (real) {
+      await this.fulfilWorkerPurchaseOrder(real.orderId, real.paymentId, real.method);
+      return;
+    }
     await this.patchWorker(w, { leadCredits: w.leadCredits + s.leadPackCredits });
     await this.recordPayment(userId, "lead-pack", w.id, `${s.leadPackCredits} customers pack`, s.leadPackPrice, method, undefined, real);
     await this.notify(userId, { userId, kind: "worker", title: "Customers added", text: `${s.leadPackCredits} more customers can now book you.`, to: "/worker" });
@@ -796,7 +886,10 @@ export class Core {
     const tier = (id: string) => WORKER_PLANS.findIndex((p) => p.id === id) + 1;
     if (planTier(w) > tier(plan!.id)) bad("A higher plan is still running. Use its customers first, or upgrade.", 409);
     const real = await this.verifyPurchase(userId, "worker-plan", { planId: plan!.id }, proof);
-    if (real?.again) return;
+    if (real) {
+      await this.fulfilWorkerPurchaseOrder(real.orderId, real.paymentId, real.method);
+      return;
+    }
     const running = planTier(w) > 0;
     await this.patchWorker(w, {
       leadCredits: w.leadCredits + plan!.customers,
@@ -813,7 +906,10 @@ export class Core {
     if (w.status !== "Live") bad("Your profile must be live to take a top spot.");
     const price = days === 7 ? s.proWeekPrice : s.proPrice;
     const real = await this.verifyPurchase(userId, "worker-pro", { days }, proof);
-    if (real?.again) return;
+    if (real) {
+      await this.fulfilWorkerPurchaseOrder(real.orderId, real.paymentId, real.method);
+      return;
+    }
     const now = new Date(this.clock());
     const from = isPro(w, now) ? Date.parse(w.proUntil) : now.getTime();
     await this.patchWorker(w, { proUntil: new Date(from + days * 86_400_000).toISOString() });
@@ -1231,7 +1327,25 @@ export class Core {
     const pay = ev.payload?.payment?.entity;
     if ((ev.event === "payment.captured" || ev.event === "order.paid") && pay) {
       const [b] = await this.store.query<BookingDoc>("bookings", { where: [["orderId", "==", pay.order_id]], limit: 1 });
-      if (!b) return complete("unknown order");
+      if (!b) {
+        const order = await this.store.get<MetaDoc<OrderMeta>>("meta", `order_${pay.order_id}`);
+        const meta = order?.value;
+        if (meta && pay.amount === toPaise(meta.amount) && (meta.kind === "lead-pack" || meta.kind === "worker-plan" || meta.kind === "worker-pro")) {
+          const fulfilled = await this.fulfilWorkerPurchaseOrder(pay.order_id, pay.id, realMethod(pay.method ?? "", "UPI"));
+          if (fulfilled) return complete("worker purchase fulfilled");
+        }
+        // A job-listing order needs the employer's full listing form. Preserve the captured payment
+        // reference so the authenticated listing submission can finish the purchase after a reload.
+        if (meta?.kind === "job-listing" && pay.amount === toPaise(meta.amount)) {
+          await this.store.set<MetaDoc<OrderMeta>>("meta", {
+            id: `order_${pay.order_id}`,
+            value: { ...meta, capturedPaymentId: pay.id },
+            updatedAt: this.clock(),
+          });
+          return complete("job listing payment captured; listing submission still required");
+        }
+        return complete("unknown order");
+      }
       // This payment is already on the booking, whatever stage the booking is in now. Never a stray payment.
       if (b.txn === pay.id) {
         await this.ensureBookingPaymentRecord(b, realMethod(pay.method ?? "", "UPI"), "Paid through Razorpay (ledger reconciled by webhook).");
