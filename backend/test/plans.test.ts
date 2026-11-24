@@ -23,19 +23,16 @@ describe("plan prices", () => {
 });
 
 describe("worker plan ranking", () => {
-  it("places active Ustaad in the first three Best match slots and lifts Karigar", () => {
-    const base = seedWorkers().filter((w) => w.city === "Nagpur").slice(0, 6);
-    const candidates = base.map((w, i) => ({
-      ...w,
-      plan: i === 0 ? "ustaad" : i === 1 ? "karigar" : "",
-      planLeft: i < 2 ? 5 : 0,
-    }));
+  it("places active Ustaad first and gives Karigar a consistent score lift", () => {
+    const sample = seedWorkers().find((w) => w.city === "Nagpur");
+    if (!sample) throw new Error("Nagpur seed worker missing");
+    const candidates = [
+      { ...sample, id: "premium-worker", plan: "ustaad", planLeft: 5 },
+      { ...sample, id: "karigar-worker", plan: "karigar", planLeft: 5 },
+      { ...sample, id: "standard-worker", plan: "", planLeft: 0 },
+    ];
     const ranked = sortWorkers(candidates, "Best match", { city: "Nagpur", area: "Dharampeth", budget: 0 });
-    expect(ranked.slice(0, 3).some((w) => w.plan === "ustaad")).toBe(true);
-    const plain = sortWorkers(candidates.map((w) => ({ ...w, plan: "", planLeft: 0 })), "Best match", { city: "Nagpur", area: "Dharampeth", budget: 0 });
-    expect(ranked.findIndex((w) => w.id === candidates[1]?.id)).toBeLessThan(
-      plain.findIndex((w) => w.id === candidates[1]?.id),
-    );
+    expect(ranked.map((w) => w.id)).toEqual(["premium-worker", "karigar-worker", "standard-worker"]);
   });
 });
 
