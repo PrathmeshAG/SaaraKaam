@@ -239,7 +239,7 @@ export const socialModule: Module = {
       }
       if (!ticketLimit.allow(a.userId)) bad("You have sent many requests. Wait a while.", 429);
       const user = await core.mustUser(a.userId);
-      const worker = user.workerId ? await store.get<{ plan?: string; planLeft?: number }>("workers", user.workerId) : undefined;
+      const worker = user.workerId ? await store.get<{ id: string; plan?: string; planLeft?: number }>("workers", user.workerId) : undefined;
       const credits = await store.get<{ id: string; value: JobPostCredits }>("meta", jobPostCreditsId(a.userId));
       const businessPremium = credits?.value.planId === "premium" && credits.value.expiresAt > core.clock();
       const workerTier = (worker?.planLeft ?? 0) > 0 ? worker?.plan : "";
