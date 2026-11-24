@@ -1123,3 +1123,46 @@ describe("worker purchase webhook fulfilment", () => {
     expect(await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 })).toHaveLength(1);
   });
 });
+
+
+describe("business job-package webhook recovery", () => {
+  it("lets an employer finish a paid package post after the Razorpay browser callback is lost", async () => {
+    const { s, rz, w } = await world();
+    await s.core.saveSettings({ requireBusinessVerification: false, requireListingReview: false }, "test");
+    const job = (id: string) => ({
+      id, title: "Counter staff", category: "Food & restaurants", description: "Help at the counter.",
+      skills: ["Billing"], city: "Nagpur", area: "Dharampeth", planId: "basic",
+      job: {
+        address: "Shop 4, Laxmi Nagar, Nagpur", mapsUrl: "", hrName: "Meera", hrPhone: "9876501234",
+        shift: "Evening", vacancies: 2, perks: [], experience: "Any", interviewDays: "Mon-Sat",
+        interviewTime: "11 AM", bring: ["Aadhaar"], jobType: "Part-time", salary: "₹8,000 / month",
+      },
+    });
+    // Consume the one-time free post so the next package is chargeable.
+    const free = await s.call("POST", "/listings/job", w.token, job("job_free1"));
+    expect(free.status).toBe(200);
+    expect(free.body["charged"]).toBe(0);
+
+    const order = await s.core.createPurchaseOrder(w.id, "job-listing", { planId: "basic" });
+    const orderId = order.orderId as string;
+    const amount = order.amount as number;
+    const paymentId = "pay_job_package_recovery";
+    rz.payments.set(paymentId, { order_id: orderId, amount: amount * 100, status: "captured" });
+    const raw = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amount * 100, method: "upi", status: "captured" } } },
+    });
+    const hook = await s.core.handleWebhook(raw, signWebhook(HOOK, raw), "evt_job_package_recovery");
+    expect(hook.note).toBe("job listing payment captured; employer can resume submission");
+
+    // No razorpay_payment_id or signature arrives from the browser. Server resumes from its webhook record.
+    const posted = await s.call("POST", "/listings/job", w.token, job("job_paid1"));
+    expect(posted.status).toBe(200);
+    expect(posted.body["charged"]).toBe(amount);
+    expect(posted.body["creditsRemaining"]).toBe(1);
+    expect(posted.body["listing"].job.paymentId).toBe(paymentId);
+    const ledger = await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 });
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]!.status).toBe("Paid");
+  });
+});
