@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Radio, Sparkles } from "lucide-react";
 import { apiEnabled } from "@/lib/api";
 
-// Public launch target: 48 hours from the current preview announcement.
-const LAUNCH_AT = new Date("2026-11-26T19:48:00+05:30").getTime();
+// Public launch target: four days from the original preview announcement.
+const LAUNCH_AT = new Date("2026-11-28T19:48:00+05:30").getTime();
 
 function getRemaining() {
   return Math.max(0, LAUNCH_AT - Date.now());
@@ -36,7 +36,7 @@ export function LiveDemoBanner() {
         <div className="live-demo-message">
           <span className="live-demo-spark"><Sparkles size={15} /></span>
           <span className="live-demo-copy">
-            <strong>"2 DAYS LEFT UNTIL SERVICES GO LIVE"</strong>
+            <strong>"4 DAYS LEFT UNTIL SERVICES GO LIVE"</strong>
             <span className="live-demo-separator" aria-hidden="true">•</span>
             <span>"THE DEMO WEBSITE IS LIVE NOW"</span>
           </span>
