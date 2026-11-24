@@ -36,15 +36,15 @@ export function LiveDemoBanner() {
         <div className="live-demo-message">
           <span className="live-demo-spark"><Sparkles size={15} /></span>
           <span className="live-demo-copy">
-            <strong>{demoMode ? "SAARAKAAM LIVE DEMO" : "SAARAKAAM IS LIVE"}</strong>
+            <strong>"2 DAYS LEFT UNTIL SERVICES GO LIVE"</strong>
             <span className="live-demo-separator" aria-hidden="true">•</span>
-            <span>{demoMode ? "DEMO MODE IS ON" : "PLATFORM CONNECTED"}</span>
+            <span>"THE DEMO WEBSITE IS LIVE NOW"</span>
           </span>
         </div>
         <div className="live-demo-countdown">
           <span className="live-demo-countdown-label">
             <Radio size={13} />
-            {remaining > 0 ? "PUBLIC LAUNCH TARGET" : "PREVIEW UPDATE"}
+            {remaining > 0 ? "SERVICES GO LIVE IN" : "LAUNCH UPDATE"}
           </span>
           {remaining > 0 ? (
             <div className="live-demo-time" role="timer" aria-label={`${days} days, ${hours} hours, ${minutes} minutes and ${seconds} seconds remaining`}>
@@ -57,7 +57,7 @@ export function LiveDemoBanner() {
               <span><strong>{two(seconds)}</strong><small>SEC</small></span>
             </div>
           ) : (
-            <span className="live-demo-ended">More launch updates soon</span>
+            <span className="live-demo-ended">The demo website is live now</span>
           )}
         </div>
       </div>
