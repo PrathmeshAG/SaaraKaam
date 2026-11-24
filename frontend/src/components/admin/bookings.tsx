@@ -33,10 +33,8 @@ export function AdminBookings() {
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("All");
   const [cancelling, setCancelling] = useState<PlatformBooking | null>(null);
   const [viewing, setViewing] = useState<PlatformBooking | null>(null);
-  const all = allBookings(state);
-  const disputes = state.adminLive
-    ? state.adminDisputes
-    : state.bookings.filter((b) => b.status === "Disputed");
+  const all = state.adminLive ? allBookings(state) : [];
+  const disputes = state.adminLive ? state.adminDisputes : [];
   const rows = all.filter(
     (b) =>
       `${b.customer} ${b.service} ${b.provider} ${b.id}`
@@ -70,7 +68,7 @@ export function AdminBookings() {
           </strong>
         </span>
         <span>
-          <small>{state.adminLive ? "Booked value" : "Booked value (demo)"}</small>
+          <small>{state.adminLive ? "Booked value" : "Booked value"}</small>
           <strong>
             <CountUp value={value} format={formatINR} />
           </strong>
