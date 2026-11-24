@@ -14,7 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { CountUp } from "@/components/motion";
-import { buildSeries } from "@/lib/admin-data";
+
 import { api, apiEnabled, getAdminToken } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
 import { formatINR } from "@/lib/sabkaam";
@@ -28,7 +28,6 @@ const COLORS = [
   "oklch(0.7 0.08 235)",
   "oklch(0.6 0.05 300)",
 ];
-const SAMPLE = buildSeries(180);
 type Row = { date: string; signups: number; bookings: number; listings: number; gmv: number };
 type Live = { series: Row[]; funnel: { step: string; value: number }[] };
 const sum = (rows: Row[], key: "signups" | "bookings" | "listings" | "gmv") =>
@@ -57,7 +56,7 @@ export function AdminAnalytics() {
       window.clearInterval(t);
     };
   }, [live, range]);
-  const series: Row[] = live ? (real?.series ?? []) : (SAMPLE as Row[]);
+  const series: Row[] = live ? (real?.series ?? []) : [];
   const current = series.slice(-range);
   const previous = series.slice(-range * 2, -range);
   const delta = (key: "signups" | "bookings" | "listings" | "gmv") => {
@@ -116,7 +115,7 @@ export function AdminAnalytics() {
               ? failed
                 ? "Could not load the latest numbers. Showing the last ones."
                 : "Real numbers from the database, refreshed every few minutes. Money is booked value, not payments received."
-              : "Trend figures are generated sample data. Listings and your own bookings are live from this demo."}
+              : "Live analytics are shown after syncing admin data. Sample figures are disabled."}
           </p>
         </div>
         <div className="filter-tabs" role="group" aria-label="Date range">
