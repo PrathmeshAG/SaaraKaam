@@ -1012,7 +1012,9 @@ export class Core {
       });
       const since = new Date(Date.parse(at) - 7 * 86_400_000).toISOString();
       let freeUsed = mine.some((b) => b.advance === 0 && !["Cancelled", "Declined", "Expired"].includes(b.status) && b.createdAt > since);
-      const workers = await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id)));
+      const workers = (await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id))))
+        // When a customer asks up to three workers at once, route the lead to active Ustaad first.
+        .sort((a, b) => (b ? planTier(b) : 0) - (a ? planTier(a) : 0));
       // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
       const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
       const lately = new Date(Date.parse(at) - 30 * 86_400_000).toISOString();
