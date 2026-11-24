@@ -1156,7 +1156,10 @@ export class Core {
     const b0 = await this.store.get<BookingDoc>("bookings", id);
     if (!b0 || (b0.customerId !== a.userId && !a.admin)) return bad("Booking not found.", 404);
     // This very payment is already on the booking (the webhook was first, or the answer came twice), whatever stage it is in now.
-    if (proof && b0.txn === proof.paymentId && b0.status !== "Awaiting payment") return b0;
+    if (proof && b0.txn === proof.paymentId && b0.status !== "Awaiting payment") {
+      await this.ensureBookingPaymentRecord(b0, b0.method, "Paid through Razorpay (ledger reconciled).");
+      return b0;
+    }
     if (this.gateway.mode === "demo" || b0.total <= 0) {
       return this.confirmPaid(id, a, method, { orderId: `demo_order_${newId("o")}`, paymentId: `demo_pay_${newId("x")}` }, b0.total <= 0 ? "No money moved (credit covered it)." : "Demo payment. No money moved.");
     }
@@ -1181,13 +1184,23 @@ export class Core {
       return bad(`The booking closed before your payment arrived. Your ₹${p.amountPaise / 100} is being refunded to you automatically.`, 409);
     }
   }
-  private async confirmPaid(id: string, a: Actor, method: PaymentDoc["method"], ids: { orderId: string; paymentId: string }, note: string) {
-    const b = await this.act(id, a, a.admin ? "any" : "customer", (c) => engine.pay(c.b, { method, ...ids }, c.at));
-    await this.store.set<PaymentDoc>("payments", {
-      id: newId("p"), userId: b.customerId, kind: "booking", ref: b.id, label: `${b.service} · ${b.provider}`,
+  /** A deterministic ledger key makes browser/webhook retries repair a missing record without duplicates. */
+  private async ensureBookingPaymentRecord(b: BookingDoc, method: PaymentDoc["method"], note: string) {
+    const id = `booking_payment_${b.id}_${b.txn}`.slice(0, 240);
+    const existing = await this.store.get<PaymentDoc>("payments", id);
+    if (existing) return existing;
+    const doc: PaymentDoc = {
+      id, userId: b.customerId, kind: "booking", ref: b.id, label: `${b.service} · ${b.provider}`,
       amount: b.total, gst: Math.round((b.fee - b.fee / 1.18) * 100) / 100, method, status: "Paid", at: this.clock(),
       orderId: b.orderId, paymentId: b.txn, note,
-    });
+    };
+    await this.store.set<PaymentDoc>("payments", doc);
+    return doc;
+  }
+
+  private async confirmPaid(id: string, a: Actor, method: PaymentDoc["method"], ids: { orderId: string; paymentId: string }, note: string) {
+    const b = await this.act(id, a, a.admin ? "any" : "customer", (c) => engine.pay(c.b, { method, ...ids }, c.at));
+    await this.ensureBookingPaymentRecord(b, method, note);
     await this.rewardReferrer(b.customerId);
     await this.bump([b.customerId]);
     return b;
@@ -1220,7 +1233,10 @@ export class Core {
       const [b] = await this.store.query<BookingDoc>("bookings", { where: [["orderId", "==", pay.order_id]], limit: 1 });
       if (!b) return complete("unknown order");
       // This payment is already on the booking, whatever stage the booking is in now. Never a stray payment.
-      if (b.txn === pay.id) return complete("already confirmed");
+      if (b.txn === pay.id) {
+        await this.ensureBookingPaymentRecord(b, realMethod(pay.method ?? "", "UPI"), "Paid through Razorpay (ledger reconciled by webhook).");
+        return complete("already confirmed");
+      }
       if (b.status === "Awaiting payment" && pay.amount === toPaise(b.total)) {
         try {
           await this.confirmPaid(b.id, { userId: "system", admin: true }, realMethod(pay.method ?? "", "UPI"), { orderId: pay.order_id, paymentId: pay.id }, "Paid through Razorpay (confirmed by webhook).");
@@ -1228,7 +1244,10 @@ export class Core {
         } catch {
           // The customer's own confirmation may have won the race a moment ago. Check before refunding anything.
           const fresh = await this.store.get<BookingDoc>("bookings", b.id);
-          if (fresh && fresh.txn === pay.id) return complete("already confirmed");
+          if (fresh && fresh.txn === pay.id) {
+            await this.ensureBookingPaymentRecord(fresh, realMethod(pay.method ?? "", "UPI"), "Paid through Razorpay (ledger reconciled by webhook).");
+            return complete("already confirmed");
+          }
         }
       }
       const refunded = await this.refundStray(b, pay.id, pay.amount, "The booking was no longer open when the payment arrived.");
