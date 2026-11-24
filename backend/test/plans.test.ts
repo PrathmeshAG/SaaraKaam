@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_JOB_PLANS, WORKER_PLANS, withGst } from "../src/shared/payments.js";
-import { canShowSocial, isPremium, isPro, planAfterCredits, planTier, workPhotoLimit } from "../src/shared/workers.js";
+import { canShowSocial, isPremium, isPro, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit } from "../src/shared/workers.js";
 import { setup, uploadResume } from "./helpers.js";
 
 const worker = () => ({
@@ -19,6 +19,23 @@ describe("plan prices", () => {
     expect(DEFAULT_JOB_PLANS.map((p) => withGst(p.price).total)).toEqual([499, 999, 1999]);
     expect(DEFAULT_JOB_PLANS.map((p) => p.days)).toEqual([30, 30, 30]);
     expect(DEFAULT_JOB_PLANS.every((p) => (p.applicantsPerJob ?? 0) > 0)).toBe(true);
+  });
+});
+
+describe("worker plan ranking", () => {
+  it("places active Ustaad in the first three Best match slots and lifts Karigar", () => {
+    const base = seedWorkers().filter((w) => w.city === "Nagpur").slice(0, 6);
+    const candidates = base.map((w, i) => ({
+      ...w,
+      plan: i === 0 ? "ustaad" : i === 1 ? "karigar" : "",
+      planLeft: i < 2 ? 5 : 0,
+    }));
+    const ranked = sortWorkers(candidates, "Best match", { city: "Nagpur", area: "Dharampeth", budget: 0 });
+    expect(ranked.slice(0, 3).some((w) => w.plan === "ustaad")).toBe(true);
+    const plain = sortWorkers(candidates.map((w) => ({ ...w, plan: "", planLeft: 0 })), "Best match", { city: "Nagpur", area: "Dharampeth", budget: 0 });
+    expect(ranked.findIndex((w) => w.id === candidates[1]?.id)).toBeLessThan(
+      plain.findIndex((w) => w.id === candidates[1]?.id),
+    );
   });
 });
 
