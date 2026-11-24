@@ -59,7 +59,7 @@
     "embla-carousel-react": "^8.6.0",
     "firebase": "^13.4.0",
     "input-otp": "^1.4.2",
-    "lucide-react": "^0.575.0",
+    "lucide-react": "^1.77.0",
     "motion": "^14.14.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
