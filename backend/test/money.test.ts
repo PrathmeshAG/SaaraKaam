@@ -1073,3 +1073,53 @@ describe("booking payment ledger recovery", () => {
     expect(ledger.filter((row: any) => row.kind === "booking")).toHaveLength(1);
   });
 });
+
+
+describe("worker purchase webhook fulfilment", () => {
+  it("activates a worker plan and records payment when the browser callback never arrives", async () => {
+    const { s, w, wid } = await world();
+    const before = (await s.store.get("workers", wid)) as { leadCredits: number; plan: string; planLeft: number };
+    const order = await s.core.createPurchaseOrder(w.id, "worker-plan", { planId: "mistri" });
+    const orderId = order.orderId as string;
+    const amount = order.amount as number;
+    const paymentId = "pay_worker_plan_webhook";
+    const raw = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amount * 100, method: "upi", status: "captured" } } },
+    });
+    const first = await s.core.handleWebhook(raw, signWebhook(HOOK, raw), "evt_worker_plan_webhook");
+    expect(first.note).toBe("worker purchase fulfilled");
+    const after = (await s.store.get("workers", wid)) as { leadCredits: number; plan: string; planLeft: number };
+    expect(after.leadCredits).toBe(before.leadCredits + 3);
+    expect(after.plan).toBe("mistri");
+    expect(after.planLeft).toBe(3);
+    const ledger = await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 });
+    expect(ledger).toHaveLength(1);
+    await s.core.handleWebhook(raw, signWebhook(HOOK, raw), "evt_worker_plan_webhook_duplicate");
+    const afterDuplicate = (await s.store.get("workers", wid)) as { leadCredits: number; planLeft: number };
+    expect(afterDuplicate.leadCredits).toBe(after.leadCredits);
+    expect(afterDuplicate.planLeft).toBe(after.planLeft);
+    expect(await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 })).toHaveLength(1);
+  });
+
+  it("recovers a lead pack whose order was claimed by the browser before its entitlement was applied", async () => {
+    const { s, w, wid } = await world();
+    const order = await s.core.createPurchaseOrder(w.id, "lead-pack", {});
+    const orderId = order.orderId as string;
+    const amount = order.amount as number;
+    const paymentId = "pay_lead_pack_recovery";
+    await s.store.update("meta", `order_${orderId}`, { value: {
+      ...(await s.store.get<{ id: string; value: Record<string, unknown> }>("meta", `order_${orderId}`))!.value,
+      used: true, paymentId,
+    } });
+    const before = (await s.store.get("workers", wid)) as { leadCredits: number };
+    const raw = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amount * 100, method: "upi", status: "captured" } } },
+    });
+    await s.core.handleWebhook(raw, signWebhook(HOOK, raw), "evt_lead_pack_recovery");
+    const after = (await s.store.get("workers", wid)) as { leadCredits: number };
+    expect(after.leadCredits).toBeGreaterThan(before.leadCredits);
+    expect(await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 })).toHaveLength(1);
+  });
+});
