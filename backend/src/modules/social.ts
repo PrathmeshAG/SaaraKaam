@@ -9,7 +9,8 @@ import {
 import { bad } from "../errors.js";
 import { cleanText, containsPhoneNumber, findSplitLeak, isChatTemplate, CHAT_OPEN_STATUSES, LEAK_MESSAGE, TEMPLATE_ONLY_MESSAGE } from "../shared/contact.js";
 import { seedCategories } from "../shared/admin-data.js";
-import { newId } from "../security.js";\nimport { jobPostCreditsId, type JobPostCredits } from "../shared/payments.js";
+import { newId } from "../security.js";
+import { jobPostCreditsId, type JobPostCredits } from "../shared/payments.js";
 import { TtlCache } from "../store/cache.js";
 import type { Module } from "./index.js";
 
