@@ -262,7 +262,7 @@ export function WorkerSetupPage() {
           toast(
             pro
               ? `You can add up to ${photoLimit} work photos`
-              : `You can add up to ${photoLimit} work photos. Pro workers can add ${workPhotoLimit({ proUntil: "2999-01-01" })}.`,
+              : `You can add up to ${photoLimit} work photos. Karigar and Ustaad plans can add 10.`,
           );
       }
     } catch (err) {
@@ -998,7 +998,7 @@ export function WorkerSetupPage() {
                 <p className="text-xs text-muted-foreground">
                   {pro
                     ? "Customers can open these before booking to see your work."
-                    : "Get Pro to show your Instagram and Facebook on your profile. Everything else works without it."}
+                    : "Get Karigar or Ustaad to show your Instagram and Facebook on your profile."}
                 </p>
               </div>
             </>
