@@ -163,9 +163,14 @@ export function WorkerSetupPage() {
   const patch = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
   const trade = tradeOf(form.trade);
 
-  // Pro workers show 10 work photos and their Instagram / Facebook. Everyone else gets 5 and no social links.
-  const pro = canShowSocial({ proUntil: me?.proUntil ?? "" });
-  const photoLimit = workPhotoLimit({ proUntil: me?.proUntil ?? "" });
+  // Karigar and Ustaad unlock 10 work photos and social links while customer credits remain.
+  const planAccess = {
+    proUntil: me?.proUntil ?? "",
+    plan: me?.plan ?? "",
+    planLeft: me?.planLeft ?? 0,
+  };
+  const pro = canShowSocial(planAccess);
+  const photoLimit = workPhotoLimit(planAccess);
   const [storageOn, setStorageOn] = useState(false);
   useEffect(() => {
     void mediaEnabled().then(setStorageOn);
@@ -306,6 +311,8 @@ export function WorkerSetupPage() {
     busyUntil: form.busyUntil,
     serviceAreas: form.serviceAreas,
     proUntil: form.proUntil,
+    plan: me?.plan ?? "",
+    planLeft: me?.planLeft ?? 0,
     voiceIntro: form.voiceIntro,
     acceptsUrgent: form.acceptsUrgent,
     travel: {
@@ -322,7 +329,7 @@ export function WorkerSetupPage() {
       facebook: pro ? (parseFacebook(form.contact.facebook) ?? "") : "",
     },
     notify: form.notify,
-    portfolio: form.portfolio,
+    portfolio: form.portfolio.slice(0, photoLimit),
     photo: form.photo,
     status: me?.status ?? "Pending review",
     reason: me?.reason ?? "",
@@ -1061,7 +1068,7 @@ export function WorkerSetupPage() {
                   Photos of your work{" "}
                   <span className="font-normal text-muted-foreground">
                     {form.portfolio.length} of {photoLimit}
-                    {pro ? " (Pro)" : ""}
+                    {pro ? " (Premium)" : ""}
                   </span>
                 </p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
