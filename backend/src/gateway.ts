@@ -17,7 +17,7 @@ export interface Gateway {
   createOrder(input: { amountRupees: number; receipt: string; notes: Record<string, string> }): Promise<GatewayOrder>;
   verifySignature(orderId: string, paymentId: string, signature: string): boolean;
   fetchPayment(paymentId: string): Promise<GatewayPayment>;
-  refund(paymentId: string, amountRupees: number, notes: Record<string, string>): Promise<GatewayRefund>;
+  refund(paymentId: string, amountRupees: number, notes: Record<string, string>, idempotencyKey?: string): Promise<GatewayRefund>;
   /** Refunds already made on a payment; `note` is our payment-document id, so a retry never refunds twice. */
   refundsOf(paymentId: string): Promise<(GatewayRefund & { note: string })[]>;
   verifyWebhook(rawBody: string, signature: string): boolean;
@@ -106,8 +106,13 @@ export class RazorpayGateway implements Gateway {
     const p = await this.call<{ id: string; order_id: string; amount: number; status: string; method: string }>("GET", `/payments/${encodeURIComponent(paymentId)}`);
     return { id: p.id, orderId: p.order_id, amountPaise: p.amount, status: p.status, method: p.method };
   }
-  async refund(paymentId: string, amountRupees: number, notes: Record<string, string>): Promise<GatewayRefund> {
-    const r = await this.call<{ id: string; status: string }>("POST", `/payments/${encodeURIComponent(paymentId)}/refund`, { amount: toPaise(amountRupees), speed: "normal", notes });
+  async refund(paymentId: string, amountRupees: number, notes: Record<string, string>, idempotencyKey?: string): Promise<GatewayRefund> {
+    const r = await this.call<{ id: string; status: string }>(
+      "POST",
+      `/payments/${encodeURIComponent(paymentId)}/refund`,
+      { amount: toPaise(amountRupees), speed: "normal", notes },
+      idempotencyKey ? { "X-Refund-Idempotency": idempotencyKey } : {},
+    );
     return { id: r.id, status: r.status };
   }
   async refundsOf(paymentId: string) {
