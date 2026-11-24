@@ -6,6 +6,7 @@ export const Route = createFileRoute("/")({
     pageHead(
       "SaaraKaam | Local work and services",
       "Find work, hire people, and book local services in one place.",
+      "/",
     ),
   component: HomePage,
 });
