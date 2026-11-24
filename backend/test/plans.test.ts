@@ -142,10 +142,11 @@ describe("business promotion and support entitlements", () => {
     await s.core.saveSettings({ requireBusinessVerification: false }, "t");
     const make = async (key: string, planId: "pro" | "premium") => {
       const biz = await s.login(key);
-      const at = "2026-11-24T12:00:00.000Z";
+      const at = s.core.clock();
+      const expiresAt = new Date(Date.parse(at) + 30 * 86_400_000).toISOString();
       await s.store.set("meta", {
         id: jobPostCreditsId(biz.id),
-        value: { planId, total: 5, remaining: 5, purchasedAt: at, expiresAt: "2026-12-24T12:00:00.000Z", orderId: key },
+        value: { planId, total: 5, remaining: 5, purchasedAt: at, expiresAt, orderId: key },
         updatedAt: at,
       } as never);
       const body = {
@@ -160,9 +161,9 @@ describe("business promotion and support entitlements", () => {
     const pro = await make("promobiz", "pro");
     const premium = await make("premiumbiz", "premium");
     expect(pro.promotionTier).toBe(1);
-    expect(pro.promotionUntil).toBe("2026-12-01T12:00:00.000Z");
+    expect(Date.parse(pro.promotionUntil ?? "") - Date.parse(s.core.clock())).toBe(7 * 86_400_000);
     expect(premium.promotionTier).toBe(2);
-    expect(premium.promotionUntil).toBe("2026-12-24T12:00:00.000Z");
+    expect(Date.parse(premium.promotionUntil ?? "") - Date.parse(s.core.clock())).toBe(30 * 86_400_000);
   });
 
   it("marks Ustaad and Premium support tickets as urgent, and Karigar as priority", async () => {
