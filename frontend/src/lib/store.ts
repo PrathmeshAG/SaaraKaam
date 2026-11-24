@@ -349,6 +349,8 @@ export type AppState = {
   serverLive: boolean;
   /** Remaining paid job-post credits supplied by the server. */
   jobPostCredits: JobPostCredits | null;
+  /** Server-confirmed whether the account has already claimed its one free job post. */
+  freeFirstPostUsed: boolean;
   /** Real applicants to the signed-in person's own jobs, by job id. */
   jobApplicants: Record<string, JobApplicant[]>;
   /** This person's own account id on the server ("" in demo mode). Chat ids are built from it. */
@@ -494,6 +496,7 @@ export const initialState = (): AppState => {
     adminPayments: [],
     serverLive: false,
     jobPostCredits: null,
+    freeFirstPostUsed: false,
     serverUserId: "",
     adminTickets: [],
     adminBusinesses: [],
@@ -1170,6 +1173,7 @@ export function reducer(state: AppState, action: Action): AppState {
         notifications: [],
         payments: [],
         jobPostCredits: null,
+        freeFirstPostUsed: false,
       };
     case "hydrate":
       // Merge saved fields over fresh seed data so older saves missing newer fields still load.
