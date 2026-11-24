@@ -1,4 +1,4 @@
-import { AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, CircleDollarSign, ClipboardList, FileCheck2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, CircleDollarSign, ClipboardList, FileCheck2, ShieldCheck } from "lucide-react";
 import { SectionHeading } from "@/components/sabkaam-shell";
 
 const groups = [
@@ -28,6 +28,7 @@ const groups = [
     points: [
       "The visit charge is not an instant payout when the code is entered.",
       "For a completed job, the customer checks the finished work. Once accepted (or automatically accepted after the displayed confirmation period), the visit charge is settled to your wallet.",
+      "If the visit happened but the customer decides not to hire you before work starts, the booking can be closed as a completed visit and the visit charge is settled to you.",
       "If a complaint or risk check is open, the amount can remain on hold until an admin reviews the booking.",
       "The job price is settled directly between you and the customer; the visit charge is handled through your SaaraKaam wallet.",
     ],
