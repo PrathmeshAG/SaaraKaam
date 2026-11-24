@@ -16,7 +16,7 @@
     "live-check": "node scripts/live-check.mjs"
   },
   "dependencies": {
-    "@fastify/cors": "^10.0.1",
+    "@fastify/cors": "^11.4.3",
     "@sentry/node": "^11.16.0",
     "@vercel/functions": "^2.0.0",
     "aws4fetch": "^1.0.20",
