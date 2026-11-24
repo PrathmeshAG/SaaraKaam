@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CityCombobox } from "@/components/ui/city-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { areasOf, isSafeMapsUrl, isValidCityName, normalizeCityName, suggestCityName } from "@/lib/geo";
@@ -506,19 +507,12 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
               </label>
               <label>
                 <span>City</span>
-                <input
-                  className="full-select"
+                <CityCombobox
                   value={form.city}
-                  placeholder="Enter any city in India"
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      city: event.target.value,
-                      locality: areasOf(event.target.value)[0] ?? "",
-                    })
+                  placeholder="Search city or enter town"
+                  onChange={(city) =>
+                    setForm({ ...form, city, locality: areasOf(city)[0] ?? "" })
                   }
-                  list="sk-city-list"
-                  autoComplete="address-level2"
                   required
                 />
                 {fieldErr["city"] && <em className="form-error" role="alert">{fieldErr["city"]}</em>}

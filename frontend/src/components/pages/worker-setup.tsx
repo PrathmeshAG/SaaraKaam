@@ -6,6 +6,7 @@ import { PageFrame } from "@/components/sabkaam-shell";
 import { VoiceRecorder } from "@/components/workers/worker-tools";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CityCombobox } from "@/components/ui/city-combobox";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
@@ -539,15 +540,10 @@ export function WorkerSetupPage() {
               <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
                   City
-                  <input
-                    className="full-select"
+                  <CityCombobox
                     value={form.city}
-                    placeholder="Enter any city in India"
-                    onChange={(e) =>
-                      patch({ city: e.target.value, area: areasOf(e.target.value)[0] ?? "" })
-                    }
-                    list="sk-city-list"
-                    autoComplete="address-level2"
+                    placeholder="Search city or enter town"
+                    onChange={(city) => patch({ city, area: areasOf(city)[0] ?? "" })}
                     required
                   />
                   {err("city")}
