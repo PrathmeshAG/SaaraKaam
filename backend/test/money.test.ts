@@ -1077,7 +1077,7 @@ describe("booking payment ledger recovery", () => {
 
 describe("worker purchase webhook fulfilment", () => {
   it("activates a worker plan and records payment when the browser callback never arrives", async () => {
-    const { s, rz, w, wid } = await world();
+    const { s, w, wid } = await world();
     const before = (await s.store.get("workers", wid)) as { leadCredits: number; plan: string; planLeft: number };
     const order = await s.core.createPurchaseOrder(w.id, "worker-plan", { planId: "mistri" });
     const orderId = order.orderId as string;
@@ -1102,7 +1102,7 @@ describe("worker purchase webhook fulfilment", () => {
     expect(await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 })).toHaveLength(1);
   });
 
-  it("recovers a worker plan whose order was claimed by the browser before its entitlement was applied", async () => {
+  it("recovers a lead pack whose order was claimed by the browser before its entitlement was applied", async () => {
     const { s, w, wid } = await world();
     const order = await s.core.createPurchaseOrder(w.id, "lead-pack", {});
     const orderId = order.orderId as string;
