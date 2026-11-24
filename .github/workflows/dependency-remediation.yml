@@ -24,8 +24,8 @@ jobs:
       - name: Regenerate backend lockfile and apply compatible fixes
         working-directory: backend
         run: |
-          npm install --no-audit
-          npm audit fix || true
+          npm install --no-audit --legacy-peer-deps
+          npm audit fix --legacy-peer-deps || true
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -34,8 +34,8 @@ jobs:
       - name: Regenerate frontend lockfile and apply compatible fixes
         working-directory: frontend
         run: |
-          npm install --no-audit
-          npm audit fix || true
+          npm install --no-audit --legacy-peer-deps
+          npm audit fix --legacy-peer-deps || true
       - name: Commit regenerated lockfiles
         run: |
           git config user.name 'github-actions[bot]'
@@ -48,7 +48,7 @@ jobs:
       - name: Validate backend dependencies and tests
         working-directory: backend
         run: |
-          npm ci
+          npm ci --legacy-peer-deps
           npm run sync
           npm run typecheck
           npm test
@@ -58,7 +58,7 @@ jobs:
       - name: Validate frontend dependencies and tests
         working-directory: frontend
         run: |
-          npm ci
+          npm ci --legacy-peer-deps
           npm run lint -- --rule 'prettier/prettier: off'
           npm test
           VITE_API_URL=https://ci-placeholder.invalid npm run build
