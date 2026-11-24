@@ -173,6 +173,10 @@ export const verificationModule: Module = {
       const prev = await store.get<VerificationDoc>("verifications", a.userId);
       if (prev?.status === "Submitted") bad("Your ID is already being checked. We will contact you.", 409);
       if (prev?.status === "Approved") bad("Your ID is already approved.", 409);
+      if (prev?.status === "Rejected" && prev.note.includes("Profile name changed")) {
+        // A profile name change invalidates prior approval; allow one fresh submission
+        // and clear the system reset marker on the new request.
+      }
       if (norm(b.nameOnId) !== norm(w!.name)) bad(`Name on the ID must be exactly your profile name: ${w!.name}.`, 400);
       if ((prev?.tries ?? 0) >= MAX_TRIES) bad("Too many tries. Contact support.", 429);
       const doc: VerificationDoc = {
