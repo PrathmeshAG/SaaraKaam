@@ -62,7 +62,7 @@ const LIVE_QUESTIONS = [
 ];
 
 export function SupportPage() {
-  const { state, dispatch } = useDemoState();
+  const { state, dispatch, anyBusy } = useDemoState();
   const questions = apiEnabled ? LIVE_QUESTIONS : QUESTIONS;
   const [open, setOpen] = useState(questions[0]?.q ?? "");
   const [subject, setSubject] = useState("");
@@ -86,11 +86,7 @@ export function SupportPage() {
     });
     setSubject("");
     setMessage("");
-    toast.success("Request saved", {
-      description: apiEnabled
-        ? "We will reply here."
-        : "This is a demo, so no real ticket is sent.",
-    });
+    toast.info(apiEnabled ? "Sending support request…" : "Demo request saved", { description: apiEnabled ? "We will confirm it after the server accepts your request." : "This request stays in this browser and is not sent to the SaaraKaam team." });
   };
 
   return (
@@ -99,13 +95,11 @@ export function SupportPage() {
       title="Support, made simple."
       description={
         apiEnabled
-          ? "Answers to common questions, or send us a message."
+          ? "Worker, customer and business support. Send a request and follow the team’s reply here."
           : "A few useful answers about the SaaraKaam prototype."
       }
     >
-      <DemoNotice live={null}>
-        Prototype support: requests are saved in this browser and shown in the demo admin overview.
-      </DemoNotice>
+      {!apiEnabled && <DemoNotice live={null}>Demo support: requests stay in this browser and are not sent to the SaaraKaam team.</DemoNotice>}
       <section className="support-panel">
         {questions.map(({ q, a }) => (
           <div key={q} className="faq-item">
@@ -153,9 +147,7 @@ export function SupportPage() {
               {errors.message}
             </p>
           )}
-          <Button type="submit">
-            Send request <ArrowRight size={15} />
-          </Button>
+          <Button type="submit" disabled={anyBusy}>{anyBusy ? "Sending…" : "Send request"} <ArrowRight size={15} /></Button>
         </form>
         {state.tickets.length > 0 && (
           <div className="ticket-list">
