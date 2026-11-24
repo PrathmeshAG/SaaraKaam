@@ -169,6 +169,8 @@ export async function sendToServer(
     }
     case "saveWorker": {
       const w = a.worker;
+      // Worker name is the account name too; update account first so both profile surfaces stay aligned.
+      if (w.name) await post("/me", { name: w.name }, "PATCH");
       await post(
         "/me/worker",
         {
