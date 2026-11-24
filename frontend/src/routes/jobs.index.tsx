@@ -19,6 +19,7 @@ export const Route = createFileRoute("/jobs/")({
     pageHead(
       "Find work | SaaraKaam",
       "Explore local jobs, flexible shifts and work opportunities nearby.",
+      "/jobs",
     ),
   component: JobsRoute,
 });
