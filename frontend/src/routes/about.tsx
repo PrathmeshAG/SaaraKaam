@@ -6,6 +6,7 @@ export const Route = createFileRoute("/about")({
     pageHead(
       "About SaaraKaam",
       "Book trusted local workers and find jobs near you. How SaaraKaam works, our plans and our rules.",
+      "/about",
     ),
   component: AboutPage,
 });
