@@ -1590,8 +1590,16 @@ export class Core {
       where: [["watchAt", ">", ""], ["watchAt", "<=", at]],
       limit: 50,
     });
+    // Recover legacy/inconsistent "In progress" records with no verified visit and no watchAt.
+    // Normal in-progress bookings always have visitedAt, so they are never included here.
+    const inProgress = await this.store.query<BookingDoc>("bookings", {
+      where: [["status", "==", "In progress"]],
+      limit: 100,
+    });
+    const legacyNoShows = inProgress.filter((b) => !b.visitedAt && engine.noShowDeadline(b) !== "" && engine.noShowDeadline(b) <= at);
+    const candidates = [...new Map([...due, ...legacyNoShows].map((b) => [b.id, b])).values()];
     let n = 0;
-    for (const b of due) {
+    for (const b of candidates) {
       try {
         await this.act(b.id, { userId: "system", admin: true }, "any", (c) => engine.expire(c.b, c.at) ?? engine.remind(c.b, c.at) ?? { ok: false, error: "Nothing to do." });
         n += 1;
