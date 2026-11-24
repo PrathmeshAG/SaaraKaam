@@ -16,7 +16,7 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
-import { Art } from "@/components/art";
+import { Art, NeighbourhoodScene } from "@/components/art";
 import { SectionHeading } from "@/components/sabkaam-shell";
 import { WorkerAvatar, WorkerCard } from "@/components/workers/worker-ui";
 import { TRADES, type Trade, sortWorkers, startFrom, tradeFromText } from "@/lib/workers";
@@ -54,7 +54,6 @@ const SERVICE_KEYS = [
   "mover",
   "cook",
 ];
-const HERO_KEYS = ["plumber", "electrician", "painter", "cleaner"];
 const POPULAR_KEYS = ["plumber", "electrician", "ac-repair", "cleaner", "painter"];
 
 export function HomePage() {
@@ -98,7 +97,6 @@ export function HomePage() {
   const myWorker = workers.find((w) => w.ownerId === "u-you");
   const firstName = state.signedIn ? state.profile.name.split(" ")[0] : "";
   const services = byKeys(SERVICE_KEYS);
-  const hero = byKeys(HERO_KEYS);
   const popular = byKeys(POPULAR_KEYS);
 
   const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
@@ -161,29 +159,15 @@ export function HomePage() {
           </ul>
         </div>
 
-        <div className="hp-visual">
-          <div className="hp-mosaic" aria-hidden="true">
-            {hero.map((t) => (
-              <TradePhoto key={t.key} trade={t} />
-            ))}
-          </div>
-          <div className="hp-card hp-card-book" aria-hidden="true">
-            <span className="hp-card-dot" />
-            <span>
-              <strong>
-                {board[0] ? `${board[0].name.split(" ")[0]} is on the way` : "Worker is on the way"}
-              </strong>
-              <small>Arriving in about 15 min</small>
+        <div className="hp-visual hp-hero-visual">
+          <div className="hp-hero-art" aria-hidden="true">
+            <span className="hp-hero-orbit hp-hero-orbit-one" />
+            <span className="hp-hero-orbit hp-hero-orbit-two" />
+            <NeighbourhoodScene className="hp-neighbourhood-scene" />
+            <span className="hp-hero-caption">
+              <ShieldCheck size={16} aria-hidden="true" />
+              Local help. One trusted place.
             </span>
-          </div>
-          <div className="hp-card hp-card-code" aria-hidden="true">
-            <small>Visit code</small>
-            <b>
-              <i>4</i>
-              <i>7</i>
-              <i>2</i>
-              <i>9</i>
-            </b>
           </div>
           <aside className="hp-float" aria-label="Workers near you">
             <header>
@@ -262,7 +246,7 @@ export function HomePage() {
         <div className="hp-cats" id="hp-services">
           {services.map((tr) => (
             <Link key={tr.key} to="/workers" search={{ trade: tr.key }} className="hp-cat">
-              <TradePhoto trade={tr} />
+              <span className="hp-cat-art"><Art name={tr.art} /></span>
               <span className="hp-cat-text">
                 <strong>{tr.label}</strong>
                 <small>From {formatINR(tr.from)}</small>
@@ -414,7 +398,6 @@ export function HomePage() {
             },
           ].map((c) => (
             <Link key={c.to} to={c.to}>
-              <TradePhoto trade={TRADES.find((t) => t.key === c.trade) ?? TRADES[0]!} />
               <span className="hp-join-body">
                 {c.icon}
                 <strong>{c.title}</strong>
