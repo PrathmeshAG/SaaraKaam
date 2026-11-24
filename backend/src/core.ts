@@ -960,7 +960,9 @@ export class Core {
       return rest;
     }
     if (side !== "worker") return b;
-    const addressOpen = !["Requested", "Awaiting payment", "Declined", "Expired"].includes(b.status);
+    // Exact customer location is shared only while the booking is actively being fulfilled.
+    // Terminal, cancelled and disputed bookings must not retain worker access to private location data.
+    const addressOpen = ["Confirmed", "Quote sent", "In progress", "Awaiting confirmation"].includes(b.status);
     const contactOpen = ["Confirmed", "Quote sent", "In progress", "Awaiting confirmation"].includes(b.status);
     const { lat, lng, contactName, contactPhone, risk: _risk, ...rest } = b;
     return {
