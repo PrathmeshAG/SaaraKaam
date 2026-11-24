@@ -180,6 +180,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
       return;
     }
     const e: Record<string, string> = {};
+    if (!form.city.trim()) e["city"] = "Enter your city in India.";
     if (form.address.trim() && form.address.trim().length < 10)
       e["address"] = "Enter the full address.";
     if (form.mapsUrl.trim() && !isSafeMapsUrl(form.mapsUrl))
