@@ -83,11 +83,13 @@ export function JobsPage({
     });
     const near = (loc: string) =>
       loc.toLowerCase().includes(state.profile.locality.toLowerCase()) ? 0 : 1;
+    // Active paid promotions stay above standard listings; the chosen sort still orders each tier.
+    const promoted = (job: (typeof list)[number]) => job.promotionTier ?? 0;
     if (sort === "Highest pay")
-      return [...list].sort((a, b) => monthlyPay(b.salary) - monthlyPay(a.salary));
+      return [...list].sort((a, b) => promoted(b) - promoted(a) || monthlyPay(b.salary) - monthlyPay(a.salary));
     if (sort === "Closest to you")
-      return [...list].sort((a, b) => near(a.location) - near(b.location));
-    return list;
+      return [...list].sort((a, b) => promoted(b) - promoted(a) || near(a.location) - near(b.location));
+    return [...list].sort((a, b) => promoted(b) - promoted(a));
   }, [
     jobs,
     query,

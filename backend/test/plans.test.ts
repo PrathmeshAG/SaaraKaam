@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_JOB_PLANS, WORKER_PLANS, withGst } from "../src/shared/payments.js";
-import { canShowSocial, isPremium, isPro, planAfterCredits, planTier, workPhotoLimit } from "../src/shared/workers.js";
+import { DEFAULT_JOB_PLANS, WORKER_PLANS, jobPostCreditsId, withGst } from "../src/shared/payments.js";
+import { canShowSocial, isPremium, isPro, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit } from "../src/shared/workers.js";
 import { setup, uploadResume } from "./helpers.js";
 
 const worker = () => ({
@@ -19,6 +19,20 @@ describe("plan prices", () => {
     expect(DEFAULT_JOB_PLANS.map((p) => withGst(p.price).total)).toEqual([499, 999, 1999]);
     expect(DEFAULT_JOB_PLANS.map((p) => p.days)).toEqual([30, 30, 30]);
     expect(DEFAULT_JOB_PLANS.every((p) => (p.applicantsPerJob ?? 0) > 0)).toBe(true);
+  });
+});
+
+describe("worker plan ranking", () => {
+  it("places active Ustaad first and gives Karigar a consistent score lift", () => {
+    const sample = seedWorkers().find((w) => w.city === "Nagpur");
+    if (!sample) throw new Error("Nagpur seed worker missing");
+    const candidates = [
+      { ...sample, id: "premium-worker", plan: "ustaad", planLeft: 5 },
+      { ...sample, id: "karigar-worker", plan: "karigar", planLeft: 5 },
+      { ...sample, id: "standard-worker", plan: "", planLeft: 0 },
+    ];
+    const ranked = sortWorkers(candidates, "Best match", { city: "Nagpur", area: "Dharampeth", budget: 0 });
+    expect(ranked.map((w) => w.id)).toEqual(["premium-worker", "karigar-worker", "standard-worker"]);
   });
 });
 
@@ -119,5 +133,70 @@ describe("applications per job", () => {
     expect(made.body["charged"]).toBe(0);
     const doc = (await s2.store.get("listings", "job_free1")) as { job?: { planId?: string } };
     expect(doc.job?.planId).toBe("basic");
+  });
+});
+
+describe("business promotion and support entitlements", () => {
+  it("activates Pro promotion for seven days and Premium promotion for thirty days", async () => {
+    const s = await setup("memory");
+    await s.core.saveSettings({ requireBusinessVerification: false }, "t");
+    const make = async (key: string, planId: "pro" | "premium") => {
+      const biz = await s.login(key);
+      const at = s.core.clock();
+      const expiresAt = new Date(Date.parse(at) + 30 * 86_400_000).toISOString();
+      await s.store.set("meta", {
+        id: jobPostCreditsId(biz.id),
+        value: { planId, total: 5, remaining: 5, purchasedAt: at, expiresAt, orderId: key },
+        updatedAt: at,
+      } as never);
+      const body = {
+        id: `job_${key}`, title: "Store assistant", category: "Food & restaurants", description: "Assist customers and billing.", skills: ["Billing", "Customer service"],
+        city: "Nagpur", area: "Dharampeth", planId,
+        job: { address: "Shop 4, Laxmi Nagar, Nagpur", mapsUrl: "", hrName: "Meera", hrPhone: "9876501234", shift: "Evening", vacancies: 1, perks: [], experience: "Any", interviewDays: "Mon-Sat", interviewTime: "11 AM", bring: ["Aadhaar"], jobType: "Part-time", salary: "₹8,000 / month" },
+      };
+      const made = await s.call("POST", "/listings/job", biz.token, body);
+      expect(made.status).toBe(200);
+      return (await s.store.get("listings", body.id)) as { promotionTier?: number; promotionUntil?: string };
+    };
+    const pro = await make("promobiz", "pro");
+    const premium = await make("premiumbiz", "premium");
+    expect(pro.promotionTier).toBe(1);
+    expect(Date.parse(pro.promotionUntil ?? "") - Date.parse(s.core.clock())).toBe(7 * 86_400_000);
+    expect(premium.promotionTier).toBe(2);
+    expect(Date.parse(premium.promotionUntil ?? "") - Date.parse(s.core.clock())).toBe(30 * 86_400_000);
+  });
+
+  it("marks Ustaad and Premium support tickets as urgent, and Karigar as priority", async () => {
+    const s = await setup("memory");
+    const workerUser = await s.login("ticketustaad");
+    const saved = await s.call("PUT", "/me/worker", workerUser.token, worker());
+    expect(saved.status).toBe(200);
+    const workerId = saved.body["worker"].id as string;
+    await s.store.update("workers", workerId, { plan: "ustaad", planLeft: 10 });
+    const workerTicket = await s.call("POST", "/tickets", workerUser.token, {
+      id: "ticket_ustaad_1", subject: "Booking help", message: "Please help with a booking issue.",
+    });
+    expect(workerTicket.status).toBe(200);
+    expect(((await s.store.get("tickets", "ticket_ustaad_1")) as { priority?: string }).priority).toBe("Urgent");
+
+    const karigarUser = await s.login("ticketkarigar");
+    const karigarSaved = await s.call("PUT", "/me/worker", karigarUser.token, worker());
+    await s.store.update("workers", karigarSaved.body["worker"].id as string, { plan: "karigar", planLeft: 5 });
+    await s.call("POST", "/tickets", karigarUser.token, {
+      id: "ticket_karigar_1", subject: "Profile help", message: "Please help with my profile.",
+    });
+    expect(((await s.store.get("tickets", "ticket_karigar_1")) as { priority?: string }).priority).toBe("Priority");
+
+    const business = await s.login("ticketpremium");
+    const at = "2026-11-24T12:00:00.000Z";
+    await s.store.set("meta", {
+      id: jobPostCreditsId(business.id),
+      value: { planId: "premium", total: 12, remaining: 0, purchasedAt: at, expiresAt: "2026-12-24T12:00:00.000Z", orderId: "premium" },
+      updatedAt: at,
+    } as never);
+    await s.call("POST", "/tickets", business.token, {
+      id: "ticket_premium_1", subject: "Hiring help", message: "Please help with a hiring issue.",
+    });
+    expect(((await s.store.get("tickets", "ticket_premium_1")) as { priority?: string }).priority).toBe("Urgent");
   });
 });

@@ -10,6 +10,7 @@ import { bad } from "../errors.js";
 import { cleanText, containsPhoneNumber, findSplitLeak, isChatTemplate, CHAT_OPEN_STATUSES, LEAK_MESSAGE, TEMPLATE_ONLY_MESSAGE } from "../shared/contact.js";
 import { seedCategories } from "../shared/admin-data.js";
 import { newId } from "../security.js";
+import { jobPostCreditsId, type JobPostCredits } from "../shared/payments.js";
 import { TtlCache } from "../store/cache.js";
 import type { Module } from "./index.js";
 
@@ -237,8 +238,14 @@ export const socialModule: Module = {
         return { ok: true };
       }
       if (!ticketLimit.allow(a.userId)) bad("You have sent many requests. Wait a while.", 429);
-      await store.set<TicketDoc>("tickets", { id: b.id, userId: a.userId, subject: cleanText(b.subject, 120), message: cleanText(b.message, 1500), at: core.clock(), status: "Received", answer: "", answeredAt: "" });
-      void core.tellStaff("New support request", cleanText(b.subject, 80), "/admin/reports").catch(() => undefined);
+      const user = await core.mustUser(a.userId);
+      const worker = user.workerId ? await store.get<{ id: string; plan?: string; planLeft?: number }>("workers", user.workerId) : undefined;
+      const credits = await store.get<{ id: string; value: JobPostCredits }>("meta", jobPostCreditsId(a.userId));
+      const businessPremium = credits?.value.planId === "premium" && credits.value.expiresAt > core.clock();
+      const workerTier = (worker?.planLeft ?? 0) > 0 ? worker?.plan : "";
+      const priority = businessPremium || workerTier === "ustaad" ? "Urgent" : workerTier === "karigar" ? "Priority" : "Standard";
+      await store.set<TicketDoc>("tickets", { id: b.id, userId: a.userId, subject: cleanText(b.subject, 120), message: cleanText(b.message, 1500), at: core.clock(), status: "Received", answer: "", answeredAt: "", priority });
+      void core.tellStaff(`${priority} support request`, cleanText(b.subject, 80), "/admin/reports").catch(() => undefined);
       await core.notify(a.userId, { userId: a.userId, kind: "system", title: "Support request received", text: `“${cleanText(b.subject, 60)}”. We will reply here.`, to: "/support" });
       await core.touch([a.userId]);
       return { ok: true };

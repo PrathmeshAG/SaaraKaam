@@ -162,6 +162,7 @@ export type Ticket = {
   /** The team's reply, once there is one. */
   answer?: string;
   answeredAt?: string;
+  priority?: "Standard" | "Priority" | "Urgent";
 };
 export type AdminRole = "owner" | "admin" | "reviewer";
 export type AdminAccount = {
@@ -3081,6 +3082,9 @@ const jobFromListing =
       category: l.category,
       ownerListing: l.ownerId === YOU_ID,
       ...(l.employerVerified ? { employerVerified: true } : {}),
+      ...(l.promotionUntil && l.promotionUntil > new Date().toISOString() && l.promotionTier
+        ? { promotionTier: l.promotionTier }
+        : {}),
       ...(j
         ? {
             extras: {

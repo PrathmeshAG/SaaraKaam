@@ -27,6 +27,9 @@ export type ListingDoc = {
   employerVerified?: boolean | undefined;
   /** Applications received so far, checked against the plan's limit. */
   applicantCount?: number | undefined;
+  /** Paid local promotion, active only until this timestamp. 1 = Pro, 2 = Premium. */
+  promotionTier?: number | undefined;
+  promotionUntil?: string | undefined;
   id: string;
   kind: "Job" | "Work post";
   title: string;

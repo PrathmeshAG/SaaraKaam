@@ -6,7 +6,7 @@ import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
 import { deleteMedia, isOwnMedia, mediaEnabled } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
@@ -555,7 +555,9 @@ export class Core {
       // A worker with no customers left is not shown to customers until they recharge.
       .filter((w) => w.leadCredits >= 1 && (!city || w.city.toLowerCase() === city) && (!f.trade || w.trade === f.trade))
       .map((w) => noContact(withoutMedia(w)));
-    return { version: this.workers.version, items };
+    // Keep paid-plan placement consistent with the frontend Best match rule at the API boundary.
+    const ranked = sortWorkers(items, "Best match", { city: f.city ?? "", area: "", budget: 0 });
+    return { version: this.workers.version, items: ranked };
   }
   /** One worker. Phone and social links only reach the owner, or a customer with a paid booking. */
   async workerFor(id: string, viewerId: string | null): Promise<Worker | undefined> {
@@ -1010,7 +1012,9 @@ export class Core {
       });
       const since = new Date(Date.parse(at) - 7 * 86_400_000).toISOString();
       let freeUsed = mine.some((b) => b.advance === 0 && !["Cancelled", "Declined", "Expired"].includes(b.status) && b.createdAt > since);
-      const workers = await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id)));
+      const workers = (await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id))))
+        // When a customer asks up to three workers at once, route the lead to active Ustaad first.
+        .sort((a, b) => (b ? planTier(b) : 0) - (a ? planTier(a) : 0));
       // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
       const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
       const lately = new Date(Date.parse(at) - 30 * 86_400_000).toISOString();

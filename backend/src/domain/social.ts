@@ -67,6 +67,8 @@ export type ReportDoc = {
 export type TicketDoc = {
   id: string; userId: string; subject: string; message: string; at: string;
   status: "Received" | "Answered"; answer: string; answeredAt: string;
+  /** Paid support entitlement at the time the ticket was created. */
+  priority?: "Standard" | "Priority" | "Urgent";
 };
 export type ReviewDoc = { id: string; shopId: string; userId: string; name: string; rating: number; text: string; at: string };
 export type CategoryDoc = { id: string; name: string; enabled: boolean; source: "core" | "community" };

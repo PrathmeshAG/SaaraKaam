@@ -173,6 +173,9 @@ export type ListingRecord = {
   job?: PostedJob;
   /** The employer's business ID has been checked by staff. */
   employerVerified?: boolean | undefined;
+  /** Active paid job promotion: 1 = Pro, 2 = Premium. */
+  promotionTier?: number | undefined;
+  promotionUntil?: string | undefined;
   /** How many applications this job has received. Used for the plan's limit. */
   applicantCount?: number | undefined;
   /** Neighbourhood of the shop, so other people see where the job is. */

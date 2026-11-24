@@ -127,6 +127,11 @@ export function JobCard({ job, compact = false }: { job: Job; compact?: boolean 
         </Link>
         <p className="item-subtitle">
           {job.employer}
+          {job.promotionTier === 2 ? (
+            <span className="verified-mark">Urgent hiring</span>
+          ) : job.promotionTier === 1 ? (
+            <span className="verified-mark">Hiring now</span>
+          ) : null}
           {job.ownerListing ? (
             <span className="verified-mark">your post</span>
           ) : job.employerVerified ? (
