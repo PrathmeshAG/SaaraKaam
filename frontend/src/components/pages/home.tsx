@@ -121,7 +121,7 @@ export function HomePage() {
           <p className="hp-place" suppressHydrationWarning>
             <MapPin size={15} aria-hidden="true" />
             {firstName ? `Namaste ${firstName}. ` : ""}
-            {state.profile.locality || "Your area"}, {ctx.city}
+            {state.profile.locality ? `${state.profile.locality}, ` : ""}{ctx.city || "Choose your city"}
           </p>
           <h1 id="hp-title" className="hp-title">
             Har kaam ke liye, sahi insaan.
@@ -196,7 +196,7 @@ export function HomePage() {
               <p className="hp-float-empty">
                 {allWorkersHere
                   ? "No worker is free right now."
-                  : `We are coming soon to ${ctx.city}.`}
+                  : "No workers listed in this city yet. Workers can join from anywhere in India."}
               </p>
             ) : (
               <ul>
