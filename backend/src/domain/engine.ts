@@ -522,7 +522,7 @@ export function expire(b: BookingDoc, at: string): Outcome | null {
         ...toCustomer(
           b,
           `${b.provider} did not arrive`,
-          `We cancelled your booking and are refunding ₹${b.total}, the visit charge and the platform charge, to your original payment method. Rebook another worker at saarakaam.in.`,
+          `We cancelled your booking and are refunding ₹${b.total}, the visit charge and the platform charge, to your original payment method. Worker did not arrive. Refund started. Rebook: saarakaam.in/workers`,
         ),
         to: "/workers",
       },
