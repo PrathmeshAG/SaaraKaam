@@ -2048,3 +2048,80 @@
   .live-demo-progress,
   .live-demo-countdown-label svg { animation: none !important; }
 }
+
+
+/* SaaraKaam — premium startup homepage hero refresh */
+.hp-hero {
+  position: relative;
+  gap: clamp(28px, 4vw, 54px);
+  padding: clamp(24px, 4vw, 46px) 0 22px;
+}
+.hp-copy { animation: sk-hero-copy-in .65s ease-out both; }
+.hp-place {
+  width: fit-content;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #eaf8f5;
+  color: #087c68;
+  font-size: .82rem;
+}
+.hp .hp-title {
+  max-width: 12ch;
+  margin-top: 18px;
+  font-size: clamp(2.65rem, 5.2vw, 4.55rem);
+  letter-spacing: -.055em;
+  line-height: 1.01;
+}
+.hp-sub { max-width: 42ch; font-size: 1.02rem; line-height: 1.62; }
+.hp-search {
+  border-radius: 16px;
+  padding: 7px 7px 7px 16px;
+  box-shadow: 0 18px 42px -26px rgb(1 52 94 / 30%);
+}
+.hp-search button { border-radius: 12px; }
+.hp-popular a { border-radius: 10px; }
+.hp-hero-visual { animation: sk-hero-photo-in .75s ease-out both; }
+.hp-hero-photo-wrap {
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow: 0 24px 55px -28px rgb(1 52 94 / 36%);
+  transform: rotate(1deg);
+  transition: transform .35s ease, box-shadow .35s ease;
+}
+.hp-hero-photo-wrap:hover { transform: rotate(0) translateY(-3px); box-shadow: 0 28px 60px -24px rgb(1 52 94 / 38%); }
+.hp-hero-caption {
+  left: 18px; right: auto; bottom: 18px;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 14px;
+  background: rgb(2 31 49 / 78%);
+  color: #fff;
+  padding: 12px 14px;
+  backdrop-filter: blur(12px);
+}
+.hp-hero-caption svg { color: #72ead1; }
+.hp-hero-visual .hp-float {
+  border-radius: 18px;
+  box-shadow: 0 22px 44px -26px rgb(1 52 94 / 38%);
+}
+@keyframes sk-hero-copy-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sk-hero-photo-in {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 900px) {
+  .hp-hero { gap: 26px; }
+  .hp-hero-photo-wrap { transform: none; }
+  .hp .hp-title { max-width: 13ch; font-size: clamp(2.5rem, 8vw, 3.7rem); }
+}
+@media (max-width: 560px) {
+  .hp-hero { padding-top: 8px; gap: 24px; }
+  .hp-hero-photo-wrap { border-radius: 20px; }
+  .hp-hero-caption { left: 12px; bottom: 12px; padding: 9px 11px; border-radius: 12px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-copy, .hp-hero-visual { animation: none !important; }
+  .hp-hero-photo-wrap, .hp-hero-photo-wrap:hover { transition: none; transform: none; }
+}

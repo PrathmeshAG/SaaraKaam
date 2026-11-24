@@ -141,10 +141,10 @@ export function HomePage() {
 
         <div className="hp-visual hp-hero-visual">
           <div className="hp-hero-art hp-hero-photo-wrap">
-            <img className="hp-hero-photo" src="/img/hero-banner.webp" alt="SaaraKaam local service professionals ready to help" fetchPriority="high" />
+            <img className="hp-hero-photo" src="/img/family-welcome.webp" alt="A local service professional welcoming a customer" fetchPriority="high" />
             <span className="hp-hero-caption">
               <ShieldCheck size={16} aria-hidden="true" />
-              Local help. One trusted place.
+              Your neighbourhood, taken care of.
             </span>
           </div>
           <aside className="hp-float" aria-label="Workers near you">
