@@ -13,7 +13,7 @@ type FetchLike = (url: string, init: { method: string; headers: Record<string, s
 export type PushSender = (subscription: string, payload: string) => Promise<void>;
 
 /** Only things a person acts on go to SMS / WhatsApp, so a text is never noise. */
-const TEXT_KINDS = new Set(["booking", "payment", "worker"]);
+const TEXT_KINDS = new Set(["booking", "payment", "worker", "job"]);
 
 class Hourly {
   private seen = new Map<string, number[]>();
