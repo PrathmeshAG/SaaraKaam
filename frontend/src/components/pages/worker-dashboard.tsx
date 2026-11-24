@@ -46,6 +46,7 @@ import { leadsLeft, uid, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
 import { type WorkRequest, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
 import { PickAnother } from "@/components/workers/pick-another";
+import { WorkerRulesTab } from "@/components/workers/worker-rules";
 import { ConfirmDialog, EmptyState, StatusChip, Time } from "./shared";
 
 export const WORKER_TABS = [
@@ -55,6 +56,7 @@ export const WORKER_TABS = [
   "pro",
   "alerts",
   "profile",
+  "rules",
   "earnings",
 ] as const;
 export type WorkerTab = (typeof WORKER_TABS)[number];
@@ -67,6 +69,7 @@ const TAB_LABEL: Record<WorkerTab, string> = {
   pro: "Plans",
   alerts: "How you get alerts",
   profile: "My profile",
+  rules: "Rules & payments",
   earnings: "Earnings",
 };
 
@@ -138,7 +141,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           </strong>
           If you do not reach the customer within one hour of the booked time, the booking is
           cancelled, the customer gets a full refund, and you lose 1 customer. Three missed bookings
-          pause your profile. Message the customer in chat if you will be late.
+          pause your profile until Support reviews it. Only an admin can reactivate your profile. Message the customer in chat if you will be late.
         </div>
       )}
       {me.status === "Live" && !me.verified && (
@@ -315,6 +318,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
       {tabParam === "time" && <ScheduleTab me={me} />}
       {tabParam === "pro" && <ProTab me={me} />}
       {tabParam === "alerts" && <AlertsTab />}
+      {tabParam === "rules" && <WorkerRulesTab />}
       {tabParam === "profile" && (
         <section className="grid gap-3">
           <SectionHeading title="Make your profile stronger" />
