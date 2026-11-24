@@ -7,7 +7,7 @@ import { formatINR } from "@/lib/sabkaam";
 
 export function AdminPayments() {
   const { state } = useDemoState();
-  const rows = state.adminLive ? state.adminPayments : state.payments;
+  const rows = state.adminLive ? state.adminPayments : [];
   const paid = rows
     .filter((p) => p.status === "Paid" && p.kind !== "refund")
     .reduce((s, p) => s + p.amount, 0);
@@ -50,7 +50,7 @@ export function AdminPayments() {
       </div>
       <div className="admin-toolbar">
         <p className="text-sm text-muted-foreground">
-          Test-mode payments from this browser. No real money moves.
+          Showing live payment records only. No sample transactions are included.
         </p>
         <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length}>
           <Download size={14} /> Export CSV
