@@ -1042,3 +1042,34 @@ describe("Razorpay webhook retries", () => {
     expect((await send()).statusCode).toBe(200);
   });
 });
+
+
+describe("booking payment ledger recovery", () => {
+  it("recreates the ledger entry when booking confirmation succeeded but the first ledger write failed", async () => {
+    const { s, rz, c, book } = await world();
+    const id = await book();
+    const order = await s.call("POST", `/bookings/${id}/order`, c.token, {});
+    const orderId = order.body["orderId"] as string;
+    const total = order.body["amount"] as number;
+    const paymentId = "pay_ledger_recovery";
+    rz.payments.set(paymentId, { order_id: orderId, amount: total * 100, status: "captured" });
+    const signature = signPayment(SECRET, orderId, paymentId);
+    const originalSet = s.store.set.bind(s.store);
+    let failOnce = true;
+    s.store.set = (async (coll: any, doc: any) => {
+      if (failOnce && coll === "payments" && doc.kind === "booking") {
+        failOnce = false;
+        throw new Error("temporary ledger write failure");
+      }
+      return originalSet(coll, doc);
+    }) as typeof s.store.set;
+    const payload = { method: "UPI", razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature };
+    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, payload)).status).toBeGreaterThanOrEqual(500);
+    const confirmed = (await s.store.get("bookings", id)) as { status: string; txn: string };
+    expect(confirmed.status).toBe("Confirmed");
+    expect(confirmed.txn).toBe(paymentId);
+    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, payload)).status).toBe(200);
+    const ledger = await s.store.query("payments", { where: [["paymentId", "==", paymentId]], limit: 10 });
+    expect(ledger.filter((row: any) => row.kind === "booking")).toHaveLength(1);
+  });
+});
