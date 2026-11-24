@@ -100,7 +100,9 @@ export const NO_SHOW_GRACE_MIN = 60;
 export const URGENT_ARRIVAL_MIN = 120;
 /** When a paid booking counts as missed (ISO time), or "" when it has no deadline. */
 export function noShowDeadline(b: BookingDoc): string {
-  if (b.status !== "Confirmed" || b.visitedAt) return "";
+  // In normal flow "In progress" always has visitedAt. Keep a defensive no-show
+  // deadline for legacy/corrupt records that entered this state without code verification.
+  if (!(b.status === "Confirmed" || b.status === "In progress") || b.visitedAt) return "";
   const when = b.urgent ? undefined : appointmentDate(b.date, b.time)?.getTime();
   if (when) return new Date(when + NO_SHOW_GRACE_MIN * 60000).toISOString();
   const from = b.acceptedAt || b.createdAt;
@@ -122,6 +124,10 @@ export function watchTime(b: BookingDoc): string {
       const miss = noShowDeadline(b);
       return b.remindAt && (!miss || b.remindAt < miss) ? b.remindAt : miss;
     }
+    case "In progress":
+      // Normally empty because the visit code has been verified. This catches
+      // inconsistent records that were marked in progress without a visit.
+      return noShowDeadline(b);
     default:
       return "";
   }
@@ -512,15 +518,18 @@ export function expire(b: BookingDoc, at: string): Outcome | null {
     fx.worker.noShow = 1;
     fx.worker.leadCredits = -1; // the worker loses one customer
     fx.notices.push(
-      toCustomer(
-        b,
-        `${b.provider} did not arrive`,
-        `We cancelled your booking and are refunding ₹${b.total}, the visit charge and the platform charge, to your original payment method. Sorry for the trouble.`,
-      ),
+      {
+        ...toCustomer(
+          b,
+          `${b.provider} did not arrive`,
+          `Worker didn't arrive. Refund started. Rebook: saarakaam.in/workers`,
+        ),
+        to: "/workers",
+      },
       toWorker(
         b,
         "You missed a booking",
-        "You did not reach the customer within an hour of the booked time, so the booking was cancelled and fully refunded. You lost 1 customer and your reliability score dropped. Three missed bookings pause your profile.",
+        "You did not reach the customer within an hour of the booked time, so the booking was cancelled and fully refunded. You lost 1 customer and received 1 strike. Three strikes suspend your profile until support reviews it.",
       ),
     );
     return {

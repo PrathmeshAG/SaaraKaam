@@ -174,6 +174,32 @@ describe("Razorpay payment", () => {
     expect(wk.status).toBe("Live");
   });
 
+  it("also cancels legacy in-progress bookings when no visit code was verified", async () => {
+    const { s, rz, c, book } = await world();
+    const id = await book();
+    const total = (await s.call("POST", `/bookings/${id}/order`, c.token, {})).body["amount"] as number;
+    rz.payments.set("pay_ns_legacy", { order_id: "order_1", amount: total * 100, status: "captured" });
+    await s.call("POST", `/bookings/${id}/pay`, c.token, {
+      method: "UPI",
+      razorpay_order_id: "order_1",
+      razorpay_payment_id: "pay_ns_legacy",
+      razorpay_signature: signPayment(SECRET, "order_1", "pay_ns_legacy"),
+    });
+
+    // Simulate the reported bad legacy state: in progress, but no visit code was verified
+    // and the old record has no watchAt deadline for the normal sweep query.
+    await s.store.update("bookings", id, { status: "In progress", visitedAt: "", watchAt: "" });
+    s.clock.t += 2 * 86_400_000;
+    await s.core.sweep();
+    const booking = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((b: { id: string }) => b.id === id);
+    expect(booking.status).toBe("Cancelled");
+    expect(booking.closedReason).toBe("no-show");
+    expect(rz.refunds).toHaveLength(1);
+    const worker = ((await s.store.query("workers", { limit: 100 })) as unknown as { source: string; noShows: number; leadCredits: number }[]).find((w) => w.source === "user")!;
+    expect(worker.noShows).toBe(1);
+    expect(worker.leadCredits).toBe(19);
+  });
+
   it("pauses a worker on the third missed booking", async () => {
     const { s, rz, c, book } = await world();
     const find = async () =>
