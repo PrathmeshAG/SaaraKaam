@@ -789,6 +789,15 @@ export class Core {
       if (!meta || !["lead-pack", "worker-plan", "worker-pro"].includes(meta.kind)) return null;
       if (meta.paymentId && meta.paymentId !== paymentId) bad("This order belongs to a different payment.", 409);
       if (meta.fulfilled) return { duplicate: true as const, worker: null as WorkerDoc | null, title: "", text: "" };
+      // Older releases could finish the entitlement and write the ledger before a webhook arrived.
+      // A matching ledger row proves the purchase was already fulfilled; do not grant it twice.
+      const priorPayment = await tx.query<PaymentDoc>("payments", { where: [["orderId", "==", orderId]], limit: 1 });
+      if (priorPayment.length) {
+        await tx.set<MetaDoc<OrderMeta>>("meta", {
+          id: key, value: { ...meta, used: true, paymentId, fulfilled: true }, updatedAt: at,
+        });
+        return { duplicate: true as const, worker: null as WorkerDoc | null, title: "", text: "" };
+      }
       const user = await tx.get<UserDoc>("users", meta.userId);
       const worker = user?.workerId ? await tx.get<WorkerDoc>("workers", user.workerId) : undefined;
       if (!user || !worker) bad("The worker profile for this purchase could not be found.", 404);
