@@ -596,13 +596,14 @@ export const jobsModule: Module = {
   },
 
   async snapshot(userId) {
-    const [listings, mine, theirs, saved, business, credits] = await Promise.all([
+    const [listings, mine, theirs, saved, business, credits, freePostClaim] = await Promise.all([
       coreRef.store.query<ListingDoc>("listings", { where: [["ownerId", "==", userId]], orderBy: ["createdAt", "desc"], limit: 50 }),
       coreRef.store.query<ApplicationDoc>("applications", { where: [["applicantId", "==", userId]], orderBy: ["at", "desc"], limit: 100 }),
       coreRef.store.query<ApplicationDoc>("applications", { where: [["ownerId", "==", userId]], orderBy: ["at", "desc"], limit: 200 }),
       coreRef.store.get<{ id: string; jobs: string[] }>("saved", userId),
       coreRef.store.get<BusinessDoc>("businesses", userId),
       coreRef.store.get<MetaDoc<JobPostCredits>>("meta", jobPostCreditsId(userId)),
+      coreRef.store.get<MetaDoc<boolean>>("meta", `first-free-job-post_${userId}`),
     ]);
     const jobCredits =
       credits?.value.remaining && credits.value.expiresAt > coreRef.clock()
@@ -619,6 +620,7 @@ export const jobsModule: Module = {
       saved: saved?.jobs ?? [],
       business: business ?? null,
       jobCredits,
+      freeFirstPostUsed: Boolean(freePostClaim?.value),
     };
   },
   adminCollections: ["listings"] as const,
