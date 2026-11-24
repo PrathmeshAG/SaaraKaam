@@ -201,3 +201,34 @@ describe("business and HR privacy", () => {
     expect(JSON.stringify(snapA.body["x"].jobs)).not.toContain("Beta Retail");
   });
 });
+
+
+describe("booking location privacy", () => {
+  it("shares exact location only during active fulfilment states", async () => {
+    const s = await setup("memory");
+    const base = {
+      id: "booking-privacy-1",
+      status: "Confirmed",
+      address: "12 Private Road",
+      mapsUrl: "https://maps.example/private",
+      lat: 21.1458,
+      lng: 79.0882,
+      customerPhone: "9760000001",
+      visitCode: "123456",
+    } as any;
+    for (const status of ["Confirmed", "Quote sent", "In progress", "Awaiting confirmation"]) {
+      const view = s.core.view({ ...base, status }, "worker");
+      expect(view.address).toBe(base.address);
+      expect(view.mapsUrl).toBe(base.mapsUrl);
+      expect(view.lat).toBe(base.lat);
+      expect(view.lng).toBe(base.lng);
+    }
+    for (const status of ["Requested", "Awaiting payment", "Declined", "Expired", "Cancelled", "Completed", "Disputed"]) {
+      const view = s.core.view({ ...base, status }, "worker");
+      expect(view.address).toBe("");
+      expect(view.mapsUrl).toBe("");
+      expect(view.lat).toBeUndefined();
+      expect(view.lng).toBeUndefined();
+    }
+  });
+});
