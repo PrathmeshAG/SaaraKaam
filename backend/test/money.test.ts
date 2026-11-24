@@ -3,6 +3,7 @@ import { config } from "../src/config.js";
 import { RazorpayGateway, signPayment, signWebhook } from "../src/gateway.js";
 import { slotsFor } from "../src/shared/schedule.js";
 import { setup } from "./helpers.js";
+import type { BookingDoc, PaymentDoc, WorkerDoc } from "../src/domain/docs.js";
 
 const KEY = "rzp_test_abc";
 const SECRET = "secret_xyz";
@@ -1041,7 +1042,7 @@ describe("Razorpay webhook retries", () => {
     });
     expect((await send()).statusCode).toBeGreaterThanOrEqual(500);
     expect((await send()).statusCode).toBe(200);
-    const booking = (await s.store.get("bookings", id)) as { status: string; txn: string };
+    const booking = (await s.store.get("bookings", id)) as unknown as BookingDoc;
     expect(booking.status).toBe("Confirmed");
     expect(booking.txn).toBe("pay_retry_1");
     expect((await send()).statusCode).toBe(200);
@@ -1083,7 +1084,7 @@ describe("booking payment ledger recovery", () => {
 describe("worker purchase webhook fulfilment", () => {
   it("activates a worker plan and records payment when the browser callback never arrives", async () => {
     const { s, w, wid } = await world();
-    const before = (await s.store.get("workers", wid)) as { leadCredits: number; plan: string; planLeft: number };
+    const before = (await s.store.get("workers", wid)) as unknown as WorkerDoc;
     const order = await s.core.createPurchaseOrder(w.id, "worker-plan", { planId: "mistri" });
     const orderId = order.orderId as string;
     const amount = order.amount as number;
@@ -1101,7 +1102,7 @@ describe("worker purchase webhook fulfilment", () => {
     const ledger = await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 });
     expect(ledger).toHaveLength(1);
     await s.core.handleWebhook(raw, signWebhook(HOOK, raw), "evt_worker_plan_webhook_duplicate");
-    const afterDuplicate = (await s.store.get("workers", wid)) as { leadCredits: number; planLeft: number };
+    const afterDuplicate = (await s.store.get("workers", wid)) as unknown as WorkerDoc;
     expect(afterDuplicate.leadCredits).toBe(after.leadCredits);
     expect(afterDuplicate.planLeft).toBe(after.planLeft);
     expect(await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 })).toHaveLength(1);
@@ -1117,7 +1118,7 @@ describe("worker purchase webhook fulfilment", () => {
       ...(await s.store.get<{ id: string; value: Record<string, unknown> }>("meta", `order_${orderId}`))!.value,
       used: true, paymentId,
     } });
-    const before = (await s.store.get("workers", wid)) as { leadCredits: number };
+    const before = (await s.store.get("workers", wid)) as unknown as WorkerDoc;
     const raw = JSON.stringify({
       event: "payment.captured",
       payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amount * 100, method: "upi", status: "captured" } } },
@@ -1168,7 +1169,7 @@ describe("business job-package webhook recovery", () => {
     expect(posted.body["listing"].job.paymentId).toBe(paymentId);
     const ledger = await s.store.query("payments", { where: [["orderId", "==", orderId]], limit: 10 });
     expect(ledger).toHaveLength(1);
-    expect(ledger[0]!.status).toBe("Paid");
+    expect((ledger[0] as unknown as PaymentDoc).status).toBe("Paid");
   });
 });
 
