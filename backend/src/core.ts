@@ -781,6 +781,7 @@ export class Core {
    */
   private async fulfilWorkerPurchaseOrder(orderId: string, paymentId: string, method: PaymentDoc["method"]) {
     const at = this.clock();
+    const settings = await this.settings();
     const result = await this.store.tx(async (tx) => {
       const key = `order_${orderId}`;
       const row = await tx.get<MetaDoc<OrderMeta>>("meta", key);
@@ -796,15 +797,12 @@ export class Core {
       let label: string;
       let title: string;
       let text: string;
-      let price: number;
       let kind: PaymentDoc["kind"];
       if (meta.kind === "lead-pack") {
-        const settings = await this.settings();
         next = { ...worker, leadCredits: worker.leadCredits + settings.leadPackCredits, updatedAt: at };
         label = `${settings.leadPackCredits} customers pack`;
         title = "Customers added";
         text = `${settings.leadPackCredits} more customers can now book you.`;
-        price = settings.leadPackPrice;
         kind = "lead-pack";
       } else if (meta.kind === "worker-plan") {
         const plan = workerPlanById(meta.planId ?? "");
@@ -821,10 +819,8 @@ export class Core {
         label = `${plan!.name} plan · ${plan!.customers} customers`;
         title = `${plan!.name} plan is on`;
         text = `${plan!.customers} more customers can now book you.`;
-        price = plan!.price;
         kind = "worker-plan";
       } else {
-        const settings = await this.settings();
         const days = meta.days === 7 ? 7 : 30;
         const now = new Date(at);
         const from = isPro(worker, now) ? Date.parse(worker.proUntil) : now.getTime();
@@ -832,7 +828,6 @@ export class Core {
         label = `SaaraKaam Pro · ${days} days`;
         title = "You are a Pro worker";
         text = `Your profile is featured in your area for ${days} days.`;
-        price = days === 7 ? settings.proWeekPrice : settings.proPrice;
         kind = "worker-pro";
       }
 
