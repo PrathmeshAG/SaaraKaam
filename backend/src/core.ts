@@ -465,15 +465,34 @@ export class Core {
   }
   async updateProfile(id: string, patch: { name?: string | undefined; city?: string | undefined; locality?: string | undefined; phone?: string | undefined }) {
     const clean: Record<string, string> = {};
-    // The name comes from the Google sign-in and is not editable (keeps worker/customer name the same).
-    if (patch.name !== undefined) {
-      const cur = await this.mustUser(id);
-      if (!cur.name) clean["name"] = cleanText(patch.name, 60);
-    }
+    const cur = await this.mustUser(id);
+    const nextName = patch.name === undefined ? cur.name : cleanText(patch.name, 60);
+    const nameChanged = Boolean(nextName && nextName !== cur.name);
+    if (nameChanged) clean["name"] = nextName;
     if (patch.city !== undefined) clean["city"] = cleanText(patch.city, 40);
     if (patch.locality !== undefined) clean["locality"] = cleanText(patch.locality, 60);
     if (patch.phone !== undefined) clean["phone"] = patch.phone.replace(/\D/g, "").slice(-10);
     await this.store.update("users", id, { ...clean, updatedAt: this.clock() });
+
+    // Keep account and worker names in sync. A previously approved ID check is invalid
+    // after a legal/profile name change, so require a fresh manual ID review.
+    if (nameChanged && cur.workerId) {
+      const worker = await this.store.get<WorkerDoc>("workers", cur.workerId);
+      if (worker) {
+        const updatedWorker: WorkerDoc = { ...worker, name: nextName, verified: false, updatedAt: this.clock() };
+        await this.store.set("workers", updatedWorker);
+        this.workers.upsert(updatedWorker);
+        const verification = await this.store.get<{ id: string; status: "Submitted" | "Approved" | "Rejected"; note: string; submittedAt: string; decidedAt: string; decidedBy: string }>("verifications", id);
+        if (verification && (verification.status === "Submitted" || verification.status === "Approved")) {
+          await this.store.update("verifications", id, {
+            status: "Rejected",
+            note: "Profile name changed. Submit a new ID verification request using the updated name.",
+            decidedAt: this.clock(),
+            decidedBy: "System",
+          });
+        }
+      }
+    }
     this.userCache.drop(id);
     await this.bump([id]);
     return publicUser(await this.mustUser(id));
