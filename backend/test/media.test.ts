@@ -36,6 +36,12 @@ describe("photo and voice uploads (Cloudflare R2)", () => {
     const s = await setup("memory");
     const me = await s.login("m1");
     expect((await upload(s, "photo", null, JPEG)).statusCode).toBe(401);
+    // The endpoint is worker-only. A customer without a worker profile must not upload.
+    expect((await upload(s, "photo", me.token, JPEG)).statusCode).toBe(403);
+    // Create the worker record with an owned profile-photo URL, then exercise uploads.
+    // The upload endpoint itself verifies worker ownership before accepting any media.
+    const profilePhoto = `${BASE}/u/${me.id}/photo-seed-Abcdef12.jpg`;
+    expect((await s.call("PUT", "/me/worker", me.token, worker({ photo: profilePhoto }))).status).toBe(200);
     expect((await upload(s, "photo", me.token, JPEG, "text/html")).statusCode).toBe(415);
     expect((await upload(s, "photo", me.token, Buffer.alloc(10, 1))).statusCode).toBe(400);
     expect((await upload(s, "photo", me.token, Buffer.alloc(300, 7))).statusCode).toBe(415); // not a real JPEG
@@ -59,6 +65,8 @@ describe("photo and voice uploads (Cloudflare R2)", () => {
     const s = await setup("memory");
     const me = await s.login("m2");
     expect(((await s.app.inject({ method: "GET", url: "/uploads/config" })).json() as { enabled: boolean }).enabled).toBe(false);
+    const profilePhoto = `${BASE}/u/${me.id}/photo-seed-Abcdef12.jpg`;
+    expect((await s.call("PUT", "/me/worker", me.token, worker({ photo: profilePhoto }))).status).toBe(200);
     expect((await upload(s, "photo", me.token, JPEG)).statusCode).toBe(503);
   });
 
