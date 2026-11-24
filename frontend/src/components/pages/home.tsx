@@ -22,26 +22,6 @@ import { WorkerAvatar, WorkerCard } from "@/components/workers/worker-ui";
 import { TRADES, type Trade, sortWorkers, startFrom, tradeFromText } from "@/lib/workers";
 import { formatINR } from "@/lib/sabkaam";
 
-/** A trade photo from /public/img/trades. If the file is not there, the soft illustration shows instead. */
-function TradePhoto({ trade }: { trade: Trade }) {
-  const [ok, setOk] = useState(true);
-  return (
-    <span className={`hp-photo ${trade.tone}`}>
-      {ok ? (
-        <img
-          src={`/img/trades/${trade.key}.webp`}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setOk(false)}
-        />
-      ) : (
-        <Art name={trade.art} />
-      )}
-    </span>
-  );
-}
-
 const byKeys = (keys: string[]) =>
   keys.map((k) => TRADES.find((t) => t.key === k)).filter((t): t is Trade => Boolean(t));
 const SERVICE_KEYS = [
