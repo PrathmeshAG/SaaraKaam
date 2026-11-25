@@ -10,13 +10,12 @@ import { formatINR } from "@/lib/sabkaam";
 import { ConfirmDialog, EmptyState } from "./shared";
 
 export function CheckoutPage({ bookingId }: { bookingId?: string }) {
-  const { state, dispatch, confirmPayment, busyFor } = useDemoState();
+  const { state, dispatch, confirmPayment } = useDemoState();
   const navigate = useNavigate();
   const booking = state.bookings.find((b) => b.id === (bookingId ?? state.lastBookingId));
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [paying, setPaying] = useState(false);
-  const busy = busyFor(bookingId ?? state.lastBookingId ?? "");
 
 
   if (!booking)
@@ -66,7 +65,6 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
 
   const startPay = async () => {
     if (!agreed) return void toast.error("Please accept the Terms and Refund Policy to pay.");
-    if (!state.serverLive) return void toast.error("Online payment is unavailable. Razorpay is not configured.");
     setPaying(true);
     try {
       const r = await startRazorpay(booking.id, `${booking.service} · ${booking.provider}`, {
