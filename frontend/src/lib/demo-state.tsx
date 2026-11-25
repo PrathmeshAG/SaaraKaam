@@ -90,6 +90,7 @@ type ConfirmInput = Omit<Extract<Action, { type: "confirmPayment" }>, "type" | "
 export type DemoApi = {
   state: AppState;
   dispatch: Dispatch<Action>;
+  saveWorker: (worker: Worker) => Promise<void>;
   ready: boolean;
   blocked: boolean;
   unreadNotifications: number;
@@ -506,6 +507,20 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     return {
       state,
       dispatch: dispatchSmart,
+      saveWorker: async (worker) => {
+        const action: Action = { type: "saveWorker", worker, at: nowIso() };
+        if (!serverMode() && getAdminToken() === "") {
+          rawDispatch(action);
+          return;
+        }
+        const own = stateRef.current.workers.find((w) => w.ownerId === "u-you")?.id;
+        const handled = await sendToServer(action, own, {
+          state: stateRef.current,
+          admin: getAdminToken() !== "",
+        });
+        if (!handled) rawDispatch(action);
+        await Promise.all([pull(true), pullAdmin()]);
+      },
       ready,
       blocked: isBlocked(state),
       unreadNotifications: unreadNotificationCount(state),
