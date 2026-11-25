@@ -1033,8 +1033,7 @@ export class Core {
         : requestedWorkers.filter((w): w is WorkerDoc => Boolean(w));
       const workers = (req.pickAny ? pool.filter((w) => !engine.bookingProblem(w, userId, req.input, settings, freeUsed)) : pool)
         .sort((a, b) => planTier(b) - planTier(a) || Number(isNewWorker(a)) - Number(isNewWorker(b)) ||
-          adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears)
-        .slice(0, 3);
+          adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears);
       // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
       const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
       const lately = new Date(Date.parse(at) - 30 * 86_400_000).toISOString();
@@ -1043,6 +1042,7 @@ export class Core {
       const notices: NotificationDoc[] = [];
       let skipped = 0;
       for (const [i, w] of workers.entries()) {
+        if (req.pickAny && out.length >= 3) break;
         const risk = w
           ? assessRisk({
               estimate: req.input.estimate,
@@ -1065,7 +1065,7 @@ export class Core {
           skipped += 1;
           continue;
         }
-        const built = engine.buildBooking(w!, { id: userId, name: user.name, phone: user.phone }, input, settings, i === 0 ? base : `${base}-${i + 1}`, groupId);
+        const built = engine.buildBooking(w!, { id: userId, name: user.name, phone: user.phone }, input, settings, out.length === 0 ? base : `${base}-${out.length + 1}`, groupId);
         if ("error" in built) {
           if (i === 0 && !req.pickAny) bad(built.error);
           skipped += 1;
