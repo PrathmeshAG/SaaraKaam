@@ -124,6 +124,45 @@ describe("Razorpay payment", () => {
     expect(pays).toHaveLength(1);
   });
 
+  it("never lets one captured Razorpay payment ID confirm two different bookings", async () => {
+    const { s, rz, c, book } = await world();
+    const firstId = await book();
+    const firstOrder = await s.call("POST", `/bookings/${firstId}/order`, c.token, {});
+    const paymentId = "pay_shared_global_claim";
+    rz.payments.set(paymentId, {
+      order_id: firstOrder.body["orderId"] as string,
+      amount: (firstOrder.body["amount"] as number) * 100,
+      status: "captured",
+    });
+    const first = await s.call("POST", `/bookings/${firstId}/pay`, c.token, {
+      method: "UPI",
+      razorpay_order_id: firstOrder.body["orderId"],
+      razorpay_payment_id: paymentId,
+      razorpay_signature: signPayment(SECRET, firstOrder.body["orderId"] as string, paymentId),
+    });
+    expect(first.status).toBe(200);
+
+    const secondId = await book();
+    const secondOrder = await s.call("POST", `/bookings/${secondId}/order`, c.token, {});
+    rz.payments.set(paymentId, {
+      order_id: secondOrder.body["orderId"] as string,
+      amount: (secondOrder.body["amount"] as number) * 100,
+      status: "captured",
+    });
+    const second = await s.call("POST", `/bookings/${secondId}/pay`, c.token, {
+      method: "UPI",
+      razorpay_order_id: secondOrder.body["orderId"],
+      razorpay_payment_id: paymentId,
+      razorpay_signature: signPayment(SECRET, secondOrder.body["orderId"] as string, paymentId),
+    });
+    expect(second.status).toBe(409);
+    const bookings = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"] as { id: string; status: string }[];
+    expect(bookings.find((b) => b.id === firstId)?.status).toBe("Confirmed");
+    expect(bookings.find((b) => b.id === secondId)?.status).toBe("Awaiting payment");
+    const ledger = (await s.store.query("payments", { where: [["paymentId", "==", paymentId]], limit: 10 })) as PaymentDoc[];
+    expect(ledger.filter((p) => p.kind === "booking")).toHaveLength(1);
+  });
+
   it("refunds through the gateway on cancel; a failed refund stays pending and the sweep retries it once", async () => {
     const { s, rz, c, book } = await world();
     const id = await book();
