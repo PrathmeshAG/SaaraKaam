@@ -101,9 +101,9 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const visit = booking.kind === "visit";
   const steps = [
     "Request sent",
-    "Worker accepts",
+    "Workman accepts",
     "You pay",
-    "Worker visits",
+    "Workman visits",
     ...(visit ? ["Price"] : []),
     "Work",
     "You confirm",
@@ -161,7 +161,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     const when = appointmentDate(booking.date, booking.time)?.getTime() ?? 0;
     return when - now >= state.adminSettings.freeCancelHours * 3_600_000;
   })();
-  // Closed an hour before the visit, or once the worker has left. Same rule as the server.
+  // Closed an hour before the visit, or once the workman has left. Same rule as the server.
   const cancelClosed = now ? cancelBlockReason(booking, now) : "";
   const confirmLeft = booking.confirmBy && now ? Date.parse(booking.confirmBy) - now : 0;
   const at = () => nowIso();
@@ -263,7 +263,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               {booking.status === "Awaiting confirmation" && "Work is done. Please confirm"}
               {booking.status === "Disputed" &&
                 (booking.issueBy === "worker"
-                  ? "The worker says nobody was home. Support will call you to check."
+                  ? "The workman says nobody was home. Support will call you to check."
                   : "We are looking into your issue")}
               {booking.status === "Completed" && "All done"}
               {booking.status === "Cancelled" && "Booking cancelled"}
@@ -285,7 +285,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               {booking.status === "In progress" &&
                 `${first} has started. You will be asked to confirm when done.`}
               {booking.status === "Awaiting confirmation" &&
-                "Check the work, then confirm so the worker is paid."}
+                "Check the work, then confirm so the workman is paid."}
               {closed && "Nothing more is due unless it says so below."}
             </p>
           </div>
@@ -328,7 +328,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             The worker did not reach you within one hour of the booked time, so we cancelled the
             booking. You get back everything you paid: {formatINR(booking.total)} (visit charge and
             platform charge), to your original payment method, usually within 2 to 24 hours. The
-            worker has been penalised. Sorry for the trouble.
+            workman has been penalised. Sorry for the trouble.
           </span>
         </div>
       )}
@@ -348,7 +348,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               <div className="mt-3 rounded-lg bg-muted/60 p-3 text-sm">
                 {booking.status === "Cancelled" &&
                   (booking.quoteStatus === "Declined"
-                    ? "You said no to the price. The visit charge stays with the worker and nothing more is due. "
+                    ? "You said no to the price. The visit charge stays with the workman and nothing more is due. "
                     : booking.issueStatus === "Refunded"
                       ? "The SaaraKaam team decided in your favour. A full refund has started. "
                       : "You cancelled this booking. ")}
@@ -478,7 +478,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           </section>
 
           {booking.status === "Quote sent" && (
-            <section className="detail-section" aria-label="Price from the worker">
+            <section className="detail-section" aria-label="Price from the workman">
               <h3>{first} sent a price</h3>
               <p className="text-2xl font-semibold">{formatINR(booking.quoteAmount)}</p>
               <p className="text-sm text-muted-foreground">
@@ -608,7 +608,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 maxLength={400}
                 value={issue}
                 onChange={(e) => setIssue(e.target.value)}
-                placeholder="For example: the tap still leaks, or the worker did not come"
+                placeholder="For example: the tap still leaks, or the workman did not come"
                 aria-label="Describe the problem"
               />
               <p className="mt-1 text-xs text-muted-foreground">
@@ -692,7 +692,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           )}
 
           <section className="detail-section">
-            <h3>Where the worker comes</h3>
+            <h3>Where the workman comes</h3>
             {booking.sizeLabel && (
               <p className="text-sm text-muted-foreground">{booking.sizeLabel}</p>
             )}
@@ -716,7 +716,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               {booking.status === "Awaiting payment" || booking.status === "Requested"
-                ? "Shared with the worker after you pay."
+                ? "Shared with the workman after you pay."
                 : "The worker received this address and the Google Maps link."}
             </p>
           </section>
@@ -766,7 +766,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 <h3>Not going ahead with {first}?</h3>
                 <p className="text-sm text-muted-foreground">
                   {first} has visited. If you do not want to hire {first}, you can close this
-                  booking. It is not a cancellation: SaaraKaam only brings you and the worker
+                  booking. It is not a cancellation: SaaraKaam only brings you and the workman
                   together, so the visit charge goes to {first} and the visit and platform charges
                   are not refunded.
                 </p>
@@ -854,7 +854,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               </div>
             )}
             <div className="price-total">
-              <span>{booking.txn ? "Paid online" : "To pay after the worker accepts"}</span>
+              <span>{booking.txn ? "Paid online" : "To pay after the workman accepts"}</span>
               <strong>{formatINR(booking.total)}</strong>
             </div>
           </div>
@@ -871,7 +871,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               !visited &&
               !issueOpen && (
                 <Button variant="outline" size="sm" onClick={() => setIssueOpen(true)}>
-                  <AlertTriangle size={14} /> Worker did not come / problem
+                  <AlertTriangle size={14} /> Workman did not come / problem
                 </Button>
               )}
             {(booking.status === "Requested" ||
@@ -888,7 +888,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               ))}
             {visited && ["Confirmed", "In progress"].includes(booking.status) && (
               <p className="basis-full text-xs text-muted-foreground">
-                The visit code was entered, so the worker is at your place. This booking can no
+                The visit code was entered, so the workman is at your place. This booking can no
                 longer be cancelled and the visit charge is not refunded. If something is wrong with
                 the work, use “Report a problem” after it is done.
               </p>
@@ -900,7 +900,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               <details className="mt-4 rounded-lg border border-dashed border-border p-2.5 text-xs">
                 <summary className="cursor-pointer font-medium">Demo controls</summary>
                 <p className="my-2 text-muted-foreground">
-                  Stand in for the worker while there is no backend.
+                  Stand in for the workman while there is no backend.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {booking.status === "Confirmed" && !visited && (
@@ -916,7 +916,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                         })
                       }
                     >
-                      Worker arrives and enters the code
+                      Workman arrives and enters the code
                     </Button>
                   )}
                   {booking.status === "Awaiting payment" && (
@@ -951,7 +951,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                           })
                         }
                       >
-                        Worker visits and quotes
+                        Workman visits and quotes
                       </Button>
                     )}
                   {booking.status === "Confirmed" &&
@@ -969,7 +969,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                           })
                         }
                       >
-                        Worker starts work
+                        Workman starts work
                       </Button>
                     )}
                   {(booking.status === "In progress" ||
@@ -989,7 +989,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                         })
                       }
                     >
-                      Worker marks done
+                      Workman marks done
                     </Button>
                   )}
                   {booking.status === "Awaiting confirmation" && (
@@ -1020,7 +1020,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                           })
                         }
                       >
-                        Worker accepts
+                        Workman accepts
                       </Button>
                       <Button
                         size="sm"
@@ -1034,7 +1034,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                           })
                         }
                       >
-                        Worker declines
+                        Workman declines
                       </Button>
                       <Button
                         size="sm"
