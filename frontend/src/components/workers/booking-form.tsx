@@ -202,6 +202,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
       problem: size ? size.label : "",
       note: note.trim().slice(0, 300),
       alsoWorkerIds: pickAny ? others.map((o) => o.id) : [],
+      pickAny,
     });
     if (id) {
       setSubmitting(true);
