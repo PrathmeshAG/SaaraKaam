@@ -39,7 +39,7 @@ export function AdminWorkers() {
           <label className="search-field">
             <Search size={16} />
             <Input
-              aria-label="Search workers"
+              aria-label="Search workmen"
               placeholder="Search name, trade or city"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -62,7 +62,7 @@ export function AdminWorkers() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Worker</th>
+                <th>Workman</th>
                 <th>Trade</th>
                 <th>Where</th>
                 <th>Jobs · rating</th>
@@ -170,7 +170,7 @@ export function AdminWorkers() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={6} className="table-empty">
-                    No workers match these filters.
+                    No workmen match these filters.
                   </td>
                 </tr>
               )}
