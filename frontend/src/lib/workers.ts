@@ -936,6 +936,8 @@ const SEED_DATE = "2026-06-01T09:00:00.000Z";
 type Seed = {
   id: string;
   name: string;
+  /** Private date used for worker age eligibility. */
+  dateOfBirth?: string;
   trade: TradeKey;
   city: string;
   area: string;

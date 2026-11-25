@@ -138,7 +138,7 @@ function formFrom(
 }
 
 export function WorkerSetupPage() {
-  const { state, me, dispatch } = useDemoState();
+  const { state, me, saveWorker } = useDemoState();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
@@ -350,7 +350,7 @@ export function WorkerSetupPage() {
     source: "user",
   });
 
-  const submit = () => {
+  const submit = async () => {
     const city = normalizeCityName(form.city);
     const suggestion = suggestCityName(city);
     if (suggestion && window.confirm(`Did you mean "${suggestion}" instead of "${city}"? Choose Cancel to keep your entered city.`)) {
@@ -365,9 +365,18 @@ export function WorkerSetupPage() {
         toast.error("Please fix the highlighted fields");
         return;
       }
-    dispatch({ type: "saveWorker", worker: toWorker(), at: nowIso() });
-    toast.success(me ? "Profile saved" : "Profile submitted for review");
-    navigate({ to: "/worker" });
+    setBusy(true);
+    try {
+      await saveWorker(toWorker());
+      toast.success(me ? "Profile saved" : "Profile submitted for review");
+      navigate({ to: "/worker" });
+    } catch (error) {
+      toast.error("Profile could not be saved", {
+        description: error instanceof Error ? error.message : "Please check your connection and try again.",
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const err = (k: string) =>
