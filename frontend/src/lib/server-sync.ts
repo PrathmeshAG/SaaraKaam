@@ -79,8 +79,8 @@ export async function sendToServer(
   }
   switch (a.type) {
     case "createBooking": {
-      const { type: _t, at: _a, alsoWorkerIds, workerId, ...rest } = a;
-      await post("/bookings", { ...rest, workerIds: [workerId, ...(alsoWorkerIds ?? [])] });
+      const { type: _t, at: _a, alsoWorkerIds, workerId, pickAny, ...rest } = a;
+      await post("/bookings", { ...rest, pickAny: Boolean(pickAny), workerIds: [workerId, ...(alsoWorkerIds ?? [])] });
       return true;
     }
     case "confirmPayment":
