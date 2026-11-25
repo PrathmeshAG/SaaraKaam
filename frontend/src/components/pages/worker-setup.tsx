@@ -1255,6 +1255,7 @@ export function WorkerSetupPage() {
                       </li>
                     ))}
                 </ul>
+                </div>
               </div>
               <label className="flex items-start gap-2 text-sm">
                 <input
