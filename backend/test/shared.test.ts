@@ -32,3 +32,48 @@ describe("no-show timing for India bookings", () => {
     expect(noShowDeadline(booking)).toBe("2026-11-25T11:30:00.000Z"); // 5 PM IST
   });
 });
+
+
+describe("late worker arrival and customer-not-home reports", () => {
+  const fixture = (patch: Partial<BookingDoc> = {}) => ({
+    id: "booking-test",
+    status: "Confirmed",
+    date: "2026-11-25",
+    time: "4:00 PM",
+    urgent: false,
+    visitedAt: "",
+    leftAt: "2026-11-25T11:00:00.000Z",
+    events: [],
+    customerId: "customer",
+    workerOwnerId: "worker",
+    provider: "Test Worker",
+    service: "Plumber",
+    total: 59,
+    advance: 20,
+    creditUsed: 0,
+    txn: "pay_test",
+    method: "UPI",
+    orderId: "order_test",
+    ...patch,
+  } as unknown as BookingDoc);
+
+  it("allows the worker to report no customer at 5:10 PM IST for a 4 PM slot", () => {
+    const outcome = reportNotHome(fixture(), "2026-11-25T11:40:00.000Z");
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.booking.status).toBe("Disputed");
+      expect(outcome.effects.notices).toHaveLength(2);
+    }
+  });
+
+  it("cancels a no-show at 5 PM IST for a 4 PM booking and creates a refund", () => {
+    const outcome = expire(fixture({ leftAt: "" }), "2026-11-25T11:30:00.000Z");
+    expect(outcome?.ok).toBe(true);
+    if (outcome?.ok) {
+      expect(outcome.booking.status).toBe("Cancelled");
+      expect(outcome.booking.closedReason).toBe("no-show");
+      expect(outcome.effects.refunds[0]?.amount).toBe(59);
+      expect(outcome.effects.notices).toHaveLength(2);
+    }
+  });
+});
