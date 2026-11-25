@@ -279,7 +279,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
             {size ? `Starts from ${formatINR(size.from)}. ` : ""}
             This is an indicative starting price, not a fixed quote. {first} must confirm the final
             amount with you before any work starts. SaaraKaam only connects you; work payment is made
-            directly to the worker.
+            directly to the workman.
           </p>
         )}
 
@@ -520,10 +520,10 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
       <div className="wizard-pane" hidden={step !== 2}>
         <fieldset className="rounded-md border p-2.5">
           <legend className="px-1 text-xs font-semibold">
-            Also ask other workers (optional, up to 2)
+            Also ask other workmen (optional, up to 2)
           </legend>
           <p className="mb-1.5 text-xs text-muted-foreground">
-            The first worker who says yes gets the job. The others are told it is taken. You pay
+            The first workman who says yes gets the job. The others are told it is taken. You pay
             only once, after someone accepts.
           </p>
           {others.length > 0 ? (
@@ -594,10 +594,10 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         <p className="text-xs text-muted-foreground">
           {freeVisit
             ? `${first} is new, so the visit is ₹0. `
-            : `The visit charge (${formatINR(quote.advance)}) is a separate inspection/connection charge. It is not part of the final work bill and is not adjusted against the worker's price. Agree the work price directly with ${first} before work starts and pay the worker directly.`}
+            : `The visit charge (${formatINR(quote.advance)}) is a separate inspection/connection charge. It is not part of the final work bill and is not adjusted against the workman's price. Agree the work price directly with ${first} before work starts and pay the workman directly.`}
           {visit
             ? "The final work quote is shared after inspection. You and the worker agree on the work price directly before work begins. The visit charge is separate and is not adjusted against that price. Pay the worker directly for the work."
-            : `The starting price is indicative. Agree on the final work price with ${first} before work begins. SaaraKaam only connects you; pay the work amount directly to the worker.`}
+            : `The starting price is indicative. Agree on the final work price with ${first} before work begins. SaaraKaam only connects you; pay the work amount directly to the workman.`}
         </p>
         {!zone.open && (
           <p className="form-error" role="alert">
@@ -621,7 +621,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         </Button>
         <p className="booking-small">
           <ShieldCheck size={12} className="mr-1 inline" />
-          You pay only after a worker accepts, and you get {state.adminSettings.payWindowMins}{" "}
+          You pay only after a workman accepts, and you get {state.adminSettings.payWindowMins}{" "}
           minutes to pay. Your address and phone go to {first} only after you pay. {trade ? "" : ""}
         </p>
         <div className="wizard-nav">
