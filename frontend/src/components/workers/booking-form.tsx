@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, CalendarDays, Check, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LocationPinPicker, type Pin } from "@/components/location-pin-picker";
@@ -15,7 +15,6 @@ import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
 import {
   appointmentDate,
   dayChips,
-  isReachableNow,
   nextFreeDay,
   replyPlan,
   slotsFor,
@@ -33,7 +32,7 @@ import {
 } from "@/lib/workers";
 
 /** The whole "book this worker" form: where, what size, when (today / tomorrow / any date), address. */
-export function BookingForm({ worker, again }: { worker: Worker; again?: string | undefined }) {
+export function BookingForm({ worker, again, urgentMode = false }: { worker: Worker; again?: string | undefined; urgentMode?: boolean }) {
   const { state, createBooking, blocked } = useDemoState();
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
@@ -49,7 +48,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
   const [city, setCity] = useState(previous?.city ?? state.profile.city);
   const [area, setArea] = useState(previous?.area ?? state.profile.locality);
   const [sizeIdx, setSizeIdx] = useState(0);
-  const [urgent, setUrgent] = useState(false);
+  const [urgent] = useState(urgentMode);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [address, setAddress] = useState("");
@@ -90,7 +89,6 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
     () => (now && date ? slotsFor(worker, date, now) : []),
     [worker, now, date],
   );
-  const canUrgent = Boolean(now && worker.acceptsUrgent && isReachableNow(worker, now));
 
   // Pick the first free day once the chips exist.
   useEffect(() => {
@@ -106,9 +104,6 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
     }
     if (!slots.includes(time)) setTime(slots.includes("10:00 AM") ? "10:00 AM" : (slots[0] ?? ""));
   }, [slots, time]);
-  useEffect(() => {
-    if (!canUrgent && urgent) setUrgent(false);
-  }, [canUrgent, urgent]);
 
   const freeVisit = visitFor(worker, state.adminSettings.newWorkerVisits, km) === 0;
   const quote = useMemo(
@@ -121,7 +116,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
   );
   const credit = Math.min(state.referral.credit, quote.fee);
   // Pick Any starts with this worker plus the two strongest eligible alternatives.
-  const [pickAny, setPickAny] = useState(true);
+  const [pickAny, setPickAny] = useState(!urgentMode);
   const others = useMemo(
     () =>
       state.workers
@@ -201,8 +196,8 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
       sizeLabel: size ? `${size.label} (${size.hint})` : "",
       problem: size ? size.label : "",
       note: note.trim().slice(0, 300),
-      alsoWorkerIds: pickAny ? others.map((o) => o.id) : [],
-      pickAny,
+      alsoWorkerIds: urgent ? [] : pickAny ? others.map((o) => o.id) : [],
+      pickAny: urgent ? false : pickAny,
     });
     if (id) {
       setSubmitting(true);
@@ -237,6 +232,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
       ref={formRef}
     >
       <div className="booking-divider" />
+      {urgent && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="status"><strong>Urgent booking selected.</strong> We will notify the priority worker group now. If nobody accepts within 5 minutes, the next group will be notified automatically.</p>}
       {previous && (
         <p className="rounded-md bg-sky-50 px-2.5 py-2 text-xs text-sky-900" role="status">
           Booking {first} again. Your address is filled in from last time.
@@ -251,7 +247,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         ))}
       </ol>
       <div className="wizard-pane" hidden={step !== 0}>
-        <section className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3" aria-label="Worker selection">
+        {!urgent && <section className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3" aria-label="Worker selection">
           <span className="field-label">How would you like to find a workman?</span>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" aria-pressed={pickAny} onClick={() => setPickAny(true)} className={`rounded-lg border p-3 text-left ${pickAny ? "border-primary bg-background shadow-sm" : "bg-background"}`}>
@@ -264,7 +260,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
             </button>
           </div>
           {pickAny && <p className="mt-2 text-xs text-muted-foreground">{others.length ? `Your request will go to ${first} and ${others.map((w) => w.name.split(" ")[0]).join(", ")}. The first to accept gets the booking.` : `Only ${first} is currently eligible for this work and location.`}</p>}
-        </section>
+        </section>}
         <span className="field-label">What is the work?</span>
         <div className="size-grid" role="radiogroup" aria-label="Size of the work">
           {sizes.map((s, i) => (
@@ -358,18 +354,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         {err("travel")}
 
         <span className="field-label">When?</span>
-        {canUrgent && (
-          <button
-            type="button"
-            aria-pressed={urgent}
-            onClick={() => setUrgent((u) => !u)}
-            className={`urgent-toggle ${urgent ? "is-active" : ""}`}
-          >
-            <Zap size={15} /> Abhi chahiye
-            <small>{first} is on duty now and takes urgent jobs</small>
-          </button>
-        )}
-        {!urgent && (
+        {urgent ? <p className="rounded-md bg-sky-50 px-2.5 py-2 text-xs text-sky-900">As soon as a suitable worker accepts. No date or time slot is needed.</p> : (
           <>
             <div className="day-strip" role="radiogroup" aria-label="Day of the work">
               {chips.map((c) => (
