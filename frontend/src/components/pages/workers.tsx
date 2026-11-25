@@ -130,6 +130,13 @@ export function WorkersPage({
     setPicked(w);
     setPickOpen(true);
   };
+  const urgentCandidates = [...here, ...travelling].filter(
+    (w) => w.acceptsUrgent && w.accepting && Boolean(clock && isReachableNow(w, clock)),
+  );
+  const startUrgentBooking = () => {
+    const worker = urgentCandidates[0];
+    if (worker) navigate({ to: "/workers/$workerId", params: { workerId: worker.id }, search: { urgent: true } });
+  };
 
   // ----- Category hub -----
   if (!activeTrade)
