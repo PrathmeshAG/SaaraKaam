@@ -175,6 +175,7 @@ export async function sendToServer(
         "/me/worker",
         {
           name: w.name,
+          dateOfBirth: w.dateOfBirth,
           trade: w.trade,
           headline: w.headline,
           bio: w.bio,
