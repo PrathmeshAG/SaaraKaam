@@ -210,8 +210,12 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
 
   const [step, setStep] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const previousStep = useRef(0);
   useEffect(() => {
-    if (step > 0) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (previousStep.current !== step) {
+      previousStep.current = step;
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }, [step]);
   const err = (k: string) =>
     errors[k] ? (
