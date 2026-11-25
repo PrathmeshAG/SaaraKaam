@@ -1394,7 +1394,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const built: Booking[] = [];
       const groupId = ids.length > 1 ? action.id : "";
       for (const [i, wid] of ids.entries()) {
-        const bid = i === 0 ? action.id : `${action.id}-${i + 1}`;
+        const bid = built.length === 0 ? action.id : `${action.id}-${built.length + 1}`;
         // Never trust the screen: re-check the rules that decide whether this booking may exist.
         if (bookingProblem(state, { ...action, workerId: wid })) {
           if (i === 0) return state;
