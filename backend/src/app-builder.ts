@@ -52,6 +52,7 @@ const mediaUrl = z.string().max(200_000).transform((v) => (/^(https:\/\/|http:\/
 const workerBody = z
   .object({
     name: z.string().max(60),
+    dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     photo: mediaUrl,
     portfolio: z.array(mediaUrl).max(12).transform((a) => a.filter(Boolean)),
     voiceIntro: mediaUrl,
