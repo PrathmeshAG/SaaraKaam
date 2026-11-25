@@ -1032,7 +1032,7 @@ export class Core {
         ? await tx.query<WorkerDoc>("workers", { where: [["trade", "==", primary.trade], ["status", "==", "Live"]], limit: 500 })
         : requestedWorkers.filter((w): w is WorkerDoc => Boolean(w));
       const workers = (req.pickAny ? pool.filter((w) => !engine.bookingProblem(w, userId, req.input, settings, freeUsed)) : pool)
-        .sort((a, b) => planTier(b) - planTier(a) || Number(isNewWorker(a)) - Number(isNewWorker(b)) ||
+        .sort((a, b) => Number(planTier(b) === 3) - Number(planTier(a) === 3) || Number(isNewWorker(a)) - Number(isNewWorker(b)) ||
           adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears);
       // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
       const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
