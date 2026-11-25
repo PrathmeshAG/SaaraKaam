@@ -597,6 +597,8 @@ export type Action =
       note: string;
       /** Up to two more workers asked at the same time. The first to accept gets the job. */
       alsoWorkerIds?: string[];
+      /** Enables the server-managed five-minute second wave for Pick Any. */
+      pickAny?: boolean;
       /** The customer's own mobile number. The worker sees it only after the customer pays. */
       phone?: string;
     }
