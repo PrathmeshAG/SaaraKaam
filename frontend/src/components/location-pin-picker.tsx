@@ -76,6 +76,7 @@ export function LocationPinPicker({
   const [hits, setHits] = useState<PlaceHit[]>([]);
   const [busy, setBusy] = useState<"" | "gps" | "search">("");
   const [named, setNamed] = useState("");
+  const searchSeq = useRef(0);
 
   const settle = async (p: Pin, center = true) => {
     if (!validPin(p)) {
@@ -87,7 +88,7 @@ export function LocationPinPicker({
     if (center && handles.current) {
       handles.current.map.setCenter({ lat: p.lat, lng: p.lng });
       handles.current.map.setZoom(17);
-      handles.current.marker.setPosition({ lat: p.lat, lng: p.lng });
+
     }
     const r = await reverseGeocode(p);
     setNamed(r?.line ?? "");
@@ -135,17 +136,29 @@ export function LocationPinPicker({
     }
   };
   const find = async () => {
+    const q = query.trim();
+    if (q.length < 3) return;
+    const seq = ++searchSeq.current;
     setBusy("search");
-    setHits(await searchPlaces(`${query}, ${city}`));
+    const results = await searchPlaces(q);
+    if (seq === searchSeq.current) setHits(results.slice(0, 3));
     setBusy("");
   };
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 3) { setHits([]); return; }
+    const timer = window.setTimeout(() => void find(), 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   return (
     <div className="grid gap-2">
       <div className="flex gap-2">
         <Input
           aria-label="Search the address on the map"
-          placeholder="Search the address or landmark"
+          placeholder="Try Dighori, Nagpur or a nearby landmark"
           value={query}
           maxLength={120}
           onChange={(e) => setQuery(e.target.value)}
@@ -168,9 +181,9 @@ export function LocationPinPicker({
       {hits.length > 0 && (
         <ul
           className="grid gap-1 rounded-md border border-border bg-card p-1 text-xs"
-          aria-label="Matches"
+          aria-label="Top 3 location suggestions"
         >
-          {hits.map((h) => (
+          {hits.slice(0, 3).map((h) => (
             <li key={`${h.lat},${h.lng}`}>
               <button
                 type="button"

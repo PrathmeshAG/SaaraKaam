@@ -27,7 +27,6 @@ import {
   type WorkerSort,
   adjustedRating,
   highlights,
-  isPro,
   isTradeKey,
   matchScore,
   matchesWorker,
@@ -125,7 +124,7 @@ export function WorkersPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, city, area, budget, sort]);
 
-  const featured = useMemo(() => here.filter((w) => isPro(w)).slice(0, 3), [here]);
+  const featured = useMemo(() => here.filter((w) => isPremium(w)), [here]);
   const choose = (key: string | null) =>
     navigate({ to: "/workers", search: key ? { trade: key } : {} });
   const pick = (exclude?: string) => {
@@ -235,8 +234,8 @@ export function WorkersPage({
           <Button variant="outline" onClick={() => choose(null)}>
             All categories
           </Button>
-          <Button onClick={() => pick()} disabled={total === 0}>
-            <Dices size={15} /> {t("Pick for me")}
+          <Button onClick={() => pick()} disabled={total <= 1}>
+            <Dices size={15} /> Pick any
           </Button>
         </div>
       }
@@ -360,7 +359,7 @@ export function WorkersPage({
       {featured.length > 0 && (
         <section aria-label="Featured workmen">
           <h2 className="mb-2 mt-5 flex items-center gap-2 text-base font-semibold">
-            Featured <span className="pro-mark">Pro</span>
+            Featured <span className="plan-badge is-ustaad">★ Ustaad</span>
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
             {featured.map((w) => (
@@ -468,7 +467,7 @@ export function WorkersPage({
                     {t("Book now")} <ArrowRight size={14} />
                   </Link>
                 </Button>
-                <Button variant="outline" onClick={() => pick(picked.id)}>
+                <Button variant="outline" onClick={() => pick(picked.id)} disabled={total <= 1}>
                   <Dices size={14} /> Pick another
                 </Button>
               </div>
