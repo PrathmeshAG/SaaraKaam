@@ -1055,14 +1055,19 @@ export class Core {
       const workers = req.input.urgent
         ? (() => {
             const ustaad = eligible.filter(isPremium);
-            const others = eligible.filter((w) => !isPremium(w));
-            const selected = [...ustaad.slice(0, 2), ...others.slice(0, 1)];
-            const used = new Set(selected.map((w) => w.id));
-            for (const w of eligible) {
-              if (selected.length >= 3) break;
-              if (!used.has(w.id)) { selected.push(w); used.add(w.id); }
-            }
-            return selected;
+            const experienced = eligible.filter((w) => !isPremium(w) && !isNewWorker(w));
+            const fresh = eligible.filter((w) => !isPremium(w) && isNewWorker(w));
+            const firstUstaad = ustaad.slice(0, 2);
+            const firstExperienced = experienced.slice(0, Math.max(0, 3 - firstUstaad.length));
+            // Keep fallback candidates in priority order so a worker who fails a final booking
+            // rule (for example a closed zone) does not leave the first wave short.
+            return [
+              ...firstUstaad,
+              ...firstExperienced,
+              ...ustaad.slice(firstUstaad.length),
+              ...experienced.slice(firstExperienced.length),
+              ...fresh,
+            ];
           })()
         : dispatch
           ? [...eligible].sort((a, b) => Number(planTier(b) === 3) - Number(planTier(a) === 3) || Number(isNewWorker(a)) - Number(isNewWorker(b)) ||
