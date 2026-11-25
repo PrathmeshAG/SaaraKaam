@@ -190,7 +190,7 @@ export const WORKER_PLANS: WorkerPlan[] = [
       "5 customers",
       "Instagram and Facebook on your profile",
       "10 work photos",
-      "Karigar badge and a lift in the list",
+      "Karigar badge",
       "Priority support: we reply first",
     ],
     highlight: true,

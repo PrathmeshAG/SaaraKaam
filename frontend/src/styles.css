@@ -10397,3 +10397,13 @@ html {
   .hp-hero::before { animation: none; }
   .hp-hero-gallery, .hp-hero-side-photo, .hp-search { transition: none; }
 }
+
+/* Prevent mobile viewport overflow on the home page and keep Ustaad distinction exclusive. */
+html, body, #root { max-width: 100%; overflow-x: clip; }
+.app-frame, .app-layout, .main-content { min-width: 0; max-width: 100%; overflow-x: clip; }
+.hp { box-sizing: border-box; max-width: 100%; }
+.wc.is-ustaad { border: 2px solid #d5a32d; box-shadow: 0 0 0 2px rgb(213 163 45 / 12%), 0 10px 26px rgb(1 52 94 / 8%); }
+.plan-badge.is-karigar { display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; background:#e8f4f1; color:#176b5d; border:1px solid #b8ddd4; font-size:10px; font-weight:800; white-space:nowrap; }
+.plan-card.is-premium { border:2px solid #d5a32d; box-shadow:0 0 0 2px rgb(213 163 45 / 12%), var(--v2-card-shadow); }
+.plan-card.is-premium .plan-flag.is-gold { background:#fff4d6; color:#805500; border:1px solid #d5a32d; }
+@media(max-width:640px){ .hp { width:calc(100% - 24px)!important; padding-left:0!important; padding-right:0!important; } .hp-hero, .hp-visual, .hp-section, .hp-safe { min-width:0; max-width:100%; } }

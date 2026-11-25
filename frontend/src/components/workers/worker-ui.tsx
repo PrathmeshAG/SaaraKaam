@@ -85,7 +85,8 @@ export function WorkerAvatar({ worker, size = 56 }: { worker: Worker; size?: num
 
 /** Only an active Ustaad plan receives the premium badge. */
 export function PlanBadge({ worker }: { worker: Pick<Worker, "plan" | "planLeft" | "proUntil"> }) {
-  return isPremium(worker) ? <span className="plan-badge is-ustaad">★ Ustaad</span> : null;
+  if (isPremium(worker)) return <span className="plan-badge is-ustaad">★ Ustaad</span>;
+  return worker.plan === "karigar" && worker.planLeft > 0 ? <span className="plan-badge is-karigar">Karigar</span> : null;
 }
 
 export function RatingBadge({ worker }: { worker: Pick<Worker, "rating" | "reviews"> }) {
@@ -138,7 +139,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
   const freeVisit = isFreeVisit(worker, state.adminSettings.newWorkerVisits);
   const from = startFrom(worker);
   return (
-    <Link to="/workers/$workerId" params={{ workerId: worker.id }} data-reveal className="wc">
+    <Link to="/workers/$workerId" params={{ workerId: worker.id }} data-reveal className={`wc ${isPremium(worker) ? "is-ustaad" : ""}`}>
       <div className="wc-top">
         <WorkerAvatar worker={worker} size={64} />
         <div className="wc-id">
