@@ -6,7 +6,7 @@ import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { adjustedRating, isNewWorker, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
 import { deleteMedia, isOwnMedia, mediaEnabled } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
@@ -984,7 +984,7 @@ export class Core {
   // ---------- bookings ----------
   async createBookings(
     userId: string,
-    req: { workerIds: string[]; input: Omit<CreateInput, "id" | "at">; id?: string },
+    req: { workerIds: string[]; pickAny?: boolean; input: Omit<CreateInput, "id" | "at">; id?: string },
   ) {
     let user = await this.mustUser(userId);
     if (user.status !== "Active") bad("Your account is paused.", 403);
@@ -1012,7 +1012,7 @@ export class Core {
     if (ids.length === 0) bad("Choose a worker.");
     const at = this.clock();
     const base = req.id && /^[A-Za-z0-9_-]{6,40}$/.test(req.id) ? req.id : newId("b");
-    const groupId = ids.length > 1 ? `g_${base}` : "";
+    const groupId = req.pickAny || ids.length > 1 ? `g_${base}` : "";
     const made = await this.store.tx(async (tx) => {
       const first = await tx.get<BookingDoc>("bookings", base);
       if (first) {
@@ -1026,9 +1026,15 @@ export class Core {
       });
       const since = new Date(Date.parse(at) - 7 * 86_400_000).toISOString();
       let freeUsed = mine.some((b) => b.advance === 0 && !["Cancelled", "Declined", "Expired"].includes(b.status) && b.createdAt > since);
-      const workers = (await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id))))
-        // When a customer asks up to three workers at once, route the lead to active Ustaad first.
-        .sort((a, b) => (b ? planTier(b) : 0) - (a ? planTier(a) : 0));
+      const requestedWorkers = await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id)));
+      const primary = requestedWorkers[0];
+      const pool = req.pickAny && primary
+        ? await tx.query<WorkerDoc>("workers", { where: [["trade", "==", primary.trade], ["status", "==", "Live"]], limit: 500 })
+        : requestedWorkers.filter((w): w is WorkerDoc => Boolean(w));
+      const workers = (req.pickAny ? pool.filter((w) => !engine.bookingProblem(w, userId, req.input, settings, freeUsed)) : pool)
+        .sort((a, b) => planTier(b) - planTier(a) || Number(isNewWorker(a)) - Number(isNewWorker(b)) ||
+          adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears)
+        .slice(0, 3);
       // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
       const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
       const lately = new Date(Date.parse(at) - 30 * 86_400_000).toISOString();
@@ -1055,20 +1061,21 @@ export class Core {
         const input: CreateInput = { ...req.input, id: base, at, ...(risk ? { risk } : {}) };
         const problem = engine.bookingProblem(w, userId, input, settings, freeUsed);
         if (problem) {
-          if (i === 0) bad(problem);
+          if (i === 0 && !req.pickAny) bad(problem);
           skipped += 1;
           continue;
         }
         const built = engine.buildBooking(w!, { id: userId, name: user.name, phone: user.phone }, input, settings, i === 0 ? base : `${base}-${i + 1}`, groupId);
         if ("error" in built) {
-          if (i === 0) bad(built.error);
+          if (i === 0 && !req.pickAny) bad(built.error);
           skipped += 1;
           continue;
         }
         if (built.booking.advance === 0) freeUsed = true;
-        out.push(built.booking);
+        out.push({ ...built.booking, ...(req.pickAny ? { pickAny: true, dispatchBatch: 1 as const, dispatchAt: new Date(Date.parse(at) + 5 * 60_000).toISOString() } : {}) });
         notices.push(this.notice(built.notice, at));
       }
+      if (!out.length) bad("No eligible workers are available for this request. Please choose another worker or try a different time.");
       for (const b of out) await tx.set("bookings", b);
       for (const n of notices) await tx.set("notifications", n);
       return { bookings: out, notices, skipped, again: false };
@@ -1597,9 +1604,88 @@ export class Core {
     return this.act(id, a, "worker", (c) => engine.leftForVisit(c.b, c.at));
   }
 
+  /**
+   * Durable Pick Any retry wave. All waves share groupId, so the existing accept-wins
+   * transaction closes every outstanding request when any worker accepts.
+   */
+  private async dispatchDuePickAny(at: string): Promise<void> {
+    const due = (await this.store.query<BookingDoc>("bookings", { where: [["dispatchBatch", "==", 1]], limit: 100 }))
+      .filter((b) => b.pickAny && Boolean(b.dispatchAt) && b.dispatchAt! <= at);
+    for (const seed of due) {
+      if (!seed.groupId) continue;
+      const notices: NotificationDoc[] = [];
+      const touched = new Set<string>([seed.customerId]);
+      let created = 0;
+      try {
+        await this.store.tx(async (tx) => {
+          notices.length = 0;
+          touched.clear();
+          touched.add(seed.customerId);
+          created = 0;
+          const group = await tx.query<BookingDoc>("bookings", { where: [["groupId", "==", seed.groupId]] });
+          if (!group.length || !group.some((b) => b.pickAny && b.dispatchBatch === 1)) return;
+          if (group.some((b) => ["Awaiting payment", "Confirmed", "Quote sent", "In progress", "Awaiting confirmation", "Completed", "Disputed"].includes(b.status))) {
+            for (const b of group) if (b.dispatchBatch === 1) await tx.update("bookings", b.id, { dispatchBatch: 2, dispatchAt: "" });
+            return;
+          }
+          if (group.every((b) => b.status === "Cancelled")) {
+            for (const b of group) if (b.dispatchBatch === 1) await tx.update("bookings", b.id, { dispatchBatch: 2, dispatchAt: "" });
+            return;
+          }
+          const parent = group[0]!;
+          const alreadyAsked = new Set(group.map((b) => b.workerId));
+          const settings = await this.settings();
+          const customer = await tx.get<UserDoc>("users", parent.customerId);
+          if (!customer || customer.status !== "Active") {
+            for (const b of group) if (b.dispatchBatch === 1) await tx.update("bookings", b.id, { dispatchBatch: 2, dispatchAt: "" });
+            return;
+          }
+          const workers = await tx.query<WorkerDoc>("workers", { where: [["trade", "==", parent.trade], ["status", "==", "Live"]], limit: 500 });
+          const input: CreateInput = {
+            id: newId("b"), at, city: parent.city, area: parent.area, address: parent.address,
+            lat: parent.lat ?? 0, lng: parent.lng ?? 0, phone: parent.customerPhone,
+            ...(parent.contactName && parent.contactPhone ? { forName: parent.contactName, forPhone: parent.contactPhone } : {}),
+            date: parent.date, time: parent.time, estimate: parent.servicePrice, kind: parent.kind,
+            urgent: parent.urgent, sizeLabel: parent.sizeLabel, problem: parent.problem, note: parent.note,
+            ...(parent.risk ? { risk: parent.risk } : {}),
+          };
+          const eligible = workers.filter((w) => !alreadyAsked.has(w.id) && !engine.bookingProblem(w, parent.customerId, input, settings, false));
+          const rank = (a: WorkerDoc, b: WorkerDoc) =>
+            Number(b.availableToday) - Number(a.availableToday) || adjustedRating(b) - adjustedRating(a) ||
+            b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears || b.reviews - a.reviews;
+          const experienced = eligible.filter((w) => !isNewWorker(w)).sort(rank);
+          const fresh = eligible.filter(isNewWorker).sort(rank);
+          const selected = [...experienced.slice(0, 4), ...fresh.slice(0, 1)];
+          if (selected.length < 5) {
+            const used = new Set(selected.map((w) => w.id));
+            for (const w of [...experienced.slice(4), ...fresh.slice(1)].sort(rank)) {
+              if (selected.length >= 5) break;
+              if (!used.has(w.id)) { selected.push(w); used.add(w.id); }
+            }
+          }
+          for (const old of group) if (old.dispatchBatch === 1) await tx.update("bookings", old.id, { dispatchBatch: 2, dispatchAt: "" });
+          for (const [i, worker] of selected.entries()) {
+            const built = engine.buildBooking(worker, { id: customer.id, name: customer.name, phone: customer.phone }, input, settings, `${input.id}-retry-${i + 1}`, parent.groupId);
+            if ("error" in built) continue;
+            await tx.set("bookings", { ...built.booking, pickAny: true, dispatchBatch: 2, dispatchAt: "" });
+            notices.push(this.notice(built.notice, at));
+            touched.add(worker.ownerId);
+            created += 1;
+          }
+          if (created === 0) notices.push(this.notice({ userId: customer.id, kind: "booking", title: "No more workers available", text: "No additional eligible workers were available for this request. Please choose a worker from the list.", to: "/workers" }, at));
+        });
+        for (const n of notices) this.channels.deliver(n);
+        if (notices.length) await this.bump(touched);
+      } catch (e) {
+        reportError(e, { where: "pickAnyDispatchGroup", groupId: seed.groupId });
+      }
+    }
+  }
+
   /** Closes bookings whose waiting time ran out. Safe to run often; it reads only what is due. */
   async sweep(): Promise<number> {
     const at = this.clock();
+    await this.dispatchDuePickAny(at).catch((e) => reportError(e, { where: "pickAnyDispatch" }));
     const due = await this.store.query<BookingDoc>("bookings", {
       where: [["watchAt", ">", ""], ["watchAt", "<=", at]],
       limit: 50,
