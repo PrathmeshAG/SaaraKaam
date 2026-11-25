@@ -112,6 +112,10 @@ export type BookingDoc = Flow & {
   proofAfterCount: number;
   /** Mirrors of the times a sweep looks for. Empty when nothing is waiting. */
   watchAt: string;
+  /** Server-managed Pick Any dispatch state. */
+  pickAny?: boolean;
+  dispatchBatch?: 1 | 2;
+  dispatchAt?: string;
 };
 
 export type NotificationDoc = {
