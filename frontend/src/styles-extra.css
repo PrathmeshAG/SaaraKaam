@@ -2106,3 +2106,23 @@
 @keyframes workerReviewSpin{to{transform:rotate(360deg)}}
 @media(max-width:640px){.worker-review-hero{grid-template-columns:1fr;gap:.65rem;padding:.9rem}.worker-review-art{min-height:155px}.worker-review-image{height:145px;width:min(100%,200px)}.worker-review-orbit-one{width:175px;height:175px}.worker-review-orbit-two{width:140px;height:140px}.worker-review-copy h2{font-size:1.35rem}}
 @media(prefers-reduced-motion:reduce){.worker-review-hero,.worker-review-image,.worker-review-orbit-one,.worker-review-orbit-two{animation:none!important}}
+
+/* Worker portal dashboard polish — scoped to the worker experience */
+.worker-dashboard-profilebar{border-radius:18px!important;background:linear-gradient(110deg,#f3fbf8,#fff 55%,#f4f8ff)!important;border-color:#dfece8!important;box-shadow:0 8px 24px rgba(15,55,77,.04)}
+.worker-dashboard-stats{border-radius:18px!important;border-color:#e1eaf0!important;box-shadow:0 8px 22px rgba(14,46,70,.035)}
+.worker-dashboard-stats>span{padding:18px 20px!important;transition:background .2s ease}
+.worker-dashboard-stats>span:hover{background:#f7fbfa}
+.worker-dashboard-stats strong{font-size:clamp(1.15rem,2vw,1.5rem)!important;letter-spacing:-.025em;color:#123b56}
+.worker-dashboard-tabs{gap:8px!important;margin:18px 0 22px!important;padding:5px;border:1px solid #e3ebf0;border-radius:16px;background:#f7fafc;overflow-x:auto;scrollbar-width:none}
+.worker-dashboard-tabs::-webkit-scrollbar{display:none}
+.worker-dashboard-tabs .button{border-radius:11px;min-height:38px;white-space:nowrap;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+.worker-dashboard-tabs .button[aria-selected=true]{box-shadow:0 5px 14px rgba(0,70,94,.13);transform:translateY(-1px)}
+.worker-plans-section .plan-status{border-radius:20px!important;background:linear-gradient(125deg,#f0faf7,#f8fbff)!important;border-color:#dcebe7!important;box-shadow:0 8px 24px rgba(10,49,75,.04)!important}
+.worker-plans-grid .plan-card{border-radius:20px!important;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;animation:workerPlanIn .35s ease both}
+.worker-plans-grid .plan-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(10,49,75,.10)}
+.worker-plans-grid .plan-card:nth-child(2){animation-delay:.04s}.worker-plans-grid .plan-card:nth-child(3){animation-delay:.08s}.worker-plans-grid .plan-card:nth-child(4){animation-delay:.12s}
+.worker-plans-grid .plan-card ul{gap:7px!important}
+.worker-plans-grid .plan-card li{line-height:1.45}
+@keyframes workerPlanIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.worker-dashboard-stats>span{padding:13px 12px!important}.worker-dashboard-tabs .button{min-height:36px;padding-inline:10px}}
+@media(prefers-reduced-motion:reduce){.worker-dashboard-tabs .button,.worker-plans-grid .plan-card{transition:none!important;animation:none!important}}

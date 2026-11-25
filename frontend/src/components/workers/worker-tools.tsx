@@ -368,7 +368,7 @@ export function ProTab({ me }: { me: Worker }) {
   const tier = planTier(me);
   const running = tier > 0 ? WORKER_PLANS[tier - 1] : undefined;
   return (
-    <section className="grid gap-3">
+    <section className="grid gap-3 worker-plans-section">
       <SectionHeading title="Your plan" />
       <div className="plan-status">
         <p className="text-lg font-semibold">
@@ -381,7 +381,7 @@ export function ProTab({ me }: { me: Worker }) {
           There is no commission on your work price.
         </p>
       </div>
-      <div className="plan-grid is-four">
+      <div className="plan-grid is-four worker-plans-grid">
         <article className={`plan-card is-free ${tier === 0 ? "is-active" : ""}`}>
           <span className="plan-flag is-free">Free</span>
           <h3>Free</h3>

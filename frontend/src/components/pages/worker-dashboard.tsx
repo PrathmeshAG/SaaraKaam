@@ -170,7 +170,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           </Button>
         </div>
       )}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+      <div className="worker-dashboard-profilebar mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
         <div className="flex items-center gap-3">
           <WorkerAvatar worker={me} size={48} />
           <div>
@@ -205,7 +205,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         </label>
       </div>
 
-      <div className="activity-stats">
+      <div className="activity-stats worker-dashboard-stats">
         <span>
           <strong>{fresh}</strong>
           <small>New requests</small>
@@ -232,7 +232,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         </span>
       </div>
 
-      <div className="filter-tabs" role="tablist" aria-label="Worker sections">
+      <div className="filter-tabs worker-dashboard-tabs" role="tablist" aria-label="Worker sections">
         {WORKER_TABS.map((t) => (
           <Button
             key={t}
