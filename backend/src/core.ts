@@ -1652,7 +1652,11 @@ export class Core {
             urgent: parent.urgent, sizeLabel: parent.sizeLabel, problem: parent.problem, note: parent.note,
             ...(parent.risk ? { risk: parent.risk } : {}),
           };
-          const eligible = workers.filter((w) => !alreadyAsked.has(w.id) && !engine.bookingProblem(w, parent.customerId, input, settings, false));
+          const eligible = workers.filter((w) =>
+            !alreadyAsked.has(w.id) &&
+            ![w.contact.phone, w.contact.whatsapp].some((phone) => normalizeIndianMobile(phone) === parent.customerPhone) &&
+            !engine.bookingProblem(w, parent.customerId, input, settings, false),
+          );
           const rank = (a: WorkerDoc, b: WorkerDoc) =>
             Number(b.availableToday) - Number(a.availableToday) || adjustedRating(b) - adjustedRating(a) ||
             b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears || b.reviews - a.reviews;
