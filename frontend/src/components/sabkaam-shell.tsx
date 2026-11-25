@@ -62,6 +62,11 @@ const accountItems = [
   { to: "/support", label: "Help & support", icon: LifeBuoy },
 ];
 const HEADER_LABEL: Record<string, string> = { "Book a worker": "Services", "Find work": "Jobs" };
+
+export function localityAccessibleName(locality?: string, city?: string) {
+  const selected = [locality, city].map((part) => part?.trim()).filter((part): part is string => Boolean(part));
+  return selected.length ? `Change locality. Currently ${selected.join(", ")}` : "Choose your locality";
+}
 const bottomItems = [
   { to: "/", label: "Home", icon: Home },
   { to: "/jobs", label: "Work", icon: BriefcaseBusiness },
@@ -154,7 +159,7 @@ function LocalityPicker() {
         <button
           type="button"
           className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5"
-          aria-label={\n            [locality, city].filter((part) => Boolean(part?.trim())).length\n              ? `Change locality. Currently ${[locality, city].filter((part) => Boolean(part?.trim())).join(", ")}`\n              : "Choose your locality"\n          }
+          aria-label={localityAccessibleName(locality, city)}
         >
           <span className="location-dot" />
           <span className="location-text">
