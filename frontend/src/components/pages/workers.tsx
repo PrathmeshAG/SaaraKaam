@@ -27,7 +27,7 @@ import {
   type WorkerSort,
   adjustedRating,
   highlights,
-  isPro,
+  isPremium,
   isTradeKey,
   matchScore,
   matchesWorker,
@@ -125,7 +125,7 @@ export function WorkersPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, city, area, budget, sort]);
 
-  const featured = useMemo(() => here.filter((w) => isPro(w)).slice(0, 3), [here]);
+  const featured = useMemo(() => here.filter((w) => isPremium(w)).slice(0, 3), [here]);
   const choose = (key: string | null) =>
     navigate({ to: "/workers", search: key ? { trade: key } : {} });
   const pick = (exclude?: string) => {
@@ -360,7 +360,7 @@ export function WorkersPage({
       {featured.length > 0 && (
         <section aria-label="Featured workers">
           <h2 className="mb-2 mt-5 flex items-center gap-2 text-base font-semibold">
-            Featured <span className="pro-mark">Pro</span>
+            Ustaad workers <span className="plan-badge is-ustaad">★ Ustaad</span>
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
             {featured.map((w) => (
