@@ -519,7 +519,17 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
           admin: getAdminToken() !== "",
         });
         if (!handled) rawDispatch(action);
-        await Promise.all([pull(true), pullAdmin()]);
+        // Read the authoritative snapshot directly after the write. The background poll
+        // can already be in flight; pull(true) would otherwise return early and leave
+        // the edit form with stale worker data (including a blank DOB).
+        if (handled && serverMode()) {
+          const snapshot = await api<{ changed: boolean; rev: number } & Partial<ServerSnapshot>>("/sync?since=0");
+          if (snapshot.changed) {
+            revRef.current = snapshot.rev;
+            rawDispatch({ type: "serverSync", snapshot: snapshot as ServerSnapshot });
+          }
+        }
+        await pullAdmin();
       },
       ready,
       blocked: isBlocked(state),
