@@ -7,6 +7,8 @@ import {
   Check,
   Clock3,
   Copy,
+  ChevronLeft,
+  ChevronRight,
   Languages,
   LocateFixed,
   MessageCircle,
@@ -19,6 +21,7 @@ import { toast } from "sonner";
 import { Art } from "@/components/art";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BookingForm } from "@/components/workers/booking-form";
@@ -70,6 +73,7 @@ export function WorkerDetailPage({
     : null;
   const from = worker ? startFrom(worker) : { amount: 0, tier: "" };
   const [now, setNow] = useState<Date | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   useEffect(() => setNow(new Date()), []);
   // The sticky Book bar is only needed while the booking form is out of sight.
   const [panelInView, setPanelInView] = useState(false);
@@ -263,13 +267,23 @@ export function WorkerDetailPage({
             {worker.portfolio.length ? (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {worker.portfolio.slice(0, workPhotoLimit(worker)).map((src, i) => (
-                  <img
+                  <button
                     key={i}
-                    src={src}
-                    alt={`${worker.name} work ${i + 1}`}
-                    loading="lazy"
-                    className="aspect-square w-full rounded-lg object-cover"
-                  />
+                    type="button"
+                    onClick={() => setLightboxIndex(i)}
+                    className="group relative block overflow-hidden rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    aria-label={`View work photo ${i + 1} of ${Math.min(worker.portfolio.length, workPhotoLimit(worker))}`}
+                  >
+                    <img
+                      src={src}
+                      alt={`${worker.name} work ${i + 1}`}
+                      loading="lazy"
+                      className="aspect-square w-full rounded-xl object-cover transition-transform duration-200 group-hover:scale-[1.035]"
+                    />
+                    <span className="pointer-events-none absolute inset-0 flex items-end justify-end bg-gradient-to-t from-black/45 via-transparent to-transparent p-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                      <span className="rounded-full bg-black/45 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">View photo ↗</span>
+                    </span>
+                  </button>
                 ))}
               </div>
             ) : (
@@ -286,6 +300,27 @@ export function WorkerDetailPage({
               </div>
             )}
           </section>
+
+          <Dialog open={lightboxIndex !== null} onOpenChange={(open) => !open && setLightboxIndex(null)}>
+            <DialogContent className="w-[calc(100%-24px)] max-w-4xl overflow-hidden rounded-2xl border-white/15 bg-[#0b1725] p-3 text-white shadow-[0_30px_90px_rgba(0,0,0,.55)] sm:p-5">
+              <DialogTitle className="pr-10 text-sm font-semibold text-white">Work portfolio</DialogTitle>
+              <DialogDescription className="text-xs text-white/65">
+                {lightboxIndex !== null ? `Photo ${lightboxIndex + 1} of ${Math.min(worker.portfolio.length, workPhotoLimit(worker))}` : "View photo"}
+              </DialogDescription>
+              {lightboxIndex !== null && (
+                <div className="relative mt-1 grid place-items-center">
+                  <img src={worker.portfolio.slice(0, workPhotoLimit(worker))[lightboxIndex]} alt={`${worker.name} portfolio photo ${lightboxIndex + 1}`} className="max-h-[72vh] w-full rounded-xl object-contain" />
+                  {worker.portfolio.slice(0, workPhotoLimit(worker)).length > 1 && (
+                    <>
+                      <button type="button" onClick={() => setLightboxIndex((i) => i === null ? 0 : (i - 1 + Math.min(worker.portfolio.length, workPhotoLimit(worker))) % Math.min(worker.portfolio.length, workPhotoLimit(worker)))} className="absolute left-2 grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur hover:bg-black/75" aria-label="Previous photo"><ChevronLeft size={22}/></button>
+                      <button type="button" onClick={() => setLightboxIndex((i) => i === null ? 0 : (i + 1) % Math.min(worker.portfolio.length, workPhotoLimit(worker)))} className="absolute right-2 grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur hover:bg-black/75" aria-label="Next photo"><ChevronRight size={22}/></button>
+                    </>
+                  )}
+                </div>
+              )}
+              <p className="px-1 text-center text-xs text-white/55">Tap outside or press Esc to close</p>
+            </DialogContent>
+          </Dialog>
 
           <WorkerReviews worker={worker} />
 
