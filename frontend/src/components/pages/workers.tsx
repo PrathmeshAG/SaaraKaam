@@ -140,12 +140,12 @@ export function WorkersPage({
     return (
       <PageFrame
         eyebrow="Local people, good work"
-        title={t("Book a worker")}
+        title={t("Book a workman")}
         description="Plumber, electrician, carpenter, painter, photographer and more. See profiles, ratings and prices, then book."
         action={
           <Button asChild variant="outline">
             <Link to="/worker/setup">
-              <UserPlus size={15} /> {t("Become a worker")}
+              <UserPlus size={15} /> {t("Become a workman")}
             </Link>
           </Button>
         }
@@ -154,7 +154,7 @@ export function WorkersPage({
           <label className="search-field">
             <Search size={18} />
             <Input
-              aria-label="Search workers"
+              aria-label="Search workmen"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Try “nal leak”, “bijli”, “wedding photographer”…"
@@ -180,7 +180,7 @@ export function WorkersPage({
             </div>
           ) : (
             <EmptyState
-              title="No worker matches that."
+              title="No workman matches that."
               text="Try the category tiles below."
               action={<Button onClick={() => setQuery("")}>Clear search</Button>}
             />
@@ -227,7 +227,7 @@ export function WorkersPage({
   const total = here.length + travelling.length;
   return (
     <PageFrame
-      eyebrow={t("Book a worker")}
+      eyebrow={t("Book a workman")}
       title={`${tradeName(activeTrade, lang)} near you`}
       description={`${activeTrade.blurb}. Compare ratings and prices, or let us pick a good one for you.`}
       action={
@@ -332,7 +332,7 @@ export function WorkersPage({
           title={
             cityHasWorkers
               ? "Currently no worker is available at this time."
-              : "No workers listed in this city yet. Workers can join from anywhere in India."
+              : "No workmen listed in this city yet. Workers can join from anywhere in India."
           }
           text={
             cityHasWorkers
@@ -358,7 +358,7 @@ export function WorkersPage({
       )}
 
       {featured.length > 0 && (
-        <section aria-label="Featured workers">
+        <section aria-label="Featured workmen">
           <h2 className="mb-2 mt-5 flex items-center gap-2 text-base font-semibold">
             Featured <span className="pro-mark">Pro</span>
           </h2>
@@ -384,7 +384,7 @@ export function WorkersPage({
           </div>
           {sort === "Best match" && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Best match puts well-rated workers first and mixes in new workers, so everyone gets a
+              Best match puts well-rated workmen first and mixes in new workers, so everyone gets a
               fair turn.
             </p>
           )}
