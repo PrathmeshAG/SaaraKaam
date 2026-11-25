@@ -146,6 +146,8 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
   it("dispatches urgent jobs to two Ustaad and one experienced worker, then a fresh-inclusive second wave", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const seededPlumbers = await s.store.query<any>("workers", { where: [["trade", "==", "plumber"]] });
+    for (const worker of seededPlumbers) await s.store.update("workers", worker.id, { acceptsUrgent: false });
     const ids: string[] = [];
     for (let i = 0; i < 10; i += 1) {
       const account = await s.login(`94000000${String(i + 1).padStart(2, "0")}`);
@@ -184,14 +186,6 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
       problem: "Urgent plumbing repair",
     });
     expect(made.status).toBe(200);
-    console.log("urgent dispatch diagnostic", {
-      skipped: made.body["skipped"],
-      firstWave: (made.body["bookings"] as Array<{ workerId: string }>).map((b) => b.workerId),
-      workers: (await s.store.query<any>("workers", { where: [["trade", "==", "plumber"]] })).map((w) => ({
-        id: w.id, leadCredits: w.leadCredits, accepting: w.accepting, status: w.status,
-        acceptsUrgent: w.acceptsUrgent, plan: w.plan, planLeft: w.planLeft, jobsDone: w.jobsDone,
-      })),
-    });
     const firstWave = made.body["bookings"] as Array<{ id: string; workerId: string; groupId: string; dispatchBatch: number }>;
     expect(firstWave).toHaveLength(3);
     expect(firstWave.filter((b) => ids.slice(0, 2).includes(b.workerId))).toHaveLength(2);
