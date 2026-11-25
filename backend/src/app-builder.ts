@@ -26,6 +26,7 @@ const money = z.number().finite().min(0).max(10_000_000);
 
 const bookingInput = z.object({
   workerIds: z.array(z.string().min(1).max(60)).min(1).max(3),
+  pickAny: z.boolean().optional().default(false),
   id: z.string().max(40).optional(),
   city: z.string().min(1).max(40),
   area: z.string().max(60).default(""),
@@ -425,8 +426,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   // ---------- bookings ----------
   app.post("/bookings", async (req) => {
     const a = await user(req);
-    const { workerIds, id, ...input } = parse(bookingInput, req.body);
-    return core.createBookings(a.userId, { workerIds, ...(id ? { id } : {}), input });
+    const { workerIds, pickAny, id, ...input } = parse(bookingInput, req.body);
+    return core.createBookings(a.userId, { workerIds, pickAny, ...(id ? { id } : {}), input });
   });
   const book = <S extends z.ZodTypeAny>(path: string, schema: S, run: (id: string, a: Actor, b: z.infer<S>) => Promise<unknown>) =>
     app.post(`/bookings/:id/${path}`, async (req) => {

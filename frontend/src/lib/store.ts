@@ -597,6 +597,8 @@ export type Action =
       note: string;
       /** Up to two more workers asked at the same time. The first to accept gets the job. */
       alsoWorkerIds?: string[];
+      /** Enables the server-managed five-minute second wave for Pick Any. */
+      pickAny?: boolean;
       /** The customer's own mobile number. The worker sees it only after the customer pays. */
       phone?: string;
     }
@@ -1392,7 +1394,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const built: Booking[] = [];
       const groupId = ids.length > 1 ? action.id : "";
       for (const [i, wid] of ids.entries()) {
-        const bid = i === 0 ? action.id : `${action.id}-${i + 1}`;
+        const bid = built.length === 0 ? action.id : `${action.id}-${built.length + 1}`;
         // Never trust the screen: re-check the rules that decide whether this booking may exist.
         if (bookingProblem(state, { ...action, workerId: wid })) {
           if (i === 0) return state;

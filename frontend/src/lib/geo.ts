@@ -131,12 +131,12 @@ const editDistance = (a: string, b: string): number => {
     let diagonal = row[0];
     row[0] = i;
     for (let j = 1; j <= b.length; j += 1) {
-      const above = row[j];
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      const above = row[j]!;
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
       diagonal = above;
     }
   }
-  return row[b.length];
+  return row[b.length]!;
 };
 
 /** Suggest a likely typo only; callers must ask the user before applying it. */
