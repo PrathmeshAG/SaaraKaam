@@ -40,7 +40,7 @@ import {
 import { EmptyState } from "./shared";
 
 const STEPS = [
-  "About you",
+  "Personal details",
   "Where you work",
   "Price & time",
   "Contact & links",
@@ -141,6 +141,7 @@ export function WorkerSetupPage() {
   const { state, me, dispatch } = useDemoState();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
+  const [dob, setDob] = useState(me?.dateOfBirth ?? "");
   const [form, setForm] = useState<Form>(() =>
     formFrom(
       me,
@@ -201,6 +202,15 @@ export function WorkerSetupPage() {
   const validate = (i: number) => {
     const e: Record<string, string> = {};
     if (i === 0) {
+      if (!dob) e["dob"] = "Enter your date of birth.";
+      else {
+        const birth = new Date(`${dob}T00:00:00`);
+        const today = new Date();
+        let age = today.getFullYear() - birth.getFullYear();
+        const monthDiff = today.getMonth() - birth.getMonth();
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) age -= 1;
+        if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
+      }
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
       if (form.headline.trim().length < 8)
         e["headline"] = "Write a short line about your work (8+ characters).";
@@ -279,6 +289,7 @@ export function WorkerSetupPage() {
   const toWorker = (): Worker => ({
     id: me?.id ?? newId.current,
     ownerId: "u-you",
+    dateOfBirth: dob,
     name: form.name.trim().replace(/\s+/g, " ").slice(0, 60),
     trade: form.trade,
     headline: form.headline.trim().slice(0, 90),
@@ -417,6 +428,18 @@ export function WorkerSetupPage() {
         >
           {step === 0 && (
             <>
+              <label className="grid gap-1 text-sm font-medium">
+                Date of birth
+                <Input
+                  type="date"
+                  value={dob}
+                  max={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => setDob(e.target.value)}
+                  aria-invalid={Boolean(errors["dob"])}
+                />
+                <span className="text-xs text-muted-foreground">Worker registration is available only to people aged 18 or above.</span>
+                {err("dob")}
+              </label>
               <label className="grid gap-1 text-sm font-medium">
                 Your name
                 <Input
