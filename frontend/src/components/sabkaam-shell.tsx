@@ -154,7 +154,7 @@ function LocalityPicker() {
         <button
           type="button"
           className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5"
-          aria-label={`Change locality. Currently ${locality}, ${city}`}
+          aria-label={\n            [locality, city].filter((part) => Boolean(part?.trim())).length\n              ? `Change locality. Currently ${[locality, city].filter((part) => Boolean(part?.trim())).join(", ")}`\n              : "Choose your locality"\n          }
         >
           <span className="location-dot" />
           <span className="location-text">
@@ -433,7 +433,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
         <div className="v2-footer-base">
-          <span>© {new Date().getFullYear()} SaaraKaam. All rights reserved.</span>
+          <span>© 2026 SaaraKaam. All rights reserved.</span>
           <span>Made for local work, in India.</span>
         </div>
       </footer>
