@@ -348,6 +348,8 @@ export type Worker = {
   id: string;
   ownerId: string;
   name: string;
+  /** Private date used for worker age eligibility. */
+  dateOfBirth?: string;
   trade: TradeKey;
   headline: string;
   bio: string;
