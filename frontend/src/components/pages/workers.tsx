@@ -27,6 +27,7 @@ import {
   type WorkerSort,
   adjustedRating,
   highlights,
+  isPremium,
   isTradeKey,
   matchScore,
   matchesWorker,
