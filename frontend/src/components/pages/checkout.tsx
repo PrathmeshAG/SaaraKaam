@@ -66,7 +66,6 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
 
   const startPay = async () => {
     if (!agreed) return void toast.error("Please accept the Terms and Refund Policy to pay.");
-    if (!state.serverLive) return void toast.error("Online payment is unavailable. Razorpay is not configured.");
     setPaying(true);
     try {
       const r = await startRazorpay(booking.id, `${booking.service} · ${booking.provider}`, {
