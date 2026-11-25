@@ -1739,10 +1739,14 @@ export class Core {
         // Someone changed it a moment ago. The next sweep looks again.
       }
     }
-    if (++this.sweeps % 5 === 1) await this.loadAdmins().catch(() => undefined);
+    const periodicMaintenance = ++this.sweeps % 5 === 1;
+    if (periodicMaintenance) await this.loadAdmins().catch(() => undefined);
     this.usage.check();
     await this.retryRefunds().catch((e) => reportError(e, { where: "retryRefunds" }));
-    for (const m of this.modules) if (m.sweep) await m.sweep().catch(() => undefined);
+    for (const m of this.modules) {
+      // Paid-listing expiry is housekeeping, not a dispatch deadline; check it every five sweeps.
+      if (m.sweep && (m.name !== "jobs" || periodicMaintenance)) await m.sweep().catch(() => undefined);
+    }
     return n;
   }
 
