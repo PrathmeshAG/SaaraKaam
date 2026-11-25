@@ -120,8 +120,8 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
     [worker, state.adminSettings, km],
   );
   const credit = Math.min(state.referral.credit, quote.fee);
-  // Other workers of the same trade who could take this job. Asking up to 3 together gets a faster yes.
-  const [also, setAlso] = useState<string[]>([]);
+  // Pick Any starts with this worker plus the two strongest eligible alternatives.
+  const [pickAny, setPickAny] = useState(true);
   const others = useMemo(
     () =>
       state.workers
@@ -137,7 +137,8 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
               at: new Date().toISOString(),
             }),
         )
-        .slice(0, 6),
+        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.experienceYears ?? 0) - (a.experienceYears ?? 0))
+        .slice(0, 2),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.workers, worker.id, worker.trade, city, estimate],
   );
@@ -200,7 +201,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
       sizeLabel: size ? `${size.label} (${size.hint})` : "",
       problem: size ? size.label : "",
       note: note.trim().slice(0, 300),
-      alsoWorkerIds: also.filter((x) => others.some((o) => o.id === x)).slice(0, 2),
+      alsoWorkerIds: pickAny ? others.map((o) => o.id) : [],
     });
     if (id) {
       setSubmitting(true);
@@ -249,6 +250,20 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         ))}
       </ol>
       <div className="wizard-pane" hidden={step !== 0}>
+        <section className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3" aria-label="Worker selection">
+          <span className="field-label">How would you like to find a workman?</span>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" aria-pressed={pickAny} onClick={() => setPickAny(true)} className={`rounded-lg border p-3 text-left ${pickAny ? "border-primary bg-background shadow-sm" : "bg-background"}`}>
+              <strong className="block text-sm">Pick Any</strong>
+              <small className="text-muted-foreground">Ask up to 3 eligible workmen</small>
+            </button>
+            <button type="button" aria-pressed={!pickAny} onClick={() => setPickAny(false)} className={`rounded-lg border p-3 text-left ${!pickAny ? "border-primary bg-background shadow-sm" : "bg-background"}`}>
+              <strong className="block text-sm">Only {first}</strong>
+              <small className="text-muted-foreground">Send request to this workman only</small>
+            </button>
+          </div>
+          {pickAny && <p className="mt-2 text-xs text-muted-foreground">{others.length ? `Your request will go to ${first} and ${others.map((w) => w.name.split(" ")[0]).join(", ")}. The first to accept gets the booking.` : `Only ${first} is currently eligible for this work and location.`}</p>}
+        </section>
         <span className="field-label">What is the work?</span>
         <div className="size-grid" role="radiogroup" aria-label="Size of the work">
           {sizes.map((s, i) => (
@@ -518,49 +533,6 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         </div>
       </div>
       <div className="wizard-pane" hidden={step !== 2}>
-        <fieldset className="rounded-md border p-2.5">
-          <legend className="px-1 text-xs font-semibold">
-            Also ask other workmen (optional, up to 2)
-          </legend>
-          <p className="mb-1.5 text-xs text-muted-foreground">
-            The first workman who says yes gets the job. The others are told it is taken. You pay
-            only once, after someone accepts.
-          </p>
-          {others.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {others.map((o) => {
-                const on = also.includes(o.id);
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() =>
-                      setAlso((list) =>
-                        on
-                          ? list.filter((x) => x !== o.id)
-                          : list.length < 2
-                            ? [...list, o.id]
-                            : list,
-                      )
-                    }
-                    className={`slot-chip ${on ? "is-active" : ""}`}
-                  >
-                    {on ? "✓ " : ""}
-                    {o.name.split(" ")[0]} · ★ {o.rating ? o.rating.toFixed(1) : "New"}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Only one eligible {trade?.label.toLowerCase() ?? "worker"} is available for this location and work size
-              right now. You can continue with {first}; more workers will appear here when they become
-              available.
-            </p>
-          )}
-        </fieldset>
-
         <div className="price-breakdown">
           <div>
             <span>Visit charge to {first}</span>
