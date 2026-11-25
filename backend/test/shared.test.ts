@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appointmentDate } from "../src/shared/schedule.js";
+import { expire, noShowDeadline, reportNotHome } from "../src/domain/engine.js";
 import { noShowDeadline } from "../src/domain/engine.js";
 import type { BookingDoc } from "../src/domain/docs.js";
 // @ts-expect-error plain script
