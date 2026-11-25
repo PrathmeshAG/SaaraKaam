@@ -147,7 +147,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
     const ids: string[] = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       const account = await s.login(`94000000${String(i + 1).padStart(2, "0")}`);
       const saved = await s.call("PUT", "/me/worker", account.token, profile({
         name: `Urgent worker ${i + 1}`,
@@ -157,7 +157,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
       const id = saved.body["worker"].id as string;
       ids.push(id);
       const ustaad = i < 2;
-      const fresh = i >= 6;
+      const fresh = i >= 8;
       await s.store.update("workers", id, {
         plan: ustaad ? "ustaad" : "",
         planLeft: ustaad ? 10 : 0,
@@ -187,14 +187,15 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const firstWave = made.body["bookings"] as Array<{ id: string; workerId: string; groupId: string; dispatchBatch: number }>;
     expect(firstWave).toHaveLength(3);
     expect(firstWave.filter((b) => ids.slice(0, 2).includes(b.workerId))).toHaveLength(2);
-    expect(firstWave.some((b) => ids.slice(2, 6).includes(b.workerId))).toBe(true);
+    expect(firstWave.some((b) => ids.slice(2, 8).includes(b.workerId))).toBe(true);
     const groupId = firstWave[0]!.groupId;
     s.clock.t += 5 * 60_000;
     await s.core.sweep();
     const all = await s.store.query<BookingDoc>("bookings", { where: [["groupId", "==", groupId]] });
     const secondWave = all.filter((b) => b.id.includes("-retry-"));
     expect(secondWave).toHaveLength(5);
-    expect(secondWave.some((b) => ids.slice(6).includes(b.workerId))).toBe(true);
+    expect(secondWave.filter((b) => ids.slice(3, 8).includes(b.workerId))).toHaveLength(4);
+    expect(secondWave.filter((b) => ids.slice(8).includes(b.workerId))).toHaveLength(1);
     expect(new Set(all.map((b) => b.workerId)).size).toBe(all.length);
   });
 
