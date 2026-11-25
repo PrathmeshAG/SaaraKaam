@@ -1722,7 +1722,7 @@ export class Core {
     // Recover legacy/inconsistent "In progress" records periodically rather than on every
     // sweep. Normal in-progress bookings have visitedAt; the bounded scan catches old records
     // without multiplying Firestore reads on an otherwise idle server.
-    const inProgress = this.sweeps % 5 === 0
+    const inProgress = this.sweeps % 15 === 0
       ? await this.store.query<BookingDoc>("bookings", {
           where: [["status", "==", "In progress"]],
           limit: 100,
