@@ -1719,12 +1719,15 @@ export class Core {
       where: [["watchAt", ">", ""], ["watchAt", "<=", at]],
       limit: 50,
     });
-    // Recover legacy/inconsistent "In progress" records with no verified visit and no watchAt.
-    // Normal in-progress bookings always have visitedAt, so they are never included here.
-    const inProgress = await this.store.query<BookingDoc>("bookings", {
-      where: [["status", "==", "In progress"], ["visitedAt", "==", ""]],
-      limit: 100,
-    });
+    // Recover legacy/inconsistent "In progress" records periodically rather than on every
+    // sweep. Normal in-progress bookings have visitedAt; the bounded scan catches old records
+    // without multiplying Firestore reads on an otherwise idle server.
+    const inProgress = this.sweeps % 5 === 0
+      ? await this.store.query<BookingDoc>("bookings", {
+          where: [["status", "==", "In progress"]],
+          limit: 100,
+        })
+      : [];
     const legacyNoShows = inProgress.filter((b) => !b.visitedAt && engine.noShowDeadline(b) !== "" && engine.noShowDeadline(b) <= at);
     const candidates = [...new Map([...due, ...legacyNoShows].map((b) => [b.id, b])).values()];
     let n = 0;
