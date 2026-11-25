@@ -107,7 +107,7 @@ export function HomePage() {
           </h1>
           <p className="hp-sub">
             Book ID-checked plumbers, electricians, cleaners and more near you. You pay only after
-            the worker accepts.
+            the workman accepts.
           </p>
           <form className="hp-search" onSubmit={submitSearch} role="search">
             <Search size={20} aria-hidden="true" />
@@ -129,7 +129,7 @@ export function HomePage() {
           </div>
           <ul className="hp-trust" aria-label="Why SaaraKaam">
             <li>
-              <ShieldCheck size={17} aria-hidden="true" /> ID-checked workers
+              <ShieldCheck size={17} aria-hidden="true" /> ID-checked workmen
             </li>
             <li>
               <KeyRound size={17} aria-hidden="true" /> Visit code safety
@@ -173,7 +173,7 @@ export function HomePage() {
             <span className="hp-hero-orbit hp-hero-orbit-one" aria-hidden="true" />
             <span className="hp-hero-orbit hp-hero-orbit-two" aria-hidden="true" />
           </div>
-          <aside className="hp-float" aria-label="Workers near you">
+          <aside className="hp-float" aria-label="Workmen near you">
             <header>
               <span className="hp-live" aria-hidden="true" />
               <strong>
@@ -183,8 +183,8 @@ export function HomePage() {
             {board.length === 0 ? (
               <p className="hp-float-empty">
                 {allWorkersHere
-                  ? "No worker is free right now."
-                  : "No workers listed in this city yet. Workers can join from anywhere in India."}
+                  ? "No workman is free right now."
+                  : "No workmen listed in this city yet. Workers can join from anywhere in India."}
               </p>
             ) : (
               <ul>
@@ -270,7 +270,7 @@ export function HomePage() {
             <li>
               <ShieldCheck size={20} aria-hidden="true" />
               <span>
-                <strong>Every worker is ID-checked</strong>
+                <strong>Every workman is ID-checked</strong>
                 <small>Name, phone and ID are verified before a profile can take bookings.</small>
               </span>
             </li>
@@ -326,8 +326,8 @@ export function HomePage() {
           {nearby.length === 0 && (
             <p className="hp-empty">
               {allWorkersHere
-                ? "No worker is free right now."
-                : "No workers listed in this city yet. Workers can join from anywhere in India."}
+                ? "No workman is free right now."
+                : "No workmen listed in this city yet. Workers can join from anywhere in India."}
             </p>
           )}
         </div>
@@ -338,12 +338,12 @@ export function HomePage() {
         <ol>
           <li>
             <span>1</span>
-            <strong>Pick a worker</strong>
+            <strong>Pick a workman</strong>
             <small>Compare ratings, price and who is free today.</small>
           </li>
           <li>
             <span>2</span>
-            <strong>Worker accepts</strong>
+            <strong>Workman accepts</strong>
             <small>You pay only after they say yes.</small>
           </li>
           <li>
@@ -355,7 +355,7 @@ export function HomePage() {
             <span>4</span>
             <strong>Share the 4-digit code</strong>
             <small>
-              When the worker arrives. Settle the job price with them; your visit charge is adjusted
+              When the workman arrives. Settle the job price with them; your visit charge is adjusted
               in it.
             </small>
           </li>
@@ -368,7 +368,7 @@ export function HomePage() {
           <p>Pick a trade, choose a worker who is free today, and pay only after they accept.</p>
           <Button asChild size="lg">
             <Link to="/workers" search={{}}>
-              Book a worker <ArrowRight size={16} aria-hidden="true" />
+              Book a workman <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </Button>
         </div>
