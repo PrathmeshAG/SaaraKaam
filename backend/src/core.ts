@@ -975,7 +975,7 @@ export class Core {
     owner: { kind: string; ref: string; orderId: string },
     at: string,
   ): Promise<void> {
-    if (!/^pay_[A-Za-z0-9_-]{3,}$/.test(paymentId)) bad("Invalid payment reference.", 400);
+    if (!/^pay_[A-Za-z0-9_-]{1,64}$/.test(paymentId)) bad("Invalid payment reference.", 400);
     const id = `payment_claim_${paymentId}`.slice(0, 240);
     const prior = await tx.get<MetaDoc<{ paymentId: string; kind: string; ref: string; orderId: string }>>("meta", id);
     if (prior && (prior.value.kind !== owner.kind || prior.value.ref !== owner.ref || prior.value.orderId !== owner.orderId))
@@ -1722,7 +1722,7 @@ export class Core {
     // Recover legacy/inconsistent "In progress" records with no verified visit and no watchAt.
     // Normal in-progress bookings always have visitedAt, so they are never included here.
     const inProgress = await this.store.query<BookingDoc>("bookings", {
-      where: [["status", "==", "In progress"]],
+      where: [["status", "==", "In progress"], ["visitedAt", "==", ""]],
       limit: 100,
     });
     const legacyNoShows = inProgress.filter((b) => !b.visitedAt && engine.noShowDeadline(b) !== "" && engine.noShowDeadline(b) <= at);
