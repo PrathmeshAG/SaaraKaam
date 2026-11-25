@@ -771,8 +771,8 @@ export function fairOrder(sorted: readonly Worker[], every = 3): Worker[] {
 }
 export function sortWorkers(list: readonly Worker[], sort: WorkerSort, ctx: RankContext): Worker[] {
   if (sort === "Best match") {
-    // Karigar gets a small lift. Up to three Ustaad (premium) workers are shown first.
-    const score = (w: Worker) => matchScore(w, ctx) + (planTier(w) === 2 ? 5 : 0);
+    // Only Ustaad plan workers get the top placement.
+    const score = (w: Worker) => matchScore(w, ctx);
     const sorted = [...list].sort((a, b) => score(b) - score(a));
     const top = sorted.filter(isPremium).slice(0, 3);
     return [...top, ...fairOrder(sorted.filter((w) => !top.includes(w)))];
