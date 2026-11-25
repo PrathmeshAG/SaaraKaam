@@ -1,8 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, Lock, MapPin, ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { CheckoutSheet } from "@/components/checkout/razorpay-checkout";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { nowIso, useDemoState } from "@/lib/demo-state";
@@ -14,21 +13,11 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
   const { state, dispatch, confirmPayment, busyFor } = useDemoState();
   const navigate = useNavigate();
   const booking = state.bookings.find((b) => b.id === (bookingId ?? state.lastBookingId));
-  const [open, setOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [paying, setPaying] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const busy = busyFor(bookingId ?? state.lastBookingId ?? "");
-  // Payment went through at the gateway: stay here with a clear message until the booking is updated.
-  useEffect(() => {
-    if (!confirming || busy) return;
-    const id = bookingId ?? state.lastBookingId;
-    if (!id) return;
-    setConfirming(false);
-    toast.success("Payment received", { description: "Your visit code is ready." });
-    navigate({ to: "/bookings/$bookingId", params: { bookingId: id } });
-  }, [confirming, busy, bookingId, state.lastBookingId, navigate]);
+
 
   if (!booking)
     return (
@@ -77,7 +66,7 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
 
   const startPay = async () => {
     if (!agreed) return void toast.error("Please accept the Terms and Refund Policy to pay.");
-    if (!state.serverLive) return setOpen(true);
+    if (!state.serverLive) return void toast.error("Online payment is unavailable. Razorpay is not configured.");
     setPaying(true);
     try {
       const r = await startRazorpay(booking.id, `${booking.service} · ${booking.provider}`, {
@@ -85,7 +74,7 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
         email: state.profile.email,
         phone: state.profile.phone,
       });
-      if (r.kind === "demo") return setOpen(true);
+      if (r.kind === "demo") return void toast.error("Razorpay is unavailable. Payment has not been started.");
       if (r.kind === "dismissed") return;
       if (r.kind === "failed") return void toast.error(r.reason);
       confirmPayment(booking.id, {
@@ -221,52 +210,6 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
           </Link>
         </aside>
       </div>
-      <CheckoutSheet
-        open={open}
-        onOpenChange={setOpen}
-        amount={booking.total}
-        title={`${booking.service} · ${booking.provider}`}
-        lines={[
-          { label: "Visit charge", value: formatINR(booking.advance) },
-          {
-            label: "Platform charge",
-            value:
-              state.adminSettings.platformChargeMrp > booking.fee
-                ? `${formatINR(booking.fee)} (launch offer, was ${formatINR(state.adminSettings.platformChargeMrp)})`
-                : formatINR(booking.fee),
-          },
-        ]}
-        onSuccess={(result) => {
-          confirmPayment(booking.id, {
-            method: result.method,
-            orderId: result.orderId,
-            paymentId: result.paymentId,
-          });
-          setConfirming(true);
-        }}
-        onFailure={(result) =>
-          dispatch({
-            type: "paymentFailed",
-            at: nowIso(),
-            ref: booking.id,
-            label: `${booking.service} with ${booking.provider}`,
-            amount: booking.total,
-            method: result.method,
-            orderId: result.orderId,
-            paymentId: result.paymentId,
-            note: result.reason,
-          })
-        }
-      />
-      {confirming && (
-        <div className="pay-confirming" role="status" aria-live="polite">
-          <div className="pay-confirming-card">
-            <span className="btn-spinner is-dark" aria-hidden="true" />
-            <strong>Payment received</strong>
-            <span>Confirming your booking. Please do not close this page.</span>
-          </div>
-        </div>
-      )}
       <ConfirmDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}

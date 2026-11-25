@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { CheckoutSheet } from "@/components/checkout/razorpay-checkout";
 import { useDemoState } from "@/lib/demo-state";
@@ -16,7 +16,6 @@ export function PurchaseCheckout({
   ...sheet
 }: SheetProps & { purchase: PurchaseRequest }) {
   const { state } = useDemoState();
-  const [practice, setPractice] = useState(false);
   const started = useRef(false);
   const latest = useRef({ sheet, purchase, state });
   latest.current = { sheet, purchase, state };
@@ -24,10 +23,14 @@ export function PurchaseCheckout({
   useEffect(() => {
     if (!sheet.open) {
       started.current = false;
-      setPractice(false);
       return;
     }
-    if (!state.serverLive || started.current) return;
+    if (!state.serverLive) {
+      toast.error("Online payment is unavailable. Razorpay is not configured.");
+      sheet.onOpenChange(false);
+      return;
+    }
+    if (started.current) return;
     started.current = true;
     void (async () => {
       const { sheet: s, purchase: p, state: st } = latest.current;
@@ -39,7 +42,10 @@ export function PurchaseCheckout({
           phone: st.profile.phone,
         });
         toast.dismiss(id);
-        if (r.kind === "demo") return setPractice(true);
+        if (r.kind === "demo") {
+          s.onOpenChange(false);
+          return toast.error("Razorpay is unavailable. Payment has not been started.");
+        }
         s.onOpenChange(false);
         if (r.kind === "paid")
           s.onSuccess({
@@ -58,6 +64,5 @@ export function PurchaseCheckout({
     })();
   }, [sheet.open, state.serverLive]);
 
-  if (state.serverLive && !practice) return null;
-  return <CheckoutSheet {...sheet} />;
+  return null;
 }
