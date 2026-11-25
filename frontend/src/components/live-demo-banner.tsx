@@ -14,7 +14,7 @@ function two(value: number) {
 }
 
 export function LiveDemoBanner() {
-  const [remaining, setRemaining] = useState(getRemaining);
+  // Start from a deterministic server/client value; read the live clock only after hydration.\n  const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
     const tick = () => setRemaining(getRemaining());
@@ -23,7 +23,7 @@ export function LiveDemoBanner() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const totalSeconds = Math.floor(remaining / 1000);
+  const totalSeconds = Math.floor((remaining ?? 0) / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -44,9 +44,9 @@ export function LiveDemoBanner() {
         <div className="live-demo-countdown">
           <span className="live-demo-countdown-label">
             <Radio size={13} />
-            {remaining > 0 ? "SERVICES GO LIVE IN" : "LAUNCH UPDATE"}
+            {remaining === null ? "SERVICES GO LIVE IN" : remaining > 0 ? "SERVICES GO LIVE IN" : "LAUNCH UPDATE"}
           </span>
-          {remaining > 0 ? (
+          {remaining === null ? (\n            <div className="live-demo-time" aria-hidden="true">\n              <span><strong>--</strong><small>DAY</small></span><i>:</i>\n              <span><strong>--</strong><small>HR</small></span><i>:</i>\n              <span><strong>--</strong><small>MIN</small></span><i>:</i>\n              <span><strong>--</strong><small>SEC</small></span>\n            </div>\n          ) : remaining > 0 ? (
             <div className="live-demo-time" role="timer" aria-label={`${days} days, ${hours} hours, ${minutes} minutes and ${seconds} seconds remaining`}>
               <span><strong>{two(days)}</strong><small>DAY</small></span>
               <i>:</i>
