@@ -1057,7 +1057,10 @@ export class Core {
             })
           : undefined;
         // Booking your own profile (same phone) is never allowed. It is how refunds and wallets get cycled.
-        if (risk?.reasons.some((r) => r.includes("worker's own number"))) bad("You cannot book your own profile.");
+        if (risk?.reasons.some((r) => r.includes("worker's own number"))) {
+          if (req.pickAny) { skipped += 1; continue; }
+          bad("You cannot book your own profile.");
+        }
         const input: CreateInput = { ...req.input, id: base, at, ...(risk ? { risk } : {}) };
         const problem = engine.bookingProblem(w, userId, input, settings, freeUsed);
         if (problem) {
