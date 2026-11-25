@@ -77,7 +77,9 @@ export async function searchPlaces(query: string): Promise<PlaceHit[]> {
   if (q.length < 3) return [];
   try {
     const results = await geocode({ address: q, componentRestrictions: { country: "IN" } });
-    return results.slice(0, 5).map((r) => ({
+    const preciseTypes = new Set(["street_address", "premise", "subpremise", "establishment", "point_of_interest", "route", "intersection"]);
+    const precise = results.filter((r) => r.types.some((t) => preciseTypes.has(t)));
+    return precise.slice(0, 5).map((r) => ({
       lat: r.geometry.location.lat(),
       lng: r.geometry.location.lng(),
       label: r.formatted_address.replace(/, India$/, ""),
