@@ -34,10 +34,9 @@ export const mediaModule: Module = {
     app.post("/uploads/:kind", { bodyLimit: 800 * 1024 }, async (req) => {
       const a = await h.user(req);
       const kind = h.parse(kinds, (req.params as { kind?: string }).kind) as MediaKind;
-      const account = await core.mustUser(a.userId);
-      if (!account.workerId) bad("Create your worker profile before uploading profile media.", 403);
-      const worker = await core.store.get<{ id: string; ownerId: string }>("workers", account.workerId);
-      if (!worker || worker.ownerId !== a.userId) bad("A valid worker profile is required for media uploads.", 403);
+      // Allow authenticated users to upload onboarding media before their worker record exists.
+      // The upload is namespaced to this account; saveWorker only accepts isOwnMedia URLs.
+      await core.mustUser(a.userId);
       if (!mediaEnabled()) bad("Photo upload is not switched on yet.", 503);
       const type = baseType(String(req.headers["content-type"] ?? ""));
       if (!allowedType(kind, type)) bad(kind === "voice" ? "Use a short voice recording." : "Use a JPG, PNG or WebP photo.", 415);
@@ -46,7 +45,7 @@ export const mediaModule: Module = {
       if (body.length > maxBytes(kind)) bad(`The file is too big (limit ${Math.round(maxBytes(kind) / 1024)} KB).`, 413);
       if (!looksLike(type, body)) bad("That file is not a real photo or recording.", 415);
       if (!limit.allow(a.userId)) bad("Too many uploads today. Try again tomorrow.", 429);
-      // A worker may only upload once they have a profile in the making; customers have no use for it.
+      // Keep onboarding uploads in the authenticated user's own media folder.
       const key = keyFor(a.userId, kind, type, newId("m").slice(2, 10));
       try {
         await putMedia(key, type, body);
