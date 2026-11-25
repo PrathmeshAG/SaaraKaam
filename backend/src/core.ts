@@ -1050,7 +1050,10 @@ export class Core {
       const pool = dispatch && primary
         ? await tx.query<WorkerDoc>("workers", { where: [["trade", "==", primary.trade], ["status", "==", "Live"]], limit: 500 })
         : requestedWorkers.filter((w): w is WorkerDoc => Boolean(w));
-      const eligible = (dispatch ? pool.filter((w) => !engine.bookingProblem(w, userId, req.input, settings, freeUsed)) : pool)
+      const eligible = (dispatch ? pool.filter((w) =>
+        !engine.bookingProblem(w, userId, req.input, settings, freeUsed) &&
+        !engine.scheduleProblem(w, { date: req.input.date, time: req.input.time, urgent: req.input.urgent, at }),
+      ) : pool)
         .sort((a, b) => adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears || b.reviews - a.reviews);
       const workers = req.input.urgent
         ? (() => {
@@ -1698,7 +1701,8 @@ export class Core {
           const eligible = workers.filter((w) =>
             !alreadyAsked.has(w.id) &&
             ![w.contact.phone, w.contact.whatsapp].some((phone) => normalizeIndianMobile(phone) === parent.customerPhone) &&
-            !engine.bookingProblem(w, parent.customerId, input, settings, false),
+            !engine.bookingProblem(w, parent.customerId, input, settings, false) &&
+            !engine.scheduleProblem(w, { date: input.date, time: input.time, urgent: input.urgent, at }),
           );
           const rank = (a: WorkerDoc, b: WorkerDoc) =>
             Number(b.availableToday) - Number(a.availableToday) || adjustedRating(b) - adjustedRating(a) ||
