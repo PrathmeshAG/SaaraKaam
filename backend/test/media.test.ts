@@ -36,26 +36,25 @@ describe("photo and voice uploads (Cloudflare R2)", () => {
     const s = await setup("memory");
     const me = await s.login("m1");
     expect((await upload(s, "photo", null, JPEG)).statusCode).toBe(401);
-    // The endpoint is worker-only. A customer without a worker profile must not upload.
-    expect((await upload(s, "photo", me.token, JPEG)).statusCode).toBe(403);
-    // Create the worker record with an owned profile-photo URL, then exercise uploads.
-    // The upload endpoint itself verifies worker ownership before accepting any media.
-    const profilePhoto = `${BASE}/u/${me.id}/photo-seed-Abcdef12.jpg`;
-    expect((await s.call("PUT", "/me/worker", me.token, worker({ photo: profilePhoto }))).status).toBe(200);
+    // A signed-in new worker can upload their profile photo before creating the worker record.
+    const onboardingUpload = await upload(s, "photo", me.token, JPEG);
+    expect(onboardingUpload.statusCode).toBe(200);
+    const onboardingUrl = (onboardingUpload.json() as { url: string }).url;
+    expect(onboardingUrl.startsWith(`${BASE}/u/${me.id}/photo-`)).toBe(true);
     expect((await upload(s, "photo", me.token, JPEG, "text/html")).statusCode).toBe(415);
     expect((await upload(s, "photo", me.token, Buffer.alloc(10, 1))).statusCode).toBe(400);
     expect((await upload(s, "photo", me.token, Buffer.alloc(300, 7))).statusCode).toBe(415); // not a real JPEG
     expect((await upload(s, "photo", me.token, Buffer.concat([JPEG, Buffer.alloc(config.media.imageMaxBytes)]))).statusCode).toBe(413);
     expect((await upload(s, "nope", me.token, JPEG)).statusCode).toBe(400);
-    expect(puts).toHaveLength(0);
+    expect(puts).toHaveLength(1);
 
     const ok = await upload(s, "photo", me.token, JPEG);
     expect(ok.statusCode).toBe(200);
     const url = (ok.json() as { url: string }).url;
     expect(url.startsWith(`${BASE}/u/${me.id}/photo-`)).toBe(true);
-    expect(puts).toHaveLength(1);
-    expect(puts[0]!.url.startsWith("https://acc123.r2.cloudflarestorage.com/sab-media/u/" + me.id + "/photo-")).toBe(true);
-    const h = new Headers(puts[0]!.init.headers as ConstructorParameters<typeof Headers>[0]);
+    expect(puts).toHaveLength(2);
+    expect(puts[1]!.url.startsWith("https://acc123.r2.cloudflarestorage.com/sab-media/u/" + me.id + "/photo-")).toBe(true);
+    const h = new Headers(puts[1]!.init.headers as ConstructorParameters<typeof Headers>[0]);
     expect(h.get("authorization") ?? "").toContain("AWS4-HMAC-SHA256");
     expect(h.get("content-type")).toBe("image/jpeg");
   });
