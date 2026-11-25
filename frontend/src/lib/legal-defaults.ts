@@ -29,7 +29,7 @@ export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
 SaaraKaam connects customers, workers, employers and job seekers. Workers and employers are independent people and businesses, not our employees. Workers set their own work price, time and method. We do not do the work, we do not guarantee its quality, and we are not a party to the agreement between a customer and a worker, or between an employer and a job seeker. We do our best to keep people safe (ID checks, visit code, reviews, reports), but you must use your own judgement.
 
 ## 3. Your account
-You must be 18 or older. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
+Customers, workers and business representatives must be at least 18 years old. Worker registration requires date of birth and identity verification; under-18 registrations are not eligible. You must be 18 or older. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
 
 ## 4. Booking a worker (customers)
 1. You send a request to a worker with the work, date, time and address.
