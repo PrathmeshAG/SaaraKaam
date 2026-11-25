@@ -9,7 +9,7 @@ const groups = [
       "Accept a booking only when you can reach the customer at the selected date and time.",
       "If you may be late, inform the customer in the app before the appointment.",
       "You get a 60-minute grace period after the booked time. If you do not arrive and the visit is not verified in that period, the booking is automatically cancelled and the customer receives a full refund.",
-      "A no-show costs you 1 customer credit and adds 1 strike. At 3 strikes, your worker profile is suspended until SaaraKaam Support reviews it. Only an admin can reactivate it.",
+      "A no-show costs you 1 customer credit and adds 1 strike. At 3 strikes, your workman profile is suspended until SaaraKaam Support reviews it. Only an admin can reactivate it.",
     ],
   },
   {
@@ -49,7 +49,7 @@ const groups = [
       "Do not mark the job complete if you could not do the work. Tell the customer what happened and keep the conversation in the app.",
       "Record the exact reason and relevant proof, such as unavailable materials, unsafe site conditions, customer changing the scope, access denied, or a genuine technical limitation.",
       "If the customer is unavailable, use the booking's “Customer not at home?” report only after you have left for the visit and reached the address.",
-      "If either side raises a complaint, the visit charge and refund are decided by Support after reviewing both sides. The outcome may be a refund, release to the worker, or a split. A failed job is not automatically treated as a worker no-show.",
+      "If either side raises a complaint, the visit charge and refund are decided by Support after reviewing both sides. The outcome may be a refund, release to the workman, or a split. A failed job is not automatically treated as a worker no-show.",
     ],
   },
   {
@@ -67,7 +67,7 @@ export function WorkerRulesTab() {
   return (
     <section className="grid gap-4">
       <div>
-        <SectionHeading title="Worker rules & visit payments" />
+        <SectionHeading title="Workman rules & visit payments" />
         <p className="mt-1 text-sm text-muted-foreground">
           Read these before accepting a booking. These steps protect you and the customer.
         </p>

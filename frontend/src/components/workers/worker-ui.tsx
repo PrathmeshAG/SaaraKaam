@@ -313,7 +313,7 @@ export function SocialLinks({ worker }: { worker: Worker }) {
         key={label}
         icon={icon}
         label={label}
-        why={`${label} not added by this worker`}
+        why={`${label} not added by this workman`}
       />
     ) : demo ? (
       <Button

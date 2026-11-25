@@ -98,7 +98,7 @@ export function WorkerDetailPage({
 
   if (!worker || (worker.status !== "Live" && !mine))
     return (
-      <PageFrame title="Worker not found">
+      <PageFrame title="Workman not found">
         <EmptyState
           title="We couldn’t find that profile."
           text="It may have been removed or is waiting for review."
@@ -137,7 +137,7 @@ export function WorkerDetailPage({
     >
       {worker.status !== "Live" && (
         <div className="inline-alert" role="status">
-          Only you can see this profile. Status: <StatusChip status={worker.status} />
+          Only you can see this workman profile. Status: <StatusChip status={worker.status} />
           {worker.reason && ` ${worker.reason}`}
         </div>
       )}
@@ -384,7 +384,7 @@ export function WorkerDetailPage({
       <div
         className={`book-cta ${panelInView ? "is-hidden" : ""}`}
         role="region"
-        aria-label="Book this worker"
+        aria-label="Book this workman"
       >
         <div className="book-cta-text">
           <strong>{first}</strong>

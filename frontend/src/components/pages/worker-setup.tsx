@@ -181,8 +181,8 @@ export function WorkerSetupPage() {
   if (!state.signedIn)
     return (
       <PageFrame
-        eyebrow="For workers"
-        title="Become a worker on SaaraKaam"
+        eyebrow="For workmen"
+        title="Become a workman on SaaraKaam"
         description="Get bookings from people near you. Free to join."
       >
         <EmptyState
@@ -393,8 +393,8 @@ export function WorkerSetupPage() {
 
   return (
     <PageFrame
-      eyebrow="For workers"
-      title={me ? "Edit your worker profile" : "Become a worker"}
+      eyebrow="For workmen"
+      title={me ? "Edit your workman profile" : "Become a workman"}
       description="Takes about 3 minutes. Free to join. Customers see this profile when they choose who to book."
       action={
         <Button asChild variant="outline">
@@ -447,7 +447,7 @@ export function WorkerSetupPage() {
                   onChange={(e) => setDob(e.target.value)}
                   aria-invalid={Boolean(errors["dob"])}
                 />
-                <span className="text-xs text-muted-foreground">Worker registration is available only to people aged 18 or above.</span>
+                <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
                 {err("dob")}
               </label>
               <label className="grid gap-1 text-sm font-medium">
@@ -801,7 +801,7 @@ export function WorkerSetupPage() {
                     })),
                   }).amount,
                 )}
-                ”. New workers do the first visits free. The work price is agreed and paid directly
+                ”. New workmen do the first visits free. The work price is agreed and paid directly
                 with the customer. No commission.
               </p>
               <div className="grid grid-cols-2 gap-3">
@@ -1158,7 +1158,7 @@ export function WorkerSetupPage() {
                 <p className="mt-2 text-xs text-muted-foreground">
                   Photos are shrunk on your phone and location data is removed before saving.
                   {!pro &&
-                    ` Pro workers can show ${workPhotoLimit({ proUntil: "2999-01-01" })} photos.`}
+                    ` Pro workmen can show ${workPhotoLimit({ proUntil: "2999-01-01" })} photos.`}
                 </p>
               </div>
             </>
