@@ -36,7 +36,8 @@ You must be 18 or older. You sign in with Google or email. Give true details and
 2. The worker accepts or declines within the time shown. Nothing is charged until the worker accepts.
 3. After the worker accepts, you pay within the time shown. You pay two things: the **visit charge** (held safely and released to the worker after the job is finished) and a **platform charge** (our service fee). Both are shown, with GST, before you pay.
 4. When the worker arrives, you give the 4-digit **visit code**. This confirms the visit happened.
-5. The **work price** is agreed with the worker and paid to the worker directly (cash or UPI). SaaraKaam takes no commission on the work price and does not collect it.
+5. The **visit charge is a separate fee for the worker’s visit, travel/arrival and initial assessment**. It is not free labour and is not included in, deducted from, adjusted against, or merged with the final work/service payment.
+6. The **work price** is agreed with the worker separately and paid to the worker directly (cash or UPI). SaaraKaam takes no commission on the work price and does not collect it. The visit charge remains separate from the final service bill.
 The platform charge is not refunded, except in the cases in the Refund & Cancellation Policy.
 
 ## 5. Workers
@@ -47,7 +48,9 @@ The platform charge is not refunded, except in the cases in the Refund & Cancell
 - **Arrive on time.** If you have not entered the visit code within one hour after the booked time (for urgent bookings: within two hours after the customer pays), the booking is cancelled automatically, the customer gets a full refund, you lose one customer, and a missed booking is added to your record. Three missed bookings pause your profile for review. Message the customer in chat if you will be late.
 
 ## 6. Businesses and job seekers
-- Job seekers pay nothing to SaaraKaam. No employer may ask a job seeker for money.
+- Job seekers pay nothing to SaaraKaam. No employer may ask a job seeker for money, deposits, training fees or payment to secure an interview or offer.
+- Businesses must provide truthful company and contact details, post genuine vacancies, clearly describe responsibilities and compensation where applicable, and must not post misleading, discriminatory, illegal, pyramid-scheme, or paid-to-apply listings. SaaraKaam may request verification and hold listings for review.
+- Applicant information may be used only for the relevant recruitment process and must be handled confidentially; businesses must not sell, forward, or misuse it.
 - A business can post one job free. After that it buys a monthly plan (prices include GST): Basic ₹499 (2 job posts, up to 40 applications on each job), Pro ₹999 (5 job posts, up to 100 applications each), Premium ₹1,999 (12 job posts, up to 250 applications each). When a job reaches its limit it stops taking applications.
 - To protect job seekers, a business may be asked for ID proof. A business whose ID our team checked gets a "Verified business" tag. Jobs from a business that is not yet checked may wait for review before they go live.
 - Jobs must be real, legal and not discriminatory. Fake, misleading or paid-to-apply jobs are removed and the business may be blocked.
@@ -143,7 +146,7 @@ If the worker does not reply, declines, or you do not pay in time, nothing is ch
 If the worker has not entered the visit code within **one hour after the booked time** (for urgent bookings: within two hours after you pay), the booking is cancelled automatically and you get a **full refund: the visit charge and the platform charge**. The worker is penalised and you see an alert on the booking. You do not need to do anything.
 
 ## 5. After the worker has arrived (visit code entered)
-Once the visit code is entered, the visit has happened. From then on:
+Once the visit code is entered, the visit has happened. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is separate from the final work/service price and will not be included in, deducted from, or adjusted against that final payment. From then on:
 - The **platform charge is never refunded**, even if the booking is cancelled or closed afterwards.
 - The **visit charge** is released to the worker when the job is finished or closed. If you raise an issue (for example, the work was not done as agreed, the person was not the one booked, or there was unsafe or improper behaviour), our team reviews it and may refund all, part or none of the visit charge, or release it to the worker, based on what happened.
 
@@ -195,17 +198,21 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 
 ## Customers
 - Give the right address and be there at the booked time.
+- Book a worker only for a genuine service need and be available for the visit. Do not summon workers unnecessarily or expect free visits/assessment.
+- The visit charge pays for the worker’s visit, travel/arrival and initial assessment. It is a separate fee and is not included in the final work/service payment or deducted from it.
 - Share the visit code only when the worker arrives.
 - Pay the agreed work price to the worker after the work. Do not cancel after the worker has come only to avoid paying.
 
 ## Workers
 - Do the work you listed, at the price you agreed.
+- The visit charge is your separate visit compensation for travelling/arriving and initial assessment. It must not be presented as part of, included in, or deducted from your final work/service price. Clearly disclose the final work price separately and agree it with the customer.
 - Reach the customer on time. One hour after the booked time without the visit code, the booking is cancelled and fully refunded, you lose 1 customer and a missed booking is recorded. Three missed bookings pause your profile.
 - Keep your profile photo clear and real. Work photos must be your own work (5 photos; 10 with Karigar or Ustaad).
 - Do not take extra money, ask for advance payment off the app, or take the customer away from SaaraKaam.
 
 ## Businesses and employers
-- Post only real, legal jobs. Each job has a limit on applications set by your plan.
+- Keep business information accurate and cooperate with identity/business verification when requested.
+- Post only real, legal jobs. Each job has a limit on applications set by your plan; no misleading vacancies, discriminatory requirements, paid-to-apply offers, deposits, recruitment fees, or scams.
 - Do not ask applicants for money, deposits or documents you do not need.
 - Treat applicants fairly and do not discriminate.
 - Keep applicants' details private and use them only for hiring.
