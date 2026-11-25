@@ -6,7 +6,7 @@ import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { adjustedRating, isNewWorker, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
 import { deleteMedia, isOwnMedia, mediaEnabled } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
@@ -1030,7 +1030,8 @@ export class Core {
     if (ids.length === 0) bad("Choose a worker.");
     const at = this.clock();
     const base = req.id && /^[A-Za-z0-9_-]{6,40}$/.test(req.id) ? req.id : newId("b");
-    const groupId = req.pickAny || ids.length > 1 ? `g_${base}` : "";
+    const dispatch = Boolean(req.pickAny || req.input.urgent);
+    const groupId = dispatch || ids.length > 1 ? `g_${base}` : "";
     const made = await this.store.tx(async (tx) => {
       const first = await tx.get<BookingDoc>("bookings", base);
       if (first) {
@@ -1046,12 +1047,35 @@ export class Core {
       let freeUsed = mine.some((b) => b.advance === 0 && !["Cancelled", "Declined", "Expired"].includes(b.status) && b.createdAt > since);
       const requestedWorkers = await Promise.all(ids.map((id) => tx.get<WorkerDoc>("workers", id)));
       const primary = requestedWorkers[0];
-      const pool = req.pickAny && primary
+      const pool = dispatch && primary
         ? await tx.query<WorkerDoc>("workers", { where: [["trade", "==", primary.trade], ["status", "==", "Live"]], limit: 500 })
         : requestedWorkers.filter((w): w is WorkerDoc => Boolean(w));
-      const workers = (req.pickAny ? pool.filter((w) => !engine.bookingProblem(w, userId, req.input, settings, freeUsed)) : pool)
-        .sort((a, b) => Number(planTier(b) === 3) - Number(planTier(a) === 3) || Number(isNewWorker(a)) - Number(isNewWorker(b)) ||
-          adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears);
+      const eligible = (dispatch ? pool.filter((w) =>
+        !engine.bookingProblem(w, userId, req.input, settings, freeUsed) &&
+        !engine.scheduleProblem(w, { date: req.input.date, time: req.input.time, urgent: req.input.urgent, at }),
+      ) : pool)
+        .sort((a, b) => adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears || b.reviews - a.reviews);
+      const workers = req.input.urgent
+        ? (() => {
+            const ustaad = eligible.filter(isPremium);
+            const experienced = eligible.filter((w) => !isPremium(w) && !isNewWorker(w));
+            const fresh = eligible.filter((w) => !isPremium(w) && isNewWorker(w));
+            const firstUstaad = ustaad.slice(0, 2);
+            const firstExperienced = experienced.slice(0, Math.max(0, 3 - firstUstaad.length));
+            // Keep fallback candidates in priority order so a worker who fails a final booking
+            // rule (for example a closed zone) does not leave the first wave short.
+            return [
+              ...firstUstaad,
+              ...firstExperienced,
+              ...ustaad.slice(firstUstaad.length),
+              ...experienced.slice(firstExperienced.length),
+              ...fresh,
+            ];
+          })()
+        : dispatch
+          ? [...eligible].sort((a, b) => Number(planTier(b) === 3) - Number(planTier(a) === 3) || Number(isNewWorker(a)) - Number(isNewWorker(b)) ||
+              adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears)
+          : eligible;
       // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
       const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
       const lately = new Date(Date.parse(at) - 30 * 86_400_000).toISOString();
@@ -1060,7 +1084,7 @@ export class Core {
       const notices: NotificationDoc[] = [];
       let skipped = 0;
       for (const [i, w] of workers.entries()) {
-        if (req.pickAny && out.length >= 3) break;
+        if (dispatch && out.length >= 3) break;
         const risk = w
           ? assessRisk({
               estimate: req.input.estimate,
@@ -1076,24 +1100,24 @@ export class Core {
           : undefined;
         // Booking your own profile (same phone) is never allowed. It is how refunds and wallets get cycled.
         if (risk?.reasons.some((r) => r.includes("worker's own number"))) {
-          if (req.pickAny) { skipped += 1; continue; }
+          if (dispatch) { skipped += 1; continue; }
           bad("You cannot book your own profile.");
         }
         const input: CreateInput = { ...req.input, id: base, at, ...(risk ? { risk } : {}) };
         const problem = engine.bookingProblem(w, userId, input, settings, freeUsed);
         if (problem) {
-          if (i === 0 && !req.pickAny) bad(problem);
+          if (i === 0 && !dispatch) bad(problem);
           skipped += 1;
           continue;
         }
         const built = engine.buildBooking(w!, { id: userId, name: user.name, phone: user.phone }, input, settings, out.length === 0 ? base : `${base}-${out.length + 1}`, groupId);
         if ("error" in built) {
-          if (i === 0 && !req.pickAny) bad(built.error);
+          if (i === 0 && !dispatch) bad(built.error);
           skipped += 1;
           continue;
         }
         if (built.booking.advance === 0) freeUsed = true;
-        out.push({ ...built.booking, ...(req.pickAny ? { pickAny: true, dispatchBatch: 1 as const, dispatchAt: new Date(Date.parse(at) + 5 * 60_000).toISOString() } : {}) });
+        out.push({ ...built.booking, ...(dispatch ? { pickAny: true, dispatchBatch: 1 as const, dispatchAt: new Date(Date.parse(at) + 5 * 60_000).toISOString() } : {}) });
         notices.push(this.notice(built.notice, at));
       }
       if (!out.length) bad("No eligible workers are available for this request. Please choose another worker or try a different time.");
@@ -1677,7 +1701,8 @@ export class Core {
           const eligible = workers.filter((w) =>
             !alreadyAsked.has(w.id) &&
             ![w.contact.phone, w.contact.whatsapp].some((phone) => normalizeIndianMobile(phone) === parent.customerPhone) &&
-            !engine.bookingProblem(w, parent.customerId, input, settings, false),
+            !engine.bookingProblem(w, parent.customerId, input, settings, false) &&
+            !engine.scheduleProblem(w, { date: input.date, time: input.time, urgent: input.urgent, at }),
           );
           const rank = (a: WorkerDoc, b: WorkerDoc) =>
             Number(b.availableToday) - Number(a.availableToday) || adjustedRating(b) - adjustedRating(a) ||

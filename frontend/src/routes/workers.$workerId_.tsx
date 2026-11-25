@@ -8,12 +8,14 @@ export const Route = createFileRoute("/workers/$workerId_")({
       "Worker profile | SaaraKaam",
       "See a worker's profile, prices and reviews, then book.",
     ),
-  validateSearch: (search: Record<string, unknown>): { again?: string } =>
-    typeof search["again"] === "string" ? { again: search["again"].slice(0, 60) } : {},
+  validateSearch: (search: Record<string, unknown>): { again?: string; urgent?: boolean } => ({
+    ...(typeof search["again"] === "string" ? { again: search["again"].slice(0, 60) } : {}),
+    ...(search["urgent"] === true || search["urgent"] === "true" ? { urgent: true } : {}),
+  }),
   component: WorkerDetailRoute,
 });
 function WorkerDetailRoute() {
   const { workerId } = Route.useParams();
-  const { again } = Route.useSearch();
-  return <WorkerDetailPage key={workerId} workerId={workerId} again={again} />;
+  const { again, urgent } = Route.useSearch();
+  return <WorkerDetailPage key={`${workerId}-${urgent ? "urgent" : "normal"}`} workerId={workerId} again={again} urgent={urgent} />;
 }
