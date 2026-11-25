@@ -143,6 +143,61 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(made.body["skipped"]).toBe(0);
   });
 
+  it("dispatches urgent jobs to two Ustaad and one experienced worker, then a fresh-inclusive second wave", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const ids: string[] = [];
+    for (let i = 0; i < 8; i += 1) {
+      const account = await s.login(`94000000${String(i + 1).padStart(2, "0")}`);
+      const saved = await s.call("PUT", "/me/worker", account.token, profile({
+        name: `Urgent worker ${i + 1}`,
+        acceptsUrgent: true,
+        hours: "Any time (call first)",
+      }));
+      const id = saved.body["worker"].id as string;
+      ids.push(id);
+      const ustaad = i < 2;
+      const fresh = i >= 6;
+      await s.store.update("workers", id, {
+        plan: ustaad ? "ustaad" : "",
+        planLeft: ustaad ? 10 : 0,
+        jobsDone: fresh ? 0 : 20,
+        reviews: fresh ? 0 : 15,
+        rating: fresh ? 0 : 4.8,
+      });
+      const updated = await s.store.get<any>("workers", id);
+      if (updated) s.core.workers.upsert(updated);
+    }
+    const customer = await s.login("9400000099");
+    const made = await s.call("POST", "/bookings", customer.token, {
+      workerIds: [ids[0]],
+      city: "Nagpur",
+      area: "Dharampeth",
+      address: "12 Ring Road, Nagpur",
+      lat: 21.1458,
+      lng: 79.0882,
+      date: "",
+      time: "",
+      estimate: 300,
+      kind: "fixed",
+      urgent: true,
+      problem: "Urgent plumbing repair",
+    });
+    expect(made.status).toBe(200);
+    const firstWave = made.body["bookings"] as Array<{ id: string; workerId: string; groupId: string; dispatchBatch: number }>;
+    expect(firstWave).toHaveLength(3);
+    expect(firstWave.filter((b) => ids.slice(0, 2).includes(b.workerId))).toHaveLength(2);
+    expect(firstWave.some((b) => ids.slice(2, 6).includes(b.workerId))).toBe(true);
+    const groupId = firstWave[0]!.groupId;
+    s.clock.t += 5 * 60_000;
+    await s.core.sweep();
+    const all = await s.store.query<BookingDoc>("bookings", { where: [["groupId", "==", groupId]] });
+    const secondWave = all.filter((b) => b.dispatchBatch === 2);
+    expect(secondWave).toHaveLength(5);
+    expect(secondWave.some((b) => ids.slice(6).includes(b.workerId))).toBe(true);
+    expect(new Set(all.map((b) => b.workerId)).size).toBe(all.length);
+  });
+
   it("expires an unanswered request and an unpaid acceptance, and gives credit back", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
