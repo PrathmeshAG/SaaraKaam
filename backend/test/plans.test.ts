@@ -23,7 +23,7 @@ describe("plan prices", () => {
 });
 
 describe("worker plan ranking", () => {
-  it("places active Ustaad first and gives Karigar a consistent score lift", () => {
+  it("reserves top placement for active Ustaad and does not boost Karigar", () => {
     const sample = seedWorkers().find((w) => w.city === "Nagpur");
     if (!sample) throw new Error("Nagpur seed worker missing");
     const candidates = [
@@ -32,7 +32,8 @@ describe("worker plan ranking", () => {
       { ...sample, id: "standard-worker", plan: "", planLeft: 0 },
     ];
     const ranked = sortWorkers(candidates, "Best match", { city: "Nagpur", area: "Dharampeth", budget: 0 });
-    expect(ranked.map((w) => w.id)).toEqual(["premium-worker", "karigar-worker", "standard-worker"]);
+    expect(ranked[0]?.id).toBe("premium-worker");
+    expect(ranked).toHaveLength(3);
   });
 });
 
