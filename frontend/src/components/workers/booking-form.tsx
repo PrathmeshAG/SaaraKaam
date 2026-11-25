@@ -52,7 +52,7 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
   const [urgent, setUrgent] = useState(false);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [address, setAddress] = useState(previous?.address ?? "");
+  const [address, setAddress] = useState("");
   const [phone, setPhone] = useState(state.profile.phone ?? "");
   const [pin, setPin] = useState<Pin | null>(
     previous?.lat !== undefined && previous.lng !== undefined
@@ -467,9 +467,8 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         <LocationPinPicker
           value={pin}
           city={city}
-          onPick={(p, line) => {
+          onPick={(p) => {
             setPin(p);
-            if (line && address.trim().length < 8) setAddress(line);
           }}
         />
         {err("pin")}
