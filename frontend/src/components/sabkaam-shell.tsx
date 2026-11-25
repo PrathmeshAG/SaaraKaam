@@ -48,7 +48,7 @@ import { CITIES, CITY_NAMES } from "@/lib/geo";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
-  { to: "/workers", label: "Book a worker", icon: Wrench },
+  { to: "/workers", label: "Book a workman", icon: Wrench },
   { to: "/jobs", label: "Find work", icon: BriefcaseBusiness },
   { to: "/explore", label: "Explore", icon: Compass },
   { to: "/activity", label: "Activity", icon: Bell },
@@ -61,7 +61,7 @@ const accountItems = [
   { to: "/settings", label: "Settings", icon: Settings },
   { to: "/support", label: "Help & support", icon: LifeBuoy },
 ];
-const HEADER_LABEL: Record<string, string> = { "Book a worker": "Services", "Find work": "Jobs" };
+const HEADER_LABEL: Record<string, string> = { "Book a workman": "Services", "Find work": "Jobs" };
 
 export function localityAccessibleName(locality?: string, city?: string) {
   const selected = [locality, city].map((part) => part?.trim()).filter((part): part is string => Boolean(part));
@@ -70,7 +70,7 @@ export function localityAccessibleName(locality?: string, city?: string) {
 const bottomItems = [
   { to: "/", label: "Home", icon: Home },
   { to: "/jobs", label: "Work", icon: BriefcaseBusiness },
-  { to: "/workers", label: "Workers", icon: Wrench },
+  { to: "/workers", label: "Workmen", icon: Wrench },
   { to: "/activity", label: "Activity", icon: Bell },
   { to: "/profile", label: "Profile", icon: UserRound },
 ];
@@ -137,7 +137,7 @@ function LocationPrompt() {
         <DialogHeader>
           <DialogTitle>Where do you need help?</DialogTitle>
           <DialogDescription>
-            Allow your live location to find workers and jobs nearby. You can also enter any city in India in your profile.
+            Allow your live location to find workmen and jobs nearby. You can also enter any city in India in your profile.
           </DialogDescription>
         </DialogHeader>
         <PlaceActions onDone={close} />
@@ -336,11 +336,11 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                   </p>
                   {hasWorker ? (
                     <Link to="/worker" className="v2-menu-link">
-                      <HardHat size={16} /> Worker space
+                      <HardHat size={16} /> Workman space
                     </Link>
                   ) : (
                     <Link to="/worker/setup" className="v2-menu-link is-quiet">
-                      <HardHat size={16} /> Become a worker
+                      <HardHat size={16} /> Become a workman
                     </Link>
                   )}
                   {hasBusiness ? (
@@ -389,21 +389,21 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
         <div className="v2-footer-inner">
           <div className="v2-footer-brand">
             <BrandLogo size={30} />
-            <p>Local people, good work. Book trusted workers and find jobs near you.</p>
+            <p>Local people, good work. Book trusted workmen and find jobs near you.</p>
             {!apiEnabled && <small>Demo mode: sample data.</small>}
           </div>
           <nav aria-label="Book and work">
             <h3>SaaraKaam</h3>
             <Link to="/workers" search={{}}>
-              Book a worker
+              Book a workman
             </Link>
             {/* //<Link to="/services">All services</Link> */}
             <Link to="/jobs">Find work</Link>
             <Link to="/explore">Explore</Link>
           </nav>
-          <nav aria-label="Workers and businesses">
+          <nav aria-label="Workmen and businesses">
             <h3>Work with us</h3>
-            <Link to="/worker/setup">Become a worker</Link>
+            <Link to="/worker/setup">Become a workman</Link>
             <Link to="/business">For businesses</Link>
             <Link to="/post-job">Post a job</Link>
             <Link to="/about">About us</Link>
