@@ -192,7 +192,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     s.clock.t += 5 * 60_000;
     await s.core.sweep();
     const all = await s.store.query<BookingDoc>("bookings", { where: [["groupId", "==", groupId]] });
-    const secondWave = all.filter((b) => b.dispatchBatch === 2);
+    const secondWave = all.filter((b) => b.id.includes("-retry-"));
     expect(secondWave).toHaveLength(5);
     expect(secondWave.some((b) => ids.slice(6).includes(b.workerId))).toBe(true);
     expect(new Set(all.map((b) => b.workerId)).size).toBe(all.length);
