@@ -52,9 +52,11 @@ import { EmptyState, ReportButton, StatusChip } from "./shared";
 export function WorkerDetailPage({
   workerId,
   again,
+  urgent = false,
 }: {
   workerId: string;
   again?: string | undefined;
+  urgent?: boolean;
 }) {
   const { state, workers, openConversation } = useDemoState();
   const navigate = useNavigate();
@@ -401,13 +403,13 @@ export function WorkerDetailPage({
               <strong>Sign in to book</strong>
               <p>We use your mobile number so {first} can reach you after accepting.</p>
               <Button asChild>
-                <Link to="/welcome" search={{ next: `/workers/${worker.id}` }}>
+                <Link to="/welcome" search={{ next: `/workers/${worker.id}${urgent ? "?urgent=true" : ""}` }}>
                   Sign in with mobile <ArrowRight size={14} />
                 </Link>
               </Button>
             </div>
           ) : (
-            <BookingForm worker={worker} again={again} />
+            <BookingForm worker={worker} again={again} urgentMode={urgent} />
           )}
           {unlocked && (
             <p className="mt-2 text-xs text-emerald-700">
