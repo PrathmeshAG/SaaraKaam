@@ -133,7 +133,7 @@ We keep a small amount of data in your browser (for example, to keep you signed 
     "Refund & Cancellation Policy",
     `
 ## 1. The two charges
-When you book a worker you pay a **visit charge** and a **platform charge**, both with GST, both shown before you pay. The visit charge is held safely and goes to the worker after the job is finished. The platform charge is our service fee. The **work price** is agreed with the worker and paid to the worker directly, so SaaraKaam cannot refund it.
+When you book a worker you pay a **visit charge** and a **platform charge**, both with GST, both shown before you pay. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker after the job is finished or closed under the applicable policy. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
 
 ## 2. Before you pay
 If the worker does not reply, declines, or you do not pay in time, nothing is charged. If you cancel before paying, nothing is charged.
@@ -198,6 +198,8 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 
 ## Customers
 - Give the right address and be there at the booked time.
+- Book only for a genuine service need and be available for the visit. Do not summon workers unnecessarily or expect free visits/assessment.
+- The visit charge pays for the worker’s visit, travel/arrival and initial assessment. It is separate and is not included in or deducted from the final work/service payment.
 - Book a worker only for a genuine service need and be available for the visit. Do not summon workers unnecessarily or expect free visits/assessment.
 - The visit charge pays for the worker’s visit, travel/arrival and initial assessment. It is a separate fee and is not included in the final work/service payment or deducted from it.
 - Share the visit code only when the worker arrives.
@@ -205,6 +207,7 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 
 ## Workers
 - Do the work you listed, at the price you agreed.
+- The visit charge is separate compensation for your travel/arrival and initial assessment. Do not present it as part of, include it in, or deduct it from your final work/service price. Clearly agree the final service price separately with the customer.
 - The visit charge is your separate visit compensation for travelling/arriving and initial assessment. It must not be presented as part of, included in, or deducted from your final work/service price. Clearly disclose the final work price separately and agree it with the customer.
 - Reach the customer on time. One hour after the booked time without the visit code, the booking is cancelled and fully refunded, you lose 1 customer and a missed booking is recorded. Three missed bookings pause your profile.
 - Keep your profile photo clear and real. Work photos must be your own work (5 photos; 10 with Karigar or Ustaad).
@@ -212,7 +215,8 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 
 ## Businesses and employers
 - Keep business information accurate and cooperate with identity/business verification when requested.
-- Post only real, legal jobs. Each job has a limit on applications set by your plan; no misleading vacancies, discriminatory requirements, paid-to-apply offers, deposits, recruitment fees, or scams.
+- Keep business details accurate and cooperate with business/ID verification when requested.
+- Post only real, legal jobs. No misleading listings, discriminatory requirements, paid-to-apply offers, deposits, recruitment fees or scams. Each job has a limit on applications set by your plan; no misleading vacancies, discriminatory requirements, paid-to-apply offers, deposits, recruitment fees, or scams.
 - Do not ask applicants for money, deposits or documents you do not need.
 - Treat applicants fairly and do not discriminate.
 - Keep applicants' details private and use them only for hiring.
