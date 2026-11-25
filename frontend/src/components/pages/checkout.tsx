@@ -10,13 +10,12 @@ import { formatINR } from "@/lib/sabkaam";
 import { ConfirmDialog, EmptyState } from "./shared";
 
 export function CheckoutPage({ bookingId }: { bookingId?: string }) {
-  const { state, dispatch, confirmPayment, busyFor } = useDemoState();
+  const { state, dispatch, confirmPayment } = useDemoState();
   const navigate = useNavigate();
   const booking = state.bookings.find((b) => b.id === (bookingId ?? state.lastBookingId));
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [paying, setPaying] = useState(false);
-  const busy = busyFor(bookingId ?? state.lastBookingId ?? "");
 
 
   if (!booking)
