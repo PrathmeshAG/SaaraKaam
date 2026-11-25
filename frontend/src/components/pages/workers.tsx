@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Dices, Filter, MapPin, Search, Sparkles, UserPlus } from "lucide-react";
+import { ArrowRight, Dices, Filter, MapPin, Search, Sparkles, UserPlus, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Art } from "@/components/art";
 import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
@@ -63,7 +63,6 @@ export function WorkersPage({
   const [sort, setSort] = useState<WorkerSort>("Best match");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [todayOnly, setTodayOnly] = useState(false);
-  const [urgentOnly, setUrgentOnly] = useState(false);
   const [areaOnly, setAreaOnly] = useState(false);
   const nowMs = useNow(60000);
   const clock = nowMs > 0 ? new Date(nowMs) : null;
@@ -88,8 +87,6 @@ export function WorkersPage({
           (!verifiedOnly || w.verified) &&
           (!todayOnly ||
             (w.availableToday && w.accepting && (!clock || isReachableNow(w, clock)))) &&
-          (!urgentOnly ||
-            (w.acceptsUrgent && w.accepting && (!clock || isReachableNow(w, clock)))) &&
           (!areaOnly || servesArea(w, area) || w.serviceAreas.length === 0),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -101,7 +98,6 @@ export function WorkersPage({
       searchTrade,
       verifiedOnly,
       todayOnly,
-      urgentOnly,
       areaOnly,
       area,
       nowMs,
@@ -238,6 +234,9 @@ export function WorkersPage({
           <Button onClick={() => pick()} disabled={total <= 1}>
             <Dices size={15} /> Pick any
           </Button>
+          <Button onClick={startUrgentBooking} disabled={!urgentCandidates.length}>
+            <Zap size={15} /> Urgent Booking
+          </Button>
         </div>
       }
     >
@@ -310,14 +309,6 @@ export function WorkersPage({
           <label className="check-row">
             <input
               type="checkbox"
-              checked={urgentOnly}
-              onChange={(e) => setUrgentOnly(e.target.checked)}
-            />{" "}
-            Abhi chahiye (urgent)
-          </label>
-          <label className="check-row">
-            <input
-              type="checkbox"
               checked={areaOnly}
               onChange={(e) => setAreaOnly(e.target.checked)}
             />{" "}
@@ -346,7 +337,6 @@ export function WorkersPage({
                 onClick={() => (
                   setVerifiedOnly(false),
                   setTodayOnly(false),
-                  setUrgentOnly(false),
                   setAreaOnly(false)
                 )}
               >
