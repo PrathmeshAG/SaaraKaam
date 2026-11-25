@@ -407,10 +407,10 @@ export function ProTab({ me }: { me: Worker }) {
           return (
             <article
               key={plan.id}
-              className={`plan-card ${plan.highlight ? "is-best" : ""} ${plan.id === "ustaad" ? "is-premium" : ""}`}
+              className={`plan-card ${plan.id === "ustaad" ? "is-premium" : ""}`}
             >
-              {plan.highlight && <span className="plan-flag">Most popular</span>}
-              {plan.id === "ustaad" && <span className="plan-flag is-gold">Premium</span>}
+              
+              {plan.id === "ustaad" && <span className="plan-flag is-gold">★ Ustaad</span>}
               <h3>{plan.name}</h3>
               <p className="plan-tag">{plan.tagline}</p>
               <p className="plan-price">
@@ -426,7 +426,7 @@ export function ProTab({ me }: { me: Worker }) {
               <Button
                 className="w-full"
                 size="lg"
-                variant={plan.highlight || plan.id === "ustaad" ? "default" : "outline"}
+                variant={plan.id === "ustaad" ? "default" : "outline"}
                 disabled={me.status !== "Live" || lower}
                 onClick={() => setBuying(plan)}
               >
