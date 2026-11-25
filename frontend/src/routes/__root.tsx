@@ -125,7 +125,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Find local work, hire people, and book services with SaaraKaam.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "SaaraKaam | Local Jobs, Workers & Services in India" },
       { name: "twitter:description", content: "Find local jobs, hire trusted workers, and book everyday services across India with SaaraKaam." },
     ],

@@ -62,6 +62,11 @@ const accountItems = [
   { to: "/support", label: "Help & support", icon: LifeBuoy },
 ];
 const HEADER_LABEL: Record<string, string> = { "Book a worker": "Services", "Find work": "Jobs" };
+
+export function localityAccessibleName(locality?: string, city?: string) {
+  const selected = [locality, city].map((part) => part?.trim()).filter((part): part is string => Boolean(part));
+  return selected.length ? `Change locality. Currently ${selected.join(", ")}` : "Choose your locality";
+}
 const bottomItems = [
   { to: "/", label: "Home", icon: Home },
   { to: "/jobs", label: "Work", icon: BriefcaseBusiness },
@@ -154,7 +159,7 @@ function LocalityPicker() {
         <button
           type="button"
           className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5"
-          aria-label={`Change locality. Currently ${locality}, ${city}`}
+          aria-label={localityAccessibleName(locality, city)}
         >
           <span className="location-dot" />
           <span className="location-text">
@@ -433,7 +438,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
         <div className="v2-footer-base">
-          <span>© {new Date().getFullYear()} SaaraKaam. All rights reserved.</span>
+          <span>© 2026 SaaraKaam. All rights reserved.</span>
           <span>Made for local work, in India.</span>
         </div>
       </footer>
@@ -535,7 +540,13 @@ export function pageHead(title: string, description: string, canonicalPath?: str
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      ...(canonicalPath ? [{ property: "og:url", content: `https://saarakaam.in${canonicalPath}` }] : []),
+      { property: "og:image", content: "https://saarakaam.in/og-image.svg" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "SaaraKaam — Har kaam ke liye, sahi insaan" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://saarakaam.in/og-image.svg" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
     ],

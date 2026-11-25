@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Radio, Sparkles } from "lucide-react";
-import { apiEnabled } from "@/lib/api";
 
 // Public launch target: four days from the original preview announcement.
 const LAUNCH_AT = new Date("2026-11-28T19:48:00+05:30").getTime();
@@ -14,7 +13,8 @@ function two(value: number) {
 }
 
 export function LiveDemoBanner() {
-  const [remaining, setRemaining] = useState(getRemaining);
+  // Start from a deterministic server/client value; read the live clock only after hydration.
+  const [remaining, setRemaining] = useState<number | null>(null);
 
   useEffect(() => {
     const tick = () => setRemaining(getRemaining());
@@ -23,12 +23,11 @@ export function LiveDemoBanner() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const totalSeconds = Math.floor(remaining / 1000);
+  const totalSeconds = Math.floor((remaining ?? 0) / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  const demoMode = !apiEnabled;
 
   return (
     <section className="live-demo-banner" aria-label="SaaraKaam launch announcement">
@@ -44,9 +43,16 @@ export function LiveDemoBanner() {
         <div className="live-demo-countdown">
           <span className="live-demo-countdown-label">
             <Radio size={13} />
-            {remaining > 0 ? "SERVICES GO LIVE IN" : "LAUNCH UPDATE"}
+            {remaining === null ? "SERVICES GO LIVE IN" : remaining > 0 ? "SERVICES GO LIVE IN" : "LAUNCH UPDATE"}
           </span>
-          {remaining > 0 ? (
+          {remaining === null ? (
+            <div className="live-demo-time" aria-hidden="true">
+              <span><strong>--</strong><small>DAY</small></span><i>:</i>
+              <span><strong>--</strong><small>HR</small></span><i>:</i>
+              <span><strong>--</strong><small>MIN</small></span><i>:</i>
+              <span><strong>--</strong><small>SEC</small></span>
+            </div>
+          ) : remaining > 0 ? (
             <div className="live-demo-time" role="timer" aria-label={`${days} days, ${hours} hours, ${minutes} minutes and ${seconds} seconds remaining`}>
               <span><strong>{two(days)}</strong><small>DAY</small></span>
               <i>:</i>
