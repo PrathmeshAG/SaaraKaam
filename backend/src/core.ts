@@ -60,8 +60,10 @@ const withoutMedia = (w: Worker): Worker => ({
  * What a customer may see before a booking is confirmed: no phone or WhatsApp number. A worker's place is only ever
  * the area and city they chose, never an exact position. Social links and expanded portfolio are plan-gated.
  */
-const noContact = (w: Worker): Worker => ({
-  ...w,
+const noContact = (w: Worker): Worker => {
+  const { dateOfBirth: _privateDateOfBirth, ...publicWorker } = w;
+  return {
+  ...publicWorker,
   // Public profiles only expose the active plan's photo allowance and social links.
   portfolio: w.portfolio.slice(0, workPhotoLimit(w)),
   contact: {
@@ -70,7 +72,8 @@ const noContact = (w: Worker): Worker => ({
     whatsapp: "",
     ...(isPro(w) ? {} : { instagram: "", facebook: "" }),
   },
-});
+  };
+};
 
 /** Live workers kept in memory. Loaded once, then topped up with only what changed. */
 export class WorkerIndex {
@@ -633,9 +636,20 @@ export class Core {
     if (media && (!existing || incoming.photo !== undefined) && !photo)
       throw new HttpError(400, "Add your profile photo. It is required so customers can trust who is coming.");
     const rawContact = incoming.contact ?? base.contact;
+    const dateOfBirth = incoming.dateOfBirth ?? base.dateOfBirth ?? "";
+    if (incoming.dateOfBirth !== undefined) {
+      const parsed = new Date(`${incoming.dateOfBirth}T00:00:00.000Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(incoming.dateOfBirth) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== incoming.dateOfBirth)
+        throw new HttpError(400, "Enter a valid date of birth.");
+      const today = new Date(this.clock());
+      let age = today.getUTCFullYear() - parsed.getUTCFullYear();
+      if (today.getUTCMonth() < parsed.getUTCMonth() || (today.getUTCMonth() === parsed.getUTCMonth() && today.getUTCDate() < parsed.getUTCDate())) age -= 1;
+      if (age < 18) throw new HttpError(400, "Workers must be at least 18 years old to register.");
+    }
     const record: WorkerDoc = withMediaKept(
       {
         ...base,
+        dateOfBirth,
         photo,
         portfolio,
         voiceIntro,
