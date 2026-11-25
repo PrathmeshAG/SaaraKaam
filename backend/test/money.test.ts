@@ -100,25 +100,25 @@ describe("Razorpay payment", () => {
     const total = order.body["amount"] as number;
 
     // a forged signature
-    const forged = await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_1", razorpay_signature: "deadbeef" });
+    const forged = await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_0001", razorpay_signature: "deadbeef" });
     expect(forged.status).toBe(400);
     // a valid signature but the gateway says the payment is not captured
-    rz.payments.set("pay_1", { order_id: "order_1", amount: total * 100, status: "authorized" });
-    const sig = signPayment(SECRET, "order_1", "pay_1");
-    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_1", razorpay_signature: sig })).status).toBe(402);
+    rz.payments.set("pay_0001", { order_id: "order_1", amount: total * 100, status: "authorized" });
+    const sig = signPayment(SECRET, "order_1", "pay_0001");
+    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_0001", razorpay_signature: sig })).status).toBe(402);
     // captured but for the wrong amount
-    rz.payments.set("pay_1", { order_id: "order_1", amount: 100, status: "captured" });
-    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_1", razorpay_signature: sig })).status).toBe(402);
+    rz.payments.set("pay_0001", { order_id: "order_1", amount: 100, status: "captured" });
+    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_0001", razorpay_signature: sig })).status).toBe(402);
     // an order id from somewhere else
-    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_9", razorpay_payment_id: "pay_1", razorpay_signature: signPayment(SECRET, "order_9", "pay_1") })).status).toBe(400);
+    expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_9", razorpay_payment_id: "pay_0001", razorpay_signature: signPayment(SECRET, "order_9", "pay_0001") })).status).toBe(400);
     // no proof at all
     expect((await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" })).status).toBe(400);
 
-    rz.payments.set("pay_1", { order_id: "order_1", amount: total * 100, status: "captured" });
-    const ok = await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_1", razorpay_signature: sig });
+    rz.payments.set("pay_0001", { order_id: "order_1", amount: total * 100, status: "captured" });
+    const ok = await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_0001", razorpay_signature: sig });
     expect(ok.body["booking"].status).toBe("Confirmed");
     // the same answer again changes nothing and records no second payment
-    const again = await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_1", razorpay_signature: sig });
+    const again = await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_0001", razorpay_signature: sig });
     expect(again.status).toBe(200);
     const pays = (await s.call("GET", "/sync?since=0", c.token)).body["payments"].filter((p: { kind: string }) => p.kind === "booking");
     expect(pays).toHaveLength(1);
@@ -167,8 +167,8 @@ describe("Razorpay payment", () => {
     const { s, rz, c, book } = await world();
     const id = await book();
     const total = (await s.call("POST", `/bookings/${id}/order`, c.token, {})).body["amount"] as number;
-    rz.payments.set("pay_2", { order_id: "order_1", amount: total * 100, status: "captured" });
-    await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_2", razorpay_signature: signPayment(SECRET, "order_1", "pay_2") });
+    rz.payments.set("pay_0002", { order_id: "order_1", amount: total * 100, status: "captured" });
+    await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_0002", razorpay_signature: signPayment(SECRET, "order_1", "pay_0002") });
     rz.failNextRefunds(1);
     expect((await s.call("POST", `/bookings/${id}/cancel`, c.token, {})).status).toBe(200);
     const refundOf = async () => (await s.call("GET", "/sync?since=0", c.token)).body["payments"].find((p: { kind: string }) => p.kind === "refund");
@@ -268,7 +268,7 @@ describe("Razorpay payment", () => {
     const send = (raw: string, eventId: string, sig = signWebhook(HOOK, raw)) =>
       s.app.inject({ method: "POST", url: "/webhooks/razorpay", payload: raw, headers: { "content-type": "application/json", "x-razorpay-signature": sig, "x-razorpay-event-id": eventId } });
 
-    const raw = body("payment.captured", "pay_3", "order_1", total * 100);
+    const raw = body("payment.captured", "pay_0003", "order_1", total * 100);
     expect((await send(raw, "evt_1", "bad")).statusCode).toBe(401);
     expect((await send(raw, "evt_1")).statusCode).toBe(200);
     const st = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
