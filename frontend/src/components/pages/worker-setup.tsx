@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, Lock, Trash2 } from "l
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageFrame } from "@/components/sabkaam-shell";
+import { Illustration } from "@/components/illustration";
 import { VoiceRecorder } from "@/components/workers/worker-tools";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1165,6 +1166,39 @@ export function WorkerSetupPage() {
 
           {step === 5 && (
             <>
+              <section className="worker-review-hero">
+                <div className="worker-review-art">
+                  <Illustration name="worker-handshake" className="worker-review-image" eager />
+                  <span className="worker-review-orbit worker-review-orbit-one" aria-hidden="true" />
+                  <span className="worker-review-orbit worker-review-orbit-two" aria-hidden="true" />
+                  <span className="worker-review-floating-badge"><Check size={14} /> Profile ready to review</span>
+                </div>
+                <div className="worker-review-copy">
+                  <span className="worker-review-kicker">FINAL STEP · YOUR PROFILE</span>
+                  <h2>You're almost ready to get discovered.</h2>
+                  <p>Take a quick look at your details. A complete profile helps customers feel confident choosing you for their next job.</p>
+                  <div className="worker-review-stat-row">
+                    <div><strong>{completeness}%</strong><span>Profile strength</span></div>
+                    <div><strong>{form.portfolio.length + (form.photo ? 1 : 0)}</strong><span>Photos added</span></div>
+                    <div><strong>{form.skills.length}</strong><span>Skills listed</span></div>
+                  </div>
+                </div>
+              </section>
+              <div className="worker-review-summary">
+                <div className="worker-review-summary-title">Profile snapshot</div>
+                <div className="worker-review-person">
+                  {form.photo ? <img src={form.photo} alt="" /> : <span className="worker-review-avatar">{form.name.trim().slice(0,1).toUpperCase() || "W"}</span>}
+                  <div><strong>{form.name || "Your name"}</strong><span>{trade?.label || form.trade} · {form.experienceYears} yrs experience</span><small>{form.area ? form.area + ", " : ""}{form.city}</small></div>
+                </div>
+                <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
+                <div className="worker-review-summary-grid">
+                  <div><span>Starting price</span><strong>{formatINR(Number(form.priceText)||0)}</strong></div>
+                  <div><span>Visit fee</span><strong>{form.visitFeeText ? formatINR(Number(form.visitFeeText)) : "Auto-calculated"}</strong></div>
+                  <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
+                  <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
+                </div>
+              </div>
+              <div className="worker-review-notify">
               <div>
                 <p className="mb-2 text-sm font-medium">
                   How should we tell you about a new booking?
@@ -1195,7 +1229,10 @@ export function WorkerSetupPage() {
                   </label>
                 ))}
               </div>
-              <div>
+              </div>
+              <div className="worker-review-checklist">
+                <div className="worker-review-checklist-heading"><strong>Profile quality check</strong><span>{profileChecks(preview).filter(c=>c.done).length}/{profileChecks(preview).length} complete</span></div>
+                <div>
                 <p className="mb-1.5 text-sm font-medium">Profile strength: {completeness}%</p>
                 <div
                   className="h-2 overflow-hidden rounded-full bg-muted"
