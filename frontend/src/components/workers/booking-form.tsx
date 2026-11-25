@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, Check, ShieldCheck, Zap } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LocationPinPicker, type Pin } from "@/components/location-pin-picker";
 import { Button } from "@/components/ui/button";
@@ -209,6 +209,14 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
   };
 
   const [step, setStep] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const previousStep = useRef(0);
+  useEffect(() => {
+    if (previousStep.current !== step) {
+      previousStep.current = step;
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [step]);
   const err = (k: string) =>
     errors[k] ? (
       <p className="form-error" role="alert">
@@ -223,7 +231,8 @@ export function BookingForm({ worker, again }: { worker: Worker; again?: string 
         book();
       }}
       noValidate
-      className="grid gap-1"
+      className="booking-form-shell grid gap-1"
+      ref={formRef}
     >
       <div className="booking-divider" />
       {previous && (

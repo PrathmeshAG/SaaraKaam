@@ -217,7 +217,10 @@ export function slotsFor(w: Pick<Worker, "hours">, iso: string, now: Date): stri
 export function appointmentDate(iso: string, slot: string): Date | null {
   const d = parseIsoDate(iso);
   const h = slotHour(slot);
-  return d && h !== null ? atHour(d, h) : null;
+  if (!d || h === null) return null;
+  // Booking slots are India local time (IST), independent of server timezone.
+  const minutes = Math.round(h * 60);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(minutes / 60), minutes % 60) - 330 * 60_000);
 }
 
 /** A customer can cancel a confirmed booking until this many minutes before the visit. */

@@ -93,6 +93,11 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     );
 
   const first = booking.provider.split(" ")[0];
+  const groupBookings = booking.groupId
+    ? state.bookings
+        .filter((b) => b.groupId === booking.groupId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    : [];
   const visit = booking.kind === "visit";
   const steps = [
     "Request sent",
@@ -199,6 +204,35 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         )}
       {booking.status === "Completed" && !booking.rating && (
         <Illustration name="rate-review" className="booking-hero-image mb-4 w-full" />
+      )}
+      {groupBookings.length > 1 && (
+        <section className="mb-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Multi-worker request</p>
+              <h2 className="mt-1 text-base font-bold">Responses from {groupBookings.length} workers</h2>
+            </div>
+            <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">One booking only</span>
+          </div>
+          <div className="grid gap-2">
+            {groupBookings.map((item) => {
+              const accepted = ["Awaiting payment", "Confirmed", "In progress", "Quote sent", "Awaiting confirmation", "Completed"].includes(item.status);
+              const statusLabel = accepted ? "Accepted" : item.status === "Requested" ? "Waiting for reply" : item.status === "Expired" && item.closedReason === "taken" ? "Closed — another worker accepted" : item.status;
+              return (
+                <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
+                  <div className="min-w-0">
+                    <strong className="block truncate text-sm">{item.provider}</strong>
+                    <small className="text-muted-foreground">{item.service}</small>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${accepted ? "bg-emerald-50 text-emerald-700" : item.status === "Requested" ? "bg-amber-50 text-amber-800" : "bg-muted text-muted-foreground"}`}>
+                    {accepted ? "✓ " : ""}{statusLabel}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">When one worker accepts, the remaining requests close automatically. You only confirm and pay once.</p>
+        </section>
       )}
       <div
         className={`track-hero shadow-sm ring-1 ring-black/5 is-${closed ? "closed" : booking.status === "Completed" ? "done" : booking.status === "Awaiting payment" || booking.status === "Quote sent" || booking.status === "Awaiting confirmation" ? "action" : "live"}`}
