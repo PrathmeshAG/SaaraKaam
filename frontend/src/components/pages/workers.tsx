@@ -125,7 +125,7 @@ export function WorkersPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, city, area, budget, sort]);
 
-  const featured = useMemo(() => here.filter((w) => isPro(w)).slice(0, 3), [here]);
+  const featured = useMemo(() => here.filter((w) => isPremium(w)).slice(0, 3), [here]);
   const choose = (key: string | null) =>
     navigate({ to: "/workers", search: key ? { trade: key } : {} });
   const pick = (exclude?: string) => {
@@ -235,8 +235,8 @@ export function WorkersPage({
           <Button variant="outline" onClick={() => choose(null)}>
             All categories
           </Button>
-          <Button onClick={() => pick()} disabled={total === 0}>
-            <Dices size={15} /> {t("Pick for me")}
+          <Button onClick={() => pick()} disabled={total <= 1}>
+            <Dices size={15} /> Pick any
           </Button>
         </div>
       }
@@ -468,7 +468,7 @@ export function WorkersPage({
                     {t("Book now")} <ArrowRight size={14} />
                   </Link>
                 </Button>
-                <Button variant="outline" onClick={() => pick(picked.id)}>
+                <Button variant="outline" onClick={() => pick(picked.id)} disabled={total <= 1}>
                   <Dices size={14} /> Pick another
                 </Button>
               </div>
