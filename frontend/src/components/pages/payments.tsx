@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Printer, Receipt } from "lucide-react";
+import { ArrowRight, CheckCircle2, Printer, Receipt, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
@@ -90,42 +90,59 @@ export function PaymentsPage() {
       <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-w-md">
           {open && (
-            <div className="invoice-print grid gap-3 text-sm">
-              <DialogHeader>
-                <DialogTitle>
-                  {open.kind === "refund" ? "Refund note" : "Payment receipt"}
-                </DialogTitle>
-                <DialogDescription>SaaraKaam · {open.paymentId}</DialogDescription>
+            <div className="invoice-print grid gap-4 text-sm">
+              <div className="receipt-brand-panel rounded-2xl bg-[#102c4e] p-5 text-white">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-2 text-sm font-semibold tracking-wide">
+                    <Receipt size={17} /> SaaraKaam
+                  </span>
+                  <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium">
+                    {open.kind === "refund" ? "Refund record" : "Payment receipt"}
+                  </span>
+                </div>
+                <div className="mt-5 flex items-center gap-2 text-sm text-white/75">
+                  <CheckCircle2 size={17} className="text-[#22b89a]" />
+                  {open.status === "Refund pending" ? "Refund processing" : open.status === "Refunded" ? "Refund completed" : "Payment recorded"}
+                </div>
+                <div className="mt-1 text-3xl font-bold tracking-tight">
+                  {formatINR(open.amount)}
+                </div>
+                <p className="mt-1 text-xs text-white/70">
+                  {open.kind === "refund" ? "Refund amount" : "Total paid"}
+                </p>
+              </div>
+              <DialogHeader className="gap-1">
+                <DialogTitle className="text-lg">{open.kind === "refund" ? "Refund details" : "Receipt details"}</DialogTitle>
+                <DialogDescription className="break-all">Payment ID · {open.paymentId}</DialogDescription>
               </DialogHeader>
-              <dl className="grid gap-1.5">
-                {[
-                  ["For", open.label],
-                  ["Date", new Date(open.at).toLocaleString("en-IN")],
-                  ["Method", open.method || "—"],
-                  ["Order", open.orderId || "—"],
-                  ...(open.gst > 0
-                    ? [
-                        ["Amount (before GST)", formatINR(open.amount - open.gst)],
-                        ["GST 18%", formatINR(open.gst)],
-                      ]
-                    : []),
-                  [open.kind === "refund" ? "Refunded" : "Total paid", formatINR(open.amount)],
-                ].map(([k, v]) => (
-                  <div
-                    key={k}
-                    className="flex justify-between gap-4 border-b border-border/60 pb-1.5"
-                  >
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="text-right font-medium">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              {open.note && <p className="text-xs text-muted-foreground">{open.note}</p>}
-              <p className="text-xs text-muted-foreground">
-                Test-mode receipt. Not a tax invoice until the live payment gateway and your GSTIN
-                are connected.
-              </p>
-              <Button variant="outline" onClick={() => window.print()} className="print:hidden">
+              <div className="rounded-xl border border-border p-3">
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Transaction summary</div>
+                <dl className="grid gap-2.5">
+                  {[
+                    ["Service / purchase", open.label],
+                    ["Date & time", new Date(open.at).toLocaleString("en-IN")],
+                    ["Payment method", open.method || "—"],
+                    ["Order ID", open.orderId || "—"],
+                    ...(open.gst > 0
+                      ? [
+                          ["Amount before GST", formatINR(open.amount - open.gst)],
+                          ["GST (18%)", formatINR(open.gst)],
+                        ]
+                      : []),
+                  ].map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-border/60 pb-2 last:border-0 last:pb-0">
+                      <dt className="text-muted-foreground">{k}</dt>
+                      <dd className="max-w-[60%] break-all text-right font-medium">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              {open.note && <p className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{open.note}</p>}
+              <div className="flex items-start gap-2 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
+                <ShieldCheck size={15} className="mt-0.5 shrink-0" />
+                <span>Keep this receipt for your records. Test-mode receipt; it is not a tax invoice.</span>
+              </div>
+              <Button variant="outline" onClick={() => window.print()} className="print:hidden w-full">
                 <Printer size={14} /> Print or save as PDF
               </Button>
             </div>

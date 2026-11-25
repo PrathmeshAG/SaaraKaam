@@ -822,6 +822,7 @@ export class Core {
       const meta = row?.value;
       if (!meta || !["lead-pack", "worker-plan", "worker-pro"].includes(meta.kind)) return null;
       if (meta.paymentId && meta.paymentId !== paymentId) bad("This order belongs to a different payment.", 409);
+      await this.claimCapturedPayment(tx, paymentId, { kind: "worker-purchase", ref: orderId, orderId }, at);
       if (meta.fulfilled) return { duplicate: true as const, worker: null as WorkerDoc | null, title: "", text: "" };
       // Older releases could finish the entitlement and write the ledger before a webhook arrived.
       // A matching ledger row proves the purchase was already fulfilled; do not grant it twice.
@@ -965,6 +966,23 @@ export class Core {
     await this.bump([next.ownerId]);
     this.invalidateAdmin();
     await this.audit(actor, `Worker ${w!.name} → ${status}`);
+  }
+
+  /** Reserve a captured Razorpay payment globally in the same transaction as its business effect. */
+  private async claimCapturedPayment(
+    tx: Tx,
+    paymentId: string,
+    owner: { kind: string; ref: string; orderId: string },
+    at: string,
+  ): Promise<void> {
+    if (!/^pay_[A-Za-z0-9_-]{3,}$/.test(paymentId)) bad("Invalid payment reference.", 400);
+    const id = `payment_claim_${paymentId}`.slice(0, 240);
+    const prior = await tx.get<MetaDoc<{ paymentId: string; kind: string; ref: string; orderId: string }>>("meta", id);
+    if (prior && (prior.value.kind !== owner.kind || prior.value.ref !== owner.ref || prior.value.orderId !== owner.orderId))
+      bad("This payment has already been used for another purchase.", 409);
+    if (!prior) await tx.set<MetaDoc<{ paymentId: string; kind: string; ref: string; orderId: string }>>("meta", {
+      id, value: { paymentId, ...owner }, updatedAt: at,
+    });
   }
 
   /** Records a purchase. With a real payment it keeps the real amount, method and Razorpay ids; otherwise it is a demo. */
@@ -1155,6 +1173,9 @@ export class Core {
       const workerUser = await tx.get<UserDoc>("users", b.workerOwnerId);
       const out = decide({ b, worker: worker as WorkerDoc, customer: customer as UserDoc, settings, openLeads, at });
       if (!out.ok) return bad(out.error, out.status ?? 400);
+      if (out.booking.txn && out.booking.txn !== b.txn && out.booking.txn.startsWith("pay_")) {
+        await this.claimCapturedPayment(tx, out.booking.txn, { kind: "booking", ref: b.id, orderId: out.booking.orderId }, at);
+      }
       // First to accept wins. Every other worker who was asked at the same time is told right away, with a nudge to
       // answer another waiting request while it is still fresh.
       if (b.status === "Requested" && out.booking.status === "Awaiting payment")
@@ -1393,6 +1414,7 @@ export class Core {
           await this.store.tx(async (tx) => {
             const latest = await tx.get<MetaDoc<OrderMeta>>("meta", `order_${pay.order_id}`);
             if (!latest || latest.value.userId !== meta.userId || latest.value.kind !== "job-listing") return;
+            await this.claimCapturedPayment(tx, pay.id, { kind: "job-listing", ref: pay.order_id, orderId: pay.order_id }, this.clock());
             await tx.set<MetaDoc<OrderMeta>>("meta", {
               ...latest,
               value: { ...latest.value, capturedPaymentId: pay.id },
@@ -1697,12 +1719,15 @@ export class Core {
       where: [["watchAt", ">", ""], ["watchAt", "<=", at]],
       limit: 50,
     });
-    // Recover legacy/inconsistent "In progress" records with no verified visit and no watchAt.
-    // Normal in-progress bookings always have visitedAt, so they are never included here.
-    const inProgress = await this.store.query<BookingDoc>("bookings", {
-      where: [["status", "==", "In progress"]],
-      limit: 100,
-    });
+    // Recover legacy/inconsistent "In progress" records periodically rather than on every
+    // sweep. Normal in-progress bookings have visitedAt; the bounded scan catches old records
+    // without multiplying Firestore reads on an otherwise idle server.
+    const inProgress = this.sweeps % 15 === 0
+      ? await this.store.query<BookingDoc>("bookings", {
+          where: [["status", "==", "In progress"]],
+          limit: 100,
+        })
+      : [];
     const legacyNoShows = inProgress.filter((b) => !b.visitedAt && engine.noShowDeadline(b) !== "" && engine.noShowDeadline(b) <= at);
     const candidates = [...new Map([...due, ...legacyNoShows].map((b) => [b.id, b])).values()];
     let n = 0;
@@ -1714,10 +1739,14 @@ export class Core {
         // Someone changed it a moment ago. The next sweep looks again.
       }
     }
-    if (++this.sweeps % 5 === 1) await this.loadAdmins().catch(() => undefined);
+    const periodicMaintenance = ++this.sweeps % 5 === 1;
+    if (periodicMaintenance) await this.loadAdmins().catch(() => undefined);
     this.usage.check();
     await this.retryRefunds().catch((e) => reportError(e, { where: "retryRefunds" }));
-    for (const m of this.modules) if (m.sweep) await m.sweep().catch(() => undefined);
+    for (const m of this.modules) {
+      // Paid-listing expiry is housekeeping, not a dispatch deadline; check it every five sweeps.
+      if (m.sweep && (m.name !== "jobs" || periodicMaintenance)) await m.sweep().catch(() => undefined);
+    }
     return n;
   }
 
