@@ -81,13 +81,13 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   if (!me)
     return (
       <PageFrame
-        eyebrow="For workers"
+        eyebrow="For workmen"
         title="Get bookings from people near you."
         description="Plumbers, electricians, carpenters, painters, photographers and more. Free to join."
       >
         <EmptyState
           image="worker-handshake"
-          title="You have not set up a worker profile."
+          title="You have not set up a workman profile."
           text="You can still book workers as a customer. One account does both."
           action={
             <Button asChild>
@@ -107,7 +107,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
 
   return (
     <PageFrame
-      eyebrow="Worker mode"
+      eyebrow="Workman mode"
       title={`Hello, ${me.name.split(" ")[0]}`}
       description={`${trade?.label} · ${me.area}, ${me.city}`}
       action={
@@ -178,7 +178,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
               {me.name} {me.verified && <BadgeCheck size={15} className="text-emerald-600" />}
             </strong>
             <small className="text-muted-foreground">
-              {me.reviews ? `${me.rating.toFixed(1)} ★ (${me.reviews})` : "New worker"} ·{" "}
+              {me.reviews ? `${me.rating.toFixed(1)} ★ (${me.reviews})` : "New workman"} ·{" "}
               {me.jobsDone} jobs
             </small>
           </div>
@@ -545,7 +545,7 @@ function RequestCard({ r }: { r: WorkRequest }) {
         <div className="rounded-lg bg-muted/50 p-2">
           <dt className="text-muted-foreground">Visit charge</dt>
           <dd className="font-semibold">
-            {r.advancePaid === 0 ? "Free visit (new worker)" : formatINR(r.advancePaid)}
+            {r.advancePaid === 0 ? "Free visit (new workman)" : formatINR(r.advancePaid)}
           </dd>
         </div>
         <div className="rounded-lg bg-muted/50 p-2">
