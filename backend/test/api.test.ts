@@ -143,6 +143,46 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(made.body["skipped"]).toBe(0);
   });
 
+  it("sends urgent requests to three Free Today newcomers even without Ustaad or urgent opt-in", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const account = await s.login(`94100000${String(i + 1).padStart(2, "0")}`);
+      const saved = await s.call("PUT", "/me/worker", account.token, profile({
+        name: `Free Today newcomer ${i + 1}`,
+        availableToday: true,
+        accepting: true,
+        acceptsUrgent: false,
+        hours: "Any time (call first)",
+      }));
+      const id = saved.body["worker"].id as string;
+      ids.push(id);
+      await s.store.update("workers", id, { jobsDone: 0, reviews: 0, rating: 0 });
+      const updated = await s.store.get<any>("workers", id);
+      if (updated) s.core.workers.upsert(updated);
+    }
+    const customer = await s.login("9410000099");
+    const made = await s.call("POST", "/bookings", customer.token, {
+      workerIds: [ids[0]],
+      city: "Nagpur",
+      area: "Dharampeth",
+      address: "12 Ring Road, Nagpur",
+      lat: 21.1458,
+      lng: 79.0882,
+      date: "",
+      time: "",
+      estimate: 300,
+      kind: "fixed",
+      urgent: true,
+      problem: "Urgent plumbing repair",
+    });
+    expect(made.status).toBe(200);
+    const firstWave = made.body["bookings"] as Array<{ workerId: string }>;
+    expect(firstWave).toHaveLength(3);
+    expect(new Set(firstWave.map((b) => b.workerId))).toEqual(new Set(ids));
+  });
+
   it("dispatches urgent jobs to two Ustaad and one experienced worker, then a fresh-inclusive second wave", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
