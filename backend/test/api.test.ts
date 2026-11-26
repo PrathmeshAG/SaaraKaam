@@ -146,6 +146,8 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
   it("sends urgent requests to three Free Today newcomers even without Ustaad or urgent opt-in", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const seededPlumbers = await s.store.query<any>("workers", { where: [["trade", "==", "plumber"]] });
+    for (const worker of seededPlumbers) await s.store.update("workers", worker.id, { accepting: false });
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {
       const account = await s.login(`94100000${String(i + 1).padStart(2, "0")}`);
@@ -187,7 +189,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
     const seededPlumbers = await s.store.query<any>("workers", { where: [["trade", "==", "plumber"]] });
-    for (const worker of seededPlumbers) await s.store.update("workers", worker.id, { acceptsUrgent: false });
+    for (const worker of seededPlumbers) await s.store.update("workers", worker.id, { acceptsUrgent: false, accepting: false });
     const ids: string[] = [];
     for (let i = 0; i < 10; i += 1) {
       const account = await s.login(`94000000${String(i + 1).padStart(2, "0")}`);
