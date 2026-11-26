@@ -1104,7 +1104,7 @@ export class Core {
           bad("You cannot book your own profile.");
         }
         const input: CreateInput = { ...req.input, id: base, at, ...(risk ? { risk } : {}) };
-        const problem = engine.bookingProblem(w, userId, input, settings, freeUsed);
+        const problem = engine.bookingProblem(w, userId, input, settings, freeUsed, req.input.urgent);
         if (problem) {
           if (i === 0 && !dispatch) bad(problem);
           skipped += 1;
