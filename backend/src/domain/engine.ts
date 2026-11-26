@@ -143,8 +143,11 @@ export function scheduleProblem(
   const first = w.name.split(" ")[0];
   const now = new Date(i.at);
   if (i.urgent) {
-    if (!w.acceptsUrgent) return `${first} does not take urgent jobs.`;
-    if (!isReachableNow(w, now))
+    // Urgent dispatch also includes workers marked Free Today, even if they have not
+    // separately enabled the urgent toggle or their current shift window has not begun.
+    if (!w.accepting) return `${first} is not taking bookings right now.`;
+    if (!w.acceptsUrgent && !w.availableToday) return `${first} does not take urgent jobs.`;
+    if (!w.availableToday && !isReachableNow(w, now))
       return `${first} is not on duty right now. Choose a day and time instead.`;
     return null;
   }
@@ -199,10 +202,11 @@ export function bookingProblem(
   input: Pick<CreateInput, "city" | "estimate" | "address" | "area">,
   settings: AdminSettings,
   freeVisitUsed: boolean,
+  allowUrgentWithoutLeadCredit = false,
 ): string | null {
   if (!worker || worker.status !== "Live") return "This worker is not available right now.";
   if (worker.ownerId === customerId) return "You cannot book your own profile.";
-  if (worker.leadCredits < 1) return "This worker is not taking new customers right now.";
+  if (worker.leadCredits < 1 && !allowUrgentWithoutLeadCredit) return "This worker is not taking new customers right now.";
   if (!worker.accepting) return `${worker.name.split(" ")[0]} is not taking bookings right now.`;
   if (input.address.trim().length < 5) return "Add the address where the work is needed.";
   const fit = serveability(worker, input.city, Math.max(input.estimate, worker.price), input.area);
