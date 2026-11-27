@@ -40,7 +40,8 @@ export function toWorkRequest(b: ServerBooking): WorkRequest {
     phone: customerPhone,
     budget: b.servicePrice,
     advancePaid: b.advance,
-    payout: b.finalAmount,
+    // Only money that comes through SaaraKaam: the visit charge. The work price is settled directly and is never shown.
+    payout: b.status === "Completed" ? b.released : b.advance,
     status: REQUEST_STATUS[b.status] ?? (b.status as RequestStatus),
   } as unknown as WorkRequest;
 }

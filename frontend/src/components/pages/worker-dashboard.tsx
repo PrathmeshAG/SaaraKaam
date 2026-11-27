@@ -221,7 +221,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         </span>
         <span>
           <strong>{formatINR(earnings.total)}</strong>
-          <small>Earned</small>
+          <small>Visit charges</small>
         </span>
         <span>
           <strong>{profilePercent(me)}%</strong>
@@ -381,11 +381,11 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           <div className="activity-stats">
             <span>
               <strong>{formatINR(earnings.total)}</strong>
-              <small>Job value, settled with customers</small>
+              <small>Visit charges received</small>
             </span>
             <span>
               <strong>{formatINR(earnings.pending)}</strong>
-              <small>On accepted jobs</small>
+              <small>Visit charges on the way</small>
             </span>
             <span>
               <strong>{earnings.jobs}</strong>
@@ -393,8 +393,9 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             </span>
           </div>
           <p className="mb-3 text-xs text-muted-foreground">
-            You collect the job price from the customer directly (cash or UPI). SaaraKaam takes no
-            commission on it. The visit charge reaches your wallet when the job is finished.
+            Only visit charges paid through SaaraKaam are listed here. You collect the work price from the
+            customer directly (cash or UPI), so it is not shown. SaaraKaam takes no commission on it. A
+            visit charge reaches your wallet when the customer rates the job.
           </p>
           {requests.filter((r) => r.status === "Completed").length === 0 ? (
             <EmptyState
@@ -416,7 +417,9 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
                         {r.area} · <Time iso={r.createdAt} mode="date" />
                       </small>
                     </span>
-                    <strong className="earn-amount">{formatINR(r.payout)}</strong>
+                    <strong className="earn-amount" title="Visit charge">
+                      {formatINR(r.payout)}
+                    </strong>
                     {r.feedback && (
                       <small className="earn-feedback">Customer feedback: “{r.feedback}”</small>
                     )}
@@ -479,10 +482,9 @@ function RequestCard({ r }: { r: WorkRequest }) {
     dispatch({ type: "verifyVisit", id: r.id, code, at: nowIso() });
     if (!apiEnabled)
       toast.success("Visit confirmed", {
-        description: "Your visit charge moves to your wallet when the job is finished.",
+        description: "Your visit charge moves to your wallet when the customer rates the job.",
       });
   };
-  const money = r.finalAmount || (visit ? r.quoteAmount : r.budget);
   return (
     <article id={`req-${r.id}`} className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -514,19 +516,11 @@ function RequestCard({ r }: { r: WorkRequest }) {
           : `${r.area}, ${r.city} (full address after the customer pays)`}
       </p>
       {r.note && <p className="mt-1 rounded-md bg-muted/60 p-2 text-sm">“{r.note}”</p>}
-      <dl className="mt-3 grid grid-cols-2 gap-2 text-center text-xs">
+      <dl className="mt-3 grid grid-cols-1 gap-2 text-center text-xs">
         <div className="rounded-lg bg-muted/50 p-2">
           <dt className="text-muted-foreground">Visit charge</dt>
           <dd className="font-semibold">
             {r.advancePaid === 0 ? "Free visit (new workman)" : formatINR(r.advancePaid)}
-          </dd>
-        </div>
-        <div className="rounded-lg bg-muted/50 p-2">
-          <dt className="text-muted-foreground">
-            {visit && !r.quoteAmount ? "Job price" : "Job value"}
-          </dt>
-          <dd className="font-semibold">
-            {visit && !r.quoteAmount ? "After the visit" : formatINR(money)}
           </dd>
         </div>
       </dl>
@@ -614,7 +608,7 @@ function RequestCard({ r }: { r: WorkRequest }) {
       {r.status === "New" && r.advancePaid === 0 && (
         <p className="mt-3 rounded-md bg-amber-50 p-2 text-xs text-amber-900" role="note">
           This is a free visit (new-worker offer), so no visit charge will be added to your wallet
-          for it. Your job price is still yours.
+          for it. The work price you agree with the customer is still yours.
         </p>
       )}
       {r.status === "New" && (
