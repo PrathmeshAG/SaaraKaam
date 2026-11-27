@@ -866,6 +866,7 @@ export function resolveDispute(
   split?: { refund: number; worker: number },
 ): Outcome {
   if (b.status !== "Disputed" || b.issueStatus !== "Open") return fail("There is no open complaint.");
+  if (outcome === "release" && b.issueBy === "worker") return releaseNotHome(b, at, note);
   if (outcome === "release") {
     // The team has just looked at this booking, so a fraud hold is cleared by the same decision.
     const done = finish(b.risk ? { ...b, risk: { ...b.risk, cleared: true } } : b, at, "Team decision: work accepted");
@@ -904,9 +905,21 @@ export function resolveDispute(
   }
   fx.refunds.push({ amount: b.total, why: "The team refunded this booking after a complaint." });
   fx.worker.failedJobs = 1; // decided for the customer
+  // The worker said nobody was home but the customer was: it counts as a missed booking (1 customer lost and 1 strike).
+  const falseReport = b.issueBy === "worker";
+  if (falseReport) {
+    fx.worker.noShow = 1;
+    fx.worker.leadCredits = -1;
+  }
   fx.notices.push(
-    toCustomer(b, "Complaint decided", "The team decided in favour of a refund."),
-    toWorker(b, "Complaint decided", "The team decided in favour of a refund."),
+    toCustomer(b, "Complaint decided", "The team decided in favour of a full refund, including the platform charge."),
+    toWorker(
+      b,
+      "Complaint decided",
+      falseReport
+        ? "The team checked with the customer and the customer was home, so the booking was refunded. This counts as a missed booking: you lost 1 customer and received 1 strike. Three strikes suspend your profile."
+        : "The team decided in favour of a refund.",
+    ),
   );
   return {
     ok: true,
@@ -918,6 +931,48 @@ export function resolveDispute(
       }),
     ),
     effects: fx,
+  };
+}
+
+/**
+ * The worker reached the address and the customer was not available (the customer confirmed it, or the team did).
+ * The visit charge goes to the worker; the platform charge is not refunded. This is not a finished job: no rating is asked.
+ */
+export function releaseNotHome(b: BookingDoc, at: string, note: string): Outcome {
+  const fx = noEffects();
+  fx.notices.push(
+    toWorker(b, "Visit charge released", b.advance > 0 ? `The customer was not available. Your visit charge of ₹${b.advance} is now in your wallet.` : "The customer was not available. This visit had no visit charge."),
+    toCustomer(b, "Booking closed", "The worker reached your address and you were not available. The visit charge goes to the worker and the platform charge is not refunded."),
+  );
+  return {
+    ok: true,
+    booking: settled(
+      withEvent(b, at, `Customer was not available. ${cleanText(note, 200)} The visit charge goes to the worker`.replace(/\s+/g, " ").trim(), {
+        status: "Completed",
+        metOnly: true,
+        issueStatus: "Resolved",
+        confirmedAt: at,
+        released: b.advance,
+        commission: 0,
+        owed: 0,
+        ...(b.risk ? { risk: { ...b.risk, cleared: true } } : {}),
+      }),
+    ),
+    effects: fx,
+  };
+}
+
+/**
+ * The customer's answer to "the worker says nobody was home". "Not available" confirms it, so it closes at once.
+ * "I was home" keeps it open and the team checks with both sides before anyone is paid.
+ */
+export function answerNotHome(b: BookingDoc, wasHome: boolean, at: string): Outcome {
+  if (b.status !== "Disputed" || b.issueBy !== "worker" || b.issueStatus !== "Open") return fail("There is nothing to answer on this booking.");
+  if (!wasHome) return releaseNotHome(b, at, "The customer confirmed it.");
+  return {
+    ok: true,
+    booking: settled(withEvent(b, at, "Customer says they were home. The team will check with both sides")),
+    effects: noEffects(),
   };
 }
 

@@ -122,6 +122,9 @@ export async function sendToServer(
     case "reportNotHome":
       await post(`/bookings/${a.id}/not-home`);
       return true;
+    case "answerNotHome":
+      await post(`/bookings/${a.id}/home-reply`, { home: a.wasHome });
+      return true;
     case "startWork":
       await post(`/bookings/${a.id}/start`, { photoCount: a.photos.length });
       return true;

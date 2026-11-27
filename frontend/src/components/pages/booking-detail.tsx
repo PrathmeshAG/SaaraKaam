@@ -517,6 +517,36 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             </section>
           )}
 
+          {booking.status === "Disputed" && booking.issueBy === "worker" && (
+            <section className="detail-section" aria-label="Were you home?">
+              <h3>Were you available?</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {first} says they reached your address and could not meet you. Please tell us what happened. If you were not available, the
+                visit charge goes to {first} and the platform charge is not refunded. If you were home, our team checks with both sides and you
+                are refunded in full when that is confirmed.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    dispatch({ type: "answerNotHome", id: booking.id, wasHome: false });
+                    toast.success("Thanks. The booking is closed.");
+                  }}
+                >
+                  I was not available
+                </Button>
+                <Button
+                  onClick={() => {
+                    dispatch({ type: "answerNotHome", id: booking.id, wasHome: true });
+                    toast.success("Thanks. Our team will check with both sides.");
+                  }}
+                >
+                  I was at home
+                </Button>
+              </div>
+            </section>
+          )}
+
           {booking.status === "Disputed" && (
             <section className="detail-section" aria-label="Problem reported">
               <h3>The SaaraKaam team is looking at this</h3>

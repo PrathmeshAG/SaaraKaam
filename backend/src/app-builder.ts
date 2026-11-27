@@ -446,6 +446,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   app.post("/bookings/:id/order", async (req) => core.createOrder(idParam(req), await user(req)));
   book("left", none, (id, a) => core.leftForVisit(id, a));
   book("not-home", none, (id, a) => core.reportNotHome(id, a));
+  book("home-reply", z.object({ home: z.boolean() }), (id, a, b) => core.answerNotHome(id, a, b.home));
   book("cancel", none, (id, a) => core.cancel(id, a));
   book("reschedule", z.object({ date: isoDay, time: z.string().max(10) }), (id, a, b) => core.reschedule(id, a, b.date, b.time));
   book("verify", z.object({ code: z.string().max(4) }), (id, a, b) => core.verifyVisit(id, a, b.code));

@@ -635,6 +635,7 @@ export type Action =
   | { type: "leftForVisit"; id: string; at: string }
   /** Worker reached the address and nobody was there. Handled by the server and the support team. */
   | { type: "reportNotHome"; id: string; at: string }
+  | { type: "answerNotHome"; id: string; wasHome: boolean }
   /** The team checked a flagged booking and it is fine. Releases a held visit charge. */
   | { type: "clearRisk"; id: string; at: string }
   | { type: "rejectVisit"; id: string; at: string; reason?: string }
@@ -2244,6 +2245,7 @@ export function reducer(state: AppState, action: Action): AppState {
       );
     }
     case "reportNotHome":
+    case "answerNotHome":
     case "clearRisk":
       return state; // the server moves it to the support team; the screen updates from the server
     case "leftForVisit": {

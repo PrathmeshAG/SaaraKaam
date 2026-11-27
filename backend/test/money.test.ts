@@ -257,6 +257,10 @@ describe("Razorpay payment", () => {
     expect(wk.noShows).toBe(3);
     expect(wk.status).toBe("Suspended");
     expect(wk.reason).toContain("Three missed bookings");
+    // the worker is told in the app, not left to find out when bookings stop
+    const workerUser = (await s.store.query<{ id: string; ownerId?: string }>("workers", { limit: 100 })).find((w) => w.id === wk.id) as unknown as { ownerId: string };
+    const told = await s.store.query<{ id: string; userId: string; title: string }>("notifications", { where: [["userId", "==", workerUser.ownerId]], limit: 50 });
+    expect(told.some((n) => n.title === "Your profile is paused")).toBe(true);
   });
 
   it("webhook: bad signature refused, a payment confirms a waiting booking, a replay is ignored, a late payment is refunded", async () => {
@@ -952,6 +956,62 @@ describe("cancelling, and a worker who reaches an empty house", () => {
     await s.call("POST", `/bookings/${id}/not-home`, w.token, {});
     const done = await s.call("POST", `/admin/bookings/${id}/resolve`, adm, { outcome: "refund", note: "Customer was home" });
     expect(done.body["booking"].status).toBe("Cancelled");
+  });
+});
+
+describe("the customer answers 'the worker says nobody was home'", () => {
+  async function reported() {
+    cfgAdmin();
+    const { s, w, c, wid, book } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" })).body["token"] as string;
+    const id = await book();
+    await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
+    const view = async () => (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
+    const start = (await import("../src/shared/schedule.js")).appointmentDate((await view()).date, (await view()).time)!.getTime();
+    s.clock.t = start;
+    await s.call("POST", `/bookings/${id}/left`, w.token, {});
+    await s.call("POST", `/bookings/${id}/not-home`, w.token, {});
+    const wallet = async () => ((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance;
+    return { s, w, c, wid, id, adm, view, wallet };
+  }
+
+  it("'I was not available' closes it at once: the worker gets the visit charge, no refund, no rating asked", async () => {
+    const { s, w, c, wid, id, view, wallet } = await reported();
+    expect(await wallet()).toBe(0);
+    const only = await s.call("POST", `/bookings/${id}/home-reply`, w.token, { home: false });
+    expect(only.status).toBe(403); // only the customer answers
+    const r = await s.call("POST", `/bookings/${id}/home-reply`, c.token, { home: false });
+    expect(r.status).toBe(200);
+    expect(r.body["booking"].status).toBe("Completed");
+    expect(r.body["booking"].metOnly).toBe(true);
+    expect(await wallet()).toBe(r.body["booking"].advance);
+    const noRefund = (await s.store.query<{ id: string; ref: string; kind?: string; status: string }>("payments", { limit: 50 })).filter((p) => p.status.startsWith("Refund"));
+    expect(noRefund).toHaveLength(0);
+    const notes = (await s.call("GET", "/sync?since=0", c.token)).body["notifications"] as { title: string }[];
+    expect(notes.some((n) => n.title === "Job completed")).toBe(false);
+    expect((await s.store.get<{ id: string; jobsDone: number }>("workers", wid))!.jobsDone).toBe(0); // the visit is not a finished job
+    expect((await view()).status).toBe("Completed");
+  });
+
+  it("'I was home' keeps it open; the team's refund then returns everything and the worker loses a customer and gets a strike", async () => {
+    const { s, w, c, wid, id, adm, view, wallet } = await reported();
+    const before = await s.store.get<{ id: string; leadCredits: number; noShows?: number }>("workers", wid);
+    const r = await s.call("POST", `/bookings/${id}/home-reply`, c.token, { home: true });
+    expect(r.status).toBe(200);
+    expect(r.body["booking"].status).toBe("Disputed");
+    expect(await wallet()).toBe(0); // nobody is paid until the team decides
+    // a second, different answer after it was decided is refused
+    const done = await s.call("POST", `/admin/bookings/${id}/resolve`, adm, { outcome: "refund", note: "Customer was home" });
+    expect(done.status).toBe(200);
+    expect((await view()).status).toBe("Cancelled");
+    expect(await wallet()).toBe(0);
+    const after = await s.store.get<{ id: string; leadCredits: number; noShows?: number }>("workers", wid);
+    expect(after!.noShows).toBe((before!.noShows ?? 0) + 1);
+    expect(after!.leadCredits).toBe(Math.max(0, before!.leadCredits - 1));
+    const late = await s.call("POST", `/bookings/${id}/home-reply`, c.token, { home: false });
+    expect(late.status).toBe(400);
+    void w;
   });
 });
 

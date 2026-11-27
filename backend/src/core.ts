@@ -1291,6 +1291,9 @@ export class Core {
         if (strikes >= 3 && worker.status === "Live") {
           patch.status = "Suspended";
           patch.reason = "Three missed bookings. Our team will review your profile.";
+          const paused = { userId: booking.workerOwnerId, kind: "worker" as const, title: "Your profile is paused", text: "You missed three bookings, so your profile is paused. Our team will review it and contact you.", to: "/worker" };
+          await tx.set("notifications", this.notice(paused, at));
+          fx.notices.push(paused);
           void this.tellStaff("Worker paused: 3 no-shows", `${worker.name} missed three bookings and was paused.`, "/admin/workers").catch(() => undefined);
         }
       }
@@ -1631,6 +1634,13 @@ export class Core {
   /** Staff looked at a flagged booking and it is fine: a held visit charge is released. */
   clearRisk(id: string, a: Actor) {
     return this.act(id, a, "any", (c) => engine.clearRisk(c.b, c.at));
+  }
+  /** The customer's answer to "the worker says nobody was home". */
+  async answerNotHome(id: string, a: Actor, wasHome: boolean) {
+    const booking = await this.act(id, a, "customer", (c) => engine.answerNotHome(c.b, wasHome, c.at));
+    if (wasHome)
+      await this.tellStaff("Customer says they were home", `${booking.service} · ${booking.provider}. Check with both sides before deciding.`, "/admin/disputes").catch((e) => reportError(e, { where: "tellStaff" }));
+    return booking;
   }
   async reportNotHome(id: string, a: Actor) {
     const booking = await this.act(id, a, "worker", (c) => engine.reportNotHome(c.b, c.at));
