@@ -348,7 +348,7 @@ export type Worker = {
   id: string;
   ownerId: string;
   name: string;
-  /** Private date used for worker age eligibility. */
+  /** Date of birth collected for worker age eligibility; ISO yyyy-mm-dd. */
   dateOfBirth?: string;
   trade: TradeKey;
   headline: string;
@@ -771,8 +771,8 @@ export function fairOrder(sorted: readonly Worker[], every = 3): Worker[] {
 }
 export function sortWorkers(list: readonly Worker[], sort: WorkerSort, ctx: RankContext): Worker[] {
   if (sort === "Best match") {
-    // Karigar gets a small lift. Up to three Ustaad (premium) workers are shown first.
-    const score = (w: Worker) => matchScore(w, ctx) + (planTier(w) === 2 ? 5 : 0);
+    // Only active Ustaad workers receive reserved top-three placement.
+    const score = (w: Worker) => matchScore(w, ctx);
     const sorted = [...list].sort((a, b) => score(b) - score(a));
     const top = sorted.filter(isPremium).slice(0, 3);
     return [...top, ...fairOrder(sorted.filter((w) => !top.includes(w)))];
@@ -869,7 +869,7 @@ export type RequestStatus =
 export type WorkRequest = {
   id: string;
   /** "taken" when the customer asked three workers and another one answered first. */
-  closedReason?: "taken" | "no-show" | undefined;
+  closedReason?: "taken" | "no-show" | "group-cancelled" | undefined;
   updatedAt?: string | undefined;
   workerId: string;
   customer: string;
@@ -936,6 +936,8 @@ const SEED_DATE = "2026-06-01T09:00:00.000Z";
 type Seed = {
   id: string;
   name: string;
+  /** Private date used for worker age eligibility. */
+  dateOfBirth?: string;
   trade: TradeKey;
   city: string;
   area: string;

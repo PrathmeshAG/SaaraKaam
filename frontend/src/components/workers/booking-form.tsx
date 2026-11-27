@@ -115,28 +115,6 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
     [worker, state.adminSettings, km],
   );
   const credit = Math.min(state.referral.credit, quote.fee);
-  // Pick Any starts with this worker plus the two strongest eligible alternatives.
-  const [pickAny, setPickAny] = useState(!urgentMode);
-  const others = useMemo(
-    () =>
-      state.workers
-        .filter(
-          (w) =>
-            w.id !== worker.id &&
-            w.trade === worker.trade &&
-            !bookingProblem(state, {
-              workerId: w.id,
-              city,
-              estimate,
-              address: address || "address placeholder",
-              at: new Date().toISOString(),
-            }),
-        )
-        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.experienceYears ?? 0) - (a.experienceYears ?? 0))
-        .slice(0, 2),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.workers, worker.id, worker.trade, city, estimate],
-  );
   const plan = useMemo(
     () =>
       now
@@ -196,8 +174,6 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
       sizeLabel: size ? `${size.label} (${size.hint})` : "",
       problem: size ? size.label : "",
       note: note.trim().slice(0, 300),
-      alsoWorkerIds: urgent ? [] : pickAny ? others.map((o) => o.id) : [],
-      pickAny: urgent ? false : pickAny,
     });
     if (id) {
       setSubmitting(true);
@@ -247,20 +223,6 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
         ))}
       </ol>
       <div className="wizard-pane" hidden={step !== 0}>
-        {!urgent && <section className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3" aria-label="Worker selection">
-          <span className="field-label">How would you like to find a workman?</span>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" aria-pressed={pickAny} onClick={() => setPickAny(true)} className={`rounded-lg border p-3 text-left ${pickAny ? "border-primary bg-background shadow-sm" : "bg-background"}`}>
-              <strong className="block text-sm">Pick Any</strong>
-              <small className="text-muted-foreground">Ask up to 3 eligible workmen</small>
-            </button>
-            <button type="button" aria-pressed={!pickAny} onClick={() => setPickAny(false)} className={`rounded-lg border p-3 text-left ${!pickAny ? "border-primary bg-background shadow-sm" : "bg-background"}`}>
-              <strong className="block text-sm">Only {first}</strong>
-              <small className="text-muted-foreground">Send request to this workman only</small>
-            </button>
-          </div>
-          {pickAny && <p className="mt-2 text-xs text-muted-foreground">{others.length ? `Your request will go to ${first} and ${others.map((w) => w.name.split(" ")[0]).join(", ")}. The first to accept gets the booking.` : `Only ${first} is currently eligible for this work and location.`}</p>}
-        </section>}
         <span className="field-label">What is the work?</span>
         <div className="size-grid" role="radiogroup" aria-label="Size of the work">
           {sizes.map((s, i) => (

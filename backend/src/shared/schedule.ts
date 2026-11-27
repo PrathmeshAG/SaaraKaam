@@ -218,7 +218,7 @@ export function appointmentDate(iso: string, slot: string): Date | null {
   const d = parseIsoDate(iso);
   const h = slotHour(slot);
   if (!d || h === null) return null;
-  // Booking slots are India local time (IST), independent of server timezone.
+  // Booking slots are India local time (IST), independent of the server/browser timezone.
   const minutes = Math.round(h * 60);
   return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(minutes / 60), minutes % 60) - 330 * 60_000);
 }

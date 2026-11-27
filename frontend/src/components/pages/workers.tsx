@@ -1,18 +1,11 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Dices, Filter, MapPin, Search, Sparkles, UserPlus, Zap } from "lucide-react";
+import { Filter, MapPin, Search, UserPlus, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Art } from "@/components/art";
 import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { WorkerAvatar, WorkerCard } from "@/components/workers/worker-ui";
+import { WorkerCard } from "@/components/workers/worker-ui";
 import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
@@ -67,8 +60,6 @@ export function WorkersPage({
   const nowMs = useNow(60000);
   const clock = nowMs > 0 ? new Date(nowMs) : null;
   const [showFar, setShowFar] = useState(false);
-  const [picked, setPicked] = useState<Worker | null>(null);
-  const [pickOpen, setPickOpen] = useState(false);
 
   const budgetOk = isValidBudget(budgetText);
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
@@ -124,14 +115,12 @@ export function WorkersPage({
   const featured = useMemo(() => here.filter((w) => isPremium(w)), [here]);
   const choose = (key: string | null) =>
     navigate({ to: "/workers", search: key ? { trade: key } : {} });
-  const pick = (exclude?: string) => {
-    const pool = [...here, ...travelling].filter((w) => w.id !== exclude);
-    const w = pickForMe(pool, ctx);
-    setPicked(w);
-    setPickOpen(true);
-  };
+  // Same rule the server uses for urgent requests: Live and accepting, and either takes urgent jobs or is Free Today.
   const urgentCandidates = [...here, ...travelling].filter(
-    (w) => w.acceptsUrgent && w.accepting && Boolean(clock && isReachableNow(w, clock)),
+    (w) =>
+      w.accepting &&
+      (w.acceptsUrgent || w.availableToday) &&
+      (w.availableToday || Boolean(clock && isReachableNow(w, clock))),
   );
   const startUrgentBooking = () => {
     const worker = urgentCandidates[0];
@@ -237,9 +226,6 @@ export function WorkersPage({
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => choose(null)}>
             All categories
-          </Button>
-          <Button onClick={() => pick()} disabled={total <= 1}>
-            <Dices size={15} /> Pick any
           </Button>
           <Button onClick={startUrgentBooking} disabled={!urgentCandidates.length}>
             <Zap size={15} /> Urgent Booking
@@ -423,56 +409,6 @@ export function WorkersPage({
           )}
         </div>
       )}
-
-      <Dialog open={pickOpen} onOpenChange={setPickOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {picked ? "We picked this one for you" : "No worker free right now"}
-            </DialogTitle>
-            <DialogDescription>
-              {picked
-                ? "A good, free worker who can come to your area. Chosen from the best few so every good worker gets a fair turn."
-                : "Nobody matching your filters is taking bookings. Clear a filter and try again."}
-            </DialogDescription>
-          </DialogHeader>
-          {picked && (
-            <div className="grid gap-3">
-              <div className="flex items-center gap-3 rounded-lg border border-border p-3">
-                <WorkerAvatar worker={picked} size={52} />
-                <div className="min-w-0">
-                  <strong className="block truncate">{picked.name}</strong>
-                  <small className="text-muted-foreground">
-                    {picked.experienceYears} yrs · rated {adjustedRating(picked).toFixed(1)} · from
-                    ₹{picked.price}
-                  </small>
-                </div>
-              </div>
-              <ul className="grid gap-1 text-sm">
-                {[
-                  ...highlights(picked, ctx),
-                  picked.availableToday ? "Free today" : "Taking bookings",
-                  `Match score ${Math.round(matchScore(picked, ctx))}`,
-                ].map((x) => (
-                  <li key={x} className="flex items-center gap-2">
-                    <Sparkles size={13} className="text-emerald-600" /> {x}
-                  </li>
-                ))}
-              </ul>
-              <div className="flex flex-wrap gap-2">
-                <Button asChild>
-                  <Link to="/workers/$workerId" params={{ workerId: picked.id }}>
-                    {t("Book now")} <ArrowRight size={14} />
-                  </Link>
-                </Button>
-                <Button variant="outline" onClick={() => pick(picked.id)} disabled={total <= 1}>
-                  <Dices size={14} /> Pick another
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </PageFrame>
   );
 }

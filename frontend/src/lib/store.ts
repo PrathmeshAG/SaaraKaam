@@ -696,7 +696,7 @@ export type Action =
       actor: "user" | "admin";
     }
   | { type: "rescheduleBooking"; id: string; date: string; time: string; at: string }
-  | { type: "rateBooking"; id: string; rating: number; feedback?: string }
+  | { type: "rateBooking"; id: string; rating: number; feedback?: string; at?: string }
   | {
       type: "startConversation";
       id: string;
@@ -1845,17 +1845,23 @@ export function reducer(state: AppState, action: Action): AppState {
       };
     }
     case "rateBooking": {
-      const booking = state.bookings.find((b) => b.id === action.id);
+      // Rating is also the customer's confirmation: rating a job the worker marked done completes it.
+      const pending = findTarget(state, action.id);
+      const base =
+        pending && pending.rec.status === "Awaiting confirmation"
+          ? finishJob(state, pending, action.at ?? pending.rec.doneAt ?? "", "Customer rated the work")
+          : state;
+      const booking = base.bookings.find((b) => b.id === action.id);
       if (!booking || booking.status !== "Completed" || booking.rating) return state;
       const rating = Math.min(5, Math.max(1, Math.round(action.rating)));
       return {
-        ...state,
-        bookings: state.bookings.map((b) =>
+        ...base,
+        bookings: base.bookings.map((b) =>
           b.id === booking.id
             ? { ...b, rating, feedback: cleanText(action.feedback ?? "", 400) }
             : b,
         ),
-        workers: state.workers.map((w) =>
+        workers: base.workers.map((w) =>
           w.id === booking.workerId
             ? {
                 ...w,
@@ -2271,19 +2277,12 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case "markDone": {
       const t = findTarget(state, action.id);
-      if (
-        !t ||
-        !(t.rec.status === "In progress" || (isAccepted(t) && t.rec.kind === "fixed")) ||
-        !t.rec.visitedAt
-      )
-        return state;
+      // Simple flow: after the visit code the worker only taps "done". No quote, price, amounts or photos are asked.
+      if (!t || !(t.rec.status === "In progress" || isAccepted(t)) || !t.rec.visitedAt) return state;
       const after = photosOf(action.photos);
-      if (after.length === 0) return state;
       if (containsPhoneNumber(action.note)) return state;
-      const base = t.kind === "booking" ? t.rec.servicePrice : t.rec.budget;
-      const final = t.rec.kind === "visit" ? t.rec.quoteAmount : Math.round(action.finalAmount);
-      if (quoteProblem(final, 1) && final !== base) return state;
-      const received = Math.min(Math.max(0, Math.round(action.receivedAmount) || 0), final);
+      const final = t.rec.quoteAmount || (t.kind === "booking" ? t.rec.servicePrice : t.rec.budget);
+      const received = 0;
       const days = daysBetween(t.rec.startedAt || t.rec.acceptedAt || t.rec.createdAt, action.at);
       return tell(
         patchTarget(
@@ -2304,7 +2303,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ),
         t,
         "Work marked done",
-        `Please check the work. If you do nothing it is accepted in ${state.adminSettings.confirmHours} hours.`,
+        `Please rate the work to finish. If you do nothing it is accepted in ${state.adminSettings.confirmHours} hours.`,
         action.at,
       );
     }

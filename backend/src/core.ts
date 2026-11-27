@@ -698,13 +698,15 @@ export class Core {
       await this.store.update("users", userId, { workerId: record.id });
       this.userCache.drop(userId);
     }
-    await this.notify(userId, {
-      userId,
-      kind: "worker",
-      title: existing ? "Worker profile saved" : "Worker profile submitted",
-      text: status === "Pending review" ? "The team checks new profiles within a day." : "Your profile is live.",
-      to: "/worker",
-    });
+    // Saving an edit to a live profile needs no notification; a first submission, or one that goes back to review, does.
+    if (!existing || status === "Pending review")
+      await this.notify(userId, {
+        userId,
+        kind: "worker",
+        title: existing ? "Worker profile saved" : "Worker profile submitted",
+        text: status === "Pending review" ? "The team checks new profiles within a day." : "Your profile is live.",
+        to: "/worker",
+      });
     await this.bump([userId]);
     return withoutMedia(record);
   }
@@ -1137,7 +1139,40 @@ export class Core {
           "/admin/disputes",
         ).catch((e) => reportError(e, { where: "tellStaff" }));
     }
-    return { bookings: made.bookings.map((b) => this.view(b, "customer")), skipped: made.skipped };
+    return { bookings: this.collapseGroups(made.bookings).map((b) => this.view(b, "customer")), skipped: made.skipped };
+  }
+
+  /**
+   * One request can be sent to several workers at once (urgent bookings). The customer must see ONE booking:
+   * the worker who accepted, or, while nobody has, a single "finding a worker" card that names no one.
+   * Who declined or did not answer is never shown.
+   */
+  collapseGroups(rows: BookingDoc[]): BookingDoc[] {
+    const groups = new Map<string, BookingDoc[]>();
+    const out: BookingDoc[] = [];
+    for (const b of rows) {
+      if (!b.groupId) out.push(b);
+      else groups.set(b.groupId, [...(groups.get(b.groupId) ?? []), b]);
+    }
+    for (const g of groups.values()) {
+      const taken = g.find((b) => Boolean(b.acceptedAt));
+      if (taken) {
+        out.push(taken);
+        continue;
+      }
+      const open = g.filter((b) => b.status === "Requested").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const nextWavePending = g.some((b) => b.dispatchBatch === 1 && Boolean(b.dispatchAt));
+      const rep = open[0] ?? [...g].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]!;
+      out.push({
+        ...rep,
+        provider: "Finding the best available worker",
+        workerId: "",
+        workerOwnerId: "",
+        events: [],
+        ...(!open.length && nextWavePending ? { status: "Requested" as const } : {}),
+      });
+    }
+    return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   /** What each side may see. The visit code never goes to the worker; the address waits for payment. */
@@ -1200,18 +1235,7 @@ export class Core {
       if (out.booking.txn && out.booking.txn !== b.txn && out.booking.txn.startsWith("pay_")) {
         await this.claimCapturedPayment(tx, out.booking.txn, { kind: "booking", ref: b.id, orderId: out.booking.orderId }, at);
       }
-      // First to accept wins. Every other worker who was asked at the same time is told right away, with a nudge to
-      // answer another waiting request while it is still fresh.
-      if (b.status === "Requested" && out.booking.status === "Awaiting payment")
-        for (const sib of siblings)
-          if (sib.id !== b.id && sib.status === "Requested")
-            out.effects.notices.push({
-              userId: sib.workerOwnerId,
-              kind: "booking",
-              title: "Another worker was faster",
-              text: "The customer picked someone else for this request. Other requests are waiting for you: answer in the next 25 seconds to be first.",
-              to: "/worker",
-            });
+      // First to accept wins. The other workers' requests simply close (no notification: their list updates by itself).
       const refundDocs = await this.persist(tx, out.booking, out.effects, worker as WorkerDoc, customer as UserDoc, siblings, at, touched);
       // The visit charge moves into (or, after a refund, out of) the worker's wallet in the same transaction.
       const delta = Math.round((out.booking.released - b.released) * 100) / 100;
@@ -1280,11 +1304,14 @@ export class Core {
       }
       await tx.update("workers", worker.id, patch);
     }
-    for (const s of siblings)
-      if (s.id !== booking.id && s.status === "Requested" && booking.status === "Awaiting payment") {
-        await tx.set("bookings", engine.closeSibling(s, at));
-        touched.add(s.workerOwnerId);
-      }
+    for (const s of siblings) {
+      if (s.id === booking.id || s.status !== "Requested") continue;
+      // First to accept wins, or the customer cancelled the whole request: either way the other open requests close.
+      if (booking.status === "Awaiting payment") await tx.set("bookings", engine.closeSibling(s, at));
+      else if (booking.status === "Cancelled") await tx.set("bookings", engine.closeSibling(s, at, "group-cancelled"));
+      else continue;
+      touched.add(s.workerOwnerId);
+    }
     return refundDocs;
   }
 
@@ -1622,8 +1649,29 @@ export class Core {
   resolveDispute(id: string, a: Actor, outcome: "refund" | "release" | "split", note: string, split?: { refund: number; worker: number }) {
     return this.act(id, a, "any", (c) => engine.resolveDispute(c.b, outcome, note, c.at, split));
   }
+  /**
+   * The customer's rating is also their confirmation: rating a job the worker marked done completes the booking
+   * (and moves the visit charge to the worker) in the same step.
+   */
   rate(id: string, a: Actor, rating: number, feedback = "") {
-    return this.act(id, a, "customer", (c) => engine.rate(c.b, rating, feedback));
+    return this.act(id, a, "customer", (c) => {
+      if (c.b.status !== "Awaiting confirmation") return engine.rate(c.b, rating, feedback);
+      const done = engine.confirmDone(c.b, "customer", c.at);
+      if (!done.ok) return done;
+      const rated = engine.rate(done.booking, rating, feedback);
+      if (!rated.ok) return rated;
+      return {
+        ok: true as const,
+        booking: rated.booking,
+        effects: {
+          notices: [...done.effects.notices.filter((n) => n.userId !== c.b.customerId), ...rated.effects.notices],
+          refunds: [...done.effects.refunds, ...rated.effects.refunds],
+          creditBack: done.effects.creditBack + rated.effects.creditBack,
+          worker: { ...done.effects.worker, ...rated.effects.worker },
+          closeSiblings: done.effects.closeSiblings || rated.effects.closeSiblings,
+        },
+      };
+    });
   }
   /** Removes the sign-in record at Firebase when running on Firebase. Set by the server start-up. */
   removeAuthUser?: (uid: string) => Promise<void>;
@@ -1792,7 +1840,7 @@ export class Core {
         user: publicUser(u),
         worker: worker ? withoutMedia(worker) : null,
         bookings: [
-          ...asCustomer.map((b) => ({ ...this.view(b, "customer"), role: "customer" })),
+          ...this.collapseGroups(asCustomer).map((b) => ({ ...this.view(b, "customer"), role: "customer" })),
           ...asWorker.map((b) => ({ ...this.view(b, "worker"), role: "worker" })),
         ],
         notifications: notes,

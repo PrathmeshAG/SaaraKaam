@@ -17,20 +17,17 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { SAMPLE_PHOTO } from "./booking-detail";
 import { toast } from "sonner";
 import { PageFrame, SectionHeading } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { ProofPicker, ProofGallery, Timeline } from "@/components/workers/lifecycle";
+import { ProofGallery, Timeline } from "@/components/workers/lifecycle";
 import { ProTab, ScheduleTab } from "@/components/workers/worker-tools";
 import { IdCheckCard } from "@/components/workers/id-check";
 import { MapLinks, WorkerAvatar } from "@/components/workers/worker-ui";
-import { containsPhoneNumber, whatsappUrl } from "@/lib/contact";
+import { whatsappUrl } from "@/lib/contact";
 import { formatDay } from "@/lib/schedule";
-import { quoteProblem } from "@/lib/flow";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import {
   type PushState,
@@ -451,11 +448,6 @@ function RequestCard({ r }: { r: WorkRequest }) {
     r.status === "Awaiting confirmation" && r.confirmBy && now ? Date.parse(r.confirmBy) - now : 0;
   const demo = isDemoPhone(r.phone);
   const visit = r.kind === "visit";
-  const [open, setOpen] = useState(false);
-  const [quote, setQuote] = useState({ amount: "", days: "1", note: "" });
-  const [done, setDone] = useState({ amount: String(r.budget), received: "0", note: "" });
-  const [before, setBefore] = useState<string[]>([]);
-  const [after, setAfter] = useState<string[]>([]);
   const [error, setError] = useState("");
   const act = (response: "accept" | "decline") => {
     dispatch({ type: "respondRequest", id: r.id, response, at: nowIso() });
@@ -465,38 +457,19 @@ function RequestCard({ r }: { r: WorkRequest }) {
         : "Declined.",
     );
   };
-  const sendQuote = () => {
-    const amount = Number(quote.amount.replace(/,/g, ""));
-    const days = Number(quote.days);
-    const problem =
-      quoteProblem(amount, days) ??
-      (containsPhoneNumber(quote.note) ? "Do not write phone numbers in the note." : null);
-    if (problem) return setError(problem);
-    setError("");
-    dispatch({ type: "workerQuote", id: r.id, at: nowIso(), amount, days, note: quote.note });
-    toast.success("Price sent to the customer");
-  };
   const finish = () => {
-    const amount = Number(done.amount.replace(/,/g, ""));
-    const received = Number(done.received.replace(/,/g, "")) || 0;
-    const problem = visit ? null : (quoteProblem(amount, 1) ?? null);
-    if (problem) return setError(problem);
-    if (after.length === 0) return setError("Add at least one photo of the finished work.");
-    if (containsPhoneNumber(done.note)) return setError("Do not write phone numbers in the note.");
-    setError("");
     dispatch({
       type: "markDone",
       id: r.id,
       at: nowIso(),
-      finalAmount: visit ? r.quoteAmount : amount,
-      receivedAmount: received,
-      note: done.note,
-      photos: after,
+      finalAmount: r.quoteAmount || r.budget,
+      receivedAmount: 0,
+      note: "",
+      photos: [],
     });
-    toast.success("Sent to the customer to confirm");
+    toast.success("Sent to the customer to rate");
   };
-  const canStart = r.status === "Accepted" && visited && (!visit || r.quoteStatus === "Accepted");
-  const working = r.status === "In progress" || (r.status === "Accepted" && visited && !visit);
+  const working = r.status === "In progress" || (r.status === "Accepted" && visited);
   const checkCode = () => {
     if (!/^\d{4}$/.test(code)) return setError("Enter the 4-digit code the customer shows you.");
     // With the server, the code is never sent to the worker's phone, so only the server can check it.
@@ -698,147 +671,23 @@ function RequestCard({ r }: { r: WorkRequest }) {
         </div>
       )}
 
-      {r.status === "Accepted" && visited && visit && r.quoteStatus !== "Accepted" && (
-        <div className="mt-3 grid gap-2 rounded-lg border border-border p-3">
-          <strong className="text-sm">After you have seen the work, send your price</strong>
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              inputMode="numeric"
-              aria-label="Total price in rupees"
-              placeholder="Total price ₹"
-              value={quote.amount}
-              onChange={(e) =>
-                setQuote({ ...quote, amount: e.target.value.replace(/[^\d,]/g, "").slice(0, 9) })
-              }
-            />
-            <Input
-              inputMode="numeric"
-              aria-label="Days needed"
-              placeholder="Days needed"
-              value={quote.days}
-              onChange={(e) =>
-                setQuote({ ...quote, days: e.target.value.replace(/\D/g, "").slice(0, 3) })
-              }
-            />
-          </div>
-          <Textarea
-            rows={2}
-            maxLength={300}
-            aria-label="What the price includes"
-            placeholder="What is included: material, labour, polish…"
-            value={quote.note}
-            onChange={(e) => setQuote({ ...quote, note: e.target.value })}
-          />
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          <Button size="sm" onClick={sendQuote}>
-            <Send size={14} /> Send price
-          </Button>
-        </div>
-      )}
-      {r.status === "Quote sent" && (
-        <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-900">
-          You sent {formatINR(r.quoteAmount)} for {r.quoteDays} day{r.quoteDays > 1 ? "s" : ""}.
-          Waiting for the customer to say yes.
-        </p>
-      )}
-
-      {canStart && (
-        <div className="mt-3 grid gap-2 rounded-lg border border-border p-3">
-          <strong className="text-sm">Starting the work?</strong>
-          <p className="text-xs text-muted-foreground">
-            A photo of how it looks before you start protects you if there is a dispute later.
-          </p>
-          <ProofPicker value={before} onChange={setBefore} label="Before" />
-          <div>
-            <Button
-              size="sm"
-              loading={busy}
-              onClick={() => {
-                dispatch({ type: "startWork", id: r.id, at: nowIso(), photos: before });
-                toast("Work started");
-              }}
-            >
-              Start work
-            </Button>
-          </div>
-        </div>
-      )}
       {working && (
-        <div className="mt-3">
-          {!open ? (
-            <Button size="sm" onClick={() => setOpen(true)}>
+        <div className="mt-3 grid gap-2 rounded-lg border border-border p-3">
+          <strong className="text-sm">Job finished?</strong>
+          <p className="text-xs text-muted-foreground">
+            Settle the price directly with the customer. Tap below when the work is done: the customer rates it and your visit charge reaches
+            your wallet.
+          </p>
+          <div>
+            <Button size="sm" loading={busy} onClick={finish}>
               <Check size={14} /> Work is done
             </Button>
-          ) : (
-            <div className="grid gap-2 rounded-lg border border-border p-3">
-              <strong className="text-sm">Finish the job</strong>
-              {!visit && (
-                <label className="grid gap-1 text-xs font-medium">
-                  Final price ₹
-                  <Input
-                    inputMode="numeric"
-                    value={done.amount}
-                    onChange={(e) =>
-                      setDone({
-                        ...done,
-                        amount: e.target.value.replace(/[^\d,]/g, "").slice(0, 9),
-                      })
-                    }
-                  />
-                </label>
-              )}
-              <label className="grid gap-1 text-xs font-medium">
-                Already received from the customer ₹ (cash or UPI)
-                <Input
-                  inputMode="numeric"
-                  value={done.received}
-                  onChange={(e) =>
-                    setDone({
-                      ...done,
-                      received: e.target.value.replace(/[^\d,]/g, "").slice(0, 9),
-                    })
-                  }
-                />
-              </label>
-              <Textarea
-                rows={2}
-                maxLength={300}
-                aria-label="Note about the work"
-                placeholder="What you did (optional)"
-                value={done.note}
-                onChange={(e) => setDone({ ...done, note: e.target.value })}
-              />
-              <div>
-                <p className="mb-1 text-xs font-medium">Photos of the finished work</p>
-                <ProofPicker value={after} onChange={setAfter} label="After" />
-              </div>
-              {error && (
-                <p className="form-error" role="alert">
-                  {error}
-                </p>
-              )}
-              <div className="flex gap-2">
-                <Button size="sm" onClick={finish}>
-                  Send to customer
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-                  Cancel
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                The customer checks it. If they say nothing, it counts as accepted after a day.
-              </p>
-            </div>
-          )}
+          </div>
         </div>
       )}
       {r.status === "Awaiting confirmation" && (
         <div className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-900">
-          Waiting for the customer to confirm.{" "}
+          Waiting for the customer to rate the work.{" "}
           {now && confirmLeft > 0
             ? `Accepted automatically in ${formatCountdown(confirmLeft)} if they say nothing.`
             : ""}
@@ -947,16 +796,6 @@ function RequestCard({ r }: { r: WorkRequest }) {
               )}
               {r.status === "In progress" && (
                 <span className="text-muted-foreground">Use “Work is done” above.</span>
-              )}
-              {r.status === "Accepted" && (
-                <Button size="sm" variant="outline" onClick={() => setBefore([SAMPLE_PHOTO])}>
-                  Add sample photo
-                </Button>
-              )}
-              {open && (
-                <Button size="sm" variant="outline" onClick={() => setAfter([SAMPLE_PHOTO])}>
-                  Add sample “after” photo
-                </Button>
               )}
             </div>
           </details>

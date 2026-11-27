@@ -139,8 +139,13 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
       workerIds: ids, city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882,
       date, time: slotsFor(wk, date, new Date(s.clock.t))[0], estimate: 300, kind: "fixed",
     });
-    expect(made.body["bookings"]).toHaveLength(2); // a customer can ask as many workers as they like
+    // The customer sees ONE booking that names nobody; the two workers each hold their own request behind it.
+    expect(made.body["bookings"]).toHaveLength(1);
+    expect(made.body["bookings"][0].workerId).toBe("");
+    expect(made.body["bookings"][0].provider).not.toMatch(/Plumber/);
     expect(made.body["skipped"]).toBe(0);
+    const group = await s.store.query<BookingDoc>("bookings", { where: [["groupId", "==", made.body["bookings"][0].groupId]] });
+    expect(group).toHaveLength(2);
   });
 
   it("sends urgent requests to three Free Today newcomers even without Ustaad or urgent opt-in", async () => {
@@ -149,8 +154,10 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const seededPlumbers = await s.store.query<any>("workers", { where: [["trade", "==", "plumber"]] });
     for (const worker of seededPlumbers) await s.store.update("workers", worker.id, { accepting: false });
     const ids: string[] = [];
+    const accounts: Awaited<ReturnType<typeof s.login>>[] = [];
     for (let i = 0; i < 3; i++) {
       const account = await s.login(`94100000${String(i + 1).padStart(2, "0")}`);
+      accounts.push(account);
       const saved = await s.call("PUT", "/me/worker", account.token, profile({
         name: `Free Today newcomer ${i + 1}`,
         availableToday: true,
@@ -180,9 +187,19 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
       problem: "Urgent plumbing repair",
     });
     expect(made.status).toBe(200);
-    const firstWave = made.body["bookings"] as Array<{ workerId: string }>;
+    // One booking for the customer, three requests for the workers.
+    expect(made.body["bookings"]).toHaveLength(1);
+    expect(made.body["bookings"][0].workerId).toBe("");
+    const firstWave = await s.store.query<BookingDoc>("bookings", { where: [["groupId", "==", made.body["bookings"][0].groupId]] });
     expect(firstWave).toHaveLength(3);
     expect(new Set(firstWave.map((b) => b.workerId))).toEqual(new Set(ids));
+
+    // A worker with no customers left may still take an urgent request, and the count stays at zero.
+    await s.store.update("workers", ids[0]!, { leadCredits: 0 });
+    const mine = firstWave.find((b) => b.workerId === ids[0])!;
+    const taken = await s.call("POST", `/bookings/${mine.id}/accept`, accounts[0]!.token, {});
+    expect(taken.status).toBe(200);
+    expect((await s.store.get<any>("workers", ids[0]!))?.leadCredits).toBe(0);
   });
 
   it("dispatches urgent jobs to two Ustaad and one experienced worker, then a fresh-inclusive second wave", async () => {
@@ -228,7 +245,8 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
       problem: "Urgent plumbing repair",
     });
     expect(made.status).toBe(200);
-    const firstWave = made.body["bookings"] as Array<{ id: string; workerId: string; groupId: string; dispatchBatch: number }>;
+    expect(made.body["bookings"]).toHaveLength(1);
+    const firstWave = await s.store.query<BookingDoc>("bookings", { where: [["groupId", "==", made.body["bookings"][0].groupId]] });
     expect(firstWave).toHaveLength(3);
     expect(firstWave.filter((b) => ids.slice(0, 2).includes(b.workerId))).toHaveLength(2);
     expect(firstWave.some((b) => ids.slice(2, 8).includes(b.workerId))).toBe(true);

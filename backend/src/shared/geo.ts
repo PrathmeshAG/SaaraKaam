@@ -92,7 +92,22 @@ export const CITIES: readonly City[] = [
   },
 ];
 
-export const CITY_NAMES: readonly string[] = CITIES.map((c) => c.name);
+// Suggestions only. The city field remains free text for every Indian city or town.
+export const CITY_NAMES: readonly string[] = [...new Set([
+  ...CITIES.map((c) => c.name),
+  "Agra", "Ahmedabad", "Ajmer", "Akola", "Aligarh", "Amritsar", "Aurangabad",
+  "Bareilly", "Belagavi", "Bhopal", "Bhubaneswar", "Chandigarh", "Chennai",
+  "Coimbatore", "Cuttack", "Dehradun", "Dhanbad", "Faridabad", "Gandhinagar",
+  "Ghaziabad", "Gorakhpur", "Gurugram", "Guwahati", "Gwalior", "Howrah",
+  "Jabalpur", "Jaipur", "Jalandhar", "Jammu", "Jamnagar", "Jamshedpur",
+  "Jhansi", "Jodhpur", "Kanpur", "Kochi", "Kolhapur", "Kolkata", "Kota",
+  "Kozhikode", "Latur", "Lucknow", "Ludhiana", "Madurai", "Mangaluru",
+  "Meerut", "Mysuru", "Navi Mumbai", "Noida", "Panaji", "Patna", "Prayagraj",
+  "Raipur", "Rajkot", "Ranchi", "Rourkela", "Salem", "Sangli", "Shimla",
+  "Siliguri", "Solapur", "Srinagar", "Surat", "Thane", "Thiruvananthapuram",
+  "Tiruchirappalli", "Udaipur", "Ujjain", "Vadodara", "Varanasi", "Vasai-Virar",
+  "Vijayawada", "Visakhapatnam"
+])];
 export const DEFAULT_CITY = "";
 export const DEFAULT_AREA = "";
 
@@ -100,6 +115,43 @@ export const findCity = (name: string): City | undefined =>
   CITIES.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
 export const areasOf = (city: string): readonly string[] =>
   findCity(city)?.areas ?? [];
+
+/** Normalize a user-entered Indian city/town without restricting it to the suggestion list. */
+export const normalizeCityName = (value: string): string =>
+  value.trim().replace(/\s+/g, " ");
+
+export const isValidCityName = (value: string): boolean => {
+  const city = normalizeCityName(value);
+  return city.length >= 2 && city.length <= 80 && /^[\p{L}][\p{L} .'-]*[\p{L}]$|^[\p{L}]{2}$/u.test(city);
+};
+
+const editDistance = (a: string, b: string): number => {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diagonal = row[0]!;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const above = row[j]!;
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return row[b.length]!;
+};
+
+/** Suggest a likely typo only; callers must ask the user before applying it. */
+export const suggestCityName = (value: string): string | undefined => {
+  const city = normalizeCityName(value);
+  if (city.length < 4 || !isValidCityName(city)) return undefined;
+  const lower = city.toLocaleLowerCase();
+  let best: { name: string; distance: number } | undefined;
+  for (const name of CITY_NAMES) {
+    const distance = editDistance(lower, name.toLocaleLowerCase());
+    if (distance > Math.max(1, Math.floor(lower.length * 0.2))) continue;
+    if (!best || distance < best.distance) best = { name, distance };
+  }
+  return best && best.name.toLocaleLowerCase() !== lower ? best.name : undefined;
+};
 
 type Point = { lat: number; lng: number };
 const rad = (deg: number) => (deg * Math.PI) / 180;

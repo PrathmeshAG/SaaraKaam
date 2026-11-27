@@ -22,7 +22,7 @@ import { AnimatedCheck } from "@/components/motion";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ProofGallery, Timeline } from "@/components/workers/lifecycle";
+import { Timeline } from "@/components/workers/lifecycle";
 import {
   ContactActions,
   MapLinks,
@@ -67,7 +67,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const cachedWorker = booking ? state.workers.find((w) => w.id === booking.workerId) : undefined;
   const [remoteWorker, setRemoteWorker] = useState<Worker | undefined>(undefined);
   useEffect(() => {
-    if (!apiEnabled || !booking || cachedWorker) return;
+    if (!apiEnabled || !booking || !booking.workerId || cachedWorker) return;
     let cancelled = false;
     api<{ worker: Worker }>(`/workers/${encodeURIComponent(booking.workerId)}`)
       .then((res) => { if (!cancelled) setRemoteWorker(res.worker); })
@@ -93,11 +93,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     );
 
   const first = booking.provider.split(" ")[0];
-  const groupBookings = booking.groupId
-    ? state.bookings
-        .filter((b) => b.groupId === booking.groupId)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    : [];
+  // While nobody has accepted, the server sends one booking that names no worker.
+  const finding = !booking.workerId;
   const visit = booking.kind === "visit";
   const steps = [
     "Request sent",
@@ -169,7 +166,6 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const message = `Hi ${first}, I booked you on SaaraKaam for ${day}, ${booking.time}. Address: ${booking.address}, ${booking.area}. Map: ${booking.mapsUrl || "—"}`;
   const demoWorker = worker ? isDemoPhone(worker.contact.phone) : true;
   const finalAmount = booking.finalAmount || (visit ? booking.quoteAmount : booking.servicePrice);
-  const dueToWorker = Math.max(0, finalAmount - booking.advance - booking.receivedAmount);
 
   const chat = () => {
     const id = openConversation(
@@ -205,33 +201,13 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
       {booking.status === "Completed" && !booking.rating && (
         <Illustration name="rate-review" className="booking-hero-image mb-4 w-full" />
       )}
-      {groupBookings.length > 1 && (
-        <section className="mb-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Multi-worker request</p>
-              <h2 className="mt-1 text-base font-bold">Responses from {groupBookings.length} workers</h2>
-            </div>
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">One booking only</span>
-          </div>
-          <div className="grid gap-2">
-            {groupBookings.map((item) => {
-              const accepted = ["Awaiting payment", "Confirmed", "In progress", "Quote sent", "Awaiting confirmation", "Completed"].includes(item.status);
-              const statusLabel = accepted ? "Accepted" : item.status === "Requested" ? "Waiting for reply" : item.status === "Expired" && item.closedReason === "taken" ? "Closed — another worker accepted" : item.status;
-              return (
-                <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
-                  <div className="min-w-0">
-                    <strong className="block truncate text-sm">{item.provider}</strong>
-                    <small className="text-muted-foreground">{item.service}</small>
-                  </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${accepted ? "bg-emerald-50 text-emerald-700" : item.status === "Requested" ? "bg-amber-50 text-amber-800" : "bg-muted text-muted-foreground"}`}>
-                    {accepted ? "✓ " : ""}{statusLabel}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">When one worker accepts, the remaining requests close automatically. You only confirm and pay once.</p>
+      {finding && (
+        <section className="mb-4 rounded-2xl border border-border bg-card p-4 shadow-sm" aria-label="Finding a worker">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Urgent request</p>
+          <h2 className="mt-1 text-base font-bold">We are asking nearby workers</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            The first worker who says yes gets the job and you will see their details here. Nothing is charged until you pay.
+          </p>
         </section>
       )}
       <div
@@ -250,7 +226,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           <div>
             <p className="track-kicker">{booking.status}</p>
             <h2>
-              {booking.status === "Requested" && `Waiting for ${first} to accept`}
+              {booking.status === "Requested" && (finding ? "Finding a worker for you" : `Waiting for ${first} to accept`)}
               {booking.status === "Awaiting payment" && `${first} said yes. Pay to confirm`}
               {booking.status === "Confirmed" &&
                 (booking.visitedAt
@@ -267,12 +243,12 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                   : "We are looking into your issue")}
               {booking.status === "Completed" && "All done"}
               {booking.status === "Cancelled" && "Booking cancelled"}
-              {booking.status === "Declined" && `${first} could not take this`}
+              {booking.status === "Declined" && (finding ? "No worker could take this" : `${first} could not take this`)}
               {booking.status === "Expired" && "Request expired"}
             </h2>
             <p>
               {booking.status === "Requested" &&
-                (msLeft > 0
+                (!finding && msLeft > 0
                   ? `They have about ${formatCountdown(msLeft)} to reply. Nothing is charged yet.`
                   : "Nothing is charged yet.")}
               {booking.status === "Awaiting payment" &&
@@ -352,13 +328,15 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                     : booking.issueStatus === "Refunded"
                       ? "The SaaraKaam team decided in your favour. A full refund has started. "
                       : "You cancelled this booking. ")}
-                {booking.status === "Declined" && `${first} could not take this job. `}
+                {booking.status === "Declined" && (finding ? "No worker could take this job. " : `${first} could not take this job. `)}
                 {booking.status === "Expired" &&
                   (lostToOther
                     ? "Another worker accepted first. "
                     : booking.acceptedAt && !booking.txn
                       ? `You did not pay within ${state.adminSettings.payWindowMins} minutes, so ${first} was released. `
-                      : `${first} did not reply in time. `)}
+                      : finding
+                        ? "No worker accepted in time. Nothing was charged. "
+                        : `${first} did not reply in time. `)}
                 {booking.quoteStatus === "Declined"
                   ? "Only the platform charge and visit charge you paid are used."
                   : booking.txn
@@ -424,8 +402,8 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 className="mt-4 flex items-center gap-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900"
                 role="status"
               >
-                <Timer size={16} /> Waiting for {first} to accept. Nothing is charged yet.{" "}
-                {now ? (
+                <Timer size={16} /> {finding ? "Waiting for a worker to accept" : `Waiting for ${first} to accept`}. Nothing is charged yet.{" "}
+                {now && !finding ? (
                   msLeft > 0 ? (
                     <>
                       Reply expected in{" "}
@@ -465,9 +443,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             {booking.status === "Confirmed" && visited && (
               <div className="mt-4 flex items-center gap-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
                 <AnimatedCheck size={34} />
-                {visit && booking.quoteStatus !== "Accepted"
-                  ? `${first} visited. ${first} will send you a price now. You decide after that.`
-                  : `${first} visited. Pay ${formatINR(Math.max(0, finalAmount - booking.advance))} to ${first} directly after the work.`}
+                {first} visited. Settle the work price directly with {first}. When the work is done you will be asked to rate it.
               </div>
             )}
             {booking.status === "In progress" && (
@@ -510,85 +486,36 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             </section>
           )}
 
-          {(booking.status === "Awaiting confirmation" ||
-            booking.status === "Disputed" ||
-            booking.status === "Completed") &&
-            booking.doneAt && (
-              <section className="detail-section" aria-label="Work report">
-                <h3>
-                  {booking.status === "Awaiting confirmation"
-                    ? `${first} says the work is done`
-                    : "Work report"}
-                </h3>
-                <div className="mt-3 rounded-2xl border border-border bg-muted/20 p-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <p className="text-xs text-muted-foreground">Final work price</p>
-                      <p className="mt-1 text-xl font-semibold tabular-nums">
-                        {formatINR(finalAmount)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Days taken</p>
-                      <p className="mt-1 text-xl font-semibold tabular-nums">{booking.daysTaken}</p>
-                    </div>
-                  </div>
-                  <div className="mt-4 grid gap-2 border-t border-border/70 pt-3 text-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">Already paid directly</span>
-                      <strong className="tabular-nums">{formatINR(booking.receivedAmount)}</strong>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">Visit charge adjusted</span>
-                      <strong className="tabular-nums">{formatINR(booking.advance)}</strong>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-                      <span className="font-medium">Remaining to pay {first}</span>
-                      <strong className="text-lg tabular-nums">{formatINR(dueToWorker)}</strong>
-                    </div>
-                  </div>
+          {booking.status === "Awaiting confirmation" && booking.doneAt && (
+            <section className="detail-section" aria-label="Rate the work">
+              <h3>{first} says the work is done</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Was the work done properly? Rate {first} to finish the booking. Settle the work price directly with {first}.
+              </p>
+              <div className="mt-3">
+                <RateBox
+                  who={booking.provider}
+                  onSubmit={(rating, feedback) => {
+                    dispatch({ type: "rateBooking", id: booking.id, rating, feedback, at: at() });
+                    toast.success("Thanks. The booking is complete.");
+                  }}
+                />
+              </div>
+              <div className="mt-4 grid gap-2">
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Timer size={13} />
+                  {now && confirmLeft > 0
+                    ? `If you do nothing, the work is accepted in ${formatCountdown(confirmLeft)}.`
+                    : "Checking…"}
+                </p>
+                <div>
+                  <Button variant="outline" onClick={() => setIssueOpen((v) => !v)}>
+                    <AlertTriangle size={15} /> Report a problem
+                  </Button>
                 </div>
-                {booking.receivedAmount > 0 && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {first} says you already paid {formatINR(booking.receivedAmount)} directly. If
-                    this amount is incorrect, report a problem for the team to review.
-                  </p>
-                )}
-                {booking.workerNote && <p className="mt-2 text-sm">“{booking.workerNote}”</p>}
-                <div className="mt-3 grid gap-3">
-                  <ProofGallery title="Before" photos={booking.proofBefore} />
-                  <ProofGallery title="After" photos={booking.proofAfter} />
-                </div>
-                {booking.status === "Awaiting confirmation" && (
-                  <div className="mt-4 grid gap-2">
-                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Timer size={13} />
-                      {now && confirmLeft > 0
-                        ? `If you do nothing, the work is accepted in ${formatCountdown(confirmLeft)}.`
-                        : "Checking…"}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        onClick={() => {
-                          send({
-                            type: "confirmDone",
-                            id: booking.id,
-                            at: at(),
-                            actor: "customer",
-                          });
-                          toast.success("Thanks. The work is confirmed.");
-                        }}
-                      >
-                        <Check size={15} /> The work is fine
-                      </Button>
-                      <Button variant="outline" onClick={() => setIssueOpen((v) => !v)}>
-                        <AlertTriangle size={15} /> Report a problem
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
+              </div>
+            </section>
+          )}
 
           {booking.status === "Disputed" && (
             <section className="detail-section" aria-label="Problem reported">

@@ -37,11 +37,15 @@ const QUESTIONS = [
 const LIVE_QUESTIONS = [
   {
     q: "How does a booking work?",
-    a: "Pick a worker and send a request. When the worker accepts, you pay the visit charge and a small platform charge. When the worker arrives, share the 4-digit visit code. The work price is agreed with the worker and paid to them directly, in cash or UPI.",
+    a: "Pick a worker and send a request. When the worker accepts, you pay the visit charge and a small platform charge. When the worker arrives, share the 4-digit visit code. The work price is agreed with the worker and paid to them directly, in cash or UPI. When the work is done, rate it to finish the booking.",
+  },
+  {
+    q: "What is an urgent booking?",
+    a: "Your request goes to up to three suitable workers at once, then to more workers if nobody accepts in time. The first worker who accepts gets the job and you see only that worker. Nothing is charged until a worker accepts.",
   },
   {
     q: "What do I pay on SaaraKaam?",
-    a: "The visit charge and a small platform charge. The visit charge is held safely and reaches the worker once the job is finished. SaaraKaam takes no commission on the work price.",
+    a: "The visit charge and a small platform charge. The visit charge is held safely and reaches the worker once you rate the finished job, or it is accepted automatically. SaaraKaam takes no commission on the work price.",
   },
   {
     q: "How do refunds work?",

@@ -18,9 +18,9 @@ import { formatINR } from "@/lib/sabkaam";
 const STEPS = [
   {
     t: "Pick a worker",
-    d: "Compare ratings, price and who is free today. Every profile has a real photo.",
+    d: "Compare ratings, price and who is free today. Every profile has a real photo. In a hurry? Choose Urgent and the nearest suitable workers are asked at once.",
   },
-  { t: "The worker accepts", d: "Nothing is charged until the worker says yes." },
+  { t: "The worker accepts", d: "Nothing is charged until a worker says yes. The first worker to accept gets the job." },
   {
     t: "You pay a small charge",
     d: "A visit charge (held safely until the job is done) and a platform charge. Both are shown before you pay.",
@@ -33,6 +33,10 @@ const STEPS = [
     t: "Pay the worker directly",
     d: "The work price is agreed with the worker and paid to them. We take no commission on it.",
   },
+  {
+    t: "Rate the work",
+    d: "When the work is done, your rating finishes the booking and the visit charge reaches the worker.",
+  },
 ];
 
 const TRUST = [
@@ -44,7 +48,7 @@ const TRUST = [
   {
     icon: KeyRound,
     t: "Visit code",
-    d: "The worker is paid the visit charge only after the job is finished, and the code shows they came.",
+    d: "The worker is paid the visit charge only after you rate the finished job, and the code shows they came.",
   },
   {
     icon: Clock3,

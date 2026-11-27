@@ -340,12 +340,15 @@ export function respond(
   const took = Math.max(1, Math.round((Date.parse(at) - Date.parse(b.createdAt)) / 60000));
   fx.worker.responseMins = Math.min(60, Math.max(1, Math.round(worker.responseMins * 0.7 + took * 0.3)));
   if (response === "decline") {
-    fx.notices.push(
-      toCustomer(b, `${b.provider} could not take this job`, "Nothing was charged. Pick another worker for the same time."),
-    );
+    // One request goes to several workers at once. The customer is not told about each "no": only the worker who says yes is shown.
+    if (!b.groupId)
+      fx.notices.push(
+        toCustomer(b, `${b.provider} could not take this job`, "Nothing was charged. Pick another worker for the same time."),
+      );
     return { ok: true, booking: settled(withEvent(b, at, "Worker declined", { status: "Declined" })), effects: fx };
   }
-  if (Math.max(0, worker.leadCredits - openLeads) < 1)
+  // Urgent requests may reach workers with no customers left, so they can accept too. The count never goes below zero.
+  if (!b.urgent && Math.max(0, worker.leadCredits - openLeads) < 1)
     return fail("You have no customers left. Add a pack to accept new requests.");
   const payBy = addMinutes(at, settings.payWindowMins);
   const creditUsed = Math.min(customerCredit, b.fee, Math.max(0, b.fee + b.advance - 1));
@@ -370,8 +373,13 @@ export function respond(
 }
 
 /** Closes a sibling that lost the race. */
-export const closeSibling = (b: BookingDoc, at: string): BookingDoc =>
-  settled(withEvent(b, at, "Taken by another worker", { status: "Expired", closedReason: "taken" }));
+export const closeSibling = (b: BookingDoc, at: string, reason: "taken" | "group-cancelled" = "taken"): BookingDoc =>
+  settled(
+    withEvent(b, at, reason === "taken" ? "Taken by another worker" : "Customer cancelled the request", {
+      status: "Expired",
+      closedReason: reason,
+    }),
+  );
 
 /** One hour before the appointment, if that is still ahead. Empty for urgent jobs (the worker is already coming). */
 export function reminderTime(b: BookingDoc, at: string): string {
@@ -499,7 +507,7 @@ export function pay(
 export function expire(b: BookingDoc, at: string): Outcome | null {
   const fx = noEffects();
   if (b.status === "Requested" && b.expiresAt && b.expiresAt <= at) {
-    fx.notices.push(toCustomer(b, `${b.provider} did not respond`, "Nothing was charged. Try another worker."));
+    if (!b.groupId) fx.notices.push(toCustomer(b, `${b.provider} did not respond`, "Nothing was charged. Try another worker."));
     fx.worker.failedJobs = 1; // the worker did not answer in time
     return { ok: true, booking: settled(withEvent(b, at, "No reply from the worker", { status: "Expired" })), effects: fx };
   }
@@ -631,17 +639,7 @@ export function verifyVisit(b: BookingDoc, code: string, at: string): Outcome {
   if (!/^\d{4}$/.test(code) || code !== b.visitCode) return fail("That code does not match. Ask the customer again.");
   const fx = noEffects();
   fx.worker.leadCredits = -1;
-  fx.notices.push(
-    toCustomer(b, "Visit confirmed", `${b.provider} reached and the code matched. Next: the price for the work.`),
-  );
-  if (b.advance > 0)
-    fx.notices.push({
-      userId: b.workerOwnerId,
-      kind: "payment",
-      title: "Visit confirmed",
-      text: `Your visit charge of ₹${b.advance} is added to your wallet when the job is finished.`,
-      to: "/worker?tab=requests",
-    });
+  // No notification here: both people are standing at the door, and the screens update by themselves.
   return {
     ok: true,
     booking: settled(
@@ -758,22 +756,23 @@ export function startWork(b: BookingDoc, photoCount: number, at: string): Outcom
 
 export function markDone(
   b: BookingDoc,
-  input: { finalAmount: number; receivedAmount: number; note: string; photoCount: number },
+  input: { finalAmount?: number; receivedAmount?: number; note?: string; photoCount?: number },
   settings: AdminSettings,
   at: string,
 ): Outcome {
-  if (!(b.status === "In progress" || (b.status === "Confirmed" && b.kind === "fixed")) || !b.visitedAt)
+  // Simple flow: the worker met the customer (visit code entered) and taps "Work is done". No price, amounts or photos are asked:
+  // the job price is settled directly between the two. The customer then rates the work, which completes the booking.
+  if (!(b.status === "In progress" || b.status === "Confirmed") || !b.visitedAt)
     return fail("This job is not ready to be marked done.");
-  if (input.photoCount < 1) return fail("Add at least one photo of the finished work.");
-  if (containsPhoneNumber(input.note)) return fail("Do not write phone numbers in the note.");
-  const base = b.servicePrice;
-  const final = b.kind === "visit" ? b.quoteAmount : Math.round(input.finalAmount);
-  if (quoteProblem(final, 1) && final !== base) return fail("Check the final price.");
-  const received = Math.min(Math.max(0, Math.round(input.receivedAmount) || 0), final);
+  const note = input.note ?? "";
+  if (containsPhoneNumber(note)) return fail("Do not write phone numbers in the note.");
+  const final = b.quoteAmount || b.servicePrice;
+  const received = 0;
+  const photoCount = Math.max(0, input.photoCount ?? 0);
   const days = daysBetween(b.startedAt || b.acceptedAt || b.createdAt, at);
   const fx = noEffects();
   fx.notices.push(
-    toCustomer(b, "Work marked done", `Please check the work. If you do nothing it is accepted in ${settings.confirmHours} hours.`),
+    toCustomer(b, `${b.provider} says the work is done`, `Please rate the work to finish the booking. If you do nothing it is accepted in ${settings.confirmHours} hours.`),
   );
   return {
     ok: true,
@@ -782,11 +781,11 @@ export function markDone(
         status: "Awaiting confirmation",
         doneAt: at,
         confirmBy: plusHours(at, settings.confirmHours),
-        proofAfterCount: Math.min(MAX_PROOF_PHOTOS, input.photoCount),
+        proofAfterCount: Math.min(MAX_PROOF_PHOTOS, photoCount),
         finalAmount: final,
         receivedAmount: received,
         daysTaken: days,
-        workerNote: cleanText(input.note, 300),
+        workerNote: cleanText(note, 300),
       }),
     ),
     effects: fx,
@@ -803,8 +802,8 @@ export function finish(b: BookingDoc, at: string, how: string): Outcome {
   fx.worker.jobsDone = 1;
   const held = payoutHeld(b);
   fx.notices.push(
-    toCustomer(b, "Job completed", `${b.provider} · ${rupees(final)}. The visit charge is adjusted in this price. Please rate the work.`),
-    toWorker(b, "Job completed", `${b.customerName || "Customer"} · job price ${rupees(final)}, settled directly with the customer.${b.advance > 0 ? (held ? ` Your visit charge of ₹${b.advance} is on a short check by the team and will reach your wallet soon.` : ` Your visit charge of ₹${b.advance} is now in your wallet.`) : ""}`),
+    toCustomer(b, "Job completed", `${b.provider}. The work is accepted. Please rate it.`),
+    toWorker(b, "Job completed", `${b.customerName || "Customer"} · the work price is settled directly with the customer.${b.advance > 0 ? (held ? ` Your visit charge of ₹${b.advance} is on a short check by the team and will reach your wallet soon.` : ` Your visit charge of ₹${b.advance} is now in your wallet.`) : ""}`),
   );
   return {
     ok: true,

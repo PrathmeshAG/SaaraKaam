@@ -404,13 +404,18 @@ export function ProTab({ me }: { me: Worker }) {
         {WORKER_PLANS.map((plan, i) => {
           const total = withGst(plan.price).total;
           const lower = tier > i + 1; // a higher plan is running
+          const current = tier === i + 1; // this is the plan that is on now
           return (
             <article
               key={plan.id}
-              className={`plan-card ${plan.id === "ustaad" ? "is-premium" : ""}`}
+              className={`plan-card ${plan.id === "ustaad" ? "is-premium" : ""} ${current ? "is-active" : ""} ${lower ? "is-dim" : ""}`}
+              aria-current={current ? "true" : undefined}
             >
-              
-              {plan.id === "ustaad" && <span className="plan-flag is-gold">★ Ustaad</span>}
+              {current ? (
+                <span className="plan-flag is-free">Current plan</span>
+              ) : (
+                plan.id === "ustaad" && <span className="plan-flag is-gold">★ Ustaad</span>
+              )}
               <h3>{plan.name}</h3>
               <p className="plan-tag">{plan.tagline}</p>
               <p className="plan-price">
@@ -431,7 +436,7 @@ export function ProTab({ me }: { me: Worker }) {
                 onClick={() => setBuying(plan)}
               >
                 {lower
-                  ? "Higher plan running"
+                  ? "Not available: a higher plan is on"
                   : running
                     ? tier === i + 1
                       ? `Add ${plan.customers} more customers`

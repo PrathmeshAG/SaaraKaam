@@ -636,20 +636,23 @@ describe("job lifecycle after the worker accepts", () => {
     expect(b.released).toBe(b.advance);
     expect(s.workers.find((w) => w.id === nagpurPlumber.id)!.jobsDone).toBe(before + 1);
   });
-  it("needs an after-photo before a job can be marked done", () => {
-    const s = run([
-      ...accepted(),
-      {
-        type: "markDone",
-        id: "bk-1",
-        at,
-        finalAmount: 800,
-        receivedAmount: 0,
-        note: "",
-        photos: [],
-      } as Action,
-    ]);
-    expect(s.bookings[0]?.status).toBe("Confirmed");
+  it("needs no photo or price: the worker taps done, and the customer's rating completes the job", () => {
+    const done = {
+      type: "markDone",
+      id: "bk-1",
+      at,
+      finalAmount: 0,
+      receivedAmount: 0,
+      note: "",
+      photos: [],
+    } as Action;
+    const waiting = run([...accepted(), done]);
+    expect(waiting.bookings[0]?.status).toBe("Awaiting confirmation");
+    const finished = reducer(waiting, { type: "rateBooking", id: "bk-1", rating: 5, at });
+    const b = finished.bookings[0]!;
+    expect(b.status).toBe("Completed");
+    expect(b.rating).toBe(5);
+    expect(b.released).toBe(b.advance);
   });
   it("accepts a job automatically when the customer stays silent", () => {
     const s = run([...accepted(), ...doneSteps("bk-1")]);

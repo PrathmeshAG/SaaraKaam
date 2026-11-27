@@ -313,6 +313,38 @@ describe("worker wallet", () => {
     expect(await bal()).toBe(100); // never twice
   });
 
+  it("simple flow: worker taps done, the customer's rating completes the booking and pays the visit charge", async () => {
+    const { s, w, c, book, wid } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    const id = await book();
+    await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
+    const code = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id).visitCode as string;
+    const bal = async () => ((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance;
+    // done is refused before the worker has met the customer
+    expect((await s.call("POST", `/bookings/${id}/done`, w.token, {})).status).toBe(400);
+    await s.call("POST", `/bookings/${id}/verify`, w.token, { code });
+    // no quote, no start, no price, no photos
+    const done = await s.call("POST", `/bookings/${id}/done`, w.token, {});
+    expect(done.status).toBe(200);
+    expect(done.body["booking"].status).toBe("Awaiting confirmation");
+    expect(await bal()).toBe(0); // held until the customer rates
+    const before = ((await s.call("GET", "/sync?since=0", c.token)).body["notifications"] as unknown[]).length;
+    const rated = await s.call("POST", `/bookings/${id}/rate`, c.token, { rating: 5, feedback: "" });
+    expect(rated.status).toBe(200);
+    expect(rated.body["booking"].status).toBe("Completed");
+    expect(rated.body["booking"].rating).toBe(5);
+    expect(await bal()).toBe(100);
+    const profile = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    expect(profile.jobsDone).toBe(1);
+    expect(profile.reviews).toBeGreaterThanOrEqual(1);
+    // the customer is not buzzed about the step they just did themselves
+    const after = (await s.call("GET", "/sync?since=0", c.token)).body["notifications"] as unknown[];
+    expect(after.length).toBe(before);
+    // a second rating changes nothing and pays nothing again
+    await s.call("POST", `/bookings/${id}/rate`, c.token, { rating: 1, feedback: "" });
+    expect(await bal()).toBe(100);
+  });
+
   it("customer who does not hire after the visit: no refund, the worker keeps the visit charge", async () => {
     const { s, w, c, book } = await world();
     s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
@@ -944,15 +976,20 @@ describe("three workers asked at once: the first to accept wins, like a train se
       workerIds: [wid1, b.wid, d.wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit",
     });
     expect(made.status).toBe(200);
-    const rows = made.body["bookings"] as { id: string; workerId: string }[];
-    expect(rows).toHaveLength(3);
+    // The customer gets ONE booking back; each worker has their own request behind it.
+    const shown = made.body["bookings"] as { id: string; workerId: string; groupId: string }[];
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.workerId).toBe("");
+    const group = await s.store.query<{ id: string; workerId: string }>("bookings", { where: [["groupId", "==", shown[0]!.groupId]] });
+    expect(group).toHaveLength(3);
+    const rows = group;
     const idOf = (wid: string) => rows.find((r) => r.workerId === wid)!.id;
     const workers = [
       { who: w1, id: idOf(wid1) },
       { who: b.w, id: idOf(b.wid) },
       { who: d.w, id: idOf(d.wid) },
     ];
-    const customerView = async () => ((await s.call("GET", "/sync?since=0", c.token)).body["bookings"] as { id: string; status: string }[]).filter((x) => rows.some((r) => r.id === x.id));
+    const customerView = async () => ((await s.call("GET", "/sync?since=0", c.token)).body["bookings"] as { id: string; status: string; groupId: string; provider: string; workerId: string }[]).filter((x) => x.groupId === shown[0]!.groupId);
     return { s, c, workers, customerView };
   }
 
@@ -965,22 +1002,63 @@ describe("three workers asked at once: the first to accept wins, like a train se
     expect(lost).toHaveLength(2);
     for (const r of lost) expect(String(r.body["error"] ?? r.body["message"])).toMatch(/faster/i);
     const mine = await customerView();
-    expect(mine.filter((x) => x.status === "Awaiting payment")).toHaveLength(1);
-    expect(mine.filter((x) => x.status === "Expired")).toHaveLength(2);
+    // The customer sees only the worker who accepted. Nobody who was too late appears.
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.status).toBe("Awaiting payment");
   });
 
-  it("the workers who were too late get an alert and a clear 'taken' state, not a mystery", async () => {
+  it("the workers who were too late get a clear 'taken' state and no extra notification", async () => {
     const { s, workers } = await three();
     await s.call("POST", `/bookings/${workers[1]!.id}/accept`, workers[1]!.who.token, {});
     for (const loser of [workers[0]!, workers[2]!]) {
       const sync = (await s.call("GET", "/sync?since=0", loser.who.token)).body as { notifications: { title: string }[]; requests?: { id: string; closedReason?: string }[]; bookings?: { id: string; closedReason?: string }[] };
-      expect(sync.notifications.some((n) => n.title === "Another worker was faster")).toBe(true);
+      expect(sync.notifications.some((n) => n.title === "Another worker was faster")).toBe(false);
       const mine = [...(sync.requests ?? []), ...(sync.bookings ?? [])].find((x) => x.id === loser.id);
       expect(mine?.closedReason).toBe("taken");
     }
     // trying to accept after losing is refused plainly
     const late = await s.call("POST", `/bookings/${workers[0]!.id}/accept`, workers[0]!.who.token, {});
     expect(late.status).toBe(409);
+  });
+
+  it("a worker saying no is invisible to the customer: no notification, still one booking", async () => {
+    const { s, c, workers, customerView } = await three();
+    const before = ((await s.call("GET", "/sync?since=0", c.token)).body["notifications"] as { title: string }[]).length;
+    const no = await s.call("POST", `/bookings/${workers[0]!.id}/decline`, workers[0]!.who.token, {});
+    expect(no.status).toBe(200);
+    const after = (await s.call("GET", "/sync?since=0", c.token)).body["notifications"] as { title: string }[];
+    expect(after.length).toBe(before);
+    expect(after.some((n) => /could not take/i.test(n.title))).toBe(false);
+    const mine = await customerView();
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.status).toBe("Requested");
+  });
+
+  it("the customer sees the accepting worker by name, and only that worker", async () => {
+    const { s, workers, customerView } = await three();
+    await s.call("POST", `/bookings/${workers[2]!.id}/decline`, workers[2]!.who.token, {});
+    const won = await s.call("POST", `/bookings/${workers[1]!.id}/accept`, workers[1]!.who.token, {});
+    expect(won.status).toBe(200);
+    const mine = await customerView();
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.id).toBe(workers[1]!.id);
+    const stored = await s.store.get<{ id: string; provider: string; workerId: string }>("bookings", workers[1]!.id);
+    expect(mine[0]!.provider).toBe(stored!.provider);
+    expect(mine[0]!.workerId).toBe(stored!.workerId);
+    expect(mine[0]!.provider).not.toMatch(/Finding/);
+  });
+
+  it("cancelling while nobody has accepted closes every request in the group", async () => {
+    const { s, c, workers, customerView } = await three();
+    const shownId = (await customerView())[0]!.id;
+    const gone = await s.call("POST", `/bookings/${shownId}/cancel`, c.token, {});
+    expect(gone.status).toBe(200);
+    for (const w of workers) {
+      const late = await s.call("POST", `/bookings/${w.id}/accept`, w.who.token, {});
+      expect(late.status).not.toBe(200);
+    }
+    const rows = await s.store.query<{ id: string; status: string; closedReason?: string }>("bookings", { where: [["groupId", "==", (await customerView())[0]!.groupId]] });
+    expect(rows.every((r) => r.status === "Cancelled" || r.status === "Expired")).toBe(true);
   });
 });
 
