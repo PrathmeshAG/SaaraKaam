@@ -13,6 +13,8 @@ export function JobWhere({ job, unlocked }: { job: Job; unlocked: boolean }) {
   if (!x) return null;
   const maps = bestMapsLink({ pasted: x.mapsUrl, address: `${x.address}, ${job.location}` });
   const demo = isDemoPhone(x.hrPhone);
+  const hasAddress = x.address.trim().length > 0;
+  const hasHr = Boolean(x.hrName.trim() || x.hrPhone.trim());
   const callHr = () => {
     if (demo) toast("Demo number", { description: "Sample listings never dial a real phone." });
     else window.location.href = telUrl(x.hrPhone);
@@ -47,61 +49,82 @@ export function JobWhere({ job, unlocked }: { job: Job; unlocked: boolean }) {
       </section>
       <section className="detail-section">
         <h3>Where to go</h3>
-        <p className="flex gap-2">
-          <MapPin size={16} className="mt-1 shrink-0" />
-          <span>{x.address}</span>
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {maps && (
-            <Button asChild variant="outline" size="sm">
-              <a href={maps} target="_blank" rel="noopener noreferrer">
-                <MapPin size={14} /> Open in Google Maps
-              </a>
-            </Button>
-          )}
-          <Button asChild variant="outline" size="sm">
-            <a
-              href={mapsDirectionsUrl(`${x.address}, ${job.location}`)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Get directions
-            </a>
-          </Button>
-        </div>
-        <p className="mt-4 text-sm text-muted-foreground">
-          Walk-in interviews: {x.interviewDays}, {x.interviewTime}. Bring:{" "}
-          {x.bring.join(", ") || "nothing special"}.
-        </p>
-        <div className="mt-3 rounded-lg border border-border p-3 text-sm">
-          <strong>
-            HR: {x.hrName} · {unlocked ? formatPhone(x.hrPhone) : maskPhone(x.hrPhone)}
-          </strong>
-          {unlocked ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" onClick={callHr}>
-                <Phone size={14} /> Call HR
-              </Button>
-              {!demo && (
-                <Button asChild size="sm" variant="outline">
-                  <a
-                    href={whatsappUrl(x.hrPhone, `Hi, I am coming for the ${job.title} interview.`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    WhatsApp
+        {unlocked && hasAddress ? (
+          <>
+            <p className="flex gap-2">
+              <MapPin size={16} className="mt-1 shrink-0" />
+              <span>{x.address}</span>
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {maps && (
+                <Button asChild variant="outline" size="sm">
+                  <a href={maps} target="_blank" rel="noopener noreferrer">
+                    <MapPin size={14} /> Open in Google Maps
                   </a>
                 </Button>
               )}
+              <Button asChild variant="outline" size="sm">
+                <a
+                  href={mapsDirectionsUrl(`${x.address}, ${job.location}`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Get directions
+                </a>
+              </Button>
             </div>
-          ) : (
-            <p className="mt-1 text-xs text-muted-foreground">
-              <ShieldCheck size={12} className="mr-1 inline" />
-              The number unlocks when the shop invites you for an interview. This keeps your own
-              number safe too.
-            </p>
-          )}
-        </div>
+          </>
+        ) : (
+          <p className="flex gap-2">
+            <MapPin size={16} className="mt-1 shrink-0" />
+            <span>
+              {job.location}
+              <small className="block text-xs text-muted-foreground">
+                The exact address and the map unlock when the shop invites you for an interview.
+              </small>
+            </span>
+          </p>
+        )}
+        {(x.interviewDays || x.interviewTime) && (
+          <p className="mt-4 text-sm text-muted-foreground">
+            Interviews: {[x.interviewDays, x.interviewTime].filter(Boolean).join(", ")}.
+            {x.bring.length > 0 && <> Bring: {x.bring.join(", ")}.</>}
+          </p>
+        )}
+        {hasHr && (
+          <div className="mt-3 rounded-lg border border-border p-3 text-sm">
+            <strong>
+              HR: {x.hrName || "Hiring team"}
+              {x.hrPhone ? <> · {unlocked ? formatPhone(x.hrPhone) : maskPhone(x.hrPhone)}</> : null}
+            </strong>
+            {unlocked && x.hrPhone ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" onClick={callHr}>
+                  <Phone size={14} /> Call HR
+                </Button>
+                {!demo && (
+                  <Button asChild size="sm" variant="outline">
+                    <a
+                      href={whatsappUrl(x.hrPhone, `Hi, I am coming for the ${job.title} interview.`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      WhatsApp
+                    </a>
+                  </Button>
+                )}
+              </div>
+            ) : (
+              !unlocked && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  <ShieldCheck size={12} className="mr-1 inline" />
+                  The number unlocks when the shop invites you for an interview. This keeps your own
+                  number safe too.
+                </p>
+              )
+            )}
+          </div>
+        )}
       </section>
     </>
   );

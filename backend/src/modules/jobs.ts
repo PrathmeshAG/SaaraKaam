@@ -4,7 +4,7 @@ import { cityDistanceKm } from "../shared/geo.js";
 /** Jobs farther than this are not shown as open to apply. */
 const MAX_JOB_KM = 200;
 import { bad } from "../errors.js";
-import { cleanText, containsPhoneNumber } from "../shared/contact.js";
+import { cleanText, containsPhoneNumber, expectedPayProblem } from "../shared/contact.js";
 import {
   type ApplicationDoc, type ApplicationStatus, type BusinessDoc, type ListingDoc, type PostedJob,
   cleanInterview, jobApplicantCap, jobPostQuote, nextStatus, publicListing, statusForNewPost, statusForNewJob,
@@ -434,6 +434,8 @@ export const jobsModule: Module = {
       if (containsPhoneNumber(b.note)) bad("Do not write phone numbers in the note. Add your number in the phone field.");
       const phone = b.phone.replace(/\D/g, "").slice(-10);
       if (phone && !/^[6-9]\d{9}$/.test(phone)) bad("Enter a 10-digit mobile number.");
+      const payProblem = expectedPayProblem(b.expectedPay);
+      if (payProblem) bad(payProblem);
       const at = core.clock();
       const doc: ApplicationDoc = {
         id: b.id, applicantId: a.userId, applicantName: await ownerName(u), jobId: b.jobId, ownerId: listing?.ownerId ?? "",

@@ -287,6 +287,16 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="v2-actions">
+            {/* Always visible, signed in or not, so a workman can find where to join from any page. */}
+            <Link
+              to={hasWorker ? "/worker" : "/worker/setup"}
+              className="v2-worker-link"
+              onClick={() => setMenuOpen(false)}
+            >
+              <HardHat size={16} aria-hidden="true" />
+              <span className="v2-worker-link-long">{hasWorker ? "Workman space" : "Become a workman"}</span>
+              <span className="v2-worker-link-short">{hasWorker ? "My space" : "Workman"}</span>
+            </Link>
             <Link
               to="/notifications"
               aria-label={

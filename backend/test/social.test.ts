@@ -57,6 +57,24 @@ describe.each<Kind>(["memory", "firestore"])("social on the %s store", (kind) =>
     expect((await s.call("GET", "/sync?since=0", a.token)).body["x"]["social"].conversations[0].messages.length).toBeLessThanOrEqual(40);
   });
 
+  it("job chat: an employer and a seeker talk freely; worker chats keep the rules", async () => {
+    const s = await setup(kind);
+    const hr = await s.login("jobchathr");
+    const seeker = await s.login("jobchatseeker");
+    const made = await s.call("POST", "/conversations", seeker.token, { withUserId: hr.id, role: "Employer", topic: "Counter staff", kind: "job" });
+    const cid = made.body["id"] as string;
+    // not locked, any words, even a number: nobody is booking anything here
+    const free = await s.call("POST", `/conversations/${cid}/messages`, seeker.token, { id: "jm_1", text: "Can I come for the interview on Monday? My number is 9876543210." });
+    expect(free.status).toBe(200);
+    const listed = (await s.call("GET", "/sync?since=0", hr.token)).body["x"]["social"].conversations.find((c: { id: string }) => c.id === cid);
+    expect(listed.kind).toBe("job");
+    expect(listed.open).toBe(true);
+    // a worker and customer chat with no booking is still locked to ready-made messages
+    const other = await s.call("POST", "/conversations", seeker.token, { withUserId: hr.id, role: "Plumber", topic: "Tap repair" });
+    const locked = await s.call("POST", `/conversations/${other.body["id"]}/messages`, seeker.token, { id: "jm_2", text: "Come tomorrow, please." });
+    expect(locked.status).toBe(400);
+  });
+
   it("reviews, reports, tickets, categories and suggestions", async () => {
     (config as { adminPasscode: string }).adminPasscode = ADMIN;
     try {
@@ -102,6 +120,11 @@ describe.each<Kind>(["memory", "firestore"])("social on the %s store", (kind) =>
       expect((await s.call("POST", "/tickets", u.token, { ...tk, message: "x" })).status).toBe(400);
       expect((await s.call("POST", "/tickets", u.token, tk)).status).toBe(200);
       expect((await s.call("POST", "/tickets", v.token, tk)).status).toBe(409);
+      // the team sees who wrote it, the writer's own view has no such field
+      const seen = ((await s.call("GET", "/admin/data", admin)).body["modules"]["social"] as { tickets: { id: string; sender?: { email: string; kind: string } }[] }).tickets.find((x) => x.id === "tik_aaa1");
+      expect(seen?.sender?.email).toMatch(/@test\.in$/);
+      expect(seen?.sender?.kind).toBeTruthy();
+      expect((await s.call("GET", "/sync?since=0", u.token)).body["x"]["social"].tickets[0].sender).toBeUndefined();
       expect((await s.call("POST", "/admin/tickets/tik_aaa1/answer", u.token, { answer: "ok" })).status).toBe(401);
       expect((await s.call("POST", "/admin/tickets/tik_aaa1/answer", admin, { answer: "Refund sent to wallet." })).status).toBe(200);
       const t = (await s.call("GET", "/sync?since=0", u.token)).body["x"]["social"].tickets[0];

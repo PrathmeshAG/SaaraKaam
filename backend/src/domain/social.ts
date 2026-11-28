@@ -11,6 +11,8 @@ export type ConversationDoc = {
   /** The role label the *other* person is shown with, same order as members. */
   roles: [string, string];
   topic: string;
+  /** "job" for a chat between an employer and a job seeker. Worker and customer chats have none. */
+  kind?: "job";
   unread: [number, number];
   lastAt: string;
   /** The most recent messages. Older ones are not kept in the list. */

@@ -59,6 +59,18 @@ export const maskPhone = (phone: string) => {
 };
 
 /** Strips control characters and collapses whitespace in free text before it is stored. */
+/**
+ * "Expected pay" is a free text box, but a number in it must be a real monthly pay: up to 7 digits (under one crore). That stops
+ * absurd values, and a 10-digit mobile number typed there to dodge the contact rules.
+ */
+export const EXPECTED_PAY_MAX = 9_999_999;
+export function expectedPayProblem(value: string): string | null {
+  const runs = value.replace(/[,\s]/g, "").match(/\d+/g) ?? [];
+  if (runs.some((n) => n.length > 7 || Number(n) > EXPECTED_PAY_MAX))
+    return "Enter a realistic pay, for example ₹12,000 / month (up to ₹99,99,999).";
+  return null;
+}
+
 export const cleanText = (value: string, max = 300) =>
   value
     // eslint-disable-next-line no-control-regex

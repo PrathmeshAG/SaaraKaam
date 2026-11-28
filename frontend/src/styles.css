@@ -10408,3 +10408,61 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .plan-card.is-premium { border:2px solid #d5a32d; box-shadow:0 0 0 2px rgb(213 163 45 / 12%), var(--v2-card-shadow); }
 .plan-card.is-premium .plan-flag.is-gold { background:#fff4d6; color:#805500; border:1px solid #d5a32d; }
 @media(max-width:640px){ .hp { width:calc(100% - 24px)!important; padding-left:0!important; padding-right:0!important; } .hp-hero, .hp-visual, .hp-section, .hp-safe { min-width:0; max-width:100%; } }
+
+/* The whole job card opens the job: the title link stretches over the card. Buttons and other links stay clickable. */
+.job-card {
+  position: relative;
+  cursor: pointer;
+}
+.job-card .job-title-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.job-card button,
+.job-card a:not(.job-title-link) {
+  position: relative;
+  z-index: 2;
+}
+.job-card .item-art {
+  z-index: 0;
+}
+
+/* "Become a workman" in the header on every page */
+.v2-worker-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1.5px solid var(--color-primary);
+  border-radius: 999px;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.v2-worker-link:hover {
+  background: var(--color-primary);
+  color: #fff;
+}
+.v2-worker-link-long {
+  display: none;
+}
+@media (min-width: 760px) {
+  .v2-worker-link-long {
+    display: inline;
+  }
+  .v2-worker-link-short {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .v2-worker-link-short {
+    display: none;
+  }
+  .v2-worker-link {
+    padding: 0 10px;
+  }
+}

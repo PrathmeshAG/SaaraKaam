@@ -38,7 +38,7 @@ import {
   normalizeIndianMobile,
 } from "@/lib/sabkaam";
 import { InterviewCard, JobWhere } from "@/components/jobs/job-extras";
-import { cleanText, digitsOnly } from "@/lib/contact";
+import { cleanText, digitsOnly, expectedPayProblem } from "@/lib/contact";
 import { ConfirmDialog, EmptyState, JobCard, ReportButton, StatusChip } from "./shared";
 
 const TYPES: ("All work" | JobType)[] = ["All work", "Full-time", "Part-time", "Temporary"];
@@ -332,6 +332,11 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
       setFieldError("Enter your 10-digit mobile number so the shop can reach you.");
       return;
     }
+    const payProblem = expectedPayProblem(expectedPay);
+    if (payProblem) {
+      setFieldError(payProblem);
+      return;
+    }
     setFieldError("");
     writeApplyDefaults({ phone: clean, availability, expectedPay: cleanText(expectedPay, 40) });
     if (!state.profile.phone) dispatch({ type: "updateProfile", patch: { phone: clean } });
@@ -347,6 +352,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
       "Employer",
       job.title,
       state.listings.find((l) => l.id === job.id)?.ownerId,
+      "job",
     );
     navigate({ to: "/messages", search: { c: id } });
   };
@@ -562,7 +568,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
               <Input
                 id="apply-pay"
                 value={expectedPay}
-                maxLength={40}
+                maxLength={30}
                 onChange={(e) => setExpectedPay(e.target.value)}
                 placeholder="e.g. ₹12,000 / month"
               />

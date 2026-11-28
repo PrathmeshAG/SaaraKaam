@@ -111,7 +111,7 @@ export type DemoApi = {
   confirmPayment: (id: string, result: ConfirmInput) => void;
   sendMessage: (convId: string, text: string) => boolean;
   /** Pass the other person's account id (when known) to chat with a real person. */
-  openConversation: (name: string, role: string, topic: string, withUserId?: string) => string;
+  openConversation: (name: string, role: string, topic: string, withUserId?: string, kind?: "job" | "booking") => string;
   signIn: (who?: { email?: string; name?: string }) => void;
   resetDemo: () => void;
   /** True while an action (for example "respondRequest" on one booking) is still going to the server. */
@@ -463,12 +463,13 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       if (!text.trim()) return false;
       if (needLogin()) return false;
       const conv = stateRef.current.conversations.find((c) => c.id === convId);
-      if (conv?.withUserId && conv.open !== true && !isChatTemplate(text)) {
+      const jobChat = conv?.kind === "job";
+      if (conv?.withUserId && conv.open !== true && !jobChat && !isChatTemplate(text)) {
         toast.error("Pick a ready-made message", { description: TEMPLATE_ONLY_MESSAGE });
         return false;
       }
       const mine = (conv?.messages ?? []).filter((m) => m.own).map((m) => m.text);
-      if (findContactLeak(text) || findSplitLeak(mine, text)) {
+      if (!jobChat && (findContactLeak(text) || findSplitLeak(mine, text))) {
         toast.error("Contact details cannot be shared in chat", { description: LEAK_MESSAGE });
         return false;
       }
@@ -488,20 +489,20 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       );
       return true;
     };
-    const openConversation: DemoApi["openConversation"] = (name, role, topic, withUserId) => {
+    const openConversation: DemoApi["openConversation"] = (name, role, topic, withUserId, kind) => {
       if (needLogin()) return "";
       const s = stateRef.current;
       const real = withUserId && s.serverUserId && withUserId !== s.serverUserId ? withUserId : "";
       if (real) {
         const id = conversationId(s.serverUserId, real, topic);
         if (!s.conversations.some((c) => c.id === id))
-          dispatch({ type: "startConversation", id, name, role, topic, withUserId: real });
+          dispatch({ type: "startConversation", id, name, role, topic, withUserId: real, ...(kind ? { kind } : {}) });
         return id;
       }
       const existing = s.conversations.find((c) => c.name === name);
       if (existing) return existing.id;
       const id = uid("conv");
-      dispatch({ type: "startConversation", id, name, role, topic });
+      dispatch({ type: "startConversation", id, name, role, topic, ...(kind ? { kind } : {}) });
       return id;
     };
     return {

@@ -744,6 +744,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                                       "Applicant",
                                       job.title,
                                       p.userId,
+                                      "job",
                                     );
                                     navigate({ to: "/messages", search: { c: id } });
                                   }}

@@ -163,6 +163,8 @@ export type Ticket = {
   answer?: string;
   answeredAt?: string;
   priority?: "Standard" | "Priority" | "Urgent";
+  /** Who wrote it. Only the team's view has this. */
+  sender?: { id: string; name: string; email: string; phone: string; city: string; status: string; kind: string };
 };
 export type AdminRole = "owner" | "admin" | "reviewer";
 export type AdminAccount = {
@@ -268,6 +270,8 @@ export type Conversation = {
   withUserId?: string;
   /** True once the two people have a paid booking; until then only ready-made messages are allowed. */
   open?: boolean;
+  /** "job" for an employer and a job seeker: free chat, no worker suggestions. */
+  kind?: "job" | "booking";
   name: string;
   role: string;
   topic: string;
@@ -705,6 +709,7 @@ export type Action =
       role: string;
       topic: string;
       withUserId?: string;
+      kind?: "job" | "booking";
     }
   | { type: "sendMessage"; convId: string; id: string; text: string; at: string }
   | { type: "receiveMessage"; convId: string; id: string; text: string; at: string }
@@ -2605,6 +2610,7 @@ export function reducer(state: AppState, action: Action): AppState {
           {
             id: action.id,
             ...(action.withUserId ? { withUserId: action.withUserId } : {}),
+            ...(action.kind === "job" ? { kind: "job" as const, open: true } : {}),
             name: action.name,
             role: action.role,
             topic: action.topic,

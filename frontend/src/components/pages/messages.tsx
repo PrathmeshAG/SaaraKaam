@@ -142,8 +142,14 @@ export function MessagesPage({ initialConversation = "" }: { initialConversation
             <p className="ms-safe">
               <Lock size={13} />
               <span>
-                Phone numbers, WhatsApp, Instagram and links are blocked here. Book on SaaraKaam to
-                keep your payment safe, then use <Phone size={12} /> Call after confirmation.
+                {current.kind === "job" ? (
+                  "Talk about the job, the interview and the pay. Never pay anyone money to get a job."
+                ) : (
+                  <>
+                    Phone numbers, WhatsApp, Instagram and links are blocked here. Book on SaaraKaam
+                    to keep your payment safe, then use <Phone size={12} /> Call after confirmation.
+                  </>
+                )}
               </span>
             </p>
             <div className="ms-history" ref={history} role="log" aria-live="polite">
@@ -151,8 +157,10 @@ export function MessagesPage({ initialConversation = "" }: { initialConversation
                 <div className="ms-hello">
                   <MessageCircle size={28} />
                   <p>
-                    Say hello to {current.name.split(" ")[0]}. Mention the day and time you have in
-                    mind.
+                    Say hello to {current.name.split(" ")[0]}.{" "}
+                    {current.kind === "job"
+                      ? "Ask about the job or the interview."
+                      : "Mention the day and time you have in mind."}
                   </p>
                 </div>
               )}
@@ -190,13 +198,15 @@ export function MessagesPage({ initialConversation = "" }: { initialConversation
                 one of these messages.
               </p>
             )}
-            <div className="ms-quick" aria-label="Quick questions">
-              {(locked ? chatTemplatesFor(current.topic || current.role) : QUICK).map((q) => (
-                <button key={q} type="button" onClick={() => send(q)}>
-                  {q}
-                </button>
-              ))}
-            </div>
+            {current.kind !== "job" && (
+              <div className="ms-quick" aria-label="Quick questions">
+                {(locked ? chatTemplatesFor(current.topic || current.role) : QUICK).map((q) => (
+                  <button key={q} type="button" onClick={() => send(q)}>
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
             {!locked && (
               <form
                 className="ms-composer"

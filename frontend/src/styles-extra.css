@@ -12,6 +12,9 @@
     inset: 0;
     padding: 24px;
     background: #fff;
+    color: #0f172a;
+    max-width: 640px;
+    margin: 0 auto;
   }
 }
 

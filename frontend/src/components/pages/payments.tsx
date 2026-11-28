@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2, Printer, Receipt, ShieldCheck } from "lucide-react";
+import { ArrowRight, Printer, Receipt } from "lucide-react";
 import { useState } from "react";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
@@ -100,71 +100,135 @@ export function PaymentsPage() {
         </div>
       )}
       <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-md">
-          {open && (
-            <div className="invoice-print grid gap-4 text-sm">
-              <div className="receipt-brand-panel rounded-2xl bg-[#102c4e] p-5 text-white">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-2 text-sm font-semibold tracking-wide">
-                    <Receipt size={17} /> SaaraKaam
-                  </span>
-                  <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium">
-                    {open.kind === "refund" ? "Refund record" : "Payment receipt"}
-                  </span>
-                </div>
-                <div className="mt-5 flex items-center gap-2 text-sm text-white/75">
-                  <CheckCircle2 size={17} className="text-[#22b89a]" />
-                  {open.status === "Refund pending" ? "Refund processing" : open.status === "Refunded" ? "Refund completed" : "Payment recorded"}
-                </div>
-                <div className="mt-1 text-3xl font-bold tracking-tight">
-                  {formatINR(open.amount)}
-                </div>
-                <p className="mt-1 text-xs text-white/70">
-                  {open.kind === "refund" ? "Refund amount" : "Total paid"}
-                </p>
-              </div>
-              <DialogHeader className="gap-1">
-                <DialogTitle className="text-lg">{open.kind === "refund" ? "Refund details" : "Receipt details"}</DialogTitle>
-                <DialogDescription className="break-all">Payment ID · {open.paymentId}</DialogDescription>
-              </DialogHeader>
-              <div className="rounded-xl border border-border p-3">
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Transaction summary</div>
-                <dl className="grid gap-2.5">
-                  {[
-                    ["Service / purchase", open.label],
-                    ["Date & time", new Date(open.at).toLocaleString("en-IN")],
-                    ["Payment method", open.method || "—"],
-                    ["Order ID", open.orderId || "—"],
-                    ...(open.gst > 0
-                      ? [
-                          ["Amount before GST", formatINR(open.amount - open.gst)],
-                          ["GST (18%)", formatINR(open.gst)],
-                        ]
-                      : []),
-                  ].map(([k, v]) => (
-                    <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-border/60 pb-2 last:border-0 last:pb-0">
-                      <dt className="text-muted-foreground">{k}</dt>
-                      <dd className="max-w-[60%] break-all text-right font-medium">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-              {open.note && <p className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{open.note}</p>}
-              <div className="flex items-start gap-2 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
-                <ShieldCheck size={15} className="mt-0.5 shrink-0" />
-                <span>
-                  {open.kind === "refund"
-                    ? "Refunds go back to the method you paid with and can take 5 to 7 working days to show in your bank or UPI app."
-                    : "Keep this receipt for your records. Write to support if you need a GST invoice."}
-                </span>
-              </div>
-              <Button variant="outline" onClick={() => window.print()} className="print:hidden w-full">
-                <Printer size={14} /> Print or save as PDF
-              </Button>
-            </div>
-          )}
+        <DialogContent className="max-w-lg">
+          <DialogHeader className="sr-only">
+            <DialogTitle>{open?.kind === "refund" ? "Refund receipt" : "Payment receipt"}</DialogTitle>
+            <DialogDescription>Receipt for payment {open?.paymentId}</DialogDescription>
+          </DialogHeader>
+          {open && <ReceiptSheet p={open} />}
         </DialogContent>
       </Dialog>
     </PageFrame>
+  );
+}
+
+const STATUS_LOOK: Record<Payment["status"], { text: string; cls: string }> = {
+  Paid: { text: "Paid", cls: "border-emerald-600 text-emerald-700" },
+  Failed: { text: "Failed", cls: "border-red-600 text-red-700" },
+  "Refund pending": { text: "Refund processing", cls: "border-amber-600 text-amber-700" },
+  Refunded: { text: "Refund completed", cls: "border-sky-600 text-sky-700" },
+};
+
+/** A receipt that reads like a paper one: dark text on white, so it prints and saves to PDF properly. */
+function ReceiptSheet({ p }: { p: Payment }) {
+  const { state } = useDemoState();
+  const refund = p.kind === "refund";
+  const no = `SK-${(p.paymentId || p.id).replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`;
+  const look = STATUS_LOOK[p.status];
+  const before = p.amount - p.gst;
+  const rate = p.gst > 0 && before > 0 ? Math.round((p.gst / before) * 100) : 0;
+  const when = new Date(p.at);
+  const date = when.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const time = when.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  const who = state.profile;
+  const rows: [string, string][] = [
+    ["Payment ID", p.paymentId || "—"],
+    ...(p.orderId ? ([["Order ID", p.orderId]] as [string, string][]) : []),
+    ...(p.ref ? ([[refund ? "Refund for" : "Reference", p.ref]] as [string, string][]) : []),
+  ];
+  return (
+    <div className="invoice-print grid gap-5 bg-white text-sm text-slate-900">
+      <header className="flex items-start justify-between gap-3 border-b border-slate-300 pb-4">
+        <div>
+          <span className="inline-flex items-center gap-2 text-lg font-bold tracking-tight">
+            <Receipt size={20} /> SaaraKaam
+          </span>
+          <p className="mt-0.5 text-xs text-slate-500">Local people, good work.</p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+            {refund ? "Refund receipt" : "Payment receipt"}
+          </p>
+          <p className="mt-0.5 font-mono text-sm font-semibold">{no}</p>
+          <p className="text-xs text-slate-500">
+            {date}, {time}
+          </p>
+        </div>
+      </header>
+
+      <section className="flex items-end justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-slate-500">{refund ? "Refund amount" : "Amount paid"}</p>
+          <p className="text-3xl font-bold tracking-tight">{formatINR(p.amount)}</p>
+        </div>
+        <span className={`rounded-full border-2 px-3 py-1 text-xs font-bold ${look.cls}`}>{look.text}</span>
+      </section>
+
+      <section className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 p-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{refund ? "Refunded to" : "Paid by"}</p>
+          <p className="mt-1 font-semibold">{who.name || "Customer"}</p>
+          {who.phone && <p className="text-slate-600">{who.phone}</p>}
+          {who.email && <p className="break-all text-slate-600">{who.email}</p>}
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Method</p>
+          <p className="mt-1 font-semibold">{refund ? "Original payment method" : p.method || "—"}</p>
+        </div>
+      </section>
+
+      <section>
+        <table className="w-full border-collapse">
+          <thead>
+            <tr className="border-b border-slate-300 text-left text-xs uppercase tracking-wider text-slate-500">
+              <th className="py-2 font-semibold">Description</th>
+              <th className="py-2 text-right font-semibold">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-b border-slate-200">
+              <td className="py-2.5 pr-3">{p.label}</td>
+              <td className="py-2.5 text-right">{formatINR(p.gst > 0 ? before : p.amount)}</td>
+            </tr>
+            {p.gst > 0 && (
+              <tr className="border-b border-slate-200">
+                <td className="py-2.5 pr-3 text-slate-600">GST{rate ? ` (${rate}%)` : ""}</td>
+                <td className="py-2.5 text-right">{formatINR(p.gst)}</td>
+              </tr>
+            )}
+            <tr>
+              <td className="pt-3 font-bold">{refund ? "Total refunded" : "Total paid"}</td>
+              <td className="pt-3 text-right text-base font-bold">{formatINR(p.amount)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <dl className="grid gap-1.5 text-xs">
+        {rows.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] gap-2">
+            <dt className="text-slate-500">{k}</dt>
+            <dd className="break-all font-mono text-slate-800">{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {p.note && <p className="rounded-md border border-slate-200 p-2.5 text-xs text-slate-600">{p.note}</p>}
+
+      <footer className="border-t border-slate-300 pt-3 text-xs text-slate-500">
+        <p>
+          {refund
+            ? "Refunds go back to the method you paid with and can take 5 to 7 working days to show in your bank or UPI app."
+            : "This is a computer-generated receipt and needs no signature."}
+        </p>
+        <p className="mt-1">
+          Questions or need a GST invoice? Write to {state.adminSettings.supportEmail || "support"} with the Payment ID.
+        </p>
+      </footer>
+
+      <Button variant="outline" onClick={() => window.print()} className="w-full print:hidden">
+        <Printer size={14} /> Print or save as PDF
+      </Button>
+    </div>
   );
 }

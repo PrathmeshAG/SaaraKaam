@@ -85,7 +85,7 @@ export const socialModule: ClientModule = {
       case "startConversation":
         if (!a.withUserId) return undefined;
         return run(
-          () => post("/conversations", { withUserId: a.withUserId, role: a.role, topic: a.topic }),
+          () => post("/conversations", { withUserId: a.withUserId, role: a.role, topic: a.topic, kind: a.kind ?? "booking" }),
           true,
         );
       case "sendMessage":

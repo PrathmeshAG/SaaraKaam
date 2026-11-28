@@ -151,6 +151,16 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
         <strong>{ticket.subject}</strong>
         <StatusChip status={ticket.status} />
       </header>
+      {ticket.sender && (
+        <p className="text-sm">
+          <strong>From:</strong> {ticket.sender.name || "No name"}
+          {ticket.sender.kind ? ` · ${ticket.sender.kind}` : ""}
+          {ticket.sender.phone ? ` · ${ticket.sender.phone}` : ""}
+          {ticket.sender.email ? ` · ${ticket.sender.email}` : ""}
+          {ticket.sender.city ? ` · ${ticket.sender.city}` : ""}
+          {ticket.sender.status && ticket.sender.status !== "Active" ? ` · ${ticket.sender.status}` : ""}
+        </p>
+      )}
       <p>{ticket.message}</p>
       <small>
         <Time iso={ticket.at} mode="date" />

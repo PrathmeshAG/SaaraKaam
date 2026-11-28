@@ -102,7 +102,7 @@ export const socialModule: Module = {
     };
     app.post("/conversations", async (req) => {
       const a = await h.user(req);
-      const b = h.parse(z.object({ withUserId: z.string().min(3).max(80), role: z.string().max(60).default(""), topic: z.string().max(80).default("Chat"), myRole: z.string().max(60).default("") }), req.body);
+      const b = h.parse(z.object({ withUserId: z.string().min(3).max(80), role: z.string().max(60).default(""), topic: z.string().max(80).default("Chat"), myRole: z.string().max(60).default(""), kind: z.enum(["booking", "job"]).default("booking") }), req.body);
       if (b.withUserId === a.userId) bad("You cannot message yourself.");
       const other = await store.get<UserDoc>("users", b.withUserId);
       if (!other || other.status !== "Active") bad("This person cannot be messaged.", 404);
@@ -117,6 +117,7 @@ export const socialModule: Module = {
         names: mine ? [nameOf(me), nameOf(other!)] : [nameOf(other!), nameOf(me)],
         roles: mine ? [cleanText(b.myRole, 60), cleanText(b.role, 60)] : [cleanText(b.role, 60), cleanText(b.myRole, 60)],
         topic: cleanText(b.topic, 80), unread: [0, 0], lastAt: core.clock(), recent: [],
+        ...(b.kind === "job" ? { kind: "job" as const } : {}),
       };
       await store.set("conversations", doc);
       await core.touch([a.userId]);
@@ -129,10 +130,13 @@ export const socialModule: Module = {
       const conv0 = await store.get<ConversationDoc>("conversations", h.idParam(req));
       if (!conv0 || !conv0.members.includes(a.userId)) bad("Conversation not found.", 404);
       const peer = conv0!.members.find((m) => m !== a.userId) as string;
-      const open = await chatOpen(a.userId, peer);
-      let text = cleanMessage(b.text);
+      // The ready-made-messages rule and the contact-detail block exist to keep a customer and a worker from booking outside
+      // SaaraKaam. An employer and a job seeker are not booking anything, so they talk freely.
+      const isJob = conv0!.kind === "job";
+      const open = isJob || (await chatOpen(a.userId, peer));
+      let text: string | { error: string; leak?: boolean } = isJob ? cleanText(b.text, 1000) || { error: "Write a message first." } : cleanMessage(b.text);
       if (typeof text === "string" && !open && !isChatTemplate(text)) bad(TEMPLATE_ONLY_MESSAGE);
-      if (typeof text === "string") {
+      if (typeof text === "string" && !isJob) {
         const mine = conv0!.recent.filter((m) => m.from === a.userId).map((m) => m.text);
         if (findSplitLeak(mine, text)) text = { error: LEAK_MESSAGE, leak: true };
       }
@@ -331,14 +335,14 @@ export const socialModule: Module = {
       store.query<TicketDoc>("tickets", { where: [["userId", "==", userId]], orderBy: ["at", "desc"], limit: 50 }),
     ]);
     const opens = await Promise.all(
-      conversations.map((c) => chatOpenRef(userId, c.members.find((m) => m !== userId) as string)),
+      conversations.map((c) => (c.kind === "job" ? true : chatOpenRef(userId, c.members.find((m) => m !== userId) as string))),
     );
     return {
       conversations: conversations.map((c, i) => {
         const me = c.members.indexOf(userId) as 0 | 1;
         const other = (me === 0 ? 1 : 0) as 0 | 1;
         return {
-          id: c.id, open: opens[i] ?? false, withUserId: c.members[other], name: c.names[other], role: c.roles[other], topic: c.topic,
+          id: c.id, open: opens[i] ?? false, ...(c.kind ? { kind: c.kind } : {}), withUserId: c.members[other], name: c.names[other], role: c.roles[other], topic: c.topic,
           unread: c.unread[me], messages: c.recent.map((m) => ({ id: m.id, text: m.text, at: m.at, own: m.from === userId })),
         };
       }),
@@ -356,7 +360,13 @@ export const socialModule: Module = {
       store.query<SuggestionDoc>("suggestions", { orderBy: ["createdAt", "desc"], limit: 200 }),
       store.query<CategoryDoc>("categories", { limit: 300 }),
     ]);
-    return { reports, tickets, suggestions, categories };
+    // The team needs to know who wrote: name, contact, and what kind of account it is.
+    const senders = new Map<string, unknown>();
+    for (const id of new Set(tickets.map((t) => t.userId))) {
+      const [u, biz] = await Promise.all([store.get<UserDoc>("users", id), store.get<{ id: string }>("businesses", id)]);
+      senders.set(id, u ? { id, name: u.name || u.email.split("@")[0] || "", email: u.email, phone: u.phone || "", city: [u.locality, u.city].filter(Boolean).join(", "), status: u.status, kind: [u.workerId ? "Worker" : "", biz ? "Business" : ""].filter(Boolean).join(" + ") || "Customer / job seeker" } : { id, name: "Deleted account", email: "", phone: "", city: "", status: "Deleted", kind: "" });
+    }
+    return { reports, tickets: tickets.map((t) => ({ ...t, sender: senders.get(t.userId) })), suggestions, categories };
   },
 };
 void newId;
