@@ -127,4 +127,18 @@ describe.each<Kind>(["memory", "firestore"])("jobs on the %s store", (kind) => {
       (config as { adminPasscode: string }).adminPasscode = "";
     }
   });
+  it("a business profile keeps no pictures: old ones are wiped from the database", async () => {
+    const s = await setup();
+    const biz = await s.login("bizphotos");
+    await s.store.set("businesses", { id: biz.id, name: "Old Cafe", category: "", city: "Nagpur", locality: "", about: "", address: "", mapsUrl: "", hrName: "", hrPhone: "", hours: "", photos: ["data:image/png;base64,AAAA"] });
+    // reading it hands back no pictures and clears them from the database
+    const snap = (await s.call("GET", "/sync?since=0", biz.token)).body["x"]["jobs"];
+    expect(snap.business.photos).toEqual([]);
+    expect((await s.store.get<{ id: string; photos: string[] }>("businesses", biz.id))!.photos).toEqual([]);
+    // sending pictures with a save is ignored
+    await s.store.update("businesses", biz.id, { photos: ["data:image/png;base64,BBBB"] });
+    const saved = await s.call("PUT", "/me/business", biz.token, { name: "Old Cafe", photos: ["data:image/png;base64,CCCC"] });
+    expect(saved.body["business"].photos).toEqual([]);
+    expect((await s.store.get<{ id: string; photos: string[] }>("businesses", biz.id))!.photos).toEqual([]);
+  });
 });

@@ -86,6 +86,42 @@ export async function putMedia(key: string, type: string, body: Uint8Array): Pro
   if (!res.ok) throw new Error(`R2 upload failed (${res.status})`);
 }
 
+const bucketUrl = () => `${config.media.endpoint || `https://${config.media.accountId}.r2.cloudflarestorage.com`}/${config.media.bucket}`;
+
+/** The file keys inside an R2 "list objects" answer. */
+export const keysInListing = (xml: string): string[] => [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1]!);
+
+/**
+ * Which of a person's stored files are no longer used. A file counts as unused when the profile does not point at it and it is
+ * older than `minAgeMs`: a photo uploaded a moment ago may belong to a save that has not happened yet. The upload time is part of
+ * the file name (see keyFor), so no extra lookup is needed.
+ */
+export function unusedMedia(keys: string[], keep: ReadonlySet<string>, now: number, minAgeMs = 10 * 60 * 1000): string[] {
+  return keys.filter((k) => {
+    const m = /^u\/[^/]+\/[a-z]+-([a-z0-9]+)-[A-Za-z0-9_-]+\.[a-z0-9]+$/.exec(k);
+    if (!m) return false; // not one of our files: never touch it
+    const url = publicUrl(k);
+    const at = parseInt(m[1]!, 36);
+    return !keep.has(url) && Number.isFinite(at) && now - at >= minAgeMs;
+  });
+}
+
+/**
+ * Remove every file this person has in storage except the ones still in use: replaced photos, and uploads that were never saved.
+ * Best effort and never throws.
+ */
+export async function pruneMedia(userId: string, keepUrls: string[], now = Date.now()): Promise<void> {
+  if (!mediaEnabled()) return;
+  try {
+    const res = await client().fetch(`${bucketUrl()}?list-type=2&max-keys=300&prefix=${encodeURIComponent(folder(userId))}`);
+    if (!res.ok) return;
+    const stale = unusedMedia(keysInListing(await res.text()), new Set(keepUrls), now);
+    await deleteMedia(stale.map(publicUrl), userId);
+  } catch {
+    /* a leftover file costs almost nothing */
+  }
+}
+
 /** Best effort: remove files a worker replaced or deleted, so storage does not fill up. Never throws. */
 export async function deleteMedia(urls: string[], userId: string): Promise<void> {
   if (!mediaEnabled()) return;

@@ -542,6 +542,25 @@ describe("paying for a recharge, Pro and a job post with Razorpay", () => {
     expect(pays.filter((p) => p.kind === "lead-pack")).toEqual([expect.objectContaining({ paymentId: "pay_good", amount })]);
   });
 
+  it("a paid worker plan is switched on from the browser callback, once", async () => {
+    const { s, rz, w } = await world();
+    const me = async () => (await s.call("GET", "/sync?since=0", w.token)).body["worker"] as { plan?: string; planLeft?: number; leadCredits: number };
+    const before = await me();
+    const order = await s.call("POST", "/payments/order", w.token, { kind: "worker-plan", planId: "karigar" });
+    expect(order.status).toBe(200);
+    expect(order.body["mode"]).toBe("razorpay");
+    const proof = proofOf(rz, order.body["orderId"], order.body["amount"], "pay_plan_k");
+    const bought = await s.call("POST", "/me/worker/plan", w.token, { planId: "karigar", method: "UPI", ...proof });
+    expect(bought.status).toBe(200);
+    const after = await me();
+    expect(after.plan).toBe("karigar");
+    expect(after.planLeft).toBeGreaterThan(0);
+    expect(after.leadCredits).toBeGreaterThan(before.leadCredits);
+    // the same proof again changes nothing
+    expect((await s.call("POST", "/me/worker/plan", w.token, { planId: "karigar", method: "UPI", ...proof })).status).toBe(200);
+    expect((await me()).planLeft).toBe(after.planLeft);
+  });
+
   it("an order made for Pro 7 days cannot pay for Pro 30 days", async () => {
     const { s, rz, w } = await world();
     const week = await s.call("POST", "/payments/order", w.token, { kind: "worker-pro", days: 7 });
@@ -1033,13 +1052,15 @@ describe("three workers asked at once: the first to accept wins, like a train se
     const wk = (await s.call("GET", `/workers/${wid1}`, null)).body["worker"];
     const time = slotsFor(wk, date, new Date(s.clock.t))[0];
     const made = await s.call("POST", "/bookings", c.token, {
-      workerIds: [wid1, b.wid, d.wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit",
+      id: "urgent_base_1", workerIds: [wid1, b.wid, d.wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit",
     });
     expect(made.status).toBe(200);
     // The customer gets ONE booking back; each worker has their own request behind it.
     const shown = made.body["bookings"] as { id: string; workerId: string; groupId: string }[];
     expect(shown).toHaveLength(1);
     expect(shown[0]!.workerId).toBe("");
+    // The screen opens /bookings/<the id it sent>, so the one booking the customer sees keeps that id.
+    expect(shown[0]!.id).toBe("urgent_base_1");
     const group = await s.store.query<{ id: string; workerId: string }>("bookings", { where: [["groupId", "==", shown[0]!.groupId]] });
     expect(group).toHaveLength(3);
     const rows = group;

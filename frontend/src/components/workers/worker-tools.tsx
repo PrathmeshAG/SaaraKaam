@@ -478,7 +478,7 @@ export function ProTab({ me }: { me: Worker }) {
                 ...(r.signature ? { signature: r.signature } : {}),
               },
             });
-            toast.success(`${buying.name} plan is on`);
+            toast.success(`Payment received. Switching on your ${buying.name} plan…`);
             setBuying(null);
           }}
         />

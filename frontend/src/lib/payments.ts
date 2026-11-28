@@ -239,7 +239,7 @@ export function planQuote(plan: JobPlan, firstListing: boolean, offPct: number) 
 // ---------- Payment records ----------
 export type PaymentMethod = "UPI" | "Card" | "Netbanking" | "Wallet";
 export type PaymentKind = "booking" | "job-listing" | "worker-pro" | "lead-pack" | "worker-plan" | "refund";
-export type PaymentStatus = "Paid" | "Failed" | "Refunded";
+export type PaymentStatus = "Paid" | "Failed" | "Refunded" | "Refund pending";
 export type Payment = {
   id: string;
   kind: PaymentKind;

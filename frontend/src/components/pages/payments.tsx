@@ -18,10 +18,11 @@ import { EmptyState, StatusChip, Time } from "./shared";
 export function PaymentsPage() {
   const { state } = useDemoState();
   const [open, setOpen] = useState<Payment | null>(null);
-  const paid = state.payments.filter((p) => p.status === "Paid").reduce((s, p) => s + p.amount, 0);
-  const refunded = state.payments
-    .filter((p) => p.status === "Refunded")
-    .reduce((s, p) => s + p.amount, 0);
+  const sum = (status: Payment["status"]) =>
+    state.payments.filter((p) => p.status === status).reduce((s, p) => s + p.amount, 0);
+  const paid = sum("Paid");
+  const refunded = sum("Refunded");
+  const refunding = sum("Refund pending");
 
   return (
     <PageFrame
@@ -38,6 +39,12 @@ export function PaymentsPage() {
           <strong>{formatINR(refunded)}</strong>
           <small>Refunded</small>
         </span>
+        {refunding > 0 && (
+          <span>
+            <strong>{formatINR(refunding)}</strong>
+            <small>Refund on the way</small>
+          </span>
+        )}
         <span>
           <strong>{state.payments.filter((p) => p.status === "Failed").length}</strong>
           <small>Failed tries</small>
@@ -68,6 +75,11 @@ export function PaymentsPage() {
                   {p.method || "—"} · <Time iso={p.at} mode="date" /> · {p.paymentId}
                 </small>
                 {p.note && <small className="reason">{p.note}</small>}
+                {p.status === "Refund pending" && (
+                  <small className="reason">
+                    Refund started. It reaches your bank or UPI in about 5 to 7 working days.
+                  </small>
+                )}
               </span>
               <span className="text-right">
                 <strong className="block">
@@ -140,7 +152,11 @@ export function PaymentsPage() {
               {open.note && <p className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{open.note}</p>}
               <div className="flex items-start gap-2 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
                 <ShieldCheck size={15} className="mt-0.5 shrink-0" />
-                <span>Keep this receipt for your records. Test-mode receipt; it is not a tax invoice.</span>
+                <span>
+                  {open.kind === "refund"
+                    ? "Refunds go back to the method you paid with and can take 5 to 7 working days to show in your bank or UPI app."
+                    : "Keep this receipt for your records. Write to support if you need a GST invoice."}
+                </span>
               </div>
               <Button variant="outline" onClick={() => window.print()} className="print:hidden w-full">
                 <Printer size={14} /> Print or save as PDF

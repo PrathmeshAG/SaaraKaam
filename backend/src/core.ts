@@ -7,7 +7,7 @@ import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
 import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
-import { deleteMedia, isOwnMedia, mediaEnabled } from "./media.js";
+import { deleteMedia, isOwnMedia, mediaEnabled, pruneMedia } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
 import { config } from "./config.js";
@@ -694,6 +694,8 @@ export class Core {
     // Delete the files the worker removed, so storage stays small.
     const kept = new Set([record.photo, record.voiceIntro, ...record.portfolio]);
     void deleteMedia([base.photo, base.voiceIntro, ...base.portfolio].filter((u) => u && !kept.has(u)), userId);
+    // Also remove anything else this person left in storage: earlier uploads that were never saved.
+    void pruneMedia(userId, [...kept].filter(Boolean));
     if (!existing) {
       await this.store.update("users", userId, { workerId: record.id });
       this.userCache.drop(userId);
@@ -758,6 +760,20 @@ export class Core {
   }
 
   /**
+   * Razorpay calls the browser back the moment UPI is approved, which can be a second before the payment turns "captured".
+   * Looking once and giving up made a paid plan or booking fail with "not complete yet". Ask again a few times first.
+   */
+  private async fetchSettledPayment(paymentId: string) {
+    const wait = process.env["NODE_ENV"] === "test" ? 0 : 1200;
+    let p = await this.gateway.fetchPayment(paymentId);
+    for (let i = 0; i < 4 && (p.status === "authorized" || p.status === "created"); i++) {
+      await new Promise((r) => setTimeout(r, wait));
+      p = await this.gateway.fetchPayment(paymentId);
+    }
+    return p;
+  }
+
+  /**
    * Step 2: with Razorpay switched on, nothing is given until the signature is valid AND Razorpay itself says this
    * order was captured for exactly the amount asked, and an order can be used only once. Returns null in demo mode
    * (or when it costs nothing). `again` means this very payment was already handled, so do nothing more.
@@ -795,7 +811,7 @@ export class Core {
     } else if (!(kind === "job-listing" && m.capturedPaymentId === paymentId)) {
       return bad("The payment could not be verified. If money was taken it will be refunded.", 400);
     }
-    const p = await this.gateway.fetchPayment(paymentId);
+    const p = await this.fetchSettledPayment(paymentId);
     if (p.orderId !== orderId || p.amountPaise !== toPaise(m.amount) || p.status !== "captured")
       return bad("The payment is not complete yet. If money was taken it will be refunded or confirmed in a few minutes.", 402);
     // Use the order exactly once, even if two requests arrive together.
@@ -1038,7 +1054,7 @@ export class Core {
       const first = await tx.get<BookingDoc>("bookings", base);
       if (first) {
         if (first.customerId !== userId) bad("That booking id is taken.", 409);
-        return { bookings: [first], notices: [] as NotificationDoc[], skipped: 0, again: true };
+        return { bookings: [first], notices: [] as NotificationDoc[], skipped: 0, skipReasons: [] as string[], again: true };
       }
       const mine = await tx.query<BookingDoc>("bookings", {
         where: [["customerId", "==", userId]],
@@ -1078,6 +1094,14 @@ export class Core {
           ? [...eligible].sort((a, b) => Number(planTier(b) === 3) - Number(planTier(a) === 3) || Number(isNewWorker(a)) - Number(isNewWorker(b)) ||
               adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears)
           : eligible;
+      // Why a worker was not asked. Silent skips made "the Ustaad never got my request" impossible to explain.
+      const skipReasons: string[] = [];
+      if (dispatch)
+        for (const w of pool)
+          if (!eligible.includes(w))
+            skipReasons.push(
+              `${w.name}: ${engine.bookingProblem(w, userId, req.input, settings, freeUsed, req.input.urgent) ?? engine.scheduleProblem(w, { date: req.input.date, time: req.input.time, urgent: req.input.urgent, at }) ?? "not eligible"}`,
+            );
       // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
       const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
       const lately = new Date(Date.parse(at) - 30 * 86_400_000).toISOString();
@@ -1102,7 +1126,7 @@ export class Core {
           : undefined;
         // Booking your own profile (same phone) is never allowed. It is how refunds and wallets get cycled.
         if (risk?.reasons.some((r) => r.includes("worker's own number"))) {
-          if (dispatch) { skipped += 1; continue; }
+          if (dispatch) { skipped += 1; skipReasons.push(`${w?.name ?? "A worker"}: the worker's contact number is the customer's own number`); continue; }
           bad("You cannot book your own profile.");
         }
         const input: CreateInput = { ...req.input, id: base, at, ...(risk ? { risk } : {}) };
@@ -1110,12 +1134,14 @@ export class Core {
         if (problem) {
           if (i === 0 && !dispatch) bad(problem);
           skipped += 1;
+          if (dispatch) skipReasons.push(`${w?.name ?? "A worker"}: ${problem}`);
           continue;
         }
         const built = engine.buildBooking(w!, { id: userId, name: user.name, phone: user.phone }, input, settings, out.length === 0 ? base : `${base}-${out.length + 1}`, groupId);
         if ("error" in built) {
           if (i === 0 && !dispatch) bad(built.error);
           skipped += 1;
+          if (dispatch) skipReasons.push(`${w?.name ?? "A worker"}: ${built.error}`);
           continue;
         }
         if (built.booking.advance === 0) freeUsed = true;
@@ -1125,9 +1151,11 @@ export class Core {
       if (!out.length) bad("No eligible workers are available for this request. Please choose another worker or try a different time.");
       for (const b of out) await tx.set("bookings", b);
       for (const n of notices) await tx.set("notifications", n);
-      return { bookings: out, notices, skipped, again: false };
+      return { bookings: out, notices, skipped, skipReasons, again: false };
     });
     if (!made.again) {
+      if (made.skipReasons?.length)
+        await this.audit("system", `Urgent request ${base}: asked ${made.bookings.length} worker(s). Not asked: ${made.skipReasons.join("; ")}`.slice(0, 480)).catch(() => undefined);
       await this.bump([userId, ...made.bookings.map((b) => b.workerOwnerId)]);
       for (const n of made.notices) this.channels.deliver(n);
       // The team hears about anything the fraud check did not like, once per request.
@@ -1162,7 +1190,9 @@ export class Core {
       }
       const open = g.filter((b) => b.status === "Requested").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       const nextWavePending = g.some((b) => b.dispatchBatch === 1 && Boolean(b.dispatchAt));
-      const rep = open[0] ?? [...g].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]!;
+      // Keep the id the customer's screen already opened (the group's base id) whenever that request is still waiting.
+      const baseId = (g[0]!.groupId ?? "").replace(/^g_/, "");
+      const rep = open.find((b) => b.id === baseId) ?? open[0] ?? g.find((b) => b.id === baseId) ?? [...g].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]!;
       out.push({
         ...rep,
         provider: "Finding the best available worker",
@@ -1393,7 +1423,7 @@ export class Core {
       await this.audit("system", `Bad payment signature on booking ${id}`).catch(() => undefined);
       return bad("The payment could not be verified. If money was taken it will be refunded.", 400);
     }
-    const p = await this.gateway.fetchPayment(proof.paymentId);
+    const p = await this.fetchSettledPayment(proof.paymentId);
     if (p.orderId !== proof.orderId || p.amountPaise !== toPaise(b0.total) || p.status !== "captured")
       return bad("The payment is not complete yet. If money was taken it will be refunded or confirmed in a few minutes.", 402);
     try {

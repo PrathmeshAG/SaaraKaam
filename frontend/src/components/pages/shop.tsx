@@ -71,22 +71,6 @@ export function ShopPage({ shopId }: { shopId: string }) {
     >
       <div className="detail-grid">
         <div className="detail-main">
-          {shop.photos.length > 0 && (
-            <section className="detail-section">
-              <h3>Photos</h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {shop.photos.map((src, i) => (
-                  <img
-                    key={i}
-                    src={src}
-                    alt={`${shop.name} photo ${i + 1}`}
-                    loading="lazy"
-                    className="aspect-square w-full rounded-lg object-cover"
-                  />
-                ))}
-              </div>
-            </section>
-          )}
           <section className="detail-section">
             <h3>About</h3>
             <p>{shop.about || "This business has not added a description yet."}</p>
@@ -113,7 +97,7 @@ export function ShopPage({ shopId }: { shopId: string }) {
             )}
             {shop.mine && (
               <Button asChild variant="outline" size="sm" className="mt-3">
-                <Link to="/business">Edit photos, hours and about</Link>
+                <Link to="/business">Edit hours and about</Link>
               </Button>
             )}
           </section>

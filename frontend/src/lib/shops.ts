@@ -37,7 +37,7 @@ export function findShop(state: AppState, jobs: Job[], slug: string): Shop | nul
       mapsUrl: own.mapsUrl,
       hours: own.hours,
       about: own.about,
-      photos: own.photos,
+      photos: [],
       openings,
       mine: true,
     };

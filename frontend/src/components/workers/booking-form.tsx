@@ -32,11 +32,23 @@ import {
 } from "@/lib/workers";
 
 /** The whole "book this worker" form: where, what size, when (today / tomorrow / any date), address. */
-export function BookingForm({ worker, again, urgentMode = false }: { worker: Worker; again?: string | undefined; urgentMode?: boolean }) {
+export function BookingForm({
+  worker,
+  again,
+  urgentMode = false,
+  anonymous = false,
+}: {
+  worker: Worker;
+  again?: string | undefined;
+  urgentMode?: boolean;
+  /** Urgent booking opened without a worker profile: nobody is named, the worker is only the form's starting point. */
+  anonymous?: boolean;
+}) {
   const { state, createBooking, blocked } = useDemoState();
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
-  const first = worker.name.split(" ")[0];
+  const first: string = anonymous ? "the worker" : (worker.name.split(" ")[0] ?? "the worker");
+  const First = first.charAt(0).toUpperCase() + first.slice(1);
   const trade = tradeOf(worker.trade);
   const sizes = sizesOf(worker.trade);
   const previous = again ? state.bookings.find((b) => b.id === again) : undefined;
@@ -143,7 +155,8 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
       if (!normalizeIndianMobile(forPhone))
         next["forPhone"] = "Enter their 10-digit mobile number.";
     }
-    if (!fit.ok || fit.needsBudget) next["travel"] = fit.message;
+    // An urgent request goes to every suitable worker, so one worker's service area must not block it.
+    if (!anonymous && (!fit.ok || fit.needsBudget)) next["travel"] = fit.message;
     if (!urgent && (!date || !time)) next["when"] = "Pick a day and a time that suits both of you.";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -244,14 +257,14 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
         </div>
         {visit ? (
           <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
-            {first} will inspect the work and share the final price and timeline. The visit charge is a
+            {First} will inspect the work and share the final price and timeline. The visit charge is a
             separate inspection/connection charge. It is not added to or deducted from the final work
             price. You and {first} agree on the work price directly before work starts.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
             {size ? `Starts from ${formatINR(size.from)}. ` : ""}
-            This is an indicative starting price, not a fixed quote. {first} must confirm the final
+            This is an indicative starting price, not a fixed quote. {First} must confirm the final
             amount with you before any work starts. SaaraKaam only connects you; work payment is made
             directly to the workman.
           </p>
@@ -298,13 +311,15 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
           />
         </div>
         <p
-          className={`rounded-md px-2.5 py-2 text-xs ${fit.ok ? "bg-sky-50 text-sky-900" : "bg-destructive/10 text-destructive"}`}
+          className={`rounded-md px-2.5 py-2 text-xs ${fit.ok || anonymous ? "bg-sky-50 text-sky-900" : "bg-destructive/10 text-destructive"}`}
           role="status"
         >
-          {fit.ok
-            ? `✓ ${fit.kind === "local" ? `${first} comes to ${area}.` : fit.message}`
-            : fit.message}
-          {!fit.ok && (
+          {anonymous
+            ? `We ask workers who come to ${area || city}.`
+            : fit.ok
+              ? `✓ ${fit.kind === "local" ? `${first} comes to ${area}.` : fit.message}`
+              : fit.message}
+          {!fit.ok && !anonymous && (
             <>
               {" "}
               <Link to="/workers" search={{ trade: worker.trade }} className="underline">
@@ -432,7 +447,7 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
         {err("address")}
         <p className="field-label">Pin the exact spot</p>
         <p className="text-xs text-muted-foreground">
-          {first} is sent to this pin, so place it on the exact door or gate
+          {First} is sent to this pin, so place it on the exact door or gate
           {forOther ? " of the other person's address" : ""}. Search the address, use your live
           location, or drag the pin.
         </p>
@@ -484,7 +499,13 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
         <div className="price-breakdown">
           <div>
             <span>Visit charge to {first}</span>
-            <strong>{freeVisit ? "₹0 · new worker" : `${formatINR(quote.advance)} / visit`}</strong>
+            <strong>
+              {anonymous
+                ? "Shown when a worker accepts"
+                : freeVisit
+                  ? "₹0 · new worker"
+                  : `${formatINR(quote.advance)} / visit`}
+            </strong>
           </div>
           <div>
             <span>SaaraKaam platform charge</span>
@@ -498,7 +519,7 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
           )}
           <div className="price-total">
             <span>You pay after {first} accepts</span>
-            <strong>{formatINR(quote.payNow - credit)}</strong>
+            <strong>{anonymous ? "Visit + platform charge" : formatINR(quote.payNow - credit)}</strong>
           </div>
           <div>
             <span>Work price</span>
@@ -512,7 +533,9 @@ export function BookingForm({ worker, again, urgentMode = false }: { worker: Wor
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {freeVisit
+          {anonymous
+            ? "The visit charge depends on the worker who accepts and is shown before you pay. It is a separate inspection/connection charge and is not adjusted against the work price. "
+            : freeVisit
             ? `${first} is new, so the visit is ₹0. `
             : `The visit charge (${formatINR(quote.advance)}) is a separate inspection/connection charge. It is not part of the final work bill and is not adjusted against the workman's price. Agree the work price directly with ${first} before work starts and pay the workman directly.`}
           {visit

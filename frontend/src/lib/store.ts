@@ -919,6 +919,8 @@ export function sanitizeSaved(data: unknown): Partial<AppState> {
   if (hadOwnProfile) out["business"] = { ...(out["business"] as Business), ready: true };
   else if (savedBiz?.ready === undefined && savedBiz?.name === "Orange City Fresh Mart")
     out["business"] = emptyBusiness();
+  // Business pictures are gone: drop any that an older version kept in this browser.
+  if (out["business"] && typeof out["business"] === "object") out["business"] = { ...(out["business"] as Business), photos: [] };
   fillObj("referral");
   fillObj("adminSettings");
   if (Array.isArray(out["bookings"]))
@@ -2908,7 +2910,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case "updateBusiness":
       return {
         ...state,
-        business: { ...state.business, ...action.patch, ready: true },
+        business: { ...state.business, ...action.patch, photos: [], ready: true },
       };
     case "decideApplicant": {
       const decisions = { ...state.applicantDecisions };

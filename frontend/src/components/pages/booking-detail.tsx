@@ -63,7 +63,13 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const [rejectOpen, setRejectOpen] = useState(false);
   const [issueOpen, setIssueOpen] = useState(false);
   const [issue, setIssue] = useState("");
-  const booking = state.bookings.find((b) => b.id === bookingId);
+  // An urgent request is one booking for the customer, but it can continue under the id of the worker who accepted.
+  const booking =
+    state.bookings.find((b) => b.id === bookingId) ?? state.bookings.find((b) => b.groupId === `g_${bookingId}`);
+  useEffect(() => {
+    if (booking && booking.id !== bookingId)
+      navigate({ to: "/bookings/$bookingId", params: { bookingId: booking.id }, replace: true });
+  }, [booking, bookingId, navigate]);
   const cachedWorker = booking ? state.workers.find((w) => w.id === booking.workerId) : undefined;
   const [remoteWorker, setRemoteWorker] = useState<Worker | undefined>(undefined);
   useEffect(() => {

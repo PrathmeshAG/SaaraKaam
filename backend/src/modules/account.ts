@@ -9,6 +9,7 @@ import type { BookingDoc, PaymentDoc, PayoutDoc, UserDoc, WorkerDoc } from "../d
 import type { ListingDoc } from "../domain/jobs.js";
 import type { ReportDoc } from "../domain/social.js";
 import { bad } from "../errors.js";
+import { pruneMedia } from "../media.js";
 import type { Module } from "./index.js";
 
 export type DeletionDoc = {
@@ -59,6 +60,7 @@ export async function performDelete(core: Core, u: UserDoc): Promise<void> {
     await store.delete("workers", u.workerId);
   }
   await store.delete("businesses", u.id);
+  void pruneMedia(u.id, [], Date.now() + 24 * 60 * 60 * 1000); // an account that is deleted keeps no photos or recordings
   await store.delete("verifications", u.id);
   await store.delete("saved", u.id);
   await store.delete("resumeFiles", u.id);

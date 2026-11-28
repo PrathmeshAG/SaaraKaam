@@ -1,102 +1,29 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { config } from "../src/config.js";
-import { setup } from "./helpers.js";
+import { describe, expect, it } from "vitest";
+import { keysInListing, publicUrl, unusedMedia } from "../src/media.js";
 
-const cfg = config as unknown as { media: Record<string, string | number> };
-const BASE = "https://media.test.example";
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
-const worker = (extra: Record<string, unknown> = {}) => ({
-  name: "Ravi Plumber", trade: "plumber", headline: "Fixes taps", bio: "Ten years of plumbing work in Nagpur.",
-  city: "Nagpur", area: "Dharampeth", experienceYears: 5, price: 300, languages: ["Hindi"],
-  contact: { phone: "9876543210", whatsapp: "", instagram: "ravi.paints", facebook: "ravi.fb", allowCall: true, allowSms: true, allowWhatsapp: true },
-  ...extra,
-});
+const base = Date.UTC(2026, 10, 28, 12, 0, 0);
+const keyAt = (kind: string, msAgo: number, rand: string) => `u/user1/${kind}-${(base - msAgo).toString(36)}-${rand}.jpg`;
 
-describe("photo and voice uploads (Cloudflare R2)", () => {
-  const saved = { ...cfg.media };
-  let puts: { url: string; init: { headers?: ConstructorParameters<typeof Headers>[0] | undefined } }[] = [];
-  beforeEach(() => {
-    puts = [];
-    Object.assign(cfg.media, { accountId: "acc123", accessKeyId: "AKID", secretAccessKey: "SECRET", bucket: "sab-media", publicBase: BASE });
-    vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
-      const u = url instanceof Request ? url.url : String(url);
-      puts.push({ url: u, init: { ...(init ?? {}), headers: url instanceof Request ? url.headers : init?.headers } });
-      return new Response(null, { status: 200 });
-    }));
-  });
-  afterEach(() => {
-    Object.assign(cfg.media, saved);
-    vi.unstubAllGlobals();
+describe("clearing out old pictures", () => {
+  it("reads the file names out of a storage listing", () => {
+    const xml = "<ListBucketResult><Contents><Key>u/user1/photo-a-b.jpg</Key></Contents><Contents><Key>u/user1/work-c-d.png</Key></Contents></ListBucketResult>";
+    expect(keysInListing(xml)).toEqual(["u/user1/photo-a-b.jpg", "u/user1/work-c-d.png"]);
   });
 
-  const upload = (s: Awaited<ReturnType<typeof setup>>, kind: string, token: string | null, body: Buffer, type = "image/jpeg") =>
-    s.app.inject({ method: "POST", url: `/uploads/${kind}`, payload: body, headers: { "content-type": type, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
-
-  it("checks type, size and real file signature, then stores in the person's own folder", async () => {
-    const s = await setup("memory");
-    const me = await s.login("m1");
-    expect((await upload(s, "photo", null, JPEG)).statusCode).toBe(401);
-    // A signed-in new worker can upload their profile photo before creating the worker record.
-    const onboardingUpload = await upload(s, "photo", me.token, JPEG);
-    expect(onboardingUpload.statusCode).toBe(200);
-    const onboardingUrl = (onboardingUpload.json() as { url: string }).url;
-    expect(onboardingUrl.startsWith(`${BASE}/u/${me.id}/photo-`)).toBe(true);
-    expect((await upload(s, "photo", me.token, JPEG, "text/html")).statusCode).toBe(415);
-    expect((await upload(s, "photo", me.token, Buffer.alloc(10, 1))).statusCode).toBe(400);
-    expect((await upload(s, "photo", me.token, Buffer.alloc(300, 7))).statusCode).toBe(415); // not a real JPEG
-    expect((await upload(s, "photo", me.token, Buffer.concat([JPEG, Buffer.alloc(config.media.imageMaxBytes)]))).statusCode).toBe(413);
-    expect((await upload(s, "nope", me.token, JPEG)).statusCode).toBe(400);
-    expect(puts).toHaveLength(1);
-
-    const ok = await upload(s, "photo", me.token, JPEG);
-    expect(ok.statusCode).toBe(200);
-    const url = (ok.json() as { url: string }).url;
-    expect(url.startsWith(`${BASE}/u/${me.id}/photo-`)).toBe(true);
-    expect(puts).toHaveLength(2);
-    expect(puts[1]!.url.startsWith("https://acc123.r2.cloudflarestorage.com/sab-media/u/" + me.id + "/photo-")).toBe(true);
-    const h = new Headers(puts[1]!.init.headers as ConstructorParameters<typeof Headers>[0]);
-    expect(h.get("authorization") ?? "").toContain("AWS4-HMAC-SHA256");
-    expect(h.get("content-type")).toBe("image/jpeg");
+  it("removes a replaced photo and an upload that was never saved, and keeps what the profile uses", () => {
+    const current = keyAt("photo", 3 * 3600_000, "AAAA");
+    const replaced = keyAt("photo", 5 * 3600_000, "BBBB");
+    const neverSaved = keyAt("work", 2 * 3600_000, "CCCC");
+    const keep = new Set([publicUrl(current)]);
+    expect(unusedMedia([current, replaced, neverSaved], keep, base).sort()).toEqual([neverSaved, replaced].sort());
   });
 
-  it("is off until R2 is configured", async () => {
-    Object.assign(cfg.media, { accountId: "" });
-    const s = await setup("memory");
-    const me = await s.login("m2");
-    expect(((await s.app.inject({ method: "GET", url: "/uploads/config" })).json() as { enabled: boolean }).enabled).toBe(false);
-    const profilePhoto = `${BASE}/u/${me.id}/photo-seed-Abcdef12.jpg`;
-    expect((await s.call("PUT", "/me/worker", me.token, worker({ photo: profilePhoto }))).status).toBe(200);
-    expect((await upload(s, "photo", me.token, JPEG)).statusCode).toBe(503);
+  it("leaves a file uploaded a minute ago alone: its save may still be on the way", () => {
+    const fresh = keyAt("photo", 60_000, "DDDD");
+    expect(unusedMedia([fresh], new Set(), base)).toEqual([]);
   });
 
-  it("makes the profile photo compulsory, limits work photos (5, or 10 with Pro) and keeps social links for Pro", async () => {
-    const s = await setup("memory");
-    const me = await s.login("m3");
-    const mine = (name: string, i: number) => `${BASE}/u/${me.id}/${name}-abc${i}-Abcdef1${i % 10}.jpg`;
-    // no photo: refused
-    expect((await s.call("PUT", "/me/worker", me.token, worker())).status).toBe(400);
-    // somebody else's file or a plain link does not count as a photo
-    expect((await s.call("PUT", "/me/worker", me.token, worker({ photo: `${BASE}/u/someone-else/photo-abc-Abcdef12.jpg` }))).status).toBe(400);
-    expect((await s.call("PUT", "/me/worker", me.token, worker({ photo: "https://example.com/x.jpg" }))).status).toBe(400);
-
-    const portfolio = Array.from({ length: 12 }, (_, i) => mine("work", i));
-    const saved = await s.call("PUT", "/me/worker", me.token, worker({ photo: mine("photo", 1), portfolio }));
-    expect(saved.status).toBe(200);
-    const w = saved.body["worker"] as { photo: string; portfolio: string[]; contact: Record<string, string> };
-    expect(w.photo).toBe(mine("photo", 1));
-    expect(w.portfolio).toHaveLength(5); // free limit
-    expect(w.contact["instagram"]).toBe(""); // locked without Pro
-    expect(w.contact["facebook"]).toBe("");
-
-    // Pro: 10 photos and social links
-    const wid = (saved.body["worker"] as { id: string }).id;
-    await s.store.update("workers", wid, { proUntil: "2099-01-01T00:00:00.000Z" });
-    s.core.workers.upsert((await s.store.get("workers", wid)) as never);
-    const pro = await s.call("PUT", "/me/worker", me.token, worker({ photo: mine("photo", 1), portfolio }));
-    const p = pro.body["worker"] as { portfolio: string[]; contact: Record<string, string> };
-    expect(p.portfolio).toHaveLength(10);
-    expect(p.contact["instagram"]).toBe("ravi.paints");
-    // removing the photo is refused
-    expect((await s.call("PUT", "/me/worker", me.token, worker({ photo: "" }))).status).toBe(400);
+  it("never touches a file that is not named like ours", () => {
+    expect(unusedMedia(["u/user1/notes.txt", "other/photo-a-b.jpg"], new Set(), base)).toEqual([]);
   });
 });

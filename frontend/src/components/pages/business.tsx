@@ -23,7 +23,6 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CountUp } from "@/components/motion";
 import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
-import { ProofPicker } from "@/components/workers/lifecycle";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -209,7 +208,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
         address: cleanText(form.address, 200),
         hrName: cleanText(form.hrName, 60),
         hours: cleanText(form.hours, 60),
-        photos: form.photos.filter((p) => p.startsWith("data:image/")).slice(0, 4),
+        photos: [], // a business profile keeps no pictures
         hrPhone: normalizeIndianMobile(form.hrPhone) ?? "",
         mapsUrl: form.mapsUrl.trim(),
         ready: true,
@@ -587,14 +586,6 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                   placeholder="10 AM – 9 PM, Mon – Sat"
                 />
               </label>
-              <div className="business-form-wide">
-                <span className="mb-1 block text-sm font-medium">Shop photos (up to 4)</span>
-                <ProofPicker
-                  value={form.photos}
-                  onChange={(photos) => setForm({ ...form, photos })}
-                  label="Add photo"
-                />
-              </div>
               <label className="business-form-wide">
                 <span>About the business</span>
                 <Textarea

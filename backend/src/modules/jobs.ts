@@ -379,7 +379,8 @@ export const jobsModule: Module = {
       const b = h.parse(businessBody, req.body);
       const cur = (await store.get<BusinessDoc>("businesses", a.userId)) ??
         ({ id: a.userId, name: "", category: "", city: "", locality: "", about: "", address: "", mapsUrl: "", hrName: "", hrPhone: "", hours: "", photos: [] } as BusinessDoc);
-      const next: BusinessDoc = { ...cur };
+      // A business profile keeps no pictures. Anything stored before is dropped with this save.
+      const next: BusinessDoc = { ...cur, photos: [] };
       for (const [k, v] of Object.entries(b)) if (typeof v === "string") (next as unknown as Record<string, string>)[k] = cleanText(v, 600);
       if (next.hrPhone) next.hrPhone = next.hrPhone.replace(/\D/g, "").slice(-10);
       const identityChanged = Boolean(cur.name) && next.name.trim().toLowerCase() !== cur.name.trim().toLowerCase();
@@ -639,6 +640,8 @@ export const jobsModule: Module = {
       coreRef.store.get<MetaDoc<JobPostCredits>>("meta", jobPostCreditsId(userId)),
       coreRef.store.get<MetaDoc<boolean>>("meta", `first-free-job-post_${userId}`),
     ]);
+    // Old business pictures are removed from the database the next time the owner's data is read.
+    if (business?.photos?.length) await coreRef.store.update("businesses", userId, { photos: [] });
     const jobCredits =
       credits?.value.remaining && credits.value.expiresAt > coreRef.clock()
         ? credits.value
@@ -652,7 +655,7 @@ export const jobsModule: Module = {
         phone: t.decision === "Shortlisted" || t.status === "Interview scheduled" || t.status === "Hired" ? t.phone : "",
       })),
       saved: saved?.jobs ?? [],
-      business: business ?? null,
+      business: business ? { ...business, photos: [] } : null,
       jobCredits,
       freeFirstPostUsed: Boolean(freePostClaim?.value),
     };
@@ -661,7 +664,7 @@ export const jobsModule: Module = {
   async adminSnapshot() {
     return {
       listings: await coreRef.store.query<ListingDoc>("listings", { orderBy: ["createdAt", "desc"], limit: 200 }),
-      businesses: await coreRef.store.query<BusinessDoc>("businesses", { limit: 200 }),
+      businesses: (await coreRef.store.query<BusinessDoc>("businesses", { limit: 200 })).map((b) => ({ ...b, photos: [] })),
     };
   },
 

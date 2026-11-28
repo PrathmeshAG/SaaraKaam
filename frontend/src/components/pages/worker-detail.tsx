@@ -128,6 +128,41 @@ export function WorkerDetailPage({
   };
 
   const first = worker.name.split(" ")[0];
+
+  // Urgent booking: no worker profile at all. The person only fills the work, address and pin; the server then asks the
+  // best available workers together and the first one to accept gets the job. This worker is only the form's starting point.
+  if (urgent && !mine)
+    return (
+      <PageFrame
+        eyebrow="Urgent booking"
+        title={`Urgent ${trade?.label.toLowerCase() ?? "booking"}`}
+        description="Tell us the work and where to come. We ask the best available workers near you at once. The first one to accept gets the job."
+        action={
+          <Button asChild variant="outline">
+            <Link to="/workers" search={{ trade: worker.trade }}>
+              <ArrowLeft size={15} /> Back
+            </Link>
+          </Button>
+        }
+      >
+        {!state.signedIn ? (
+          <div className="application-note">
+            <strong>Sign in to book</strong>
+            <p>We use your mobile number so the worker who accepts can reach you.</p>
+            <Button asChild>
+              <Link to="/welcome" search={{ next: `/workers/${worker.id}?urgent=true` }}>
+                Sign in with mobile <ArrowRight size={14} />
+              </Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-2xl">
+            <BookingForm worker={worker} again={again} urgentMode anonymous />
+          </div>
+        )}
+      </PageFrame>
+    );
+
   return (
     <PageFrame
       eyebrow={trade?.label ?? "Worker"}
