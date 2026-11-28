@@ -125,8 +125,6 @@ function ReceiptSheet({ p }: { p: Payment }) {
   const refund = p.kind === "refund";
   const no = `SK-${(p.paymentId || p.id).replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`;
   const look = STATUS_LOOK[p.status];
-  const before = p.amount - p.gst;
-  const rate = p.gst > 0 && before > 0 ? Math.round((p.gst / before) * 100) : 0;
   const when = new Date(p.at);
   const date = when.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   const time = when.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
@@ -188,14 +186,8 @@ function ReceiptSheet({ p }: { p: Payment }) {
           <tbody>
             <tr className="border-b border-slate-200">
               <td className="py-2.5 pr-3">{p.label}</td>
-              <td className="py-2.5 text-right">{formatINR(p.gst > 0 ? before : p.amount)}</td>
+              <td className="py-2.5 text-right">{formatINR(p.amount)}</td>
             </tr>
-            {p.gst > 0 && (
-              <tr className="border-b border-slate-200">
-                <td className="py-2.5 pr-3 text-slate-600">GST{rate ? ` (${rate}%)` : ""}</td>
-                <td className="py-2.5 text-right">{formatINR(p.gst)}</td>
-              </tr>
-            )}
             <tr>
               <td className="pt-3 font-bold">{refund ? "Total refunded" : "Total paid"}</td>
               <td className="pt-3 text-right text-base font-bold">{formatINR(p.amount)}</td>
@@ -222,7 +214,9 @@ function ReceiptSheet({ p }: { p: Payment }) {
             : "This is a computer-generated receipt and needs no signature."}
         </p>
         <p className="mt-1">
-          Questions or need a GST invoice? Write to {state.adminSettings.supportEmail || "support"} with the Payment ID.
+          {/\.example$/.test(state.adminSettings.supportEmail) || !state.adminSettings.supportEmail
+            ? "Questions about this payment? Use Help & support in the app and quote the Payment ID."
+            : `Questions about this payment? Write to ${state.adminSettings.supportEmail} with the Payment ID.`}
         </p>
       </footer>
 

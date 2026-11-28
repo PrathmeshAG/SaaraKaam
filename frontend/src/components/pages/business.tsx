@@ -340,7 +340,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
               <p className="mt-1 text-sm text-muted-foreground">
                 Your first job post is free. Paid plans are one-time job-post credit packages, not
                 recurring subscriptions. Credits are valid for 30 days. Each plan sets the
-                application limit per job. Prices include GST.
+                application limit per job.
               </p>
             </div>
             {state.serverLive && state.jobPostCredits && (

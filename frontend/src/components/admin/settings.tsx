@@ -284,11 +284,19 @@ export function AdminSettingsPage() {
         </ul>
       </div>
       <h3 className="mt-6">Company details (shown on legal pages)</h3>
+      {(["companyName", "companyAddress", "grievanceName", "grievanceEmail", "grievancePhone"] as const).some(
+        (k) => /\[|\.example/.test(form[k]),
+      ) && (
+        <p className="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+          Some company details still hold sample text (like “[Company legal name]”). The public legal pages show it to everyone. Fill in
+          the real company name, address and Grievance Officer before launch.
+        </p>
+      )}
       {(
         [
           ["companyName", "Company legal name"],
           ["companyAddress", "Registered address"],
-          ["gstin", "GSTIN"],
+          ["gstin", "GSTIN (leave empty until you have one; it is not shown on receipts)"],
           ["jurisdiction", "Courts at (city, state)"],
           ["grievanceName", "Grievance Officer name"],
           ["grievanceEmail", "Grievance email"],

@@ -1,5 +1,5 @@
 // Plan cards shared by the Business page, the post-job screen and the worker Plans tab.
-// Prices are always shown with GST included, the same amount that is charged.
+// Prices are always shown as the full amount that is charged.
 import type { ReactNode } from "react";
 import { formatINR } from "@/lib/sabkaam";
 import { type JobPlan, withGst } from "@/lib/payments";
@@ -57,7 +57,7 @@ export function JobPlanCard({
       <p className="plan-price">
         {plan.mrp && plan.mrp > total ? <s>{formatINR(plan.mrp)}</s> : null}
         <strong>{formatINR(total)}</strong>
-        <small>{plan.days === 30 ? "per month" : `for ${plan.days} days`} · GST included</small>
+        <small>{plan.days === 30 ? "per month" : `for ${plan.days} days`}</small>
       </p>
       <p className="plan-customers">
         {plan.posts} job {plan.posts === 1 ? "post" : "posts"}

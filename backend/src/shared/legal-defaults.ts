@@ -23,7 +23,7 @@ export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
     "Terms & Conditions",
     `
 ## 1. Who we are
-{{companyName}} ("SaaraKaam", "we") runs a website and app where people book local service workers (plumber, electrician, carpenter, painter, photographer, cleaner and similar) and where shops and businesses post local jobs. Our address: {{companyAddress}}. GSTIN: {{gstin}}. By using SaaraKaam you accept these terms, the Refund & Cancellation Policy, the Privacy Policy and the Rules & Regulations.
+{{companyName}} ("SaaraKaam", "we") runs a website and app where people book local service workers (plumber, electrician, carpenter, painter, photographer, cleaner and similar) and where shops and businesses post local jobs. Our address: {{companyAddress}}. By using SaaraKaam you accept these terms, the Refund & Cancellation Policy, the Privacy Policy and the Rules & Regulations.
 
 ## 2. We are a marketplace
 SaaraKaam connects customers, workers, employers and job seekers. Workers and employers are independent people and businesses, not our employees. Workers set their own work price, time and method. We do not do the work, we do not guarantee its quality, and we are not a party to the agreement between a customer and a worker, or between an employer and a job seeker. We do our best to keep people safe (ID checks, visit code, reviews, reports), but you must use your own judgement.
@@ -34,7 +34,7 @@ Customers, workers and business representatives must be at least 18 years old. W
 ## 4. Booking a worker (customers)
 1. You send a request to a worker with the work, date, time and address.
 2. The worker accepts or declines within the time shown. Nothing is charged until the worker accepts. For an **urgent booking** your request goes to up to three suitable workers at once, and to more workers if none accepts in time. The first worker who accepts gets the job and you see only that worker. The others are not told anything about you and nothing is charged for them.
-3. After the worker accepts, you pay within the time shown. You pay two things: the **visit charge** (held safely and released to the worker after the job is finished) and a **platform charge** (our service fee). Both are shown, with GST, before you pay.
+3. After the worker accepts, you pay within the time shown. You pay two things: the **visit charge** (held safely and released to the worker after the job is finished) and a **platform charge** (our service fee). Both are shown before you pay.
 4. When the worker arrives, you give the 4-digit **visit code**. This confirms the visit happened.
 5. The **visit charge is a separate fee for the worker’s visit, travel/arrival and initial assessment**. It is not free labour and is not included in, deducted from, adjusted against, or merged with the final work/service payment.
 6. The **work price** is agreed with the worker separately and paid to the worker directly (cash or UPI). SaaraKaam takes no commission on the work price and does not collect it. The visit charge remains separate from the final service bill.
@@ -44,15 +44,15 @@ The platform charge is not refunded, except in the cases in the Refund & Cancell
 ## 5. Workers
 - **Profile.** A clear profile photo is compulsory. The green "ID verified" tick means our team saw an original ID. Do not use someone else's photo or identity.
 - **First customer is free.** After that you need a plan to take more customers. A customer is used when you enter the customer's visit code.
-- **Plans** (prices include GST). Mistri ₹129: 3 customers, 5 work photos. Karigar ₹199: 5 customers, Instagram and Facebook on your profile, 10 work photos, Karigar badge, a lift in the list, priority support. Ustaad ₹499: 10 customers, premium Ustaad tag, a place among the first 3 workers shown, priority for booking requests, special support, Instagram and Facebook, 10 work photos. The perks of a plan last until its customers are used. A higher plan can be added or upgraded; a lower plan cannot be bought while a higher one is running, and the plan that is running is shown as your current plan. You can still receive urgent requests with no customers left; the count never goes below zero. A plan cannot be refunded once any of its customers has been used.
-- **Wallet.** The visit charge of a finished job is added to your wallet after the customer rates it or it is accepted automatically. You can withdraw when the balance reaches the minimum shown. A transfer fee and GST are deducted and shown before you confirm. Money is sent to the UPI ID you enter, which must be your own. We may check, delay or refuse a payout if something looks wrong.
+- **Plans.** Mistri ₹129: 3 customers, 5 work photos. Karigar ₹199: 5 customers, Instagram and Facebook on your profile, 10 work photos, Karigar badge, a lift in the list, priority support. Ustaad ₹499: 10 customers, premium Ustaad tag, a place among the first 3 workers shown, priority for booking requests, special support, Instagram and Facebook, 10 work photos. The perks of a plan last until its customers are used. A higher plan can be added or upgraded; a lower plan cannot be bought while a higher one is running, and the plan that is running is shown as your current plan. You can still receive urgent requests with no customers left; the count never goes below zero. A plan cannot be refunded once any of its customers has been used.
+- **Wallet.** The visit charge of a finished job is added to your wallet after the customer rates it or it is accepted automatically. You can withdraw when the balance reaches the minimum shown. A transfer fee is deducted and shown before you confirm. Money is sent to the UPI ID you enter, which must be your own. We may check, delay or refuse a payout if something looks wrong.
 - **Arrive on time.** If you have not entered the visit code within one hour after the booked time (for urgent bookings: within two hours after the customer pays), the booking is cancelled automatically, the customer gets a full refund including the platform charge, you lose one customer, and a missed booking is added to your record. Three missed bookings pause your profile for review. If you report that nobody was at home and the team finds the customer was home, it counts as a missed booking too. Message the customer in chat if you will be late.
 
 ## 6. Businesses and job seekers
 - Job seekers pay nothing to SaaraKaam. No employer may ask a job seeker for money, deposits, training fees or payment to secure an interview or offer.
 - Businesses must provide truthful company and contact details, post genuine vacancies, clearly describe responsibilities and compensation where applicable, and must not post misleading, discriminatory, illegal, pyramid-scheme, or paid-to-apply listings. SaaraKaam may request verification and hold listings for review.
 - Applicant information may be used only for the relevant recruitment process and must be handled confidentially; businesses must not sell, forward, or misuse it.
-- A business can post one job free. After that it buys a monthly plan (prices include GST): Basic ₹499 (2 job posts, up to 40 applications on each job), Pro ₹999 (5 job posts, up to 100 applications each), Premium ₹1,999 (12 job posts, up to 250 applications each). When a job reaches its limit it stops taking applications.
+- A business can post one job free. After that it buys a monthly plan: Basic ₹499 (2 job posts, up to 40 applications on each job), Pro ₹999 (5 job posts, up to 100 applications each), Premium ₹1,999 (12 job posts, up to 250 applications each). When a job reaches its limit it stops taking applications.
 - To protect job seekers, a business may be asked for ID proof. A business whose ID our team checked gets a "Verified business" tag. Jobs from a business that is not yet checked may wait for review before they go live.
 - Jobs must be real, legal and not discriminatory. Fake, misleading or paid-to-apply jobs are removed and the business may be blocked.
 
@@ -60,7 +60,7 @@ The platform charge is not refunded, except in the cases in the Refund & Cancell
 Before a booking, you can talk to a worker only with ready-made messages. When a booking is made, normal typing opens. When the booking is completed, declined, cancelled or in dispute, typing closes again and only ready-made messages remain. Phone numbers and social links are shared only as the app allows. Do not try to take the booking or payment off SaaraKaam.
 
 ## 8. Payments
-Online payments are processed by our payment partner (Razorpay). We do not store card or UPI details. Prices include GST where shown. If a payment fails or is charged twice, the extra amount is returned.
+Online payments are processed by our payment partner (Razorpay). We do not store card or UPI details. If a payment fails or is charged twice, the extra amount is returned.
 
 ## 9. What you upload
 Photos, voice introductions, résumés and messages you add stay yours. You allow us to store and show them as the app is meant to (for example your photo on your profile). Do not upload anything illegal, offensive, false or that belongs to someone else. We may remove content that breaks these terms.
@@ -134,7 +134,7 @@ We keep a small amount of data in your browser (for example, to keep you signed 
     "Refund & Cancellation Policy",
     `
 ## 1. The two charges
-When you book a worker you pay a **visit charge** and a **platform charge**, both with GST, both shown before you pay. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker when you rate the finished job, when it is accepted automatically, or when the booking is closed under the applicable policy. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
+When you book a worker you pay a **visit charge** and a **platform charge**, both shown before you pay. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker when you rate the finished job, when it is accepted automatically, or when the booking is closed under the applicable policy. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
 
 ## 2. Before you pay
 If the worker does not reply, declines, or you do not pay in time, nothing is charged. If you cancel before paying, nothing is charged.
@@ -163,7 +163,7 @@ Refunds go back to the **same payment method** (UPI or card) used to pay, automa
 - **Worker plans** (Mistri, Karigar, Ustaad) are not refundable once any customer from the plan has been used.
 - **Business plans** (Basic, Pro, Premium) are not refundable once any job post from the plan has been used. A job removed by us for breaking the rules does not get its price back.
 - A double charge or a payment that went through but did not give you what you bought is refunded in full.
-- Worker withdrawals: the transfer fee and GST shown at withdrawal are not refunded.
+- Worker withdrawals: the transfer fee shown at withdrawal is not refunded.
 
 ## 9. Contact
 Write to {{grievanceEmail}} or call {{grievancePhone}}. Please send the booking details.

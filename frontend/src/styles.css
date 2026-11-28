@@ -10466,3 +10466,27 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     padding: 0 10px;
   }
 }
+
+/* Instagram and YouTube links (footer, legal pages) */
+.social-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.social-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+}
+.social-links a:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}

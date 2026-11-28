@@ -159,7 +159,7 @@ export function WalletCard() {
         </label>
         {n > 0 && !problem && (
           <small className="wallet-note">
-            Transfer fee {formatINR(w.fee)} + GST {formatINR(w.gst)}. You receive about{" "}
+            Transfer fee {formatINR(w.fee + w.gst)}. You receive about{" "}
             <strong>{formatINR(net)}</strong>.
           </small>
         )}

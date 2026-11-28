@@ -420,7 +420,6 @@ export function ProTab({ me }: { me: Worker }) {
               <p className="plan-tag">{plan.tagline}</p>
               <p className="plan-price">
                 <s>{formatINR(plan.mrp)}</s> <strong>{formatINR(total)}</strong>
-                <small>GST included</small>
               </p>
               <p className="plan-customers">{plan.customers} customers</p>
               <ul>
@@ -460,8 +459,7 @@ export function ProTab({ me }: { me: Worker }) {
           amount={withGst(buying.price).total}
           title={`${buying.name} plan · ${buying.customers} customers`}
           lines={[
-            { label: `${buying.name} plan`, value: formatINR(buying.price) },
-            { label: "GST 18%", value: formatINR(withGst(buying.price).gst) },
+            { label: `${buying.name} plan`, value: formatINR(withGst(buying.price).total) },
           ]}
           onSuccess={(r) => {
             const g = withGst(buying.price);

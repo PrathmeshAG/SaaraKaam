@@ -58,12 +58,12 @@ const TRUST = [
   {
     icon: ShieldCheck,
     t: "Safe chat",
-    d: "Before you book, you talk with ready-made messages only. Typing opens after you book and closes again when the booking ends.",
+    d: "Before you book, a customer and a worker talk with ready-made messages only. Typing opens after you book and closes again when the booking ends. Chats about a job with a shop are open.",
   },
   {
     icon: Wallet,
     t: "Clear refunds",
-    d: "Refunds go back to the same UPI or card, usually in 2 to 24 hours. The platform charge is not refunded once the worker has arrived.",
+    d: "Refunds go back to the same UPI or card, usually within 5 to 7 working days. The platform charge is not refunded once the worker has arrived.",
   },
   {
     icon: Camera,
@@ -132,7 +132,7 @@ export function AboutPage() {
           </h2>
           <p className="about-p">
             Join free and get your first customer free. After that, choose a plan. A plan brings
-            customers, and its perks last until those customers are used. Prices include GST. We
+            customers, and its perks last until those customers are used. We
             take no commission on your work price.
           </p>
           <div className="about-plans">
@@ -177,7 +177,7 @@ export function AboutPage() {
                 <h3>{p.name}</h3>
                 <p className="about-price">
                   <strong>{formatINR(withGst(p.price).total)}</strong>{" "}
-                  <small>per month, GST included</small>
+                  <small>per month</small>
                 </p>
                 <p className="about-note">{p.posts} job posts</p>
                 <ul>

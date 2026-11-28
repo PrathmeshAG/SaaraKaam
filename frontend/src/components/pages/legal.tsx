@@ -1,6 +1,7 @@
 // Public legal pages and careers. Server mode reads the admin-edited text; demo mode shows the built-in draft.
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { SocialLinks } from "@/components/social-links";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { api, apiEnabled } from "@/lib/api";
 import { DEFAULT_PAGES, fillPage } from "@/lib/legal-defaults";
@@ -52,7 +53,6 @@ export function LegalPage({ slug }: { slug: string }) {
           body: fillPage(draft.body, {
             companyName: "SaaraKaam",
             companyAddress: "To be confirmed",
-            gstin: "To be confirmed",
             jurisdiction: "To be confirmed",
             grievanceName: "To be appointed",
             grievanceEmail: "To be published",
@@ -104,6 +104,7 @@ export function LegalPage({ slug }: { slug: string }) {
         {missing || !page ? <p>This page does not exist.</p> : <Prose text={page.body} />}
       </article>
       <p className="legal-help-note">Questions about this policy? <Link to="/support">Contact SaaraKaam support</Link>.</p>
+      <SocialLinks />
       </section>
     </PageFrame>
   );

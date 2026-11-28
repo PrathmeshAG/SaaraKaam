@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cleanText, containsPhoneNumber, digitsOnly } from "@/lib/contact";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { CITY_NAMES, areasOf, isSafeMapsUrl, mapsSearchUrl } from "@/lib/geo";
-import { planQuote } from "@/lib/payments";
+import { planQuote, withGst } from "@/lib/payments";
 import { type JobType, formatINR, monthlyPay, normalizeIndianMobile } from "@/lib/sabkaam";
 import { keywordHit } from "@/lib/store";
 import { EmptyState } from "./shared";
@@ -676,18 +676,14 @@ function PostJobForm() {
               <div className="price-breakdown">
                 <div>
                   <span>{plan.name} plan</span>
-                  <strong>{formatINR(quote.price)}</strong>
+                  <strong>{formatINR(withGst(quote.price).total)}</strong>
                 </div>
                 {quote.discount > 0 && (
                   <div>
                     <span>Launch offer</span>
-                    <strong>−{formatINR(quote.discount)}</strong>
+                    <strong>−{formatINR(withGst(quote.price).total - quote.total)}</strong>
                   </div>
                 )}
-                <div>
-                  <span>GST 18%</span>
-                  <strong>{formatINR(quote.gst)}</strong>
-                </div>
                 <div className="price-total">
                   <span>Total</span>
                   <strong>{formatINR(quote.total)}</strong>
@@ -749,11 +745,10 @@ function PostJobForm() {
           amount={quote.total}
           title={`${plan.name} · ${plan.posts}-post local hiring pack · ${f.title || "New job"}`}
           lines={[
-            { label: `${plan.name} · ${plan.posts}-post package`, value: formatINR(quote.price) },
+            { label: `${plan.name} · ${plan.posts}-post package`, value: formatINR(withGst(quote.price).total) },
             ...(quote.discount
-              ? [{ label: "Launch offer", value: `−${formatINR(quote.discount)}` }]
+              ? [{ label: "Launch offer", value: `−${formatINR(withGst(quote.price).total - quote.total)}` }]
               : []),
-            { label: "GST 18%", value: formatINR(quote.gst) },
           ]}
           onSuccess={(r) => {
             finish({

@@ -34,6 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cleanText } from "@/lib/contact";
 import { locate, placeFromPosition, reverseGeocode } from "@/lib/place";
+import { SocialLinks } from "@/components/social-links";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
 import { LiveDemoBanner } from "@/components/live-demo-banner";
@@ -400,6 +401,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           <div className="v2-footer-brand">
             <BrandLogo size={30} />
             <p>Local people, good work. Book trusted workmen and find jobs near you.</p>
+            <SocialLinks />
             {!apiEnabled && <small>Demo mode: sample data.</small>}
           </div>
           <nav aria-label="Book and work">
