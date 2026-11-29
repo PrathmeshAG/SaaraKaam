@@ -88,7 +88,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
       <PageFrame title="Booking not found">
         <EmptyState
           title="We couldn’t find that booking."
-          text="It may belong to another browser or was cleared."
+          text="It may belong to another browser, was cleared, or the request did not go through (for example when no one is available right now)."
           action={
             <Button asChild>
               <Link to="/activity">Open activity</Link>
@@ -745,10 +745,11 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             )}
           {booking.status === "Completed" && booking.metOnly && (
             <section className="detail-section">
-              <h3>Meeting done</h3>
+              <h3>{booking.issueBy === "worker" ? "Booking closed" : "Meeting done"}</h3>
               <p className="text-sm">
-                You met {first} and chose not to go ahead. The visit charge went to {first}. Nothing
-                more is due.
+                {booking.issueBy === "worker"
+                  ? `${first} reached your address and you were not available. The visit charge went to ${first} and the platform charge is not refunded. Nothing more is due.`
+                  : `You met ${first} and chose not to go ahead. The visit charge went to ${first}. Nothing more is due.`}
               </p>
             </section>
           )}

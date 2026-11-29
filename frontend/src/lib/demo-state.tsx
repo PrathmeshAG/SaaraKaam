@@ -450,9 +450,14 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       const full: BookingFull = { kind: "fixed", urgent: false, sizeLabel: "", ...input };
       const at = nowIso();
       const worker = stateRef.current.workers.find((w) => w.id === full.workerId);
-      const problem =
-        bookingProblem(stateRef.current, { ...full, at }) ??
-        (worker ? scheduleProblem(worker, { ...full, at }) : null);
+      // An urgent request goes to everyone who can take it, and the server decides who. The worker on this screen is only a
+      // starting point, so his own availability must not stop the request or be named to the customer.
+      const problem = full.urgent
+        ? full.address.trim().length < 5
+          ? "Add the address where the work is needed."
+          : null
+        : (bookingProblem(stateRef.current, { ...full, at }) ??
+          (worker ? scheduleProblem(worker, { ...full, at }) : null));
       if (problem)
         return (toast.error("This booking cannot be made", { description: problem }), null);
       const id = uid("booking");

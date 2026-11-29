@@ -1,6 +1,6 @@
 import { Instagram, Youtube } from "lucide-react";
 
-export const SOCIAL_LINKS = {
+const SOCIAL_LINKS = {
   instagram: "https://www.instagram.com/saarakaam.in",
   youtube: "https://www.youtube.com/@saarakaam",
 } as const;

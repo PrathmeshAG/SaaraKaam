@@ -998,8 +998,10 @@ export function scheduleProblem(
   const first = w.name.split(" ")[0];
   const now = new Date(i.at);
   if (i.urgent) {
-    if (!w.acceptsUrgent) return `${first} does not take urgent jobs.`;
-    if (!isReachableNow(w, now))
+    // Same rule as the server: Free Today workers are included even without the urgent toggle or a started shift.
+    if (!w.accepting) return `${first} is not taking bookings right now.`;
+    if (!w.acceptsUrgent && !w.availableToday) return `${first} does not take urgent jobs.`;
+    if (!w.availableToday && !isReachableNow(w, now))
       return `${first} is not on duty right now. Choose a day and time instead.`;
     return null;
   }

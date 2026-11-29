@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { Filter, MapPin, Search, UserPlus, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Art } from "@/components/art";
@@ -123,8 +124,14 @@ export function WorkersPage({
       (w.availableToday || Boolean(clock && isReachableNow(w, clock))),
   );
   const startUrgentBooking = () => {
-    const worker = urgentCandidates[0];
-    if (worker) navigate({ to: "/workers/$workerId", params: { workerId: worker.id }, search: { urgent: true } });
+    // The worker is only the booking form's starting point: the server asks everyone who can take it (Ustaad first, then
+    // experienced, then new) and says "no one" itself if nobody can.
+    const worker = urgentCandidates[0] ?? here[0] ?? travelling[0];
+    if (!worker) {
+      toast.error("No one is available right now.");
+      return;
+    }
+    navigate({ to: "/workers/$workerId", params: { workerId: worker.id }, search: { urgent: true } });
   };
 
   // ----- Category hub -----
@@ -227,7 +234,7 @@ export function WorkersPage({
           <Button variant="outline" onClick={() => choose(null)}>
             All categories
           </Button>
-          <Button onClick={startUrgentBooking} disabled={!urgentCandidates.length}>
+          <Button onClick={startUrgentBooking}>
             <Zap size={15} /> Urgent Booking
           </Button>
         </div>

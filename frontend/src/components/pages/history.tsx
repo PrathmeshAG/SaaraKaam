@@ -112,7 +112,9 @@ export function HistoryPage() {
               </div>
               {b.status === "Completed" && b.metOnly && (
                 <p className="mx-4 mb-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground sm:mx-5">
-                  Meeting completed. The worker retained the visit charge.
+                  {b.issueBy === "worker"
+                    ? "Closed: you were not available when the worker came. The visit charge went to the worker."
+                    : "Meeting completed. The worker retained the visit charge."}
                 </p>
               )}
               <div className="flex justify-end border-t border-border/70 px-4 py-3 sm:px-5">

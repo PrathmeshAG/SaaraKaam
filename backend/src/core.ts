@@ -1148,7 +1148,9 @@ export class Core {
         out.push({ ...built.booking, ...(dispatch ? { pickAny: true, dispatchBatch: 1 as const, dispatchAt: new Date(Date.parse(at) + 5 * 60_000).toISOString() } : {}) });
         notices.push(this.notice(built.notice, at));
       }
-      if (!out.length) bad("No eligible workers are available for this request. Please choose another worker or try a different time.");
+      // Never name a worker here: an urgent request goes to everyone who can take it, and "nobody" is the whole answer.
+      if (!out.length)
+        bad(req.input.urgent ? "No one is available right now." : "No eligible workers are available for this request. Please choose another worker or try a different time.");
       for (const b of out) await tx.set("bookings", b);
       for (const n of notices) await tx.set("notifications", n);
       return { bookings: out, notices, skipped, skipReasons, again: false };

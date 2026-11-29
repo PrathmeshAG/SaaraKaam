@@ -148,6 +148,43 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(group).toHaveLength(2);
   });
 
+  it("urgent: an unavailable Ustaad does not stop the request: experienced then new workers are asked, and if nobody can, it says so plainly", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    for (const w of await s.store.query<any>("workers", { where: [["trade", "==", "plumber"]] }))
+      await s.store.update("workers", w.id, { accepting: false });
+    const make = async (phone: string, over: Record<string, unknown>, db: Record<string, unknown>) => {
+      const account = await s.login(phone);
+      const saved = await s.call("PUT", "/me/worker", account.token, profile({ accepting: true, hours: "Any time (call first)", ...over }));
+      const id = saved.body["worker"].id as string;
+      await s.store.update("workers", id, db);
+      const updated = await s.store.get<any>("workers", id);
+      if (updated) s.core.workers.upsert(updated);
+      return id;
+    };
+    // The only Ustaad takes no urgent jobs and is not Free Today, so he cannot be asked.
+    const ustaad = await make("9420000001", { name: "Only Ustaad", acceptsUrgent: false, availableToday: false }, { plan: "ustaad", planLeft: 5, jobsDone: 40, reviews: 30, rating: 4.9 });
+    const experienced = await make("9420000002", { name: "Experienced Worker", acceptsUrgent: true, availableToday: true }, { jobsDone: 30, reviews: 20, rating: 4.6 });
+    const fresher = await make("9420000003", { name: "Fresh Worker", acceptsUrgent: false, availableToday: true }, { jobsDone: 0, reviews: 0, rating: 0 });
+    const customer = await s.login("9420000099");
+    const body = { workerIds: [ustaad], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882, date: "", time: "", estimate: 300, kind: "fixed", urgent: true, problem: "Urgent plumbing repair" };
+    const made = await s.call("POST", "/bookings", customer.token, { ...body, id: "urgent_fallback_1" });
+    expect(made.status).toBe(200);
+    const group = await s.store.query<any>("bookings", { where: [["groupId", "==", made.body["bookings"][0].groupId]] });
+    expect(new Set(group.map((b: any) => b.workerId))).toEqual(new Set([experienced, fresher]));
+    // the customer's one booking names nobody
+    expect(JSON.stringify(made.body)).not.toMatch(/Only Ustaad|Experienced Worker|Fresh Worker/);
+    // nobody left who can take it: one plain sentence, no worker named
+    for (const id of [experienced, fresher]) {
+      await s.store.update("workers", id, { accepting: false });
+      const u = await s.store.get<any>("workers", id);
+      if (u) s.core.workers.upsert(u);
+    }
+    const none = await s.call("POST", "/bookings", customer.token, { ...body, id: "urgent_fallback_2" });
+    expect(none.status).toBe(400);
+    expect(none.body["error"]).toBe("No one is available right now.");
+  });
+
   it("sends urgent requests to three Free Today newcomers even without Ustaad or urgent opt-in", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
