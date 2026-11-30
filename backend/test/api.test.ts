@@ -148,6 +148,21 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(group).toHaveLength(2);
   });
 
+  it("keeps crawlers off the API, and the public lists are served from memory instead of re-reading the database", async () => {
+    const s = await setup(kind);
+    const robots = await s.app.inject({ method: "GET", url: "/robots.txt" });
+    expect(robots.statusCode).toBe(200);
+    expect(robots.body).toContain("Disallow: /");
+    expect(String(robots.headers["x-robots-tag"])).toContain("noindex");
+    const store = s.store as unknown as { reads: number };
+    for (const path of ["/jobs", "/social/public", "/workers", "/settings"]) {
+      await s.call("GET", path, null); // the first call fills the cache
+      const before = store.reads;
+      for (let i = 0; i < 5; i++) await s.call("GET", path, null); // every open tab asks again every minute
+      expect(store.reads - before, path).toBe(0);
+    }
+  });
+
   it("urgent: an unavailable Ustaad does not stop the request: experienced then new workers are asked, and if nobody can, it says so plainly", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");

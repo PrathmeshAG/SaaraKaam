@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { config } from "../config.js";
 import { z } from "zod";
 import { cityDistanceKm } from "../shared/geo.js";
 /** Jobs farther than this are not shown as open to apply. */
@@ -33,6 +34,8 @@ const jobBody = z.object({
   id, title: z.string().min(3).max(120), category: z.string().max(60), description: z.string().max(1500).default(""),
   skills: list(40), city: z.string().max(40), area: z.string().max(60).default(""), planId: z.string().max(30), method,
   razorpay_order_id: z.string().max(60).optional(), razorpay_payment_id: z.string().max(60).optional(), razorpay_signature: z.string().max(200).optional(),
+  /** Check the listing only (every rule, nothing saved, nothing charged). The screen asks this BEFORE it opens the payment. */
+  dryRun: z.boolean().optional(),
   job: z.object({
     address: z.string().max(200), mapsUrl: z.string().max(300).default(""), hrName: z.string().max(60).default(""),
     hrPhone: z.string().max(20), shift: z.string().max(80).default(""), vacancies: z.number().int().min(1).max(500),
@@ -66,7 +69,9 @@ export const jobsModule: Module = {
   register(app, core, h) {
     coreRef = core;
     const store = core.store;
-    const feed = new TtlCache<ListingDoc[]>(20_000, 1);
+    // The list is dropped the moment a listing changes (see changed()), so it can be kept for a long time. Each reload reads up to
+    // 100 documents from the database, and every open browser tab asks every minute: 20 seconds here ate the free read quota.
+    const feed = new TtlCache<ListingDoc[]>(config.serverless ? 20_000 : 900_000, 1);
     const jobPostLimit = new RateLimit(3, 86_400_000);
     const applicationLimit = new RateLimit(25, 3_600_000);
     let feedVersion = 0;
@@ -146,6 +151,8 @@ export const jobsModule: Module = {
       const hr = b.job.hrPhone.replace(/\D/g, "").slice(-10);
       if (!/^[6-9]\d{9}$/.test(hr)) bad("Enter a 10-digit HR number.");
       if (b.job.address.trim().length < 5) bad("Add the shop address.");
+      // Every rule above has passed. A listing the server would refuse must never reach the payment screen.
+      if (b.dryRun) return { ok: true, listing: null };
       const prev = await store.get<ListingDoc>("listings", b.id);
       if (prev) {
         if (prev.ownerId !== a.userId) bad("That id is taken.", 409);
@@ -310,6 +317,13 @@ export const jobsModule: Module = {
           updatedAt: at,
         });
         return { listing: doc, remaining: nextCredits.remaining, duplicate: false };
+      }).catch(async (e: unknown) => {
+        // The customer has already paid by now. Never let that vanish quietly: the team sees who, which payment, and why.
+        if (real)
+          await core
+            .tellStaff("Paid job post was not saved", `${a.userId} paid ${real.paymentId} (order ${real.orderId}) but the listing failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), "/admin/payments")
+            .catch(() => undefined);
+        throw e;
       });
 
       if (!saved.duplicate) {

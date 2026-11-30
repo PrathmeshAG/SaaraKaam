@@ -10490,3 +10490,44 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   border-color: var(--color-primary);
   color: var(--color-primary);
 }
+
+/* "Finding a worker" while an urgent request waits: a spinner inside two soft pulsing rings */
+.finding-radar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  color: var(--color-primary);
+}
+.finding-radar::before,
+.finding-radar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-primary);
+  border-radius: 50%;
+  opacity: 0;
+  animation: finding-pulse 2s ease-out infinite;
+}
+.finding-radar::after {
+  animation-delay: 1s;
+}
+@keyframes finding-pulse {
+  0% {
+    transform: scale(0.45);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finding-radar::before,
+  .finding-radar::after {
+    animation: none;
+    opacity: 0.25;
+  }
+}

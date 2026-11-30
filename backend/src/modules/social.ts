@@ -36,7 +36,8 @@ export const socialModule: Module = {
     chatOpenRef = chatOpen;
     const reportLimit = new RateLimit(8, 3_600_000);
     const ticketLimit = new RateLimit(5, 3_600_000);
-    const pub = new TtlCache<{ reviews: ReviewDoc[]; categories: CategoryDoc[] }>(30_000, 1);
+    // Dropped by stale() whenever a review or category changes, so it can be kept long. A reload reads up to 350 documents.
+    const pub = new TtlCache<{ reviews: ReviewDoc[]; categories: CategoryDoc[] }>(config.serverless ? 30_000 : 900_000, 1);
     let pubVersion = 0;
     const stale = () => {
       pub.clear();

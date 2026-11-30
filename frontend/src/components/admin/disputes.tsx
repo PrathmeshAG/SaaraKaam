@@ -149,21 +149,13 @@ export function AdminDisputes() {
                     ) : null}
                   </small>
                 </div>
+                <ContactBoth b={b} />
                 {b.issueBy === "worker" ? (
                   <p className="mt-2 rounded-lg bg-amber-50 p-2 text-amber-900">
                     <strong>Worker reports:</strong> reached the address and the customer was not
-                    available. Call the customer and ask.
-                    {(b as { customerPhone?: string }).customerPhone && (
-                      <>
-                        {" "}
-                        <a
-                          className="font-medium underline"
-                          href={`tel:+91${(b as { customerPhone?: string }).customerPhone}`}
-                        >
-                          Call customer {(b as { customerPhone?: string }).customerPhone}
-                        </a>
-                      </>
-                    )}
+                    available. Call both of them and ask. If the customer says they were home and
+                    the team agrees, refund: the worker gets a strike and loses a customer. If the
+                    customer was really out, close the complaint: the worker keeps the visit charge.
                   </p>
                 ) : (
                   <p className="mt-2">Customer says: “{b.issueReason}”</p>
@@ -259,5 +251,41 @@ export function AdminDisputes() {
         </Dialog>
       </section>
     </>
+  );
+}
+
+type Contactable = { customerName?: string; customerPhone?: string; customerEmail?: string; provider: string; workerPhone?: string; workerWhatsapp?: string };
+
+/** Both people's names and numbers, so the team can call the customer and the worker straight from a complaint. */
+function ContactBoth({ b }: { b: Contactable }) {
+  const row = (role: string, name: string, phone?: string, extra?: string) => (
+    <div className="rounded-lg border border-border p-2.5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{role}</p>
+      <p className="font-semibold">{name || "Name not available"}</p>
+      {phone ? (
+        <p className="mt-0.5 flex flex-wrap items-center gap-2">
+          <a className="font-medium underline" href={`tel:+91${phone.replace(/\D/g, "").slice(-10)}`}>
+            {phone}
+          </a>
+          <a
+            className="text-xs underline"
+            href={`https://wa.me/91${phone.replace(/\D/g, "").slice(-10)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            WhatsApp
+          </a>
+        </p>
+      ) : (
+        <p className="text-muted-foreground">No number on file</p>
+      )}
+      {extra && <p className="break-all text-xs text-muted-foreground">{extra}</p>}
+    </div>
+  );
+  return (
+    <div className="mt-2 grid gap-2 sm:grid-cols-2" aria-label="Contact both people">
+      {row("Customer", b.customerName ?? "", b.customerPhone, b.customerEmail)}
+      {row("Worker", b.provider, b.workerPhone || b.workerWhatsapp)}
+    </div>
   );
 }

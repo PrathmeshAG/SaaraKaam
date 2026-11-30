@@ -940,6 +940,9 @@ export function resolveDispute(
  */
 export function releaseNotHome(b: BookingDoc, at: string, note: string): Outcome {
   const fx = noEffects();
+  // The worker made the trip and the customer was not there: the visit counts as a used customer, but it is no fault of the worker,
+  // so there is no strike.
+  fx.worker.leadCredits = -1;
   fx.notices.push(
     toWorker(b, "Visit charge released", b.advance > 0 ? `The customer was not available. Your visit charge of ₹${b.advance} is now in your wallet.` : "The customer was not available. This visit had no visit charge."),
     toCustomer(b, "Booking closed", "The worker reached your address and you were not available. The visit charge goes to the worker and the platform charge is not refunded."),

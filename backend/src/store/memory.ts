@@ -71,9 +71,15 @@ export class MemoryStore implements Store {
   tx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     const run = async () => {
       const writes: (() => void)[] = [];
+      // Firestore refuses a transaction that reads after it has written. Behave the same here, so the mistake shows up in
+      // the tests instead of as a "something went wrong" after a customer has already paid.
+      const noReadAfterWrite = () => {
+        if (writes.length)
+          throw new Error("Firestore transactions require all reads to be executed before all writes.");
+      };
       const tx: Tx = {
-        get: (c, id) => this.get(c, id),
-        query: (c, q) => this.query(c, q),
+        get: (c, id) => (noReadAfterWrite(), this.get(c, id)),
+        query: (c, q) => (noReadAfterWrite(), this.query(c, q)),
         set: (c, doc) => void writes.push(() => this.set(c, doc)),
         update: (c, id, patch) => void writes.push(() => this.update(c, id, patch)),
         delete: (c, id) => void writes.push(() => this.delete(c, id)),

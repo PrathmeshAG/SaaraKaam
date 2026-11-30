@@ -242,7 +242,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
 
   // Safe defaults on every answer. Private data is never kept by a browser cache or a shared proxy.
   app.addHook("onSend", async (req, reply) => {
-    void reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer").header("cross-origin-resource-policy", "same-site");
+    // This server is an API, not a website: search engines have no reason to crawl it.
+    void reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer").header("cross-origin-resource-policy", "same-site").header("x-robots-tag", "noindex, nofollow");
     const path = req.url.split("?")[0] ?? "";
     if (/^\/(auth|admin|sync|me|bookings|notifications|applications|conversations|reports|tickets)/.test(path)) void reply.header("cache-control", "no-store");
   });
@@ -251,6 +252,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   // Shows the visitor address as this server sees it (the caller's own address, nothing else). live-check uses it.
   app.get("/client-ip", async (req) => ({ ip: req.ip }));
   app.get("/health", async () => ({ ok: true, uptimeSec: Math.round(process.uptime()) }));
+  // Crawlers ask for this first. The website has its own; this server is only the API behind it, so keep them out.
+  app.get("/robots.txt", async (_req, reply) => reply.type("text/plain").header("cache-control", "public, max-age=86400").send("User-agent: *\nDisallow: /\n"));
   let readyAt = 0;
   let readyOk = true;
   app.get("/ready", async (_req, reply) => {

@@ -17,12 +17,14 @@ function fakeRazorpay() {
   const refundKeys = new Map<string, { id: string; status: string }>();
   let failRefunds = 0;
   let orders = 0;
+  const orderBodies: { amount: number; receipt: string; notes: Record<string, string> }[] = [];
   const http = async (url: string, init: { method: string; body?: string; headers?: Record<string, string> }) => {
     const path = url.replace("https://api.razorpay.com/v1", "");
     calls.push(`${init.method} ${path}`);
     const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
     if (path === "/orders") {
       orders += 1;
+      orderBodies.push(JSON.parse(init.body ?? "{}"));
       return ok({ id: `order_${orders}` });
     }
     const pm = path.match(/^\/payments\/([^/]+)(\/refunds?)?(\?.*)?$/);
@@ -48,7 +50,7 @@ function fakeRazorpay() {
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
-  return { http, calls, payments, refunds, failNextRefunds: (n: number) => (failRefunds = n) };
+  return { http, calls, payments, refunds, orderBodies, failNextRefunds: (n: number) => (failRefunds = n) };
 }
 
 async function world() {
@@ -542,6 +544,20 @@ describe("paying for a recharge, Pro and a job post with Razorpay", () => {
     expect(pays.filter((p) => p.kind === "lead-pack")).toEqual([expect.objectContaining({ paymentId: "pay_good", amount })]);
   });
 
+  it("the Razorpay order carries the payer's name, number, email and a plain description", async () => {
+    const { s, rz, w } = await world();
+    const order = await s.call("POST", "/payments/order", w.token, { kind: "worker-plan", planId: "karigar" });
+    expect(order.status).toBe(200);
+    expect(order.body["description"]).toMatch(/Karigar plan/i);
+    const sent = rz.orderBodies[rz.orderBodies.length - 1]!;
+    expect(sent.receipt.length).toBeLessThanOrEqual(40);
+    expect(sent.notes["description"]).toMatch(/Karigar plan/i);
+    expect(sent.notes["customer_email"]).toMatch(/@/);
+    expect(sent.notes["user_id"]).toBeTruthy();
+    expect(Object.keys(sent.notes).length).toBeLessThanOrEqual(15);
+    for (const v of Object.values(sent.notes)) expect(v.length).toBeLessThanOrEqual(256);
+  });
+
   it("a paid worker plan is switched on from the browser callback, once", async () => {
     const { s, rz, w } = await world();
     const me = async () => (await s.call("GET", "/sync?since=0", w.token)).body["worker"] as { plan?: string; planLeft?: number; leadCredits: number };
@@ -1000,8 +1016,14 @@ describe("the customer answers 'the worker says nobody was home'", () => {
     expect(await wallet()).toBe(0);
     const only = await s.call("POST", `/bookings/${id}/home-reply`, w.token, { home: false });
     expect(only.status).toBe(403); // only the customer answers
+    const before = await s.store.get<{ id: string; leadCredits: number; noShows?: number; failedJobs?: number }>("workers", wid);
     const r = await s.call("POST", `/bookings/${id}/home-reply`, c.token, { home: false });
     expect(r.status).toBe(200);
+    // a true "not home": the trip used one of the worker's customers, and it is no strike against him
+    const after = await s.store.get<{ id: string; leadCredits: number; noShows?: number; failedJobs?: number }>("workers", wid);
+    expect(after!.leadCredits).toBe(Math.max(0, before!.leadCredits - 1));
+    expect(after!.noShows ?? 0).toBe(before!.noShows ?? 0);
+    expect(after!.failedJobs ?? 0).toBe(before!.failedJobs ?? 0);
     expect(r.body["booking"].status).toBe("Completed");
     expect(r.body["booking"].metOnly).toBe(true);
     expect(await wallet()).toBe(r.body["booking"].advance);
@@ -1031,6 +1053,31 @@ describe("the customer answers 'the worker says nobody was home'", () => {
     const late = await s.call("POST", `/bookings/${id}/home-reply`, c.token, { home: false });
     expect(late.status).toBe(400);
     void w;
+  });
+});
+
+describe("a worker who says 'nobody was home' when the customer was", () => {
+  it("each false report is a strike and costs a customer; the third pauses the profile", async () => {
+    cfgAdmin();
+    const { s, w, c, wid, book } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" })).body["token"] as string;
+    const worker = async () => (await s.store.get<{ id: string; status: string; noShows?: number; leadCredits: number }>("workers", wid))!;
+    const start = (await worker()).leadCredits;
+    for (let i = 1; i <= 3; i++) {
+      const id = await book();
+      await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
+      const row = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
+      s.clock.t = (await import("../src/shared/schedule.js")).appointmentDate(row.date, row.time)!.getTime();
+      await s.call("POST", `/bookings/${id}/left`, w.token, {});
+      expect((await s.call("POST", `/bookings/${id}/not-home`, w.token, {})).status).toBe(200);
+      expect((await s.call("POST", `/bookings/${id}/home-reply`, c.token, { home: true })).status).toBe(200);
+      expect((await s.call("POST", `/admin/bookings/${id}/resolve`, adm, { outcome: "refund", note: "Customer was home" })).status).toBe(200);
+      const now = await worker();
+      expect(now.noShows).toBe(i);
+      expect(now.leadCredits).toBe(Math.max(0, start - i));
+      expect(now.status).toBe(i < 3 ? "Live" : "Suspended");
+    }
   });
 });
 

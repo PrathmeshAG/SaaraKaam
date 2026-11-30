@@ -2,6 +2,8 @@ import { FreeJobCard, JobPlanCard } from "@/components/plan-cards";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Lock, MapPin, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { api, apiEnabled } from "@/lib/api";
+import { uid } from "@/lib/store";
 import { toast } from "sonner";
 import { PurchaseCheckout } from "@/components/checkout/purchase-checkout";
 import { PageFrame } from "@/components/sabkaam-shell";
@@ -78,6 +80,7 @@ function PostJobForm() {
   const { state, publishJob, blocked } = useDemoState();
   const [step, setStep] = useState(0);
   const [pay, setPay] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [done, setDone] = useState<{ id: string; status: string; title: string } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const biz = state.business;
@@ -193,6 +196,54 @@ function PostJobForm() {
   };
   const next = () => validate(step) && setStep(step + 1);
 
+  /**
+   * Ask the server to check the whole listing BEFORE the payment opens. Once money has moved, a listing the server then
+   * refuses (a field too long, a phone number in the text) leaves the person paid with nothing posted.
+   */
+  const checkThenPay = async () => {
+    if (!apiEnabled || !plan) {
+      setPay(true);
+      return;
+    }
+    setChecking(true);
+    try {
+      await api("/listings/job", {
+        body: {
+          id: uid("job"),
+          title: cleanText(f.title, 80),
+          category: f.category,
+          description: cleanText(f.description, 1000),
+          skills: f.skills.split(",").map((s) => cleanText(s, 30)).filter(Boolean).slice(0, 8),
+          city: f.city,
+          area: f.area,
+          planId: plan.id,
+          method: "UPI",
+          dryRun: true,
+          job: {
+            address: cleanText(f.address, 200),
+            mapsUrl: f.mapsUrl.trim(),
+            hrName: cleanText(f.hrName, 60),
+            hrPhone: normalizeIndianMobile(f.hrPhone) ?? "",
+            shift: cleanText(f.shift, 80),
+            vacancies: Number(f.vacancies),
+            perks: f.perks,
+            experience: f.experience,
+            interviewDays: f.interviewDays,
+            interviewTime: f.interviewTime,
+            bring: f.bring,
+            jobType: f.jobType,
+            salary,
+          },
+        },
+      });
+      setPay(true);
+    } catch (e) {
+      toast.error("Fix this before paying", { description: e instanceof Error ? e.message : "The job post could not be checked." });
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const finish = (payment: Parameters<typeof publishJob>[0]["payment"]) => {
     if (!plan) return;
     const res = publishJob({
@@ -212,7 +263,7 @@ function PostJobForm() {
         mapsUrl: f.mapsUrl.trim(),
         hrName: cleanText(f.hrName, 60),
         hrPhone: normalizeIndianMobile(f.hrPhone) ?? "",
-        shift: cleanText(f.shift, 100),
+        shift: cleanText(f.shift, 80),
         vacancies: Number(f.vacancies),
         perks: f.perks,
         experience: f.experience,
@@ -698,7 +749,7 @@ function PostJobForm() {
             <Button
               type="button"
               size="lg"
-              disabled={blocked || (!includedCredits && !firstListing && !quote)}
+              disabled={blocked || checking || (!includedCredits && !firstListing && !quote)}
               onClick={() => {
                 if (!validate(0) || !validate(1)) {
                   toast.error("Please complete the earlier steps");
@@ -706,7 +757,7 @@ function PostJobForm() {
                   return;
                 }
                 if (firstListing || includedCredits || (quote && quote.total <= 0)) finish(null);
-                else setPay(true);
+                else void checkThenPay();
               }}
             >
               <Lock size={15} />{" "}

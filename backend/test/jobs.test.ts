@@ -127,6 +127,26 @@ describe.each<Kind>(["memory", "firestore"])("jobs on the %s store", (kind) => {
       (config as { adminPasscode: string }).adminPasscode = "";
     }
   });
+  it("a job post is checked in full BEFORE payment: a dry run saves nothing, and a refusal comes before any money moves", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireBusinessVerification: false }, "t");
+    const biz = await s.login("jobsdry");
+    const planId = ((await s.call("GET", "/settings", null)).body["settings"].jobPlans[0].id) as string;
+    const good = await s.call("POST", "/listings/job", biz.token, { ...jobBody("job_dry_1", { planId }), dryRun: true });
+    expect(good.status).toBe(200);
+    expect(good.body["ok"]).toBe(true);
+    expect(await s.store.get("listings", "job_dry_1")).toBeUndefined();
+    // anything the server would refuse is refused by the dry run too, so the person is never sent to pay for it
+    const long = jobBody("job_dry_2", { planId });
+    (long as { job: { shift: string } }).job.shift = "x".repeat(120);
+    expect((await s.call("POST", "/listings/job", biz.token, { ...long, dryRun: true })).status).toBe(400);
+    expect((await s.call("POST", "/listings/job", biz.token, { ...jobBody("job_dry_3", { title: "Call 9876543210 now", planId }), dryRun: true })).status).toBe(400);
+    // and dry runs do not use up the daily posting allowance
+    for (let i = 0; i < 6; i++)
+      expect((await s.call("POST", "/listings/job", biz.token, { ...jobBody(`job_dry_a${i}`, { planId }), dryRun: true })).status).toBe(200);
+    expect((await s.call("POST", "/listings/job", biz.token, jobBody("job_real_1", { planId }))).status).toBe(200);
+  });
+
   it("a business profile keeps no pictures: old ones are wiped from the database", async () => {
     const s = await setup();
     const biz = await s.login("bizphotos");

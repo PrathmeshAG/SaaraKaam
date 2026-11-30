@@ -222,7 +222,7 @@ export function ScheduleTab({ me }: { me: Worker }) {
               <Zap size={14} /> Take “Abhi chahiye” jobs
             </strong>
             <small className="text-muted-foreground">
-              Urgent jobs are shown only while you are on duty and need a quick reply.
+              Urgent jobs need a quick reply. You get them while you are on duty, or whenever Free today is on.
             </small>
           </span>
           <Switch
@@ -231,6 +231,7 @@ export function ScheduleTab({ me }: { me: Worker }) {
             aria-label="Take urgent jobs"
           />
         </label>
+        <UrgentChecklist me={me} now={now} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -482,5 +483,44 @@ export function ProTab({ me }: { me: Worker }) {
         />
       )}
     </section>
+  );
+}
+
+/** Why a worker is or is not getting urgent requests, in the same terms the server uses to pick who to ask. */
+function UrgentChecklist({ me, now }: { me: Worker; now: Date | null }) {
+  const onDuty = Boolean(now && isReachableNow(me, now));
+  const checks: { ok: boolean; text: string; fix: string }[] = [
+    { ok: me.status === "Live", text: "Your profile is Live", fix: "The team has to approve your profile first." },
+    { ok: me.accepting, text: "You are taking bookings", fix: "Turn bookings on in your profile." },
+    {
+      ok: me.acceptsUrgent || me.availableToday,
+      text: "“Abhi chahiye” is on, or Free today is on",
+      fix: "Turn on one of the two switches above.",
+    },
+    {
+      ok: me.availableToday || onDuty,
+      text: "You are Free today, or on duty right now",
+      fix: "Turn on Free today, or set working days and hours so you are on duty now.",
+    },
+  ];
+  const all = checks.every((c) => c.ok);
+  return (
+    <div
+      className={`rounded-lg border p-3 text-sm ${all ? "border-emerald-500 bg-emerald-50 text-emerald-900" : "border-amber-500 bg-amber-50 text-amber-900"}`}
+      aria-label="Urgent requests check"
+    >
+      <strong>{all ? "You can get urgent requests right now." : "You will not get urgent requests yet."}</strong>
+      <ul className="mt-2 grid gap-1">
+        {checks.map((c) => (
+          <li key={c.text}>
+            {c.ok ? "✓" : "✗"} {c.text}
+            {!c.ok && <small className="block pl-4">{c.fix}</small>}
+          </li>
+        ))}
+      </ul>
+      <small className="mt-2 block">
+        Testing? A request is never sent to a worker whose number is the customer's own number, so use two different phones.
+      </small>
+    </div>
   );
 }

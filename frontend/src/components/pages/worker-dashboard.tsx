@@ -688,9 +688,11 @@ function RequestCard({ r }: { r: WorkRequest }) {
         </div>
       )}
       {r.status === "Disputed" && (
-        <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          The customer reported a problem: “{r.issueReason}”. The SaaraKaam team is checking the
-          photos and will decide within 2 working days.
+        <div className="mt-3 rounded-lg border-2 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+          <strong>The SaaraKaam team is looking into this.</strong>{" "}
+          {r.issueBy === "worker"
+            ? "You reported that the customer was not at home. We are checking with the customer and may call you too. Please keep your phone on. We will tell you the decision here."
+            : `The customer reported a problem: “${r.issueReason}”. We will contact you, check the details and decide within 2 working days.`}
         </div>
       )}
       {(r.status === "Completed" || r.status === "Awaiting confirmation") && r.doneAt && (

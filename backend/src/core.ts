@@ -753,10 +753,42 @@ export class Core {
     }
     const amount = await this.purchaseAmount(userId, kind, o);
     if (this.gateway.mode === "demo" || amount <= 0) return { mode: this.gateway.mode, keyId: "", orderId: "", amount, free: amount <= 0 };
-    const order = await this.gateway.createOrder({ amountRupees: amount, receipt: newId("pur"), notes: { kind, user: userId } });
+    const description = await this.purchaseDescription(kind, o);
+    const order = await this.gateway.createOrder({
+      amountRupees: amount,
+      receipt: newId("pur"),
+      notes: await this.orderNotes(userId, { description, purchase: kind, ...(o.planId ? { plan: o.planId } : {}) }),
+    });
     const meta: OrderMeta = { userId, kind, amount, paymentId: "", used: false, ...(o.days ? { days: o.days } : {}), ...(o.planId ? { planId: o.planId } : {}) };
     await this.store.set<MetaDoc<OrderMeta>>("meta", { id: `order_${order.orderId}`, value: meta, updatedAt: this.clock() });
-    return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId: order.orderId, amount, free: false };
+    return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId: order.orderId, amount, free: false, description };
+  }
+
+  /** What the person is paying for, in plain words. It shows on Razorpay's payment page and in the Razorpay dashboard. */
+  private async purchaseDescription(kind: PurchaseKind, o: PurchaseOpts): Promise<string> {
+    const s = await this.settings();
+    if (kind === "lead-pack") return `SaaraKaam: ${s.leadPackCredits} customers pack`;
+    if (kind === "worker-pro") return `SaaraKaam Pro for workers: ${o.days === 7 ? 7 : 30} days`;
+    if (kind === "worker-plan") {
+      const p = workerPlanById(o.planId ?? "");
+      return p ? `SaaraKaam ${p.name} plan for workers: ${p.customers} customers` : "SaaraKaam worker plan";
+    }
+    const j = s.jobPlans.find((p) => p.id === o.planId);
+    return j ? `SaaraKaam ${j.name} hiring pack: ${j.posts} job post(s)` : "SaaraKaam job post";
+  }
+
+  /** Who is paying, attached to the Razorpay order so the dashboard shows a name, number and email, not just an id. */
+  private async orderNotes(userId: string, extra: Record<string, string>): Promise<Record<string, string>> {
+    const u = await this.store.get<UserDoc>("users", userId);
+    const all: Record<string, string> = {
+      customer_name: u?.name ?? "",
+      customer_phone: u?.phone ?? "",
+      customer_email: u?.email ?? "",
+      user_id: userId,
+      ...extra,
+    };
+    // Razorpay keeps at most 15 notes of 256 characters each, and dislikes empty ones.
+    return Object.fromEntries(Object.entries(all).filter(([, v]) => v).slice(0, 15).map(([k, v]) => [k, v.slice(0, 250)]));
   }
 
   /**
@@ -840,19 +872,24 @@ export class Core {
       const meta = row?.value;
       if (!meta || !["lead-pack", "worker-plan", "worker-pro"].includes(meta.kind)) return null;
       if (meta.paymentId && meta.paymentId !== paymentId) bad("This order belongs to a different payment.", 409);
-      await this.claimCapturedPayment(tx, paymentId, { kind: "worker-purchase", ref: orderId, orderId }, at);
-      if (meta.fulfilled) return { duplicate: true as const, worker: null as WorkerDoc | null, title: "", text: "" };
+      // Firestore: every read first, then every write. (A read after a write fails the whole transaction, which is how a paid
+      // plan used to end in "something went wrong" with the money taken and nothing switched on.)
+      const writeClaim = await this.readPaymentClaim(tx, paymentId, { kind: "worker-purchase", ref: orderId, orderId }, at);
       // Older releases could finish the entitlement and write the ledger before a webhook arrived.
       // A matching ledger row proves the purchase was already fulfilled; do not grant it twice.
-      const priorPayment = await tx.query<PaymentDoc>("payments", { where: [["orderId", "==", orderId]], limit: 1 });
+      const priorPayment = meta.fulfilled ? [] : await tx.query<PaymentDoc>("payments", { where: [["orderId", "==", orderId]], limit: 1 });
+      const needsEntitlement = !meta.fulfilled && priorPayment.length === 0;
+      const user = needsEntitlement ? await tx.get<UserDoc>("users", meta.userId) : undefined;
+      const worker = needsEntitlement && user?.workerId ? await tx.get<WorkerDoc>("workers", user.workerId) : undefined;
+      // ---- writes from here on
+      await writeClaim();
+      if (meta.fulfilled) return { duplicate: true as const, worker: null as WorkerDoc | null, title: "", text: "" };
       if (priorPayment.length) {
         await tx.set<MetaDoc<OrderMeta>>("meta", {
           id: key, value: { ...meta, used: true, paymentId, fulfilled: true }, updatedAt: at,
         });
         return { duplicate: true as const, worker: null as WorkerDoc | null, title: "", text: "" };
       }
-      const user = await tx.get<UserDoc>("users", meta.userId);
-      const worker = user?.workerId ? await tx.get<WorkerDoc>("workers", user.workerId) : undefined;
       if (!user || !worker) bad("The worker profile for this purchase could not be found.", 404);
 
       let next: WorkerDoc;
@@ -993,14 +1030,31 @@ export class Core {
     owner: { kind: string; ref: string; orderId: string },
     at: string,
   ): Promise<void> {
+    const write = await this.readPaymentClaim(tx, paymentId, owner, at);
+    await write();
+  }
+
+  /**
+   * The read half of claiming a payment. Firestore only allows a transaction to read BEFORE it writes, so a caller that still has
+   * to read other documents reads the claim first and runs the returned function once all its reads are done.
+   */
+  private async readPaymentClaim(
+    tx: Tx,
+    paymentId: string,
+    owner: { kind: string; ref: string; orderId: string },
+    at: string,
+  ): Promise<() => unknown> {
     if (!/^pay_[A-Za-z0-9_-]{3,}$/.test(paymentId)) bad("Invalid payment reference.", 400);
     const id = `payment_claim_${paymentId}`.slice(0, 240);
     const prior = await tx.get<MetaDoc<{ paymentId: string; kind: string; ref: string; orderId: string }>>("meta", id);
     if (prior && (prior.value.kind !== owner.kind || prior.value.ref !== owner.ref || prior.value.orderId !== owner.orderId))
       bad("This payment has already been used for another purchase.", 409);
-    if (!prior) await tx.set<MetaDoc<{ paymentId: string; kind: string; ref: string; orderId: string }>>("meta", {
-      id, value: { paymentId, ...owner }, updatedAt: at,
-    });
+    return () =>
+      prior
+        ? undefined
+        : tx.set<MetaDoc<{ paymentId: string; kind: string; ref: string; orderId: string }>>("meta", {
+            id, value: { paymentId, ...owner }, updatedAt: at,
+          });
   }
 
   /** Records a purchase. With a real payment it keeps the real amount, method and Razorpay ids; otherwise it is a demo. */
@@ -1397,11 +1451,20 @@ export class Core {
     if (this.gateway.mode === "demo" || amount <= 0) return { mode: this.gateway.mode, keyId: "", orderId: "", amount, free: amount <= 0 };
     let orderId = b.orderId;
     if (!orderId.startsWith("order_")) {
-      const o = await this.gateway.createOrder({ amountRupees: amount, receipt: b.id, notes: { booking: b.id, customer: b.customerId } });
+      const o = await this.gateway.createOrder({
+        amountRupees: amount,
+        receipt: b.id,
+        notes: await this.orderNotes(b.customerId, {
+          description: `${b.service} booking with ${b.provider}`,
+          booking: b.id,
+          service: b.service,
+          worker: b.provider,
+        }),
+      });
       orderId = o.orderId;
       await this.store.update("bookings", b.id, { orderId });
     }
-    return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId, amount, free: false };
+    return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId, amount, free: false, description: `${b.service} booking with ${b.provider}` };
   }
 
   /**
@@ -2022,8 +2085,31 @@ export class Core {
   adminUsers() {
     return this.store.query<UserDoc>("users", { orderBy: ["createdAt", "desc"], limit: 300 });
   }
-  adminBookings() {
-    return this.store.query<BookingDoc>("bookings", { orderBy: ["updatedAt", "desc"], limit: 200 });
+  /**
+   * The team's booking list. A booking with an open problem also carries both people's names and numbers, so a dispute can be
+   * settled by calling the customer and the worker straight away.
+   */
+  async adminBookings() {
+    const rows = await this.store.query<BookingDoc>("bookings", { orderBy: ["updatedAt", "desc"], limit: 200 });
+    const open = rows.filter((b) => b.status === "Disputed" || b.issueStatus === "Open");
+    const ids = [...new Set(open.map((b) => b.workerId))];
+    const workers = new Map((await Promise.all(ids.map((id) => this.store.get<WorkerDoc>("workers", id)))).filter(Boolean).map((w) => [w!.id, w!]));
+    const customers = new Map(
+      (await Promise.all([...new Set(open.map((b) => b.customerId))].map((id) => this.store.get<UserDoc>("users", id)))).filter(Boolean).map((u) => [u!.id, u!]),
+    );
+    return rows.map((b) => {
+      if (!open.includes(b)) return b;
+      const w = workers.get(b.workerId);
+      const u = customers.get(b.customerId);
+      return {
+        ...b,
+        customerName: b.customerName || u?.name || "",
+        customerPhone: b.customerPhone || u?.phone || "",
+        customerEmail: u?.email ?? "",
+        workerPhone: w?.contact.phone ?? "",
+        workerWhatsapp: w?.contact.whatsapp ?? "",
+      };
+    });
   }
   async setUserStatus(id: string, status: "Active" | "Suspended", actor: string) {
     const u = await this.mustUserFresh(id);

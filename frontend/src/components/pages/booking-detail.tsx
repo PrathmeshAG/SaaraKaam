@@ -11,6 +11,7 @@ import {
   BellRing,
   Check,
   Circle,
+  Loader2,
   MessageCircle,
   Repeat,
   Star,
@@ -197,6 +198,22 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         </Button>
       }
     >
+      {booking.status === "Disputed" && booking.issueStatus !== "Resolved" && (
+        <div
+          className="mb-4 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-amber-950"
+          role="status"
+          aria-label="Our team is looking into this booking"
+        >
+          <p className="flex items-center gap-2 font-bold">
+            <AlertTriangle size={18} /> Our team is looking into this
+          </p>
+          <p className="mt-1 text-sm">
+            {booking.issueBy === "worker"
+              ? `${first} says they reached your address and could not meet you. Please tell us what happened below. Our team may call you to check.`
+              : "Your complaint is with our team. We will contact you and the worker and decide as soon as we can."}
+          </p>
+        </div>
+      )}
       {booking.status === "Confirmed" && !visited && (
         <Illustration name="booking-confirmed" className="booking-hero-image mb-4 w-full" />
       )}
@@ -208,12 +225,21 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         <Illustration name="rate-review" className="booking-hero-image mb-4 w-full" />
       )}
       {finding && (
-        <section className="mb-4 rounded-2xl border border-border bg-card p-4 shadow-sm" aria-label="Finding a worker">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Urgent request</p>
-          <h2 className="mt-1 text-base font-bold">We are asking nearby workers</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            The first worker who says yes gets the job and you will see their details here. Nothing is charged until you pay.
-          </p>
+        <section
+          className="mb-4 flex items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm"
+          aria-label="Finding a worker"
+          role="status"
+        >
+          <span className="finding-radar" aria-hidden="true">
+            <Loader2 size={26} className="animate-spin" />
+          </span>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Urgent request</p>
+            <h2 className="mt-0.5 text-base font-bold">Finding the best worker near you…</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              We are asking nearby workers. The first one who says yes gets the job and you will see their details here. Nothing is charged until you pay.
+            </p>
+          </div>
         </section>
       )}
       <div

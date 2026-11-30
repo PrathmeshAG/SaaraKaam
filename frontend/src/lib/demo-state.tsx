@@ -308,11 +308,12 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     };
     document.addEventListener("visibilitychange", onVisible);
     const timer = 0;
+    // The public lists change slowly and the server keeps them in memory, so a few minutes is plenty. Every open tab counts.
     const slow = window.setInterval(() => {
       void loadWorkers();
       void loadSettings();
       void loadModules();
-    }, 60000);
+    }, 180000);
     const onToken = () => {
       revRef.current = 0;
       void pull(true);
@@ -349,10 +350,11 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     // Loaded when staff open the admin area, then every 30 s while it is open, or when they press Sync.
     void pullAdmin();
     window.addEventListener("sabkaam:admin-token", pullAdmin);
-    // While staff keep the admin area open, refresh every 30 s so new reports and posts show up without pressing Sync.
+    // While staff keep the admin area open, refresh every 2 minutes (or press Sync for it at once). The admin lists are large, and
+    // a refresh every 30 seconds used up a good part of the free database reads.
     const refresh = window.setInterval(() => {
       if (document.visibilityState === "visible" && getAdminToken() !== "") void pullAdmin();
-    }, 30000);
+    }, 120000);
     return () => {
       window.clearInterval(refresh);
       window.removeEventListener("sabkaam:admin-token", pullAdmin);

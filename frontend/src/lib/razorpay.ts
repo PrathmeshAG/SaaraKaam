@@ -9,6 +9,8 @@ type Order = {
   orderId: string;
   amount: number;
   free: boolean;
+  /** The server's plain-words description of what is being paid for. */
+  description?: string;
 };
 type RzpOptions = {
   key: string;
@@ -18,6 +20,7 @@ type RzpOptions = {
   name: string;
   description: string;
   prefill: { name?: string; email?: string; contact?: string };
+  notes?: Record<string, string>;
   theme: { color: string };
   handler: (r: {
     razorpay_order_id: string;
@@ -78,8 +81,14 @@ async function openCheckout(order: Order, title: string, who: Who): Promise<Razo
       amount: Math.round(order.amount * 100),
       currency: "INR",
       name: "SaaraKaam",
-      description: title,
-      prefill: { name: who.name, email: who.email, ...(who.phone ? { contact: who.phone } : {}) },
+      description: order.description || title,
+      // Razorpay shows these on its payment page and keeps them on the payment, so the dashboard names the payer.
+      prefill: {
+        name: who.name.trim() || who.email.split("@")[0] || "SaaraKaam user",
+        ...(who.email ? { email: who.email } : {}),
+        ...(who.phone.replace(/\D/g, "").slice(-10).length === 10 ? { contact: who.phone.replace(/\D/g, "").slice(-10) } : {}),
+      },
+      notes: { name: who.name, phone: who.phone, email: who.email },
       theme: { color: "#0f766e" },
       config: {
         display: {
