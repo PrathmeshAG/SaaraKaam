@@ -175,6 +175,19 @@ export type AdminAccount = {
   addedBy: string;
   lastLoginAt: string;
 };
+/** Is real money switched on, and what Razorpay last said. Only the team sees this. */
+export type AdminGateway = {
+  mode: "demo" | "razorpay";
+  keys: "none" | "live" | "test" | "unknown";
+  webhook: boolean;
+  payouts: boolean;
+  lastOrderAt: string;
+  lastError: string;
+  lastErrorAt: string;
+  lastWebhookAt: string;
+  lastPaymentAt: string;
+};
+
 export type AdminUsage = {
   day: string;
   reads: number;
@@ -366,6 +379,7 @@ export type AppState = {
   adminBusinesses: AdminBusiness[];
   adminTeam: AdminAccount[];
   adminUsage: AdminUsage | null;
+  adminGateway: AdminGateway | null;
   adminVerifications: VerificationRow[];
   /** This worker's own ID check, if they asked for one. */
   verification: WorkerVerification | null;
@@ -507,6 +521,7 @@ export const initialState = (): AppState => {
     adminBusinesses: [],
     adminTeam: [],
     adminUsage: null,
+    adminGateway: null,
     adminVerifications: [],
     verification: null,
     extras: {},

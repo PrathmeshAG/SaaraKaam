@@ -72,6 +72,7 @@ export function applyAdminCore(state: AppState, data: AdminData): AppState {
     adminPayments: (data["payments"] as Payment[] | undefined) ?? [],
     adminTeam: (data["admins"] as AppState["adminTeam"] | undefined) ?? [],
     adminUsage: (data["usage"] as AppState["adminUsage"] | undefined) ?? null,
+    adminGateway: (data["gateway"] as AppState["adminGateway"] | undefined) ?? null,
     adminSettings: data["settings"]
       ? { ...state.adminSettings, ...(data["settings"] as object) }
       : state.adminSettings,

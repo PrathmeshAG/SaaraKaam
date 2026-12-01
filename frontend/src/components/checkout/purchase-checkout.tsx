@@ -23,14 +23,23 @@ export function PurchaseCheckout({
   useEffect(() => {
     if (!sheet.open) {
       started.current = false;
-      return;
+      return undefined;
     }
     if (!state.serverLive) {
-      toast.error("Online payment is unavailable. Razorpay is not configured.");
-      sheet.onOpenChange(false);
-      return;
+      // Right after the page opens, or while the server wakes up, the first reply has not arrived yet. Wait for it a few
+      // seconds instead of calling payment "unavailable".
+      const wait = toast.loading("Connecting to the server…");
+      const t = window.setTimeout(() => {
+        toast.dismiss(wait);
+        toast.error("Could not reach the server. Check your internet and try again in a moment.");
+        latest.current.sheet.onOpenChange(false);
+      }, 10_000);
+      return () => {
+        window.clearTimeout(t);
+        toast.dismiss(wait);
+      };
     }
-    if (started.current) return;
+    if (started.current) return undefined;
     started.current = true;
     void (async () => {
       const { sheet: s, purchase: p, state: st } = latest.current;
@@ -42,9 +51,16 @@ export function PurchaseCheckout({
           phone: st.profile.phone,
         });
         toast.dismiss(id);
+        if (r.kind === "free") {
+          // The server says there is nothing to pay (a free first job post). Carry on as if the payment had been made.
+          s.onOpenChange(false);
+          toast.success("This one is free. No payment is needed.");
+          s.onSuccess({ ok: true, method: "UPI", orderId: "", paymentId: "", signature: "" });
+          return;
+        }
         if (r.kind === "demo") {
           s.onOpenChange(false);
-          return toast.error("Razorpay is unavailable. Payment has not been started.");
+          return toast.error("Online payment is not switched on yet. Payment has not been started.");
         }
         s.onOpenChange(false);
         if (r.kind === "paid")
@@ -62,6 +78,7 @@ export function PurchaseCheckout({
         toast.error(e instanceof Error ? e.message : "Could not start the payment.");
       }
     })();
+    return undefined;
   }, [sheet.open, state.serverLive]);
 
   return null;

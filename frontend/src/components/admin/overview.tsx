@@ -4,7 +4,7 @@ import { CountUp } from "@/components/motion";
 import { Time } from "@/components/pages/shared";
 import { useDemoState } from "@/lib/demo-state";
 import { formatINR } from "@/lib/sabkaam";
-import { allBookings } from "@/lib/store";
+import { allBookings, type AppState } from "@/lib/store";
 
 export function AdminOverview() {
   const { state, reviewQueue, openReports, pendingSuggestions } = useDemoState();
@@ -126,6 +126,7 @@ export function AdminOverview() {
             </div>
           )}
         </section>
+        {state.adminGateway && <PaymentsHealth g={state.adminGateway} />}
         {state.adminUsage?.counted && (
           <section className="admin-card">
             <h2>Free database quota today</h2>
@@ -187,5 +188,36 @@ export function AdminOverview() {
         </section>
       )}
     </>
+  );
+}
+
+/** Real money: on or off, test or live keys, and what Razorpay last said. Answers "why did my payment not reach Razorpay?". */
+function PaymentsHealth({ g }: { g: NonNullable<AppState["adminGateway"]> }) {
+  const when = (iso: string) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "not since the server started");
+  const problem =
+    g.mode === "demo"
+      ? "Razorpay keys are missing on the server, so NO real payment can happen. Add RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET."
+      : g.keys === "test"
+        ? "The server uses TEST keys (rzp_test_…). Payments will show only in the Razorpay TEST dashboard, and no real money moves."
+        : !g.webhook
+          ? "The webhook secret is missing. A payment whose browser callback is lost will not be completed."
+          : g.lastError
+            ? `Razorpay refused the last order: ${g.lastError}`
+            : "";
+  return (
+    <section className="admin-card">
+      <h2>Payments health</h2>
+      <p className={problem ? "text-sm font-semibold text-destructive" : "muted-text"} role={problem ? "alert" : undefined}>
+        {problem || "Razorpay is switched on with live keys."}
+      </p>
+      <dl className="mt-2 grid gap-1 text-sm">
+        <div>Mode: <strong>{g.mode === "razorpay" ? `Razorpay (${g.keys} keys)` : "Demo (no money)"}</strong></div>
+        <div>Webhook secret: <strong>{g.webhook ? "set" : "missing"}</strong> · Payouts: <strong>{g.payouts ? "on" : "off"}</strong></div>
+        <div>Last order created: {when(g.lastOrderAt)}</div>
+        <div>Last payment captured: {when(g.lastPaymentAt)}</div>
+        <div>Last Razorpay webhook: {when(g.lastWebhookAt)}</div>
+        {g.lastError && <div>Last error: {g.lastError} ({when(g.lastErrorAt)})</div>}
+      </dl>
+    </section>
   );
 }

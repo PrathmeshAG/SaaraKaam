@@ -33,7 +33,10 @@ const STEPS = [
     t: "Pay the worker directly",
     d: "The work price is agreed with the worker and paid to them. We take no commission on it.",
   },
-  
+  {
+    t: "Rate the work",
+    d: "When the work is done, your rating finishes the booking and the visit charge reaches the worker.",
+  },
 ];
 
 const TRUST = [
@@ -81,8 +84,8 @@ export function AboutPage() {
           <h2>What is SaaraKaam?</h2>
           <p>
             SaaraKaam is a marketplace for everyday work. Customers book plumbers, electricians,
-            carpenters, painters, photographers, cleaners, movers, tutors, cooks, gardeners ,
-            event helpers and providing Many more services . Shops and businesses post local jobs. Workers and job seekers find
+            carpenters, painters, photographers, cleaners, movers, tutors, cooks, gardeners and
+            event helpers. Shops and businesses post local jobs. Workers and job seekers find
             customers and jobs close to home. We are starting in Nagpur and growing across India.
           </p>
           <div className="about-cta">
@@ -204,8 +207,8 @@ export function AboutPage() {
               If you cancel early enough, the visit charge comes back. If you cancel late, it goes
               to the worker.
             </li>
-            <li>If the worker does not come, you will get Full Refund.</li>
-            <li>Plans and job plans cannot be refunded once used.</li>
+            <li>If the worker does not come, you get everything back.</li>
+            <li>Plans and job packs cannot be refunded once used.</li>
           </ul>
           <p>
             Read the full{" "}

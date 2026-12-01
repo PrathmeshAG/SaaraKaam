@@ -72,7 +72,7 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
         email: state.profile.email,
         phone: state.profile.phone,
       });
-      if (r.kind === "demo") return void toast.error("Razorpay is unavailable. Payment has not been started.");
+      if (r.kind === "demo") return void toast.error("Online payment is not switched on yet. Payment has not been started.");
       if (r.kind === "dismissed") return;
       if (r.kind === "failed") return void toast.error(r.reason);
       confirmPayment(booking.id, {

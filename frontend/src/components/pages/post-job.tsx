@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Lock, MapPin, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { api, apiEnabled } from "@/lib/api";
+import { YOU_ID } from "@/lib/admin-data";
 import { uid } from "@/lib/store";
 import { toast } from "sonner";
 import { PurchaseCheckout } from "@/components/checkout/purchase-checkout";
@@ -122,9 +123,11 @@ function PostJobForm() {
       : null;
   const plans = state.adminSettings.jobPlans;
   const plan = plans.find((p) => p.id === (includedCredits?.planId ?? f.planId)) ?? plans[0];
-  const firstListing = !state.listings.some(
-    (l) => l.source === "user" && l.kind === "Job" && l.job,
-  );
+  // The first post is free for each business. Only THIS business's own posts count: other businesses' live jobs are in the same
+  // list, and counting them hid the free post from everyone as soon as anyone else had posted.
+  const firstListing =
+    !state.freeFirstPostUsed &&
+    !state.listings.some((l) => l.ownerId === YOU_ID && l.kind === "Job" && l.job);
   const quote = !includedCredits && !firstListing && plan ? planQuote(plan, false, 0) : null;
 
   const salary = (() => {

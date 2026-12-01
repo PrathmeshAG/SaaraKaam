@@ -188,7 +188,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   return (
     <PageFrame
       eyebrow="Your booking"
-      title={`${booking.service} with ${booking.provider}`}
+      title={finding ? `${booking.service}: urgent request` : `${booking.service} with ${booking.provider}`}
       description={`${day}, ${booking.time === "ASAP" ? "as soon as possible" : booking.time} · ${booking.area}, ${booking.city}`}
       action={
         <Button asChild variant="outline">
@@ -224,7 +224,23 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
       {booking.status === "Completed" && !booking.rating && (
         <Illustration name="rate-review" className="booking-hero-image mb-4 w-full" />
       )}
-      {finding && (
+      {finding && (booking.status === "Declined" || booking.status === "Expired" || booking.status === "Cancelled") && (
+        <section className="mb-4 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-amber-950" role="status" aria-label="No one available">
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <AlertTriangle size={18} /> No one is available right now
+          </h2>
+          <p className="mt-1 text-sm">
+            No worker could take your urgent request. Nothing was charged. Please try again in a little while, or choose a worker
+            yourself.
+          </p>
+          <div className="mt-3">
+            <Button asChild>
+              <Link to="/workers">Find a worker</Link>
+            </Button>
+          </div>
+        </section>
+      )}
+      {finding && booking.status === "Requested" && (
         <section
           className="mb-4 flex items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm"
           aria-label="Finding a worker"
@@ -826,28 +842,34 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
 
         <aside className="booking-panel self-start rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <span className="panel-kicker">Booking payment</span>
-          <div className="price-breakdown">
-            <div>
-              <span>Visit charge to {first}</span>
-              <strong>
-                {booking.advance === 0 ? "Free (new worker)" : formatINR(booking.advance)}
-              </strong>
-            </div>
-            <div>
-              <span>SaaraKaam platform charge</span>
-              <strong>{formatINR(booking.fee)}</strong>
-            </div>
-            {booking.creditUsed > 0 && (
+          {finding ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              The visit charge depends on the worker who accepts. You will see it, and pay it, only after someone accepts.
+            </p>
+          ) : (
+            <div className="price-breakdown">
               <div>
-                <span>Referral credit</span>
-                <strong>− {formatINR(booking.creditUsed)}</strong>
+                <span>Visit charge to {first}</span>
+                <strong>
+                  {booking.advance === 0 ? "Free (new worker)" : formatINR(booking.advance)}
+                </strong>
               </div>
-            )}
-            <div className="price-total">
-              <span>{booking.txn ? "Paid online" : "To pay after the workman accepts"}</span>
-              <strong>{formatINR(booking.total)}</strong>
+              <div>
+                <span>SaaraKaam platform charge</span>
+                <strong>{formatINR(booking.fee)}</strong>
+              </div>
+              {booking.creditUsed > 0 && (
+                <div>
+                  <span>Referral credit</span>
+                  <strong>− {formatINR(booking.creditUsed)}</strong>
+                </div>
+              )}
+              <div className="price-total">
+                <span>{booking.txn ? "Paid online" : "To pay after the workman accepts"}</span>
+                <strong>{formatINR(booking.total)}</strong>
+              </div>
             </div>
-          </div>
+          )}
           <p className="mt-2 text-xs text-muted-foreground">
             Booking ID <strong>{refCode("BK", booking.id)}</strong>
           </p>

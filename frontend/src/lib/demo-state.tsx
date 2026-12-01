@@ -71,6 +71,7 @@ function forStorage(s: AppState): AppState {
     adminTickets: [],
     adminTeam: [],
     adminUsage: null,
+    adminGateway: null,
     adminVerifications: [],
     reports: seed.reports,
     suggestions: seed.suggestions,

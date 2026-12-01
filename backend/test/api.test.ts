@@ -148,6 +148,43 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(group).toHaveLength(2);
   });
 
+  it("urgent: when the first batch all say no the next batch goes at once, and when nobody is left the customer is told once", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    for (const w of await s.store.query<any>("workers", { where: [["trade", "==", "plumber"]] }))
+      await s.store.update("workers", w.id, { accepting: false });
+    const people: { id: string; token: string }[] = [];
+    for (let i = 1; i <= 5; i++) {
+      const account = await s.login(`94300000${String(i).padStart(2, "0")}`);
+      const saved = await s.call("PUT", "/me/worker", account.token, profile({ name: `Plumber ${i}`, accepting: true, acceptsUrgent: false, availableToday: true, hours: "Any time (call first)" }));
+      const id = saved.body["worker"].id as string;
+      const w = await s.store.get<any>("workers", id);
+      if (w) s.core.workers.upsert(w);
+      people.push({ id, token: account.token });
+    }
+    const customer = await s.login("9430000099");
+    const made = await s.call("POST", "/bookings", customer.token, { id: "urgent_all_no", workerIds: [people[0]!.id], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882, date: "", time: "", estimate: 300, kind: "fixed", urgent: true, problem: "Urgent repair" });
+    expect(made.status).toBe(200);
+    const group = async () => s.store.query<any>("bookings", { where: [["groupId", "==", "g_urgent_all_no"]] });
+    const first = (await group()).filter((b) => b.dispatchBatch === 1);
+    expect(first).toHaveLength(3);
+    const tokenOf = (workerId: string) => people.find((p) => p.id === workerId)!.token;
+    // all three of the first batch say no: the next two are asked straight away, with no 5-minute wait
+    for (const b of first) expect((await s.call("POST", `/bookings/${b.id}/decline`, tokenOf(b.workerId), {})).status).toBe(200);
+    const afterFirst = await group();
+    expect(afterFirst).toHaveLength(5);
+    const second = afterFirst.filter((b) => b.status === "Requested");
+    expect(second).toHaveLength(2);
+    const told = async () => ((await s.call("GET", "/sync?since=0", customer.token)).body["notifications"] as { title: string }[]).filter((n) => n.title === "No one is available right now").length;
+    expect(await told()).toBe(0); // still some left to ask
+    // the second batch says no too: nobody is left, and the customer hears it once
+    for (const b of second) expect((await s.call("POST", `/bookings/${b.id}/decline`, tokenOf(b.workerId), {})).status).toBe(200);
+    expect(await told()).toBe(1);
+    const mine = (await s.call("GET", "/sync?since=0", customer.token)).body["bookings"].filter((b: { groupId: string }) => b.groupId === "g_urgent_all_no");
+    expect(mine).toHaveLength(1);
+    expect(["Declined", "Expired", "Cancelled"]).toContain(mine[0].status);
+  });
+
   it("keeps crawlers off the API, and the public lists are served from memory instead of re-reading the database", async () => {
     const s = await setup(kind);
     const robots = await s.app.inject({ method: "GET", url: "/robots.txt" });

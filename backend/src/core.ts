@@ -754,7 +754,7 @@ export class Core {
     const amount = await this.purchaseAmount(userId, kind, o);
     if (this.gateway.mode === "demo" || amount <= 0) return { mode: this.gateway.mode, keyId: "", orderId: "", amount, free: amount <= 0 };
     const description = await this.purchaseDescription(kind, o);
-    const order = await this.gateway.createOrder({
+    const order = await this.placeOrder({
       amountRupees: amount,
       receipt: newId("pur"),
       notes: await this.orderNotes(userId, { description, purchase: kind, ...(o.planId ? { plan: o.planId } : {}) }),
@@ -762,6 +762,34 @@ export class Core {
     const meta: OrderMeta = { userId, kind, amount, paymentId: "", used: false, ...(o.days ? { days: o.days } : {}), ...(o.planId ? { planId: o.planId } : {}) };
     await this.store.set<MetaDoc<OrderMeta>>("meta", { id: `order_${order.orderId}`, value: meta, updatedAt: this.clock() });
     return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId: order.orderId, amount, free: false, description };
+  }
+
+  /** What Razorpay last told us, kept in memory for the admin "Payments health" box (it starts empty after a restart). */
+  private readonly payHealth = { lastOrderAt: "", lastError: "", lastErrorAt: "", lastWebhookAt: "", lastPaymentAt: "" };
+
+  /** Create a Razorpay order, and remember why if Razorpay refuses, so the team can see the real reason instead of guessing. */
+  private async placeOrder(args: Parameters<Gateway["createOrder"]>[0]) {
+    try {
+      const o = await this.gateway.createOrder(args);
+      this.payHealth.lastOrderAt = this.clock();
+      return o;
+    } catch (e) {
+      this.payHealth.lastError = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+      this.payHealth.lastErrorAt = this.clock();
+      throw e;
+    }
+  }
+
+  /** Is real money switched on, with which keys, and what happened last. For the admin overview. */
+  paymentsHealth() {
+    const id = config.razorpay.keyId;
+    return {
+      mode: this.gateway.mode,
+      keys: !id ? "none" : id.startsWith("rzp_live_") ? "live" : id.startsWith("rzp_test_") ? "test" : "unknown",
+      webhook: Boolean(config.razorpay.webhookSecret),
+      payouts: this.gateway.payouts,
+      ...this.payHealth,
+    };
   }
 
   /** What the person is paying for, in plain words. It shows on Razorpay's payment page and in the Razorpay dashboard. */
@@ -802,6 +830,7 @@ export class Core {
       await new Promise((r) => setTimeout(r, wait));
       p = await this.gateway.fetchPayment(paymentId);
     }
+    if (p.status === "captured") this.payHealth.lastPaymentAt = this.clock();
     return p;
   }
 
@@ -1393,6 +1422,15 @@ export class Core {
       }
       await tx.update("workers", worker.id, patch);
     }
+    // Every worker asked has now said no or not answered, and no further batch is coming: say so once, in plain words.
+    if (booking.groupId && (booking.status === "Declined" || booking.status === "Expired") && !booking.dispatchAt) {
+      const others = siblings.filter((s) => s.id !== booking.id);
+      if (!others.some((s) => s.status === "Requested" || s.acceptedAt || Boolean(s.dispatchAt))) {
+        const none = { userId: booking.customerId, kind: "booking" as const, title: "No one is available right now", text: "No worker could take your urgent request. Nothing was charged. Please try again in a little while.", to: "/workers" };
+        await tx.set("notifications", this.notice(none, at));
+        fx.notices.push(none);
+      }
+    }
     for (const s of siblings) {
       if (s.id === booking.id || s.status !== "Requested") continue;
       // First to accept wins, or the customer cancelled the whole request: either way the other open requests close.
@@ -1451,7 +1489,7 @@ export class Core {
     if (this.gateway.mode === "demo" || amount <= 0) return { mode: this.gateway.mode, keyId: "", orderId: "", amount, free: amount <= 0 };
     let orderId = b.orderId;
     if (!orderId.startsWith("order_")) {
-      const o = await this.gateway.createOrder({
+      const o = await this.placeOrder({
         amountRupees: amount,
         receipt: b.id,
         notes: await this.orderNotes(b.customerId, {
@@ -1531,6 +1569,7 @@ export class Core {
    */
   async handleWebhook(raw: string, signature: string, eventId: string): Promise<{ ok: boolean; note: string }> {
     if (this.gateway.mode !== "razorpay" || !this.gateway.verifyWebhook(raw, signature)) throw new HttpError(401, "Bad signature.");
+    this.payHealth.lastWebhookAt = this.clock();
     if (!eventId) throw new HttpError(400, "Missing event id.");
     // Do not mark an event as completed before its business operation succeeds.
     // A failed handler must remain eligible for Razorpay's retry.
@@ -1673,8 +1712,11 @@ export class Core {
   }
 
   // The actions below are what the routes call.
-  respond(id: string, a: Actor, accept: boolean) {
-    return this.act(id, a, "worker", (c) => engine.respond(c.b, accept ? "accept" : "decline", c.worker, c.openLeads, c.customer.referralCredit, c.settings, c.at));
+  async respond(id: string, a: Actor, accept: boolean) {
+    const booking = await this.act(id, a, "worker", (c) => engine.respond(c.b, accept ? "accept" : "decline", c.worker, c.openLeads, c.customer.referralCredit, c.settings, c.at));
+    // The last worker of the first batch said no: ask the next workers now, not after the wait.
+    if (!accept && booking.groupId) await this.dispatchDuePickAny(this.clock()).catch((e) => reportError(e, { where: "pickAnyDispatch" }));
+    return booking;
   }
   /** The friend who shared a code gets credit when the new person pays for a first booking. */
   private async rewardReferrer(customerId: string) {
@@ -1811,8 +1853,13 @@ export class Core {
    * transaction closes every outstanding request when any worker accepts.
    */
   private async dispatchDuePickAny(at: string): Promise<void> {
-    const due = (await this.store.query<BookingDoc>("bookings", { where: [["dispatchBatch", "==", 1]], limit: 100 }))
-      .filter((b) => b.pickAny && Boolean(b.dispatchAt) && b.dispatchAt! <= at);
+    const first = (await this.store.query<BookingDoc>("bookings", { where: [["dispatchBatch", "==", 1]], limit: 100 })).filter(
+      (b) => b.pickAny && Boolean(b.dispatchAt),
+    );
+    // The next batch goes after the wait, or at once when every worker of the first batch has already said no (or not answered):
+    // there is nothing left to wait for.
+    const stillOpen = new Set(first.filter((b) => b.status === "Requested").map((b) => b.groupId));
+    const due = first.filter((b) => b.dispatchAt! <= at || !stillOpen.has(b.groupId));
     for (const seed of due) {
       if (!seed.groupId) continue;
       const notices: NotificationDoc[] = [];
@@ -1879,7 +1926,7 @@ export class Core {
             touched.add(worker.ownerId);
             created += 1;
           }
-          if (created === 0) notices.push(this.notice({ userId: customer.id, kind: "booking", title: "No more workers available", text: "No additional eligible workers were available for this request. Please choose a worker from the list.", to: "/workers" }, at));
+          if (created === 0) notices.push(this.notice({ userId: customer.id, kind: "booking", title: "No one is available right now", text: "No worker could take your urgent request. Nothing was charged. Please try again in a little while.", to: "/workers" }, at));
         });
         for (const n of notices) this.channels.deliver(n);
         if (notices.length) await this.bump(touched);
@@ -1982,7 +2029,7 @@ export class Core {
           .map(async (m) => [m.name, await this.area(`m:${m.name}`, m.adminCollections ?? [], () => m.adminSnapshot!())] as const),
       ),
     );
-    return { overview: overviewOf(users, workers, bookings), users, workers, bookings, audit, payments, settings, modules, admins: this.adminList(), usage: this.usage.snapshot() };
+    return { overview: overviewOf(users, workers, bookings), users, workers, bookings, audit, payments, settings, modules, admins: this.adminList(), usage: this.usage.snapshot(), gateway: this.paymentsHealth() };
   }
   async adminOverview() {
     return (await this.adminData()).overview;

@@ -63,6 +63,9 @@ export type RazorpayOutcome =
   | { kind: "dismissed" }
   | { kind: "failed"; reason: string };
 
+/** A purchase can also come back free: the server priced it at ₹0 (a free first job post), so there is nothing to pay. */
+export type PurchaseOutcome = RazorpayOutcome | { kind: "free" };
+
 export type PurchaseRequest = {
   kind: "lead-pack" | "worker-pro" | "job-listing" | "worker-plan";
   days?: 7 | 30;
@@ -134,8 +137,9 @@ export async function startPurchase(
   p: PurchaseRequest,
   title: string,
   who: Who,
-): Promise<RazorpayOutcome> {
+): Promise<PurchaseOutcome> {
   const order = await api<Order>("/payments/order", { body: p });
-  if (order.mode !== "razorpay" || order.free) return { kind: "demo" };
+  if (order.free) return { kind: "free" };
+  if (order.mode !== "razorpay") return { kind: "demo" };
   return openCheckout(order, title, who);
 }
