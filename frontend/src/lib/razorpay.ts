@@ -126,9 +126,11 @@ export async function startRazorpay(
   bookingId: string,
   title: string,
   who: Who,
-): Promise<RazorpayOutcome> {
+): Promise<PurchaseOutcome> {
   const order = await api<Order>(`/bookings/${bookingId}/order`, { body: {} });
-  if (order.mode !== "razorpay" || order.free) return { kind: "demo" };
+  // Credit can cover the whole amount: nothing to pay, so it is not "unavailable".
+  if (order.free) return { kind: "free" };
+  if (order.mode !== "razorpay") return { kind: "demo" };
   return openCheckout(order, title, who);
 }
 

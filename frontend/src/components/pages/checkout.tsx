@@ -73,6 +73,13 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
         phone: state.profile.phone,
       });
       if (r.kind === "demo") return void toast.error("Online payment is not switched on yet. Payment has not been started.");
+      if (r.kind === "free") {
+        // The server priced it at ₹0 (credit covered it). It confirms the booking without a payment window.
+        confirmPayment(booking.id, { method: "UPI", orderId: "", paymentId: "", signature: "" });
+        toast.success("Booking confirmed", { description: "Your visit code is ready." });
+        navigate({ to: "/bookings/$bookingId", params: { bookingId: booking.id } });
+        return;
+      }
       if (r.kind === "dismissed") return;
       if (r.kind === "failed") return void toast.error(r.reason);
       confirmPayment(booking.id, {
