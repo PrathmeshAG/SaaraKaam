@@ -1,3 +1,4 @@
+import { API_BASE } from "@/lib/api";
 // Phone alerts (Web Push) in the browser. Free, works on Android Chrome even when the app is closed.
 // This file only covers the browser half: permission, installing the app, and a local test alert.
 // Sending real alerts needs a server that holds the worker's push subscription (see public/sw.js).
@@ -17,7 +18,9 @@ export function pushState(): PushState {
 export async function registerWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null;
   try {
-    return await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    // The address goes in the file's URL so the Accept / Reject buttons on a phone alert know where to send the answer.
+    const file = API_BASE ? `/sw.js?api=${encodeURIComponent(API_BASE)}` : "/sw.js";
+    return await navigator.serviceWorker.register(file, { scope: "/" });
   } catch {
     return null;
   }

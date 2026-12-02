@@ -51,9 +51,22 @@ const loadScript = () =>
   (loading ??= new Promise<boolean>((resolve) => {
     if (window.Razorpay) return resolve(true);
     const s = document.createElement("script");
+    let done = false;
+    // A failed or stuck load must not be remembered: on a weak connection the next try can work.
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      if (!ok) {
+        loading = null;
+        s.remove();
+      }
+      resolve(ok);
+    };
+    const timer = window.setTimeout(() => finish(false), 20_000);
     s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
+    s.onload = () => finish(true);
+    s.onerror = () => finish(false);
     document.head.appendChild(s);
   }));
 
@@ -76,7 +89,10 @@ type Who = { name: string; email: string; phone: string };
 /** Opens Razorpay for an order the server already made, and returns what Razorpay said. */
 async function openCheckout(order: Order, title: string, who: Who): Promise<RazorpayOutcome> {
   if (!(await loadScript()) || !window.Razorpay)
-    return { kind: "failed", reason: "Could not load the payment window. Check your internet." };
+    return {
+      kind: "failed",
+      reason: "The payment window could not load because your internet is weak. Nothing was charged. Please try again.",
+    };
   return new Promise<RazorpayOutcome>((resolve) => {
     const rz = new window.Razorpay!({
       key: order.keyId,
@@ -127,7 +143,8 @@ export async function startRazorpay(
   title: string,
   who: Who,
 ): Promise<PurchaseOutcome> {
-  const order = await api<Order>(`/bookings/${bookingId}/order`, { body: {} });
+  // Making an order is safe to repeat (an unpaid order costs nothing), so a weak connection gets one more try.
+  const order = await api<Order>(`/bookings/${bookingId}/order`, { body: {}, retries: 1, timeoutMs: 25_000 });
   // Credit can cover the whole amount: nothing to pay, so it is not "unavailable".
   if (order.free) return { kind: "free" };
   if (order.mode !== "razorpay") return { kind: "demo" };
@@ -140,7 +157,7 @@ export async function startPurchase(
   title: string,
   who: Who,
 ): Promise<PurchaseOutcome> {
-  const order = await api<Order>("/payments/order", { body: p });
+  const order = await api<Order>("/payments/order", { body: p, retries: 1, timeoutMs: 25_000 });
   if (order.free) return { kind: "free" };
   if (order.mode !== "razorpay") return { kind: "demo" };
   return openCheckout(order, title, who);

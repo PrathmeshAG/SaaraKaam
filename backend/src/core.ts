@@ -324,6 +324,9 @@ export class Core {
         await this.store.set<MetaDoc<boolean>>("meta", { id: "businessPlansV2DefaultApplied", value: true, updatedAt: this.clock() });
       }
       this.plansMigrated = true;
+      // The accept window is ten minutes at most. Older saved values (15, 30) are read as 10.
+      value.workerResponseMins = Math.min(10, Math.max(1, value.workerResponseMins));
+      value.scheduledResponseMins = Math.min(10, Math.max(1, value.scheduledResponseMins));
       return value;
     });
     return s ?? defaultAdminSettings();
@@ -478,6 +481,9 @@ export class Core {
     const cur = await this.mustUser(id);
     const nextName = patch.name === undefined ? cur.name : cleanText(patch.name, 60);
     const nameChanged = Boolean(nextName && nextName !== cur.name);
+    // The name is the one on the worker's government ID. Once the ID is on file only support can change it.
+    if (nameChanged && cur.workerId && (await this.store.get("verifications", id)))
+      throw new HttpError(409, "Your name is linked to your government ID and cannot be changed here. Please contact support.");
     if (nameChanged) clean["name"] = nextName;
     if (patch.city !== undefined) clean["city"] = cleanText(patch.city, 40);
     if (patch.locality !== undefined) clean["locality"] = cleanText(patch.locality, 60);

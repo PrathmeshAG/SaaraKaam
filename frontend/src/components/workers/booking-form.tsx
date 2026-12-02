@@ -13,13 +13,21 @@ import { pinLink, validPin } from "@/lib/place";
 import { visitQuote } from "@/lib/payments";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
 import {
+  BOOKING_DAYS,
+  addDays,
   appointmentDate,
   dayChips,
+  earliestMinutes,
+  isoDate,
+  latestMinutes,
   nextFreeDay,
+  parseHours,
   replyPlan,
-  slotsFor,
+  timeProblem,
+  to12h,
+  to24h,
 } from "@/lib/schedule";
-import { bookingProblem } from "@/lib/store";
+import { bookingProblem, scheduleProblem } from "@/lib/store";
 import {
   type Worker,
   serveability,
@@ -96,11 +104,21 @@ export function BookingForm({
     { city, area },
     worker.trade,
   );
-  const chips = useMemo(() => (now ? dayChips(worker, now, 14) : []), [worker, now]);
-  const slots = useMemo(
-    () => (now && date ? slotsFor(worker, date, now) : []),
-    [worker, now, date],
-  );
+  const chips = useMemo(() => (now ? dayChips(worker, now, BOOKING_DAYS) : []), [worker, now]);
+  const dayInfo = chips.find((c) => c.iso === date);
+  // Time is any minute inside the worker's working hours (an hour ahead when the day is today).
+  const window24 = useMemo(() => {
+    if (!now || !date) return null;
+    const lo = earliestMinutes(worker, date, now);
+    const hi = latestMinutes(worker);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const hm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+    return lo <= hi ? { min: hm(lo), max: hm(hi), open: to12h(hm(lo)), close: to12h(hm(hi)) } : null;
+  }, [worker, now, date]);
+  const hoursText = (() => {
+    const h = parseHours(worker.hours);
+    return h.start === 0 && h.end === 24 ? "any time of day" : worker.hours;
+  })();
 
   // Pick the first free day once the chips exist.
   useEffect(() => {
@@ -108,14 +126,16 @@ export function BookingForm({
     const free = nextFreeDay(chips);
     if (free) setDate(free.iso);
   }, [chips, date]);
-  // Keep the time slot valid when the day changes.
+  // Keep the time valid when the day changes: keep it if it still fits, else start from 10 AM (or the earliest time left).
   useEffect(() => {
-    if (!slots.length) {
+    if (!now || !date) return;
+    if (!window24) {
       setTime("");
       return;
     }
-    if (!slots.includes(time)) setTime(slots.includes("10:00 AM") ? "10:00 AM" : (slots[0] ?? ""));
-  }, [slots, time]);
+    if (time && !timeProblem(worker, date, time, now)) return;
+    setTime(!timeProblem(worker, date, "10:00 AM", now) ? "10:00 AM" : to12h(window24.min));
+  }, [window24, date, time, worker, now]);
 
   const freeVisit = visitFor(worker, state.adminSettings.newWorkerVisits, km) === 0;
   const quote = useMemo(
@@ -157,7 +177,13 @@ export function BookingForm({
     }
     // An urgent request goes to every suitable worker, so one worker's service area must not block it.
     if (!anonymous && (!fit.ok || fit.needsBudget)) next["travel"] = fit.message;
-    if (!urgent && (!date || !time)) next["when"] = "Pick a day and a time that suits both of you.";
+    if (!urgent) {
+      if (!date || !time) next["when"] = "Pick a day and a time that suits both of you.";
+      else {
+        const problem = now ? scheduleProblem(worker, { date, time, urgent: false, at: now.toISOString() }) : null;
+        if (problem) next["when"] = problem;
+      }
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -333,46 +359,43 @@ export function BookingForm({
         <span className="field-label">When?</span>
         {urgent ? <p className="rounded-md bg-sky-50 px-2.5 py-2 text-xs text-sky-900">As soon as a suitable worker accepts. No date or time slot is needed.</p> : (
           <>
-            <div className="day-strip" role="radiogroup" aria-label="Day of the work">
-              {chips.map((c) => (
-                <button
-                  key={c.iso}
-                  type="button"
-                  role="radio"
-                  aria-checked={date === c.iso}
-                  disabled={!c.free}
-                  title={c.why}
-                  onClick={() => setDate(c.iso)}
-                  className={`day-chip ${date === c.iso ? "is-active" : ""}`}
-                >
-                  <span>{c.weekday}</span>
-                  <strong>{c.day}</strong>
-                  <small>{c.free ? c.label : c.why}</small>
-                </button>
-              ))}
-            </div>
-            {slots.length > 0 ? (
-              <div className="slot-row" role="radiogroup" aria-label="Time">
-                {slots.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    role="radio"
-                    aria-checked={time === s}
-                    onClick={() => setTime(s)}
-                    className={`slot-chip ${time === s ? "is-active" : ""}`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              date && (
-                <p className="text-xs text-muted-foreground">
-                  No time left that day. Pick another day.
-                </p>
-              )
-            )}
+            <label className="grid gap-1 text-sm font-medium">
+              Day (any day in the next {BOOKING_DAYS} days)
+              <Input
+                type="date"
+                value={date}
+                min={now ? isoDate(now) : undefined}
+                max={now ? isoDate(addDays(now, BOOKING_DAYS - 1)) : undefined}
+                onChange={(e) => setDate(e.target.value)}
+                aria-invalid={Boolean(errors["when"])}
+              />
+              {dayInfo && !dayInfo.free && (
+                <span className="text-xs text-red-700" role="status">
+                  {first} is not free on that day ({dayInfo.why.toLowerCase()}). Pick another day.
+                </span>
+              )}
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Time ({first} works {hoursText})
+              {window24 ? (
+                <Input
+                  type="time"
+                  step={300}
+                  value={to24h(time)}
+                  min={window24.min}
+                  max={window24.max}
+                  onChange={(e) => setTime(to12h(e.target.value))}
+                  aria-invalid={Boolean(errors["when"])}
+                />
+              ) : (
+                date && <span className="text-xs text-muted-foreground">No time left that day. Pick another day.</span>
+              )}
+              {window24 && (
+                <span className="text-xs font-normal text-muted-foreground">
+                  Pick any time from {window24.open} to {window24.close}.
+                </span>
+              )}
+            </label>
             {err("when")}
           </>
         )}

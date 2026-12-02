@@ -38,6 +38,7 @@ import { SocialLinks } from "@/components/social-links";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
 import { LiveDemoBanner } from "@/components/live-demo-banner";
+import { IncomingRequests } from "@/components/incoming-requests";
 import { PrivateGate } from "@/components/private-gate";
 import { startReveal } from "@/lib/reveal";
 import { motion, MotionConfig } from "motion/react";
@@ -223,6 +224,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
       <LiveDemoBanner />
+      <IncomingRequests />
       {bannerEnabled && (
         <div className="status-banner banner-info" role="status">
           <span>{bannerText}</span>

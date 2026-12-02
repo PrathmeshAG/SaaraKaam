@@ -59,7 +59,9 @@ import {
   isoDate,
   parseIsoDate,
   replyPlan,
-  slotsFor,
+  BOOKING_DAYS,
+  addDays,
+  timeProblem,
   worksOn,
 } from "./schedule";
 import {
@@ -198,6 +200,8 @@ export type AdminUsage = {
   counted: boolean;
 };
 export type IdType = "Aadhaar" | "PAN" | "Voter ID" | "Driving licence" | "Passport";
+/** The government ID a new worker gives when registering: which ID, its last 4 characters, and the name on it. */
+export type GovIdInput = { idType: IdType; idLast4: string; nameOnId: string };
 export type WorkerVerification = {
   idType: IdType;
   idLast4: string;
@@ -585,7 +589,7 @@ export type Action =
       /** null when the listing is free (100% launch discount). */
       payment: PaymentInput | null;
     }
-  | { type: "saveWorker"; worker: Worker; at: string }
+  | { type: "saveWorker"; worker: Worker; at: string; govId?: GovIdInput }
   | { type: "setWorkerAccepting"; id: string; accepting: boolean }
   | { type: "setMode"; mode: AppState["mode"] }
   | { type: "moderateWorker"; id: string; status: WorkerStatus; reason: string; at: string }
@@ -1023,13 +1027,11 @@ export function scheduleProblem(
   const day = parseIsoDate(i.date);
   if (!day) return "Pick a date for the work.";
   if (i.date < isoDate(now)) return "That date has already passed.";
-  if (i.date > isoDate(new Date(now.getTime() + 60 * 86_400_000)))
-    return "Bookings open up to 60 days ahead.";
+  if (i.date > isoDate(addDays(now, BOOKING_DAYS - 1)))
+    return `Bookings open for the next ${BOOKING_DAYS} days.`;
   if (!worksOn(w, day) || w.busyDates.includes(i.date)) return `${first} is not free on that day.`;
   if (i.date === isoDate(now) && !w.availableToday) return `${first} is not free today.`;
-  if (!slotsFor(w, i.date, now).includes(i.time))
-    return "Pick a time slot inside the working hours.";
-  return null;
+  return timeProblem(w, i.date, i.time, now);
 }
 
 type Target = { kind: "booking"; rec: Booking } | { kind: "request"; rec: WorkRequest };
@@ -1224,7 +1226,9 @@ export function reducer(state: AppState, action: Action): AppState {
     case "signOut":
       return { ...state, signedIn: false };
     case "updateProfile": {
-      const profile = { ...state.profile, ...action.patch };
+      // With a government ID on file the name cannot change (the server refuses it too).
+      const patch = state.verification && action.patch.name !== undefined ? { ...action.patch, name: state.profile.name } : action.patch;
+      const profile = { ...state.profile, ...patch };
       return {
         ...state,
         profile,

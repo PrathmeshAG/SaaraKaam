@@ -17,7 +17,7 @@ import { areasOf, isValidCityName, normalizeCityName, suggestCityName } from "@/
 import { compressImage, imageProblem } from "@/lib/image";
 import { mediaEnabled, storeMedia } from "@/lib/upload";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
-import { uid } from "@/lib/store";
+import { uid, type IdType } from "@/lib/store";
 import {
   DEFAULT_NOTIFY,
   DEFAULT_TRAVEL,
@@ -143,6 +143,11 @@ export function WorkerSetupPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
+  // A new worker gives a government ID here. Once it is on file it is locked (support can change it).
+  const [idType, setIdType] = useState<IdType>("Aadhaar");
+  const [idLast4, setIdLast4] = useState("");
+  const idOnFile = Boolean(state.verification);
+  const needsId = !me && !idOnFile;
   const [form, setForm] = useState<Form>(() =>
     formFrom(
       me,
@@ -213,6 +218,8 @@ export function WorkerSetupPage() {
         if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
       }
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
+      if (needsId && !/^[0-9A-Za-z]{4}$/.test(idLast4.trim()))
+        e["idLast4"] = "Enter the last 4 characters of your government ID.";
       if (form.headline.trim().length < 8)
         e["headline"] = "Write a short line about your work (8+ characters).";
       if (form.bio.trim().length < 20)
@@ -368,7 +375,10 @@ export function WorkerSetupPage() {
       }
     setBusy(true);
     try {
-      await saveWorker(toWorker());
+      await saveWorker(
+        toWorker(),
+        needsId ? { idType, idLast4: idLast4.trim().toUpperCase(), nameOnId: form.name.trim() } : undefined,
+      );
       toast.success(me ? "Profile saved" : "Profile submitted for review");
       navigate({ to: "/worker" });
     } catch (error) {
@@ -443,7 +453,12 @@ export function WorkerSetupPage() {
                 <Input
                   type="date"
                   value={dob}
-                  max={new Date().toISOString().slice(0, 10)}
+                  min="1940-01-01"
+                  max={(() => {
+                    const d = new Date();
+                    d.setFullYear(d.getFullYear() - 18);
+                    return d.toISOString().slice(0, 10);
+                  })()}
                   onChange={(e) => setDob(e.target.value)}
                   aria-invalid={Boolean(errors["dob"])}
                 />
@@ -458,9 +473,54 @@ export function WorkerSetupPage() {
                   onChange={(e) => patch({ name: e.target.value })}
                   aria-invalid={Boolean(errors["name"])}
                   autoComplete="name"
+                  readOnly={idOnFile}
+                  className={idOnFile ? "bg-muted" : undefined}
                 />
+                {idOnFile && (
+                  <span className="text-xs text-muted-foreground">
+                    Your name is linked to your government ID. To change it, <Link to="/support" className="underline">contact support</Link>.
+                  </span>
+                )}
                 {err("name")}
               </label>
+              {needsId && (
+                <fieldset className="grid gap-3 rounded-lg border border-border p-3">
+                  <legend className="px-1 text-sm font-semibold">Government ID (required)</legend>
+                  <p className="text-xs text-muted-foreground">
+                    Customers trust workers whose ID is on file. We never ask for the full number or a photo here. Our team will call you and
+                    look at the original. The green “ID verified” tick comes after they approve it.
+                  </p>
+                  <label className="grid gap-1 text-sm font-medium">
+                    ID type
+                    <select className="full-select" value={idType} onChange={(e) => setIdType(e.target.value as IdType)}>
+                      {(["Aadhaar", "PAN", "Voter ID", "Driving licence", "Passport"] as IdType[]).map((t) => (
+                        <option key={t}>{t}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium">
+                    Last 4 characters of the ID
+                    <Input
+                      value={idLast4}
+                      maxLength={4}
+                      autoComplete="off"
+                      onChange={(e) => setIdLast4(e.target.value)}
+                      aria-invalid={Boolean(errors["idLast4"])}
+                    />
+                    {err("idLast4")}
+                  </label>
+                  <p className="text-xs text-muted-foreground">
+                    Name on the ID must be the same as the name above ({form.name.trim() || "your name"}).{" "}
+                    <strong>Once you register, you cannot edit the ID.</strong> To change it later, you will have to contact support.
+                  </p>
+                </fieldset>
+              )}
+              {idOnFile && state.verification && (
+                <p className="rounded-lg bg-muted p-3 text-sm">
+                  Government ID on file: <strong>{state.verification.idType} ending {state.verification.idLast4}</strong>. It cannot be changed
+                  here. To change it, <Link to="/support" className="underline">contact support</Link>.
+                </p>
+              )}
               <label className="grid gap-1 text-sm font-medium">
                 Your work
                 <select

@@ -353,9 +353,8 @@ export function ScheduleTab({ me }: { me: Worker }) {
         <VoiceRecorder value={me.voiceIntro} onChange={(v) => set({ voiceIntro: v })} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Planned bookings give you up to {state.adminSettings.scheduledResponseMins} minutes counted
-        only inside your working hours. Urgent ones give {state.adminSettings.workerResponseMins}{" "}
-        minutes, and only reach you while you are on duty.
+        Every booking request gives you {Math.min(10, state.adminSettings.scheduledResponseMins)} minutes
+        or less to accept, planned or urgent. Urgent ones only reach you while you are on duty.
       </p>
     </section>
   );

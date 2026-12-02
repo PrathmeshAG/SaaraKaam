@@ -44,8 +44,30 @@ export type BusinessVerificationDoc = {
   openedAt: string;
 };
 const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const sameName = (a: string, b: string) => norm(a) === norm(b);
 const MAX_TRIES = 5;
 let coreRef: Core;
+
+/** The ID a worker gives: which ID, its last 4 characters, and the name printed on it. No number or photo is stored. */
+export const govIdBody = z.object({
+  idType: z.enum(["Aadhaar", "PAN", "Voter ID", "Driving licence", "Passport"]),
+  idLast4: z.string().regex(/^[0-9A-Za-z]{4}$/, "Enter the last 4 characters of the ID."),
+  nameOnId: z.string().min(2).max(80),
+});
+export type GovId = z.infer<typeof govIdBody>;
+export const ID_LOCKED = "Your government ID is already on file and cannot be changed here. Please contact support.";
+
+/** Puts a worker's ID in the queue for the team. The \"ID verified\" badge still waits for the team's approval. */
+export async function submitWorkerId(core: Core, userId: string, worker: { id: string; name: string }, id: GovId): Promise<void> {
+  const doc: VerificationDoc = {
+    id: userId, workerId: worker.id, workerName: worker.name, idType: id.idType, idLast4: id.idLast4.toUpperCase(),
+    nameOnId: cleanText(id.nameOnId, 80), status: "Submitted", note: "", tries: 1,
+    submittedAt: core.clock(), decidedAt: "", decidedBy: "", openedBy: "", openedAt: "",
+  };
+  await core.store.set("verifications", doc);
+  void core.tellStaff("ID check submitted", `${worker.name} sent an ID for checking.`, "/admin/workers").catch(() => undefined);
+  await core.notify(userId, { userId, kind: "worker", title: "ID received", text: "Our team will check your ID and call you on your profile number. Keep it ready. Your profile can be seen by customers once it is approved.", to: "/worker" });
+}
 
 export const verificationModule: Module = {
   name: "verification",
@@ -157,38 +179,20 @@ export const verificationModule: Module = {
 
     app.post("/me/verification", async (req) => {
       const a = await h.user(req);
-      const b = h.parse(
-        z.object({
-          idType: z.enum(["Aadhaar", "PAN", "Voter ID", "Driving licence", "Passport"]),
-          idLast4: z.string().regex(/^[0-9A-Za-z]{4}$/, "Enter the last 4 characters of the ID."),
-          nameOnId: z.string().min(2).max(80),
-        }),
-        req.body,
-      );
+      const b = h.parse(govIdBody, req.body);
       const u = await core.mustUser(a.userId);
       if (!u.workerId) bad("Create your worker profile first.", 409);
       const w = await store.get<WorkerDoc>("workers", u.workerId);
       if (!w) bad("Create your worker profile first.", 409);
       if (w!.verified) bad("You are already ID verified.", 409);
+      // One ID per worker. Once it is on file (waiting, approved or turned down) only support can change it.
       const prev = await store.get<VerificationDoc>("verifications", a.userId);
-      if (prev?.status === "Submitted") bad("Your ID is already being checked. We will contact you.", 409);
-      if (prev?.status === "Approved") bad("Your ID is already approved.", 409);
-      if (prev?.status === "Rejected" && prev.note.includes("Profile name changed")) {
-        // A profile name change invalidates prior approval; allow one fresh submission
-        // and clear the system reset marker on the new request.
-      }
-      if (norm(b.nameOnId) !== norm(w!.name)) bad(`Name on the ID must be exactly your profile name: ${w!.name}.`, 400);
-      if ((prev?.tries ?? 0) >= MAX_TRIES) bad("Too many tries. Contact support.", 429);
-      const doc: VerificationDoc = {
-        id: a.userId, workerId: w!.id, workerName: w!.name, idType: b.idType, idLast4: b.idLast4.toUpperCase(),
-        nameOnId: cleanText(b.nameOnId, 80), status: "Submitted", note: "", tries: (prev?.tries ?? 0) + 1,
-        submittedAt: core.clock(), decidedAt: "", decidedBy: "", openedBy: "", openedAt: "",
-      };
-      await store.set("verifications", doc);
-      void core.tellStaff("ID check submitted", `${w!.name} sent an ID for checking.`, "/admin/workers").catch(() => undefined);
-      await core.notify(a.userId, { userId: a.userId, kind: "worker", title: "ID check requested", text: "We will call you on your profile number to check your ID. Keep it ready.", to: "/worker" });
+      if (prev) bad(ID_LOCKED, 409);
+      if (!sameName(b.nameOnId, w!.name)) bad(`Name on the ID must be exactly your profile name: ${w!.name}.`, 400);
+      await submitWorkerId(core, a.userId, w!, b);
       await core.touch([a.userId]);
-      return { verification: pub(doc) };
+      const saved = await store.get<VerificationDoc>("verifications", a.userId);
+      return { verification: pub(saved!) };
     });
 
     app.post("/admin/verifications/:id/open", async (req) => {
@@ -208,6 +212,20 @@ export const verificationModule: Module = {
         details: { idType: v!.idType, idLast4: v!.idLast4, nameOnId: v!.nameOnId, phone: w?.contact.phone ?? "", nameMatches: norm(v!.nameOnId) === norm(w?.name ?? v!.workerName) },
         worker: w ? { name: w.name, trade: w.trade, city: w.city, area: w.area, rating: w.rating, reviews: w.reviews, jobsDone: w.jobsDone, since: w.createdAt, status: w.status, bookings: bookings.length, byStatus: by } : null,
       };
+    });
+
+    // Support only: clears a worker's ID on file so they can give a corrected one (a typo, a wrong ID type).
+    app.post("/admin/verifications/:id/reset", async (req) => {
+      const adm = h.admin(req);
+      const v = await store.get<VerificationDoc>("verifications", h.idParam(req));
+      if (!v) bad("ID check not found.", 404);
+      await store.delete("verifications", v!.id);
+      if (v!.status === "Approved") await core.setWorkerVerified(v!.workerId, false, adm.label ?? "admin");
+      await core.audit(adm.label ?? "admin", `Cleared the ID on file for ${v!.workerName} so a new one can be given`);
+      await core.notify(v!.id, { userId: v!.id, kind: "worker", title: "Please give your ID again", text: "Support cleared your ID. Open your worker page and enter it again.", to: "/worker" });
+      await core.touch([v!.id]);
+      core.invalidateAdmin();
+      return { ok: true };
     });
 
     app.post("/admin/verifications/:id/decide", async (req) => {

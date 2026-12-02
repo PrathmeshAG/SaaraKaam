@@ -12,6 +12,7 @@ import { reportError } from "./monitoring.js";
 import { signToken, verifyToken } from "./security.js";
 import { RateLimit } from "./domain/social.js";
 import { defaultAdminSettings } from "./shared/admin-data.js";
+import { ID_LOCKED, govIdBody, sameName, submitWorkerId } from "./modules/verification.js";
 
 const phone = z.string().regex(/^([6-9]\d{9})?$/, "Enter a 10-digit Indian mobile number.");
 const method = z.enum(["UPI", "Card", "Netbanking", "Wallet"]).default("UPI");
@@ -91,6 +92,8 @@ const workerBody = z
       })
       .partial(),
     notify: z.object({ push: z.boolean(), whatsapp: z.boolean(), telegram: z.boolean(), sms: z.boolean() }).partial(),
+    /** Only with a first registration. Once it is on file it cannot be changed here. */
+    govId: govIdBody,
   })
   .partial();
 
@@ -103,7 +106,7 @@ const settingsPatch = z
     payWindowMins: num(1, 120), freeCancelHours: num(0, 72), advancePct: num(0, 100),
     minAdvance: num(0, 5000), commissionPct: num(0, 50),
     contactVisibility: z.enum(["after-booking", "always"]),
-    workerResponseMins: num(1, 30), scheduledResponseMins: num(1, 30), confirmHours: num(1, 168),
+    workerResponseMins: num(1, 10), scheduledResponseMins: num(1, 10), confirmHours: num(1, 168),
     proPrice: num(0, 100000), proMrp: num(0, 100000), proWeekPrice: num(0, 100000), proWeekMrp: num(0, 100000), referralCredit: num(0, 5000),
     requireListingReview: z.boolean(), requireBusinessVerification: z.boolean(), requireWorkerReview: z.boolean(), allowCategorySuggestions: z.boolean(),
     autoFlagKeywords: text(500), supportEmail: text(120), supportPhone: text(20),
@@ -123,6 +126,7 @@ const settingsPatch = z
       .array(
         z.object({
           id: text(30), name: text(40), price: num(0, 100000), mrp: num(0, 100000).optional(), days: num(1, 365), posts: num(1, 1000),
+          applicantsPerJob: num(1, 100000).optional(),
           tagline: text(120), features: z.array(text(120)).max(10), highlight: z.boolean(),
         }).strict(),
       )
@@ -397,8 +401,18 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   // ---------- my worker profile ----------
   app.put("/me/worker", async (req) => {
     const a = await user(req);
-    const body = parse(workerBody, req.body);
-    return { worker: await core.saveWorker(a.userId, body as never) };
+    const { govId, ...body } = parse(workerBody, req.body);
+    const me = await core.mustUser(a.userId);
+    const registering = !me.workerId;
+    // A government ID is needed to register. The "verified" badge still comes later, after the team checks it.
+    if (registering && config.requireWorkerId && !govId) throw new HttpError(400, "A government ID is required to register as a worker.");
+    if (govId) {
+      if (!registering) throw new HttpError(409, ID_LOCKED);
+      if (!sameName(govId.nameOnId, me.name || body.name || "")) throw new HttpError(400, `The name on the ID must match your name: ${me.name || body.name}.`);
+    }
+    const worker = await core.saveWorker(a.userId, body as never);
+    if (govId) await submitWorkerId(core, a.userId, worker, govId);
+    return { worker };
   });
   app.post("/me/worker/lead-pack", async (req) => {
     const a = await user(req);
@@ -440,6 +454,16 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   const none = z.object({});
   book("accept", none, (id, a) => core.respond(id, a, true));
   book("decline", none, (id, a) => core.respond(id, a, false));
+  // The Accept / Reject buttons on a worker's phone alert. No login: the alert carries a token that can answer only that
+  // one booking, for that one worker, until the request lapses. Everything else is the same as answering in the app.
+  app.post("/push/respond", async (req) => {
+    const b = parse(z.object({ token: z.string().min(20).max(800), action: z.enum(["accept", "decline"]) }), req.body);
+    const t = verifyToken(b.token, config.jwtSecret);
+    if (!t || t["k"] !== "respond" || typeof t["b"] !== "string" || typeof t["u"] !== "string")
+      throw new HttpError(401, "This button has expired. Open SaaraKaam to answer.");
+    const booking = (await core.respond(t["b"], { userId: t["u"] }, b.action === "accept")) as { status: string };
+    return { ok: true, status: booking.status, accepted: b.action === "accept" };
+  });
   book(
     "pay",
     z.object({ method, razorpay_order_id: z.string().max(60).optional(), razorpay_payment_id: z.string().max(60).optional(), razorpay_signature: z.string().max(200).optional() }),

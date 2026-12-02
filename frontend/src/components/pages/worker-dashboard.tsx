@@ -247,31 +247,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
 
       {tabParam === "requests" && (
         <section>
-          <SectionHeading
-            title="Booking requests"
-            action={
-              apiEnabled ? undefined : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={me.status !== "Live"}
-                  onClick={() => {
-                    dispatch({
-                      type: "receiveWorkRequest",
-                      id: uid("req"),
-                      at: nowIso(),
-                      customerIndex: requests.length,
-                    });
-                    toast("Sample booking added", {
-                      description: "This stands in for a real customer paying and booking you.",
-                    });
-                  }}
-                >
-                  <Send size={14} /> Send me a sample booking
-                </Button>
-              )
-            }
-          />
+          <SectionHeading title="Booking requests" />
           <PickAnother requests={requests} />
           {requests.filter((r) => !DONE_STATUSES.includes(r.status)).length === 0 ? (
             <EmptyState
@@ -713,89 +689,6 @@ function RequestCard({ r }: { r: WorkRequest }) {
           </div>
         </details>
       )}
-      {!state.serverLive &&
-        [
-          "Awaiting payment",
-          "Accepted",
-          "Quote sent",
-          "In progress",
-          "Awaiting confirmation",
-        ].includes(r.status) && (
-          <details className="mt-3 rounded-lg border border-dashed border-border p-2.5 text-xs">
-            <summary className="cursor-pointer font-medium">
-              Demo controls (stand in for the customer)
-            </summary>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {r.status === "Awaiting payment" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => dispatch({ type: "customerPaid", id: r.id, at: nowIso() })}
-                >
-                  Customer pays
-                </Button>
-              )}
-              {r.status === "Accepted" && !visited && !state.serverLive && (
-                <Button size="sm" variant="outline" onClick={() => setCode(r.visitCode)}>
-                  Customer tells the code
-                </Button>
-              )}
-              {r.status === "Quote sent" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    dispatch({ type: "respondQuote", id: r.id, at: nowIso(), accept: true })
-                  }
-                >
-                  Customer accepts price
-                </Button>
-              )}
-              {r.status === "Awaiting confirmation" && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      dispatch({ type: "confirmDone", id: r.id, at: nowIso(), actor: "customer" })
-                    }
-                  >
-                    Customer confirms
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      dispatch({
-                        type: "raiseIssue",
-                        id: r.id,
-                        at: nowIso(),
-                        reason: "The finish is not what we agreed.",
-                      })
-                    }
-                  >
-                    Customer reports a problem
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      dispatch({
-                        type: "expireStale",
-                        at: new Date(Date.parse(r.confirmBy || nowIso()) + 1000).toISOString(),
-                      })
-                    }
-                  >
-                    Skip the wait
-                  </Button>
-                </>
-              )}
-              {r.status === "In progress" && (
-                <span className="text-muted-foreground">Use “Work is done” above.</span>
-              )}
-            </div>
-          </details>
-        )}
     </article>
   );
 }

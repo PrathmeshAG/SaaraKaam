@@ -32,6 +32,8 @@ export const config = {
     /** RazorpayX account number (RazorpayX dashboard). With it staff can send a worker's withdrawal in one click. */
     accountNumber: env["RAZORPAYX_ACCOUNT_NUMBER"] ?? "",
   },
+  /** A new worker must give a government ID when registering. On by default; set REQUIRE_WORKER_ID=0 to switch it off. */
+  requireWorkerId: env["REQUIRE_WORKER_ID"] === "1" || (env["REQUIRE_WORKER_ID"] === undefined && env["NODE_ENV"] !== "test"),
   /** Set to 1 only to run a production server with pretend payments (never with real customers). */
   allowDemoPayments: env["ALLOW_DEMO_PAYMENTS"] === "1",
   /** Alerts. Each channel switches on when its keys are present. */

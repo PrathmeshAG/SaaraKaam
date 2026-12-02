@@ -50,27 +50,60 @@ export class ApiError extends Error {
   }
 }
 
+export const OFFLINE_MESSAGE = "You are offline. Connect to the internet and try again.";
+export const WEAK_NETWORK_MESSAGE = "Your internet connection is weak, so the server did not answer in time. Please try again.";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** True for an error that means "the network failed" (offline, no answer, timed out), not "the server said no". */
+export const isNetworkError = (e: unknown) => e instanceof ApiError && e.status === 0;
+
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; admin?: boolean } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    admin?: boolean;
+    /** Give up waiting after this long (a weak connection otherwise leaves a spinner for minutes). */
+    timeoutMs?: number;
+    /** Extra tries when the network fails. Reads try again by themselves; writes only when asked. */
+    retries?: number;
+  } = {},
 ): Promise<T> {
   const token = init.admin ? getAdminToken() : getToken();
-  let res: Response;
-  try {
-    res = await fetch(`${BASE}${path}`, {
-      method: init.method ?? (init.body ? "POST" : "GET"),
-      headers: {
-        ...(init.body ? { "content-type": "application/json" } : {}),
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-      },
-      ...(init.body ? { body: JSON.stringify(init.body) } : {}),
-    });
-  } catch {
-    throw new ApiError("Cannot reach SaaraKaam right now. Check your internet and try again.", 0);
+  const method = init.method ?? (init.body ? "POST" : "GET");
+  const tries = (init.retries ?? (method === "GET" ? 2 : 0)) + 1;
+  for (let attempt = 1; ; attempt += 1) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) throw new ApiError(OFFLINE_MESSAGE, 0);
+    const ctl = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctl.abort();
+    }, init.timeoutMs ?? 30_000);
+    try {
+      const res = await fetch(`${BASE}${path}`, {
+        method,
+        signal: ctl.signal,
+        // Legal pages are edited by staff: always read the latest text, never a copy the browser kept.
+        ...(path.startsWith("/legal") ? { cache: "no-store" as RequestCache } : {}),
+        headers: {
+          ...(init.body ? { "content-type": "application/json" } : {}),
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+      clearTimeout(timer);
+      if (!res.ok) throw new ApiError(data.error ?? "Something went wrong. Try again.", res.status);
+      return data;
+    } catch (e) {
+      clearTimeout(timer);
+      if (e instanceof ApiError) throw e; // the server answered: do not retry
+      if (attempt >= tries) {
+        throw new ApiError(timedOut ? WEAK_NETWORK_MESSAGE : "Cannot reach SaaraKaam right now. Check your internet and try again.", 0);
+      }
+      await sleep(700 * attempt);
+    }
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
-  if (!res.ok) throw new ApiError(data.error ?? "Something went wrong. Try again.", res.status);
-  return data;
 }
 
 export type ApiUser = {

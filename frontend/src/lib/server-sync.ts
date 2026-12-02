@@ -207,6 +207,8 @@ export async function sendToServer(
           photo: w.photo,
           portfolio: w.portfolio,
           voiceIntro: w.voiceIntro,
+          // Only sent with a first registration. The server keeps it locked afterwards.
+          ...(a.govId ? { govId: a.govId } : {}),
         },
         "PUT",
       );

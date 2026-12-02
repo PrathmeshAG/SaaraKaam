@@ -6,9 +6,20 @@ import webpush from "web-push";
 import { config } from "./config.js";
 import type { UserDoc } from "./domain/docs.js";
 import { reportError } from "./monitoring.js";
+import { signToken } from "./security.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 
-export type Alert = { userId: string; kind: string; title: string; text: string; to: string };
+export type Alert = {
+  userId: string;
+  kind: string;
+  title: string;
+  text: string;
+  to: string;
+  /** A booking request: the phone alert gets Accept / Reject buttons that answer it without opening the app. */
+  respondable?: boolean;
+  bookingId?: string;
+  expiresAt?: string;
+};
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number }>;
 export type PushSender = (subscription: string, payload: string) => Promise<void>;
 
@@ -61,11 +72,24 @@ export class Channels {
     if (!u || u.status !== "Active") return out;
     const url = a.to.startsWith("/") ? a.to : "/";
     if (this.pushOn && u.pushSubs?.length && this.cap.allow(`push:${u.id}`, 40)) {
-      const payload = JSON.stringify({ title: a.title, body: a.text.slice(0, 140), url, tag: a.kind });
+      // A booking request rings and carries two buttons. The buttons use a token that can only answer this one booking,
+      // for this one worker, and stops working when the request lapses. The payload is end-to-end encrypted.
+      const left = a.expiresAt ? Math.floor((Date.parse(a.expiresAt) - Date.now()) / 1000) : 600;
+      const ttl = Math.min(900, Math.max(60, left));
+      const respond = a.respondable && a.bookingId
+        ? {
+            urgent: true,
+            ring: true,
+            bookingId: a.bookingId,
+            token: signToken({ k: "respond", b: a.bookingId, u: u.id }, config.jwtSecret, ttl),
+            actions: [{ action: "accept", title: "Accept" }, { action: "decline", title: "Reject" }],
+          }
+        : {};
+      const payload = JSON.stringify({ title: a.title, body: a.text.slice(0, 180), url, tag: respond.bookingId ? `req-${respond.bookingId}` : a.kind, ...respond });
       for (const sub of u.pushSubs) {
         try {
           if (this.opts.pushSender) await this.opts.pushSender(sub, payload);
-          else await webpush.sendNotification(JSON.parse(sub) as webpush.PushSubscription, payload, { TTL: 3600 });
+          else await webpush.sendNotification(JSON.parse(sub) as webpush.PushSubscription, payload, { TTL: respond.urgent ? ttl : 3600, urgency: respond.urgent ? "high" : "normal" });
           out.push += 1;
         } catch (e) {
           const code = (e as { statusCode?: number }).statusCode;

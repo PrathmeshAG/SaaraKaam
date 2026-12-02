@@ -25,6 +25,7 @@ import {
   pendingSuggestionCount,
   reducer,
   reviewQueueCount,
+  type GovIdInput,
   sanitizeSaved,
   scheduleProblem,
   uid,
@@ -50,6 +51,7 @@ import { clientModules } from "@/lib/modules";
 import { installErrorReporter } from "@/lib/report-errors";
 import { conversationId } from "@/lib/sync-social";
 import { errorText, sendToServer, serverMode, type ServerSnapshot } from "@/lib/server-sync";
+import { isNetworkError } from "@/lib/api";
 
 const STORAGE_KEY = "sab-kaam-prototype-v3";
 /** How long a simulated worker takes to accept a paid booking. Replaced by the real worker's reply later. */
@@ -91,7 +93,7 @@ type ConfirmInput = Omit<Extract<Action, { type: "confirmPayment" }>, "type" | "
 export type DemoApi = {
   state: AppState;
   dispatch: Dispatch<Action>;
-  saveWorker: (worker: Worker) => Promise<void>;
+  saveWorker: (worker: Worker, govId?: GovIdInput) => Promise<void>;
   ready: boolean;
   blocked: boolean;
   unreadNotifications: number;
@@ -139,6 +141,12 @@ const REPLIES: [RegExp, string][] = [
 const replyFor = (text: string) =>
   REPLIES.find(([pattern]) => pattern.test(text))?.[1] ??
   "Thanks for your message. I'll get back to you shortly. (Sample reply)";
+
+/** True when the action carries the proof of a Razorpay payment (the booking pay step, a plan, credits or a job post). */
+const carriesPayment = (a: Action): boolean => {
+  const x = a as unknown as { paymentId?: unknown; payment?: { paymentId?: unknown } };
+  return (typeof x.paymentId === "string" && x.paymentId !== "") || (typeof x.payment?.paymentId === "string" && x.payment.paymentId !== "");
+};
 
 export function DemoStateProvider({ children }: { children: ReactNode }) {
   const [state, rawDispatch] = useReducer(reducer, undefined, initialState);
@@ -348,16 +356,11 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (!ready || !apiEnabled) return;
-    // Loaded when staff open the admin area, then every 30 s while it is open, or when they press Sync.
+    // Loaded when staff open the admin area, after each of their own actions, and when they press Sync.
+    // There is no automatic refresh: it reset forms staff were typing in, and the admin lists are large.
     void pullAdmin();
     window.addEventListener("sabkaam:admin-token", pullAdmin);
-    // While staff keep the admin area open, refresh every 2 minutes (or press Sync for it at once). The admin lists are large, and
-    // a refresh every 30 seconds used up a good part of the free database reads.
-    const refresh = window.setInterval(() => {
-      if (document.visibilityState === "visible" && getAdminToken() !== "") void pullAdmin();
-    }, 120000);
     return () => {
-      window.clearInterval(refresh);
       window.removeEventListener("sabkaam:admin-token", pullAdmin);
     };
   }, [ready, pullAdmin]);
@@ -384,13 +387,34 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
           return i < 0 ? k : [...k.slice(0, i), ...k.slice(i + 1)];
         });
       };
-      void sendToServer(action, own, { state: stateRef.current, admin: getAdminToken() !== "" })
+      // An action that carries a Razorpay payment is safe to send again (the server counts a payment once), so on a weak
+      // connection it is retried a few times by itself before the person is told anything.
+      const paid = carriesPayment(action);
+      const send = async () => {
+        for (let i = 0; ; i += 1) {
+          try {
+            return await sendToServer(action, own, { state: stateRef.current, admin: getAdminToken() !== "" });
+          } catch (e) {
+            if (!(paid && isNetworkError(e) && i < 3)) throw e;
+            await new Promise((r) => setTimeout(r, [2000, 5000, 10000][i]));
+          }
+        }
+      };
+      void send()
         .then((handled) => {
           if (!handled) rawDispatch(action);
           return Promise.all([pull(true), pullAdmin()]);
         })
         .catch((e) => {
-          toast.error("That did not go through", { description: errorText(e) });
+          if (paid && isNetworkError(e)) {
+            toast.error("Payment received, but not confirmed yet", {
+              description:
+                "Your payment went through. A weak internet connection stopped us from confirming it. Do not pay again: it is confirmed automatically within a minute or two. Refresh this page after that.",
+              duration: 20000,
+            });
+            // Check again by itself, so the booking or plan shows up as soon as the connection is back.
+            for (const ms of [20_000, 60_000, 150_000]) window.setTimeout(() => void pull(true), ms);
+          } else toast.error("That did not go through", { description: errorText(e) });
           void pull(true);
         })
         .finally(release);
@@ -516,8 +540,8 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     return {
       state,
       dispatch: dispatchSmart,
-      saveWorker: async (worker) => {
-        const action: Action = { type: "saveWorker", worker, at: nowIso() };
+      saveWorker: async (worker, govId) => {
+        const action: Action = { type: "saveWorker", worker, at: nowIso(), ...(govId ? { govId } : {}) };
         if (!serverMode() && getAdminToken() === "") {
           rawDispatch(action);
           return;

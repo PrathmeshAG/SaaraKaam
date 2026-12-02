@@ -124,6 +124,30 @@ function Row({ row }: { row: VerificationRow }) {
   );
 }
 
+/** Support only: clears an ID on file so the worker can give a corrected one. */
+function AllowNewId({ row }: { row: VerificationRow }) {
+  const [busy, setBusy] = useState(false);
+  if (!apiEnabled) return null;
+  const run = async () => {
+    if (!window.confirm(`Clear the ID on file for ${row.workerName}? They will be asked to give it again.`)) return;
+    setBusy(true);
+    try {
+      await api(`/admin/verifications/${row.id}/reset`, { body: {}, admin: true });
+      toast.success("ID cleared", { description: `${row.workerName} can give a new ID now.` });
+      window.dispatchEvent(new Event("sabkaam:admin-token")); // reload the admin data
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not clear the ID");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button size="sm" variant="outline" className="ml-2" onClick={run} disabled={busy}>
+      {busy ? "Clearing…" : "Allow a new ID"}
+    </Button>
+  );
+}
+
 /** ID checks waiting for staff. */
 export function IdChecks() {
   const { state } = useDemoState();
@@ -161,6 +185,7 @@ export function IdChecks() {
             <li key={r.id}>
               {r.workerName}: {r.status} by <strong>{r.decidedBy || "admin"}</strong>
               {r.note ? ` (${r.note})` : ""}
+              <AllowNewId row={r} />
             </li>
           ))}
         </ul>

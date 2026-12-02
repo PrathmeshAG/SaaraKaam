@@ -568,9 +568,9 @@ export type AdminSettings = {
   commissionPct: number;
   /** Worker phone / SMS / WhatsApp are shown only once a booking is confirmed (protects the platform fee). */
   contactVisibility: ContactVisibility;
-  /** Minutes a worker has to accept before the booking expires and the customer is refunded. */
+  /** Minutes a worker has to accept before the booking expires and the customer is refunded. Ten at most. */
   workerResponseMins: number;
-  /** Minutes of the worker's own working time to answer a planned (not urgent) booking. */
+  /** Minutes a worker has to answer a planned (not urgent) booking. Ten at most. */
   scheduledResponseMins: number;
   /** Hours the customer has to confirm finished work before it counts as accepted. */
   confirmHours: number;
@@ -630,8 +630,8 @@ export const defaultAdminSettings = (): AdminSettings => ({
   // The visit-charge model takes no commission on the job price. The price is settled directly.
   commissionPct: 0,
   contactVisibility: "after-booking",
-  workerResponseMins: 15,
-  scheduledResponseMins: 30,
+  workerResponseMins: 10,
+  scheduledResponseMins: 10,
   confirmHours: 24,
   proPrice: 199,
   proMrp: 299,

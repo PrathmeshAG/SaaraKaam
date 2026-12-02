@@ -29,11 +29,11 @@ export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
 SaaraKaam connects customers, workers, employers and job seekers. Workers and employers are independent people and businesses, not our employees. Workers set their own work price, time and method. We do not do the work, we do not guarantee its quality, and we are not a party to the agreement between a customer and a worker, or between an employer and a job seeker. We do our best to keep people safe (ID checks, visit code, reviews, reports), but you must use your own judgement.
 
 ## 3. Your account
-Customers, workers and business representatives must be at least 18 years old. Worker registration requires date of birth and identity verification; under-18 registrations are not eligible. You must be 18 or older. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
+Customers, workers and business representatives must be at least 18 years old. A worker gives a date of birth and a government ID when registering: the type of ID, its last 4 characters and the name printed on it, which must be the same as the account name. Our team checks the original ID. Once the ID is on file, the worker cannot change it or the account name; to change either, contact support. Under-18 registrations are not eligible. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
 
 ## 4. Booking a worker (customers)
 1. You send a request to a worker with the work, date, time and address.
-2. The worker accepts or declines within the time shown. Nothing is charged until the worker accepts. For an **urgent booking** your request goes to up to three suitable workers at once, and to more workers if none accepts in time. The first worker who accepts gets the job and you see only that worker. The others are not told anything about you and nothing is charged for them.
+2. The worker accepts or declines within the time shown on the request, which is never more than 10 minutes. Nothing is charged until the worker accepts. For an **urgent booking** your request goes to up to three suitable workers at once, and to more workers if none accepts in time. The first worker who accepts gets the job and you see only that worker. The others are not told anything about you and nothing is charged for them.
 3. After the worker accepts, you pay within the time shown. You pay two things: the **visit charge** (held safely and released to the worker after the job is finished) and a **platform charge** (our service fee). Both are shown before you pay.
 4. When the worker arrives, you give the 4-digit **visit code**. This confirms the visit happened.
 5. The **visit charge is a separate fee for the worker’s visit, travel/arrival and initial assessment**. It is not free labour and is not included in, deducted from, adjusted against, or merged with the final work/service payment.
@@ -91,7 +91,7 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
 ## 2. What we collect
 - **Account:** name, email and profile picture from Google sign-in (or the email you register with); phone number if you add it.
 - **Location:** the city and area you choose, the address and map pin of the place where work is needed, and your live location only if you press "use my live location".
-- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and ID documents for the green tick.
+- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick (the type of ID, its last 4 characters and the name on it). We do not collect a photo or copy of the ID in the app; our team may look at the original during a check.
 - **Businesses and job seekers:** business details, HR contact, business ID proof, résumé, applications, interview details.
 - **Bookings and payments:** bookings, amounts, payment and refund records, withdrawal requests and the UPI ID you give. We do not store full card or UPI credentials. Our payment partner does.
 - **Messages and reports:** chat, reports and support requests.
@@ -104,7 +104,7 @@ To run bookings and jobs, show nearby workers, take payments and refunds, send a
 - A worker sees the customer's phone and exact address only after accepting and (where the app says so) after payment. A customer sees a worker's phone only as the worker allows after a booking.
 - Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Karigar and Ustaad plans.
 - An employer sees the résumé and details of people who apply to their job. HR phone numbers are hidden from the public job feed.
-- ID documents and business proof are seen only by our staff.
+- ID details and business proof are seen only by our staff.
 - We do not sell your personal data.
 
 ## 5. Who helps us run SaaraKaam
@@ -142,6 +142,7 @@ If the worker does not reply, declines, or you do not pay in time, nothing is ch
 ## 3. If you cancel after paying
 - **{{freeCancelHours}} hours or more before the booked time** (for urgent bookings, within the short window shown on the booking): the visit charge is refunded. The platform charge is not refunded.
 - **Less than that:** the visit charge goes to the worker for keeping the time free. The platform charge is not refunded.
+- **Cancelling closes** one hour before the booked time, and once the worker has left for your place. An urgent booking can be cancelled only in the first 10 minutes after the worker accepts. After that, tell the worker in chat or contact support.
 
 ## 4. If the worker does not come (no-show)
 If the worker has not entered the visit code within **one hour after the booked time** (for urgent bookings: within two hours after you pay), the booking is cancelled automatically and you get a **full refund: the visit charge and the platform charge**. The worker is penalised and you see an alert on the booking. You do not need to do anything.
@@ -203,23 +204,20 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 - Give the right address and be there at the booked time.
 - Book only for a genuine service need and be available for the visit. Do not summon workers unnecessarily or expect free visits/assessment.
 - The visit charge pays for the worker’s visit, travel/arrival and initial assessment. It is separate and is not included in or deducted from the final work/service payment.
-- Book a worker only for a genuine service need and be available for the visit. Do not summon workers unnecessarily or expect free visits/assessment.
-- The visit charge pays for the worker’s visit, travel/arrival and initial assessment. It is a separate fee and is not included in the final work/service payment or deducted from it.
 - Share the visit code only when the worker arrives.
 - Pay the agreed work price to the worker after the work. Do not cancel after the worker has come only to avoid paying.
 
 ## Workers
 - Do the work you listed, at the price you agreed.
 - The visit charge is separate compensation for your travel/arrival and initial assessment. Do not present it as part of, include it in, or deduct it from your final work/service price. Clearly agree the final service price separately with the customer.
-- The visit charge is your separate visit compensation for travelling/arriving and initial assessment. It must not be presented as part of, included in, or deducted from your final work/service price. Clearly disclose the final work price separately and agree it with the customer.
 - Reach the customer on time. One hour after the booked time without the visit code, the booking is cancelled and fully refunded, you lose 1 customer and a missed booking is recorded. Three missed bookings pause your profile.
+- Give your own government ID when you register. It cannot be changed afterwards; for a correction contact support.
 - Keep your profile photo clear and real. Work photos must be your own work (5 photos; 10 with Karigar or Ustaad).
 - Do not take extra money, ask for advance payment off the app, or take the customer away from SaaraKaam.
 
 ## Businesses and employers
 - Keep business information accurate and cooperate with identity/business verification when requested.
-- Keep business details accurate and cooperate with business/ID verification when requested.
-- Post only real, legal jobs. No misleading listings, discriminatory requirements, paid-to-apply offers, deposits, recruitment fees or scams. Each job has a limit on applications set by your plan; no misleading vacancies, discriminatory requirements, paid-to-apply offers, deposits, recruitment fees, or scams.
+- Post only real, legal jobs. No misleading listings, discriminatory requirements, paid-to-apply offers, deposits, recruitment fees or scams. Each job has a limit on applications set by your plan.
 - Do not ask applicants for money, deposits or documents you do not need.
 - Treat applicants fairly and do not discriminate.
 - Keep applicants' details private and use them only for hiring.

@@ -139,7 +139,11 @@ describe.each<Kind>(["memory", "firestore"])("worker ID check on the %s store", 
       let snap = (await s.call("GET", "/sync?since=0", w.token)).body;
       expect(snap["x"]["verification"].verification.status).toBe("Rejected");
       expect(snap["worker"].verified).toBe(false);
-      expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(200); // try again
+      // The ID is locked once it is on file, even after a rejection: only support can let the worker give it again.
+      expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(409);
+      expect((await s.call("POST", `/admin/verifications/${row.id}/reset`, w.token, {})).status).toBe(401);
+      expect((await s.call("POST", `/admin/verifications/${row.id}/reset`, boss, {})).status).toBe(200);
+      expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(200); // a fresh ID after support cleared it
       await s.call("POST", `/admin/verifications/${row.id}/open`, boss, {});
       await s.call("POST", `/admin/verifications/${row.id}/decide`, boss, { decision: "approve" });
       snap = (await s.call("GET", "/sync?since=0", w.token)).body;

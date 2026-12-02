@@ -22,7 +22,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CountUp } from "@/components/motion";
-import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
+import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,7 +41,6 @@ import {
   type Interview,
   formatINR,
   normalizeIndianMobile,
-  sampleApplicants,
   slugify,
 } from "@/lib/sabkaam";
 import { emptyBusiness, enabledCategoryNames } from "@/lib/store";
@@ -161,13 +160,12 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
   };
   const today = new Date().toISOString().slice(0, 10);
 
-  // The sample business shows three seeded openings plus anything the demo user has posted that is live.
+  // The business's own live openings.
   const openings = useMemo(() => jobs.filter((j) => j.ownerListing), [jobs]);
   const rows = openings.filter((job) =>
     `${job.title} ${job.location}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const applicantsOf = (id: string) =>
-    state.serverLive ? (state.jobApplicants[id] ?? []) : sampleApplicants(id);
+  const applicantsOf = (id: string) => state.jobApplicants[id] ?? [];
   const totalApplicants = openings.reduce((sum, job) => sum + applicantsOf(job.id).length, 0);
   const shortlisted = Object.values(state.applicantDecisions).filter(
     (d) => d === "Shortlisted",
@@ -229,12 +227,6 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
           : "Find the right local people to help your business grow."
       }
     >
-      {!setup && !state.serverLive && (
-        <DemoNotice live={null}>
-          Applicants shown here are sample people for the demo. Your decisions are saved in this
-          browser.
-        </DemoNotice>
-      )}
       {!setup && (
         <>
           <div className="business-banner">
@@ -270,7 +262,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
               <strong>
                 <CountUp value={totalApplicants} />
               </strong>
-              <span className="stat-foot">{state.serverLive ? "Real people" : "Demo people"}</span>
+              <span className="stat-foot">People who applied</span>
             </span>
             <span>
               <small>Shortlisted</small>
@@ -631,7 +623,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                       </span>
                       <span>{job.type}</span>
                       <span>{people.length} people</span>
-                      <StatusChip status="Live" label="Active · demo" />
+                      <StatusChip status="Live" label="Active" />
                       <Button
                         variant="ghost"
                         size="icon"

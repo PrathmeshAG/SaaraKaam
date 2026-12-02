@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { BadgeCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
         <BadgeCheck size={16} /> Your ID is verified. The green tick shows on your profile.
       </p>
     );
-  if (v?.status === "Submitted" || v?.status === "Approved")
+  if (v)
     return (
       <div className="grid gap-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900" role="status">
         <ViewDetails v={v} name={nameOnId} />
@@ -55,12 +56,6 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
         Verified workers rank higher. Tell us which ID you have. We never ask for the full number or
         a photo here; our team will call you and look at the original ID.
       </p>
-      {v?.status === "Rejected" && (
-        <p className="form-error" role="alert">
-          Rejected{v.decidedBy ? ` by ${v.decidedBy}` : ""}: {v.note || "details did not match"}.
-          Fix this and send again.
-        </p>
-      )}
       <label className="grid gap-1 font-medium">
         ID type
         <select
@@ -88,7 +83,7 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
         <Input value={nameOnId} readOnly aria-readonly className="bg-muted" />
         <span className="text-xs font-normal">
           Must be the same as your profile name (your Google sign-in name). You can send your ID
-          details only once; you can edit them only if the team rejects them.
+          details only once. To change them later you will have to contact support.
         </span>
       </label>
       {error && (
@@ -115,9 +110,23 @@ function ViewDetails({
   return (
     <>
       <p>
-        <strong>{v.status === "Approved" ? "ID approved" : "Waiting for ID check"}.</strong> The
-        SaaraKaam team will call you on your profile number. Keep the original ID with you. You
-        cannot send the details again.
+        <strong>
+          {v.status === "Approved" ? "ID approved" : v.status === "Rejected" ? "ID not approved" : "Waiting for ID check"}.
+        </strong>{" "}
+        {v.status === "Rejected" ? (
+          <>
+            {v.note || "The details did not match."} Your ID cannot be changed here. Please{" "}
+            <Link to="/support" className="underline">
+              contact support
+            </Link>
+            .
+          </>
+        ) : (
+          <>
+            The SaaraKaam team will call you on your profile number. Keep the original ID with you. You cannot change the details here; to
+            change them, contact support.
+          </>
+        )}
       </p>
       <details>
         <summary className="cursor-pointer font-medium">View my details</summary>

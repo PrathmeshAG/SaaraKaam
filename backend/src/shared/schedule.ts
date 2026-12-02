@@ -127,6 +127,9 @@ export type ReplyPlan = {
  * - Planned: a longer window counted in the worker's own working hours, so someone who is asleep,
  *   bathing, on a ladder or off for the day is not penalised and the customer is not left waiting for ever.
  */
+/** The most time any worker gets to accept a request. */
+export const ACCEPT_WINDOW_MINS = 10;
+
 export function replyPlan(
   w: Schedule,
   now: Date,
@@ -140,19 +143,11 @@ export function replyPlan(
   },
 ): ReplyPlan {
   const live = isReachableNow(w, now);
-  // A customer never waits more than 30 minutes. The window follows how fast this worker really answers
-  // (2.5 times their usual time, rounded to 5 minutes, between 10 and 30), so quick workers are not kept waiting.
-  const usual = Math.max(1, opts.typicalMins ?? 15);
-  let mins = Math.min(30, Math.max(10, Math.ceil((usual * 2.5) / 5) * 5));
-  if (opts.urgent) mins = Math.min(mins, Math.max(5, opts.urgentMins));
-  else mins = Math.min(mins, Math.max(10, opts.plannedMins));
-  let deadline = new Date(now.getTime() + mins * 60000);
-  // Never leave the answer until after the appointment itself.
-  if (opts.appointment) {
-    const latest = opts.appointment.getTime() - 30 * 60000;
-    if (latest > now.getTime() + 5 * 60000 && deadline.getTime() > latest)
-      deadline = new Date(latest);
-  }
+  // Every request gets the same window: ten minutes at most, whoever the worker is, urgent or planned.
+  // Staff can only make it shorter (never longer) in the settings. It no longer changes with how fast a worker usually
+  // answers or with the appointment time, so a worker never sees a request with only a few seconds left.
+  const mins = Math.max(1, Math.min(ACCEPT_WINDOW_MINS, opts.urgent ? opts.urgentMins : opts.plannedMins));
+  const deadline = new Date(now.getTime() + mins * 60000);
   const when = deadline.toLocaleString("en-IN", { hour: "numeric", minute: "2-digit" });
   return {
     deadline,
@@ -212,6 +207,44 @@ export function slotsFor(w: Pick<Worker, "hours">, iso: string, now: Date): stri
     const sh = slotHour(s) ?? 0;
     return sh >= start && sh < end && (!today || sh >= h + 1);
   });
+}
+/** How many days ahead a booking can be made, today included. */
+export const BOOKING_DAYS = 15;
+
+/** "15:25" (a time picker's value) → "3:25 PM". Anything else comes back unchanged. */
+export function to12h(value: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!m) return value;
+  const h = Number(m[1]);
+  return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h >= 12 ? "PM" : "AM"}`;
+}
+/** "3:25 PM" → "15:25" for a time picker. Returns "" when it is not a clock time. */
+export function to24h(slot: string): string {
+  const h = slotHour(slot);
+  if (h === null) return "";
+  const total = Math.round(h * 60);
+  return `${pad(Math.floor(total / 60) % 24)}:${pad(total % 60)}`;
+}
+/** The earliest clock time (in minutes) a booking can start on this day: opening time, or an hour from now when it is today. */
+export function earliestMinutes(w: Pick<Worker, "hours">, iso: string, now: Date): number {
+  const { start } = parseHours(w.hours);
+  const today = iso === isoDate(now);
+  const ahead = today ? Math.ceil((now.getHours() * 60 + now.getMinutes() + 60) / 5) * 5 : 0;
+  return Math.max(Math.round(start * 60), ahead);
+}
+/** The latest clock time (in minutes) a booking can start: the last 30 minutes before closing. */
+export const latestMinutes = (w: Pick<Worker, "hours">) => Math.min(Math.round(parseHours(w.hours).end * 60) - 30, 24 * 60 - 1);
+/** Why this clock time cannot be booked with this worker on this day, or null. Any minute inside working hours is fine. */
+export function timeProblem(w: Pick<Worker, "hours">, iso: string, time: string, now: Date): string | null {
+  const h = slotHour(time);
+  if (h === null) return "Pick a time for the work.";
+  const minutes = Math.round(h * 60);
+  const { start, end } = parseHours(w.hours);
+  const fmt = (m: number) => to12h(`${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`);
+  if (minutes < Math.round(start * 60) || minutes > latestMinutes(w))
+    return `Pick a time between ${fmt(Math.round(start * 60))} and ${fmt(Math.min(latestMinutes(w), Math.round(end * 60)))}, the worker's hours.`;
+  if (minutes < earliestMinutes(w, iso, now)) return "Pick a time at least 1 hour from now.";
+  return null;
 }
 /** Date and time of a booking for deadline maths. Returns null for "ASAP" or old text values. */
 export function appointmentDate(iso: string, slot: string): Date | null {

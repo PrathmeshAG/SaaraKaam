@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { CheckoutSheet } from "@/components/checkout/razorpay-checkout";
+import { apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
 import { type PurchaseRequest, startPurchase } from "@/lib/razorpay";
 
@@ -25,25 +26,19 @@ export function PurchaseCheckout({
       started.current = false;
       return undefined;
     }
-    if (!state.serverLive) {
-      // Right after the page opens, or while the server wakes up, the first reply has not arrived yet. Wait for it a few
-      // seconds instead of calling payment "unavailable".
-      const wait = toast.loading("Connecting to the server…");
-      const t = window.setTimeout(() => {
-        toast.dismiss(wait);
-        toast.error("Could not reach the server. Check your internet and try again in a moment.");
-        latest.current.sheet.onOpenChange(false);
-      }, 10_000);
-      return () => {
-        window.clearTimeout(t);
-        toast.dismiss(wait);
-      };
+    // Only the practice workspace (no backend at all) has no online payment. A page that has not finished syncing, or a weak
+    // connection, is not a reason to stop: the order call below waits, tries again once, and says plainly if the network is
+    // the problem.
+    if (!apiEnabled) {
+      toast.error("Online payment is not set up in this practice workspace.");
+      sheet.onOpenChange(false);
+      return undefined;
     }
     if (started.current) return undefined;
     started.current = true;
     void (async () => {
       const { sheet: s, purchase: p, state: st } = latest.current;
-      const id = toast.loading("Opening the payment window…");
+      const id = toast.loading("Opening the payment window… (on a slow network this can take a little longer)");
       try {
         const r = await startPurchase(p, s.title, {
           name: st.profile.name,
@@ -60,7 +55,8 @@ export function PurchaseCheckout({
         }
         if (r.kind === "demo") {
           s.onOpenChange(false);
-          return toast.error("Online payment is not switched on yet. Payment has not been started.");
+          toast.error("Online payment is not switched on yet. Payment has not been started.");
+          return;
         }
         s.onOpenChange(false);
         if (r.kind === "paid")
@@ -71,7 +67,7 @@ export function PurchaseCheckout({
             paymentId: r.paymentId,
             signature: r.signature,
           });
-        else if (r.kind === "failed") toast.error(r.reason);
+        else if (r.kind === "failed") toast.error(r.reason, { duration: 8000 });
       } catch (e) {
         toast.dismiss(id);
         s.onOpenChange(false);
@@ -79,7 +75,7 @@ export function PurchaseCheckout({
       }
     })();
     return undefined;
-  }, [sheet.open, state.serverLive]);
+  }, [sheet.open]);
 
   return null;
 }

@@ -19,7 +19,9 @@ import {
   isoDate,
   parseIsoDate,
   replyPlan,
-  slotsFor,
+  BOOKING_DAYS,
+  addDays,
+  timeProblem,
   worksOn,
 } from "../shared/schedule.js";
 import {
@@ -44,6 +46,11 @@ export type Notice = {
   title: string;
   text: string;
   to: string;
+  /** A request the worker can answer straight from the phone alert (Accept / Reject buttons). */
+  respondable?: boolean;
+  bookingId?: string;
+  /** When the request lapses (ISO). The alert's buttons stop working then. */
+  expiresAt?: string;
 };
 export type Effects = {
   notices: Notice[];
@@ -154,13 +161,11 @@ export function scheduleProblem(
   const day = parseIsoDate(i.date);
   if (!day) return "Pick a date for the work.";
   if (i.date < isoDate(now)) return "That date has already passed.";
-  if (i.date > isoDate(new Date(now.getTime() + 60 * 86_400_000)))
-    return "Bookings open up to 60 days ahead.";
+  if (i.date > isoDate(addDays(now, BOOKING_DAYS - 1)))
+    return `Bookings open for the next ${BOOKING_DAYS} days.`;
   if (!worksOn(w, day) || w.busyDates.includes(i.date)) return `${first} is not free on that day.`;
   if (i.date === isoDate(now) && !w.availableToday) return `${first} is not free today.`;
-  if (!slotsFor(w, i.date, now).includes(i.time))
-    return "Pick a time slot inside the working hours.";
-  return null;
+  return timeProblem(w, i.date, i.time, now);
 }
 
 export type CreateInput = {
@@ -305,11 +310,23 @@ export function buildBooking(
   });
   return {
     booking: settled(booking),
-    notice: toWorker(
-      booking,
-      "New booking request",
-      `${booking.area} · ${booking.date} ${booking.time === "ASAP" ? "as soon as possible" : booking.time}. Answer within the time shown.`,
-    ),
+    notice: {
+      ...toWorker(
+        booking,
+        booking.urgent ? "Urgent booking request" : "New booking request",
+        [
+          booking.service,
+          booking.area || booking.city,
+          booking.time === "ASAP" ? "as soon as possible" : `${booking.date} ${booking.time}`,
+          booking.servicePrice > 0 ? `about ₹${booking.servicePrice}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ") + ". Accept or reject within the time shown.",
+      ),
+      respondable: true,
+      bookingId: booking.id,
+      expiresAt: booking.expiresAt,
+    },
   };
 }
 

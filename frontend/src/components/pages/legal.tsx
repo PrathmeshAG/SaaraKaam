@@ -65,15 +65,20 @@ export function LegalPage({ slug }: { slug: string }) {
       : null,
   );
   const [missing, setMissing] = useState(!draft);
+  // "loading": the latest text is on its way. "stale": it could not be fetched, so only the built-in copy is on screen.
+  const [status, setStatus] = useState<"loading" | "live" | "stale">(apiEnabled ? "loading" : "live");
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!apiEnabled) return;
+    setStatus("loading");
     api<{ title: string; body: string; version: number; updatedAt: string }>(`/legal/${slug}`)
       .then((p) => {
         setPage(p);
         setMissing(false);
+        setStatus("live");
       })
-      .catch(() => undefined);
-  }, [slug]);
+      .catch(() => setStatus("stale"));
+  }, [slug, tries]);
   return (
     <PageFrame
       eyebrow="Legal"
@@ -100,8 +105,22 @@ export function LegalPage({ slug }: { slug: string }) {
           Careers
         </Link>
       </nav>
+      {status === "loading" && (
+        <p className="text-sm text-muted-foreground" role="status">
+          Loading the latest version…
+        </p>
+      )}
+      {status === "stale" && (
+        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+          We could not load the latest version, possibly because of a weak connection. What is shown below is a built-in copy and its
+          company and contact details may be missing or out of date.{" "}
+          <button type="button" className="underline" onClick={() => setTries((n) => n + 1)}>
+            Try again
+          </button>
+        </p>
+      )}
       <article className="legal-document">
-        {missing || !page ? <p>This page does not exist.</p> : <Prose text={page.body} />}
+        {status === "loading" ? null : missing || !page ? <p>This page does not exist.</p> : <Prose text={page.body} />}
       </article>
       <p className="legal-help-note">Questions about this policy? <Link to="/support">Contact SaaraKaam support</Link>.</p>
       <SocialLinks />

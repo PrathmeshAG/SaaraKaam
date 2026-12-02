@@ -95,18 +95,18 @@ const NUM_FIELDS: {
   },
   {
     key: "workerResponseMins",
-    label: "Reply window",
-    hint: "Longest wait for an urgent request (never more than 30)",
-    min: 5,
-    max: 30,
+    label: "Reply window (urgent)",
+    hint: "Minutes a worker has to accept an urgent request. 10 is the most allowed",
+    min: 1,
+    max: 10,
     suffix: "min",
   },
   {
     key: "scheduledResponseMins",
-    label: "Planned booking reply window",
-    hint: "Longest wait for a planned booking (never more than 30). The real wait follows how fast the worker usually answers",
-    min: 10,
-    max: 30,
+    label: "Reply window (planned)",
+    hint: "Minutes a worker has to accept a planned booking. 10 is the most allowed",
+    min: 1,
+    max: 10,
     suffix: "min",
   },
   {
@@ -202,13 +202,16 @@ export function AdminSettingsPage() {
   const [nums, setNums] = useState(() => toNums(state.adminSettings));
   const [prices, setPrices] = useState(() => toPrices(state.adminSettings));
   const [confirmReset, setConfirmReset] = useState(false);
-  // Keep the form in step with saved settings (for example after a reset).
+  // Keep the form in step with saved settings (for example after a reset or a save). Compared by content, not by object:
+  // a refresh brings the same values in a new object, and that used to wipe whatever staff were typing.
+  const savedKey = JSON.stringify(state.adminSettings);
   useEffect(() => {
     setForm(state.adminSettings);
     setNums(toNums(state.adminSettings));
     setPrices(toPrices(state.adminSettings));
     setErrors({});
-  }, [state.adminSettings]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
   const merged = (): AdminSettings => ({
     ...form,
     ...(Object.fromEntries(NUM_FIELDS.map((f) => [f.key, Number(nums[f.key])])) as Record<

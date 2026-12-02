@@ -47,6 +47,15 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+// The page registers this file as /sw.js?api=<backend address>, so the buttons below know where to send the answer.
+const API = (() => {
+  try {
+    return (new URL(self.location.href).searchParams.get("api") || "").replace(/\/$/, "");
+  } catch (_) {
+    return "";
+  }
+})();
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -55,23 +64,81 @@ self.addEventListener("push", (event) => {
     data = { title: "SaaraKaam", body: event.data ? event.data.text() : "" };
   }
   const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/";
+  const actions = Array.isArray(data.actions)
+    ? data.actions.slice(0, 2).map((a) => ({ action: String(a.action), title: String(a.title) }))
+    : [];
+  const urgent = Boolean(data.urgent);
   event.waitUntil(
-    self.registration.showNotification(data.title || "SaaraKaam", {
-      body: data.body || "",
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      tag: data.tag || "sabkaam",
-      renotify: true,
-      requireInteraction: Boolean(data.urgent),
-      vibrate: [200, 100, 200],
-      data: { url },
-    }),
+    (async () => {
+      await self.registration.showNotification(data.title || "SaaraKaam", {
+        body: data.body || "",
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: data.tag || "sabkaam",
+        renotify: true,
+        // A booking request stays on screen until the worker answers it, buzzes in a ring-like pattern and uses the
+        // phone's normal alert sound (a web page cannot pick a custom sound for a phone alert).
+        requireInteraction: urgent,
+        silent: false,
+        vibrate: urgent ? [600, 250, 600, 250, 600, 250, 600] : [200, 100, 200],
+        actions,
+        data: { url, token: data.token || "", bookingId: data.bookingId || "" },
+      });
+      // If the app is open on this phone, let it ring too (it plays the ring sound until the request is answered).
+      if (data.ring) {
+        const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        for (const c of list) c.postMessage({ type: "ring", bookingId: data.bookingId || "" });
+      }
+    })(),
   );
 });
 
+async function answer(token, action) {
+  if (!token) throw new Error("This button has expired. Open SaaraKaam to answer.");
+  const res = await fetch(`${API}/push/respond`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token, action }),
+  });
+  let body = {};
+  try {
+    body = await res.json();
+  } catch (_) {
+    /* no body */
+  }
+  if (!res.ok) throw new Error(body.error || "Could not send your answer. Open SaaraKaam to answer.");
+  return body;
+}
+
 self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/";
+  const n = event.notification;
+  const d = n.data || {};
+  const url = d.url || "/";
+  n.close();
+  if ((event.action === "accept" || event.action === "decline") && d.token) {
+    const accepted = event.action === "accept";
+    event.waitUntil(
+      answer(d.token, event.action)
+        .then(() =>
+          self.registration.showNotification(accepted ? "Booking accepted" : "Booking rejected", {
+            body: accepted ? "The customer has been told and can pay now. Tap to open it." : "The customer has been told.",
+            icon: "/icon-192.png",
+            tag: n.tag,
+            data: { url },
+          }),
+        )
+        .catch((e) =>
+          self.registration.showNotification("Could not answer", {
+            body: (e && e.message) || "Open SaaraKaam to answer.",
+            icon: "/icon-192.png",
+            tag: n.tag,
+            requireInteraction: true,
+            data: { url },
+          }),
+        ),
+    );
+    return;
+  }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {

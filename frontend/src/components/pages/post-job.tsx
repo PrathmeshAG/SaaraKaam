@@ -11,6 +11,7 @@ import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { TimeRangeField, rangeProblem } from "@/components/time-range-field";
 import { cleanText, containsPhoneNumber, digitsOnly } from "@/lib/contact";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { CITY_NAMES, areasOf, isSafeMapsUrl, mapsSearchUrl } from "@/lib/geo";
@@ -174,7 +175,8 @@ function PostJobForm() {
       else if (max && max < min) e["pay"] = "Highest pay must be more than the lowest.";
       else if (f.unit === "month" && min < MIN_MONTHLY)
         e["pay"] = `Monthly pay below ${formatINR(MIN_MONTHLY)} is not allowed on SaaraKaam.`;
-      if (f.shift.trim().length < 3) e["shift"] = "Write the working hours, like “5 PM – 10 PM”.";
+      const shiftProblem = rangeProblem(f.shift, true);
+      if (shiftProblem) e["shift"] = `Working hours: ${shiftProblem.toLowerCase()}`;
       if (f.description.trim().length < 30)
         e["description"] = "Describe the work in 30+ characters.";
       else if (containsPhoneNumber(f.description))
@@ -193,6 +195,8 @@ function PostJobForm() {
         e["mapsUrl"] = "Paste a Google Maps link (maps.app.goo.gl or google.com/maps).";
       if (f.hrName.trim().length < 2) e["hrName"] = "Enter who candidates should ask for.";
       if (!normalizeIndianMobile(f.hrPhone)) e["hrPhone"] = "Enter a valid 10-digit mobile number.";
+      const interviewProblem = rangeProblem(f.interviewTime, false);
+      if (interviewProblem) e["interviewTime"] = interviewProblem;
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -458,17 +462,13 @@ function PostJobForm() {
               )}
               {err("pay")}
             </fieldset>
-            <label className="grid gap-1 text-sm font-medium">
-              Working hours
-              <Input
-                value={f.shift}
-                maxLength={100}
-                onChange={(e) => set({ shift: e.target.value })}
-                placeholder="e.g. Evening 5 PM – 10 PM, choose 4–6 days"
-                aria-invalid={Boolean(errors["shift"])}
-              />
-              {err("shift")}
-            </label>
+            <TimeRangeField
+              label="Working hours"
+              value={f.shift}
+              onChange={(shift) => set({ shift })}
+              error={errors["shift"]}
+              hint="A night shift (like 10 PM to 6 AM) is fine."
+            />
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-sm font-medium">
                 Experience needed
@@ -634,18 +634,12 @@ function PostJobForm() {
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Interview time
-                <select
-                  className="full-select"
-                  value={f.interviewTime}
-                  onChange={(e) => set({ interviewTime: e.target.value })}
-                >
-                  {["9 AM – 12 PM", "11 AM – 5 PM", "3 PM – 6 PM", "10 AM – 7 PM"].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
+              <TimeRangeField
+                label="Interview time"
+                value={f.interviewTime}
+                onChange={(interviewTime) => set({ interviewTime })}
+                error={errors["interviewTime"]}
+              />
             </div>
             <fieldset>
               <legend className="mb-1.5 text-sm font-medium">What should candidates bring?</legend>

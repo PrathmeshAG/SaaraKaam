@@ -35,6 +35,8 @@ export function ProfilePage() {
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
   const completion = profileCompletion(state.profile);
+  // The name is the one on the worker's government ID. Once the ID is on file, the name is locked everywhere.
+  const nameLocked = Boolean(state.verification);
 
   const addSkill = () => {
     const value = skill.trim();
@@ -51,7 +53,10 @@ export function ProfilePage() {
     if (form.about.length > 300) found.about = "Keep this under 300 characters.";
     setErrors(found);
     if (Object.keys(found).length) return;
-    dispatch({ type: "updateProfile", patch: { ...form, name: form.name.trim() } });
+    dispatch({
+      type: "updateProfile",
+      patch: { ...form, name: nameLocked ? state.profile.name : form.name.trim() },
+    });
     toast.success("Profile saved");
   };
 
@@ -98,7 +103,18 @@ export function ProfilePage() {
                 value={form.name}
                 onChange={(event) => set("name", event.target.value)}
                 aria-invalid={Boolean(errors.name)}
+                readOnly={nameLocked}
+                className={nameLocked ? "bg-muted" : undefined}
               />
+              {nameLocked && (
+                <em className="text-xs text-muted-foreground">
+                  Your name is linked to your government ID and cannot be changed here. To change it,{" "}
+                  <Link to="/support" className="underline">
+                    contact support
+                  </Link>
+                  .
+                </em>
+              )}
               {errors.name && (
                 <em className="form-error" role="alert">
                   {errors.name}

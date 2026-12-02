@@ -49,11 +49,10 @@ export function AdminAnalytics() {
       api<Live & { days: number }>(`/admin/analytics?days=${range}`, { admin: true })
         .then((d) => !stop && (setReal(d), setFailed(false)))
         .catch(() => !stop && setFailed(true));
+    // Loaded when the page opens or the range changes. No automatic refresh.
     void load();
-    const t = window.setInterval(load, 60_000);
     return () => {
       stop = true;
-      window.clearInterval(t);
     };
   }, [live, range]);
   const series: Row[] = live ? (real?.series ?? []) : [];
