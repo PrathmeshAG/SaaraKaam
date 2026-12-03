@@ -116,7 +116,7 @@ export function ExplorePage() {
           )}
         </>
       )}
-      {!apiEnabled && (
+      {businessFlowAccess && !apiEnabled && (
         <p className="results-footnote">
           <BriefcaseBusiness size={11} /> Categories come from the demo admin’s category review, so
           approved suggestions show up here.
