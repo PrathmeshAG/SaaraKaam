@@ -113,6 +113,7 @@ export function AdminAnalytics() {
       <div className="admin-skeleton-panel"><i/><i/><i/><i/><i/></div>
     </section>
   );
+  if (live && real && real.series.length === 0) return <section className="admin-card"><h2>Analytics</h2><p className="muted-text">No analytics data is available for this period yet.</p></section>;
   if (live && failed && !real) return (
     <section className="admin-fetch-error" role="alert">
       <strong>Analytics could not be loaded</strong>
