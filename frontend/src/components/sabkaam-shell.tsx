@@ -543,12 +543,17 @@ export function DemoNotice({
   );
 }
 
-export function pageHead(title: string, description: string, canonicalPath?: string) {
+export function pageHead(
+  title: string,
+  description: string,
+  canonicalPath?: string,
+  indexable = true,
+) {
   return {
     meta: [
       { title },
       { name: "description", content: description },
-      { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
+      { name: "robots", content: indexable ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" : "noindex, nofollow" },
       { property: "og:site_name", content: "SaaraKaam" },
       { property: "og:locale", content: "en_IN" },
       { property: "og:title", content: title },
