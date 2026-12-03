@@ -389,23 +389,21 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const { since } = parse(z.object({ since: z.coerce.number().default(0) }), req.query);
     void reply.header("cache-control", "no-store");
     const result = await core.syncFor(a.userId, since);
-    if (canAccessBusinessFlow({ id: a.userId })) return { ...result, businessFlowAccess: true, legacyBusinessAccess: false };
+    const businessFlowAccess = canAccessBusinessFlow({ id: a.userId });
+    if (businessFlowAccess) return { ...result, businessFlowAccess: true };
     const x = result.changed && result.x && typeof result.x === "object" ? { ...result.x } : undefined;
-    let legacyBusinessAccess = false;
     if (x && x["jobs"] && typeof x["jobs"] === "object") {
       const jobs = { ...(x["jobs"] as Record<string, unknown>) };
-      legacyBusinessAccess = jobs["legacyBusinessAccess"] === true;
-      if (!legacyBusinessAccess) {
-        // Keep the client module's stable shape while withholding private employer workspace data.
-        jobs["listings"] = [];
-        jobs["applicants"] = [];
-        jobs["business"] = null;
-      }
+      // All business/job records are demo data until the feature is enabled for this internal user.
+      jobs["listings"] = [];
+      jobs["applicants"] = [];
+      jobs["applications"] = [];
+      jobs["business"] = null;
       delete jobs["jobCredits"];
       delete jobs["freeFirstPostUsed"];
       x["jobs"] = jobs;
     }
-    return { ...result, ...(x ? { x } : {}), businessFlowAccess: false, ...(result.changed ? { legacyBusinessAccess } : {}) };
+    return { ...result, ...(x ? { x } : {}), businessFlowAccess: false };
   });
   app.post("/me/referral", async (req) => {
     const a = await user(req);
@@ -464,7 +462,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   app.post("/payments/order", { preHandler: async (req) => {
     const a = await user(req);
     const b = parse(purchaseOrderBody, req.body);
-    if (b.kind === "job-listing" && !canAccessBusinessFlow({ id: a.userId }))
+    if (!["lead-pack", "worker-pro", "worker-plan"].includes(b.kind) && !canAccessBusinessFlow({ id: a.userId }))
       throw new HttpError(403, "Business features are temporarily unavailable.");
   } }, async (req) => {
     const a = await user(req);
