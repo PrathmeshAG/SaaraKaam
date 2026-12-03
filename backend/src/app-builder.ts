@@ -200,7 +200,6 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   };
   const admin = (req: FastifyRequest, min: AdminRole = "reviewer"): Actor => {
     const c = claims(req) as { sub?: string; role?: string; email?: string } | null;
-    if (c?.role === "user") throw new HttpError(403, "Admin access required.");
     if (!c || c.role !== "admin") throw new HttpError(401, "Admin sign-in needed.");
     let who: { label: string; role: AdminRole };
     if (c.sub === "passcode") {
@@ -243,6 +242,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const path = (req.url.split("?")[0] ?? "").replace(/\/$/, "") || "/";
     if (path !== "/admin" && !path.startsWith("/admin/")) return;
     const signature = req.method + " " + path;
+    if (signature.startsWith("PATCH /admin/users/") && signature.endsWith("/profile") && claims(req)?.role === "user")
+      throw new HttpError(403, "Admin access required.");
     const minimum: AdminRole = reviewerOnlyRoutes.some((route) => route.test(signature)) ? "reviewer" : "admin";
     admin(req, minimum);
   });
