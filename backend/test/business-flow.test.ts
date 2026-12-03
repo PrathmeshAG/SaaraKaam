@@ -192,6 +192,9 @@ describe("business flow access policy", () => {
       ["POST", "/applications/app_hidden/decide", { decision: "Shortlisted" }],
       ["POST", "/applications/app_hidden/invite", {}],
       ["POST", "/payments/order", { kind: "job-listing" }],
+      // Future business checkout kinds must be rejected before the current PurchaseKind schema.
+      ["POST", "/payments/order", { kind: "business-plan" }],
+      ["POST", "/payments/order", { kind: "hiring" }],
     ] as const;
 
     for (const [method, path, payload] of guarded) {
