@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, ChevronsUpDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
@@ -14,8 +14,7 @@ function textOf(node: ReactNode): string {
 }
 function cellsOf(row: TableElement): ReactNode[] {
   const children = Children.toArray(row.props.children);
-  const cell = children.find((x) => isTag(x, "td") || isTag(x, "th"));
-  return cell ? Children.toArray((cell as TableElement).props.children) : [];
+  return children.filter((x) => isTag(x, "td") || isTag(x, "th")).map((cell) => (cell as TableElement).props.children);
 }
 
 export function AdminDataTable({ children, label = "Data table" }: { children: ReactNode; label?: string }) {
@@ -37,9 +36,7 @@ export function AdminDataTable({ children, label = "Data table" }: { children: R
     return cells.length > 0 && !cells.some((cell) => Boolean((cell.props as { colSpan?: number }).colSpan));
   });
   const filtered = dataRows.filter((row) => textOf(row).toLowerCase().includes(query.trim().toLowerCase()));
-  const sorted = useMemo(() => {
-    if (!sort) return filtered;
-    return [...filtered].sort((a, b) => {
+  const sorted = !sort ? filtered : [...filtered].sort((a, b) => {
       const av = textOf(cellsOf(a)[sort.column]).trim();
       const bv = textOf(cellsOf(b)[sort.column]).trim();
       const an = Number(av.replace(/[^\d.-]/g, ""));
@@ -48,7 +45,6 @@ export function AdminDataTable({ children, label = "Data table" }: { children: R
       const result = numeric ? an - bn : av.localeCompare(bv, undefined, { numeric: true, sensitivity: "base" });
       return sort.direction === "asc" ? result : -result;
     });
-  }, [filtered, sort]);
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, pages - 1);
   const visibleRows = sorted.slice(safePage * pageSize, (safePage + 1) * pageSize);
