@@ -1,3 +1,4 @@
+import { AdminDataTable } from "@/components/admin/data-table";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -103,7 +104,7 @@ export function AdminBookings() {
           ))}
         </select>
       </div>
-      <div className="table-scroll">
+      <AdminDataTable label="Bookings">
         <table className="data-table">
           <thead>
             <tr>
@@ -169,7 +170,7 @@ export function AdminBookings() {
             )}
           </tbody>
         </table>
-      </div>
+      </AdminDataTable>
       {disputes.length > 0 && (
         <section className="mt-6" aria-label="Open disputes">
           <h2 className="mb-2 text-base font-semibold">
