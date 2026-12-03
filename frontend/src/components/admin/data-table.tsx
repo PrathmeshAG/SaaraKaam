@@ -9,7 +9,13 @@ function textOf(node: ReactNode): string {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(textOf).join(" ");
-  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  if (isValidElement<{ children?: ReactNode; [key: string]: unknown }>(node)) {
+    if (node.props.children != null) return textOf(node.props.children);
+    return Object.entries(node.props)
+      .filter(([key, value]) => key !== "key" && key !== "ref" && !key.startsWith("on") && (typeof value === "string" || typeof value === "number"))
+      .map(([, value]) => String(value))
+      .join(" ");
+  }
   return "";
 }
 function cellsOf(row: TableElement): ReactNode[] {
