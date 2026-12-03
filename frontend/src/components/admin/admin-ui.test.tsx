@@ -42,7 +42,7 @@ vi.mock("@tanstack/react-router", async () => {
     Link: ({ children, to, ...props }: { children?: ReactNode; to?: string; [key: string]: unknown }) =>
       React.createElement("a", { ...props, href: to || "#" }, children),
     Outlet: () => React.createElement("div", { "data-testid": "admin-route-content" }, "Route content"),
-    useRouterState: () => ({ location: { pathname: "/admin" } }),
+    useRouterState: (options: { select: (state: { location: { pathname: string } }) => unknown }) => options.select({ location: { pathname: "/admin" } }),
   };
 });
 
