@@ -19,7 +19,14 @@ export function ShopPage({ shopId }: { shopId: string }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
 
-  if (!businessFlowAccess) return <ComingSoonPage title="Business profiles are coming soon" description="Business pages and demo openings are hidden until SaaraKaam launches this feature." />;
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Business profiles are coming soon"
+        description="Business pages and demo openings are hidden until SaaraKaam launches this feature."
+      />
+    );
+  }
 
   if (!shop)
     return (
