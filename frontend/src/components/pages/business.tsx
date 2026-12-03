@@ -52,8 +52,10 @@ type Tab = (typeof TABS)[number];
 
 /** First screen of "Business": one clear step. Nothing else is shown until the profile exists. */
 export function BusinessPage() {
-  const { state } = useDemoState();
+  const { state, businessFlowAccess, legacyBusinessAccess } = useDemoState();
   const [creating, setCreating] = useState(false);
+  if (!businessFlowAccess && legacyBusinessAccess) return <BusinessWorkspace key="legacy" legacyMode />;
+  if (!businessFlowAccess) return <PageFrame eyebrow="Business features paused" title="Business registration is temporarily unavailable" description="Existing job listings remain visible to job seekers. New business registration and job posting are currently restricted." />;
   if (state.business.ready) return <BusinessWorkspace key="ready" />;
   if (creating) return <BusinessWorkspace key="setup" setup />;
   return (
@@ -104,10 +106,10 @@ export function BusinessPage() {
   );
 }
 
-function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
+function BusinessWorkspace({ setup = false, legacyMode = false }: { setup?: boolean; legacyMode?: boolean }) {
   const { state, dispatch, jobs, openConversation } = useDemoState();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>(setup ? "Business profile" : "Overview");
+  const [tab, setTab] = useState<Tab>(legacyMode ? "Openings & applicants" : setup ? "Business profile" : "Overview");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState(setup ? emptyBusiness() : state.business);
@@ -129,7 +131,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
   const [legalName, setLegalName] = useState(form.name);
   const [verificationBusy, setVerificationBusy] = useState(false);
   useEffect(() => {
-    if (!state.serverLive) return;
+    if (!state.serverLive || legacyMode) return;
     void api<{ verification: typeof businessVerification }>("/me/business-verification")
       .then((result) => setBusinessVerification(result.verification))
       .catch(() => undefined);
@@ -244,9 +246,9 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                   View shop page
                 </Link>
               </Button>
-              <Button variant="outline" onClick={() => setTab("Business profile")}>
+              {!legacyMode && <Button variant="outline" onClick={() => setTab("Business profile")}>
                 Edit business profile
-              </Button>
+              </Button>}
             </div>
           </div>
           <div className="business-stats">
@@ -284,7 +286,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
             </span>
           </div>
           <div className="filter-tabs business-tabs" role="tablist" aria-label="Business sections">
-            {TABS.map((item) => (
+            {TABS.filter((item) => !legacyMode || item === "Openings & applicants").map((item) => (
               <Button
                 key={item}
                 role="tab"
@@ -317,7 +319,7 @@ function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
                         : "Review sample applicants and decide who to shortlist."}
             </p>
           </div>
-          {!setup && (
+          {!setup && !legacyMode && (
             <Button asChild>
               <Link to="/post-job">
                 <Plus size={15} /> Post a job
