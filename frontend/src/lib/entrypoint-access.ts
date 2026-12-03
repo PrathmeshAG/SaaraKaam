@@ -14,7 +14,7 @@ export function safePostLoginPath(value: unknown, businessFlowAccess: boolean): 
 
   if (businessFlowAccess) return value;
 
-  const pathname = value.split(/[?#]/, 1)[0];
+  const pathname = value.split(/[?#]/, 1)[0] ?? "";
   return pathname === "/" || pathname === "/worker" || pathname.startsWith("/worker/")
     ? value
     : undefined;
