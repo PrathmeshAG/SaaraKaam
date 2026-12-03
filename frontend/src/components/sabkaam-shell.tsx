@@ -37,7 +37,6 @@ import { locate, placeFromPosition, reverseGeocode } from "@/lib/place";
 import { SocialLinks } from "@/components/social-links";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
-import { LiveDemoBanner } from "@/components/live-demo-banner";
 import { IncomingRequests } from "@/components/incoming-requests";
 import { PrivateGate } from "@/components/private-gate";
 import { startReveal } from "@/lib/reveal";
@@ -223,7 +222,6 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <LiveDemoBanner />
       <IncomingRequests />
       {bannerEnabled && (
         <div className="status-banner banner-info" role="status">
