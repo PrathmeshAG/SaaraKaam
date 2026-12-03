@@ -188,12 +188,12 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const { state, blocked, unreadNotifications, unreadMessages } = useDemoState();
+  const { state, blocked, unreadNotifications, unreadMessages, businessFlowAccess, legacyBusinessAccess } = useDemoState();
   const t = useT();
   useEffect(() => startReveal(), [pathname]);
   const firstName = state.profile.name.split(" ")[0] || "You";
   const hasWorker = state.workers.some((w) => w.ownerId === "u-you");
-  const hasBusiness = state.business.ready === true;
+  const hasBusiness = state.business.ready === true || legacyBusinessAccess;
   const activityCount =
     state.applications.filter((a) => !["Withdrawn", "Not selected"].includes(a.status)).length +
     state.bookings.filter(
@@ -356,20 +356,22 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                       <HardHat size={16} /> Become a workman
                     </Link>
                   )}
-                  {hasBusiness ? (
+                  {businessFlowAccess || legacyBusinessAccess ? (hasBusiness ? (
                     <>
                       <Link to="/business" className="v2-menu-link">
                         <BriefcaseBusiness size={16} /> Business space
                       </Link>
-                      <Link to="/post-job" className="v2-menu-link">
-                        <Plus size={16} /> Post a job
-                      </Link>
+                      {businessFlowAccess && (
+                        <Link to="/post-job" className="v2-menu-link">
+                          <Plus size={16} /> Post a job
+                        </Link>
+                      )}
                     </>
-                  ) : (
+                  ) : businessFlowAccess ? (
                     <Link to="/business" className="v2-menu-link is-quiet">
                       <BriefcaseBusiness size={16} /> Hire for your shop
                     </Link>
-                  )}
+                  ) : null) : null}
                 </PopoverContent>
               </Popover>
             ) : (
@@ -418,8 +420,8 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           <nav aria-label="Workmen and businesses">
             <h3>Work with us</h3>
             <Link to="/worker/setup">Become a workman</Link>
-            <Link to="/business">For businesses</Link>
-            <Link to="/post-job">Post a job</Link>
+            {(businessFlowAccess || legacyBusinessAccess) && <Link to="/business">{legacyBusinessAccess && !businessFlowAccess ? "Business applicants" : "For businesses"}</Link>}
+            {businessFlowAccess && <Link to="/post-job">Post a job</Link>}
             <Link to="/about">About us</Link>
             <Link to="/careers">Careers</Link>
           </nav>
