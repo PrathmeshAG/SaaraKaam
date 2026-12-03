@@ -97,7 +97,6 @@ export type DemoApi = {
   ready: boolean;
   blocked: boolean;
   businessFlowAccess: boolean;
-  legacyBusinessAccess: boolean;
   unreadNotifications: number;
   unreadMessages: number;
   reviewQueue: number;
@@ -154,8 +153,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   const [state, rawDispatch] = useReducer(reducer, undefined, initialState);
   const dispatch = rawDispatch;
   const [ready, setReady] = useState(false);
-  const [businessFlowAccess, setBusinessFlowAccess] = useState(!apiEnabled);
-  const [legacyBusinessAccess, setLegacyBusinessAccess] = useState(false);
+  const [businessFlowAccess, setBusinessFlowAccess] = useState(false);
   const [busyKeys, setBusyKeys] = useState<string[]>([]);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -245,7 +243,6 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         `/sync?since=${force ? 0 : revRef.current}`,
       );
       if (typeof res.businessFlowAccess === "boolean") setBusinessFlowAccess(res.businessFlowAccess);
-      if (res.changed && typeof res.legacyBusinessAccess === "boolean") setLegacyBusinessAccess(res.legacyBusinessAccess);
       if (res.changed) {
         revRef.current = res.rev;
         rawDispatch({ type: "serverSync", snapshot: res as ServerSnapshot });
@@ -253,8 +250,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       if ((e as { status?: number }).status === 401) {
         setToken("");
-        setBusinessFlowAccess(!apiEnabled);
-        setLegacyBusinessAccess(false);
+        setBusinessFlowAccess(false);
         revRef.current = 0;
       }
     } finally {
@@ -333,7 +329,6 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     }, 180000);
     const onToken = () => {
       setBusinessFlowAccess(false);
-      setLegacyBusinessAccess(false);
       revRef.current = 0;
       void pull(true);
       void loadWorkers();
@@ -380,8 +375,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     (action: Action) => {
       if (action.type === "signOut" && apiEnabled) {
         setToken("");
-        setBusinessFlowAccess(!apiEnabled);
-        setLegacyBusinessAccess(false);
+        setBusinessFlowAccess(false);
         revRef.current = 0;
         rawDispatch({ type: "serverSignOut" });
         void import("@/lib/firebase-auth").then((m) => m.firebaseSignOut()).catch(() => {});
@@ -579,7 +573,6 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       ready,
       blocked: isBlocked(state),
       businessFlowAccess,
-      legacyBusinessAccess,
       unreadNotifications: unreadNotificationCount(state),
       unreadMessages: unreadMessageCount(state),
       reviewQueue: reviewQueueCount(state),
@@ -608,7 +601,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       anyBusy: busyKeys.length > 0,
       busyFor: (id) => busyKeys.some((k) => k.endsWith(`:${id}`)),
     };
-  }, [state, ready, dispatchSmart, busyKeys, businessFlowAccess, legacyBusinessAccess]);
+  }, [state, ready, dispatchSmart, busyKeys, businessFlowAccess]);
 
   return (
     <DemoStateContext.Provider value={apiValue}>
