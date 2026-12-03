@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminLayout } from "@/components/admin/admin-shell";
 import { AdminOverview } from "@/components/admin/overview";
@@ -38,7 +39,7 @@ vi.mock("@/lib/sabkaam", () => ({ formatINR: (value: number) => `₹${value}` })
 vi.mock("@tanstack/react-router", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
   return {
-    Link: ({ children, to, ...props }: { children?: React.ReactNode; to?: string; [key: string]: unknown }) =>
+    Link: ({ children, to, ...props }: { children?: ReactNode; to?: string; [key: string]: unknown }) =>
       React.createElement("a", { ...props, href: to || "#" }, children),
     Outlet: () => React.createElement("div", { "data-testid": "admin-route-content" }, "Route content"),
     useRouterState: () => ({ location: { pathname: "/admin" } }),
@@ -80,7 +81,7 @@ describe("enterprise admin UI", () => {
     render(<AdminLayout />);
     fireEvent.change(screen.getByRole("textbox", { name: "Search admin pages" }), { target: { value: "workers" } });
     expect(screen.getByRole("listbox", { name: "Matching pages" })).toHaveTextContent("Workers");
-    expect(screen.queryByRole("link", { name: "Bookings" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("listbox", { name: "Matching pages" })).queryByRole("link", { name: "Bookings" })).not.toBeInTheDocument();
   });
 
   it("renders dashboard metrics from the current state and shows the operational queues", () => {
