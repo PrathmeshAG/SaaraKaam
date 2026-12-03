@@ -467,7 +467,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     // Fail closed for every order kind except the explicitly worker-only purchases.
     // This also protects future business-plan/hiring kinds before they are added to PurchaseKind.
     const { kind } = parse(z.object({ kind: z.string().min(1).max(40) }).passthrough(), req.body);
-    if (!["lead-pack", "worker-pro", "worker-plan"].includes(kind) && !canAccessBusinessFlow({ id: a.userId }))
+    if (!["lead-pack", "worker-pro", "worker-plan"].some((workerKind) => workerKind === kind) && !canAccessBusinessFlow({ id: a.userId }))
       throw new HttpError(403, "Business features are temporarily unavailable.");
   } }, async (req) => {
     const a = await user(req);
