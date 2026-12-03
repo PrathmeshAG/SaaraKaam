@@ -43,38 +43,38 @@ Customers and workers must be at least 18 years old. A worker gives a date of bi
 7. After the work, tap **Confirm** if it is fine. If you do nothing, the job is accepted automatically **3 hours** after the worker marks the work done, and the visit charge goes to the worker. If something went wrong, report a problem within those 3 hours instead. Rating the worker is separate and optional: it neither releases nor holds the visit charge, and you can rate after the job is complete.
 The platform charge is not refunded, except in the cases in the Refund & Cancellation Policy.
 
-## 6. Workers
+## 5. Workers
 - **Profile.** A clear profile photo is compulsory. The green "ID verified" tick means our team saw an original ID. Do not use someone else's photo or identity.
 - **First customer is free.** After that you need a plan to take more customers. A customer is used when you enter the customer's visit code.
 - **Plans.** Mistri ₹129: 3 customers, 5 work photos. Karigar ₹199: 5 customers, Instagram and Facebook on your profile, 10 work photos, Karigar badge, a lift in the list, priority support. Ustaad ₹499: 10 customers, premium Ustaad tag, a place among the first 3 workers shown, priority for booking requests, special support, Instagram and Facebook, 10 work photos. The perks of a plan last until its customers are used. A higher plan can be added or upgraded; a lower plan cannot be bought while a higher one is running, and the plan that is running is shown as your current plan. You can still receive urgent requests with no customers left; the count never goes below zero. A plan cannot be refunded once any of its customers has been used.
 - **Wallet.** The visit charge of a finished job is added to your wallet after the customer confirms it, or automatically 3 hours after you mark the work done if no problem is reported. You can withdraw when the balance reaches the minimum shown. A transfer fee is deducted and shown before you confirm. Money is sent to the UPI ID you enter, which must be your own. Small withdrawals to a UPI ID we have already paid you on are sent automatically; a new UPI ID or a larger amount is checked by our team first. We may check, delay or refuse a payout if something looks wrong.
 - **Arrive on time.** If you have not entered the visit code within one hour after the booked time (for urgent bookings: within two hours after the customer pays), the booking is cancelled automatically, the customer gets a full refund including the platform charge, you lose one customer, and a missed booking is added to your record. Three missed bookings pause your profile for review. If you report that nobody was at home and the team finds the customer was home, it counts as a missed booking too. Message the customer in chat if you will be late.
 
-## 7. Repeat Booking Perks
+## 6. Repeat Booking Perks
 Visit Code Safety and the Service Guarantee are available only when you book through the SaaraKaam app or website. If you contact or hire a worker directly outside the SaaraKaam app or website, SaaraKaam is not responsible or liable for that service, and Visit Code Safety and the Service Guarantee do not apply.
 
-## 8. Chat and contact details
+## 7. Chat and contact details
 Before a booking, you can talk to a worker only with ready-made messages. When a booking is made, normal typing opens. When the booking is completed, declined, cancelled or in dispute, typing closes again and only ready-made messages remain. Phone numbers and social links are shared only as the app allows. Do not try to take the booking or payment off SaaraKaam.
 
-## 9. Payments
+## 8. Payments
 Online payments are processed by our payment partner (Razorpay). We do not store card or UPI details. If a payment fails or is charged twice, the extra amount is returned.
 
-## 10. What you upload
+## 9. What you upload
 Photos, voice introductions, résumés and messages you add stay yours. You allow us to store and show them as the app is meant to (for example your photo on your profile). Do not upload anything illegal, offensive, false or that belongs to someone else. We may remove content that breaks these terms.
 
-## 11. Not allowed
+## 10. Not allowed
 Cheating, fake accounts, fake reviews, abuse, harassment, sharing contact details to take a booking or payment outside SaaraKaam, using the service for anything illegal, trying to break or overload the service, or collecting other people's data.
 
-## 12. Suspension
+## 11. Suspension
 We may warn, limit, pause or close an account, or remove content, if these terms are broken, if there are repeated complaints or missed bookings, or to keep people safe. You can close your account any time from Settings.
 
-## 13. Our responsibility
+## 12. Our responsibility
 We provide the service "as is". To the extent the law allows, we are not responsible for the work, behaviour, injury or loss caused by a worker or customer, or for delays outside our control. Our total liability to you for any one booking or purchase is limited to the amount you paid us for it.
 
-## 14. Changes
+## 13. Changes
 We may change these terms. We will show the new version and ask you to accept it again when the change is important. Using SaaraKaam after that means you accept it.
 
-## 15. Law and contact
+## 14. Law and contact
 Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or complaints: {{grievanceName}}, {{grievanceEmail}}, {{grievancePhone}}.
 `,
   ),
