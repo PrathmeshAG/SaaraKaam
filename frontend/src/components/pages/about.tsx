@@ -59,7 +59,7 @@ const TRUST = [
   {
     icon: ShieldCheck,
     t: "Safe chat",
-    d: "Before you book, a customer and a worker talk with ready-made messages only. Typing opens after you book and closes again when the booking ends. ",
+    d: "Before you book, a customer and a worker talk with ready-made messages only. Typing opens after you book and closes again when the booking ends. Chats about a job with a shop are open.",
   },
   {
     icon: Wallet,
@@ -123,7 +123,7 @@ export function AboutPage() {
               <article key={t}>
                 <Icon size={22} aria-hidden="true" />
                 <h3>{t}</h3>
-                <p>{d}</p>
+                <p>{t === "Safe chat" && !businessFlowAccess ? d.replace(" Chats about a job with a shop are open.", "") : d}</p>
               </article>
             ))}
           </div>
