@@ -28,7 +28,7 @@ vi.mock("@tanstack/react-router", async () => {
 vi.mock("@/components/sabkaam-shell", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
   return {
-    SectionHeading: ({ title, action }: { title: string; action?: React.ReactNode }) =>
+    SectionHeading: ({ title, action }: { title: string; action?: ReactNode }) =>
       React.createElement("section", null, React.createElement("h2", null, title), action),
   };
 });
