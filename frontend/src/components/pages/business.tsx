@@ -55,7 +55,11 @@ export function BusinessPage() {
   const { state, businessFlowAccess, legacyBusinessAccess } = useDemoState();
   const [creating, setCreating] = useState(false);
   if (!businessFlowAccess && legacyBusinessAccess) return <BusinessWorkspace key="legacy" legacyMode />;
-  if (!businessFlowAccess) return <PageFrame eyebrow="Business features paused" title="Business registration is temporarily unavailable" description="Existing job listings remain visible to job seekers. New business registration and job posting are currently restricted." />;
+  if (!businessFlowAccess) return (
+    <PageFrame eyebrow="Business features paused" title="Business registration is temporarily unavailable" description="Existing job listings remain visible to job seekers. New business registration and job posting are currently restricted.">
+      <p className="text-sm text-muted-foreground">If you are an existing employer, your eligible pre-deployment applicant workspace remains available here.</p>
+    </PageFrame>
+  );
   if (state.business.ready) return <BusinessWorkspace key="ready" />;
   if (creating) return <BusinessWorkspace key="setup" setup />;
   return (
