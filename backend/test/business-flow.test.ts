@@ -208,6 +208,7 @@ describe("business flow access policy", () => {
     config.businessFlowAllowedUserIds = [employer.id];
 
     await server.store.set("listings", listing("job_demo_sync", employer.id));
+    await server.store.set("listings", { ...listing("work_demo_sync", normal.id), kind: "Work post" });
     await server.store.set("businesses", {
       id: employer.id, name: "Demo Shop", category: "Retail", city: "Nagpur",
       locality: "Dharampeth", about: "Demo business", address: "Shop 4",
@@ -220,7 +221,8 @@ describe("business flow access policy", () => {
     const normalSync = await server.call("GET", "/sync?since=0", normal.token);
     expect(normalSync.status).toBe(200);
     const hidden = normalSync.body["x"]["jobs"];
-    expect(hidden["listings"]).toEqual([]);
+    expect(hidden["listings"].map((row: { kind: string }) => row.kind)).toEqual(["Work post"]);
+    expect(hidden["listings"].some((row: { id: string }) => row.id === "job_demo_sync")).toBe(false);
     expect(hidden["applicants"]).toEqual([]);
     expect(hidden["applications"]).toEqual([]);
     expect(hidden["business"]).toBeNull();
@@ -230,6 +232,7 @@ describe("business flow access policy", () => {
     expect(ownerSync.status).toBe(200);
     const visible = ownerSync.body["x"]["jobs"];
     expect(visible["listings"]).toHaveLength(1);
+    expect(visible["listings"][0].id).toBe("job_demo_sync");
     expect(visible["business"]["name"]).toBe("Demo Shop");
     expect(visible["applicants"]).toHaveLength(1);
   });
