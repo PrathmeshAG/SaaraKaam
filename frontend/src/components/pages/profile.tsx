@@ -269,7 +269,11 @@ export function ProfilePage() {
             <Sparkles size={20} />
           </span>
           <h3>Your next opportunity starts with you.</h3>
-          <p>{businessFlowAccess ? "Add the skills you enjoy using, and help local businesses find a great fit." : "Add the skills and experience you want customers to see."}</p>
+          <p>
+            {businessFlowAccess
+              ? "Add the skills you enjoy using, and help local businesses find a great fit."
+              : "Add the skills and experience you want customers to see."}
+          </p>
           {businessFlowAccess && (
             <Button asChild variant="outline">
               <Link to="/jobs">Explore opportunities</Link>
@@ -281,7 +285,11 @@ export function ProfilePage() {
             <Link to="/settings">
               Profile settings <ChevronRight size={15} />
             </Link>
-            {businessFlowAccess && <Link to="/business">Business workspace <ChevronRight size={15} /></Link>}
+            {businessFlowAccess && (
+              <Link to="/business">
+                Business workspace <ChevronRight size={15} />
+              </Link>
+            )}
             <Link to="/support">
               Get help <ChevronRight size={15} />
             </Link>
