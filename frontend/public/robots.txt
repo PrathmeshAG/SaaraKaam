@@ -5,15 +5,31 @@ Disallow: /staff
 Disallow: /checkout
 Disallow: /payments
 Disallow: /bookings/
+Disallow: /jobs
+Disallow: /business
+Disallow: /post-job
+Disallow: /shops/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /jobs
+Disallow: /business
+Disallow: /post-job
+Disallow: /shops/
 
 User-agent: Twitterbot
 Allow: /
+Disallow: /jobs
+Disallow: /business
+Disallow: /post-job
+Disallow: /shops/
 
 User-agent: facebookexternalhit
 Allow: /
+Disallow: /jobs
+Disallow: /business
+Disallow: /post-job
+Disallow: /shops/
 
 User-agent: *
 Allow: /
@@ -22,5 +38,9 @@ Disallow: /staff
 Disallow: /checkout
 Disallow: /payments
 Disallow: /bookings/
+Disallow: /jobs
+Disallow: /business
+Disallow: /post-job
+Disallow: /shops/
 
 Sitemap: https://saarakaam.in/sitemap.xml
