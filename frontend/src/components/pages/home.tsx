@@ -376,7 +376,7 @@ export function HomePage() {
 
       <section className="hp-join" aria-labelledby="hp-join">
         <h2 id="hp-join">Put your skill to work with SaaraKaam</h2>
-        <p>Not here to book? Earn from your trade, find a job, or hire for your shop.</p>
+        <p>{businessFlowAccess ? "Not here to book? Earn from your trade, find a job, or hire for your shop." : "Not here to book? Earn from your trade or find a job."}</p>
         <div>
           {[
             {
