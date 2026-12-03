@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { config } from "../config.js";
+import { canAccessBusinessFlow, isLegacyBusinessJob } from "../business-flow.js";
 import { z } from "zod";
 import { cityDistanceKm } from "../shared/geo.js";
 /** Jobs farther than this are not shown as open to apply. */
@@ -141,7 +142,7 @@ export const jobsModule: Module = {
       return { listing: doc };
     });
 
-    app.post("/listings/job", async (req) => {
+    app.post("/listings/job", { preHandler: h.requireBusinessFlow }, async (req) => {
       const a = await h.user(req);
       const b = h.parse(jobBody, req.body);
       const u = await core.mustUser(a.userId);
@@ -366,7 +367,11 @@ export const jobsModule: Module = {
       };
     });
 
-    app.post("/listings/:id/close", async (req) => {
+    app.post("/listings/:id/close", { preHandler: async (req) => {
+      const a = await h.user(req);
+      const l = await store.get<ListingDoc>("listings", h.idParam(req));
+      if (l?.kind === "Job" && !canAccessBusinessFlow({ id: a.userId })) bad("Business features are temporarily unavailable.", 403);
+    } }, async (req) => {
       const a = await h.user(req);
       const l = await store.get<ListingDoc>("listings", h.idParam(req));
       if (!l || l.ownerId !== a.userId) bad("Listing not found.", 404);
@@ -388,7 +393,7 @@ export const jobsModule: Module = {
       await core.touch([a.userId]);
       return { saved: jobs };
     });
-    app.put("/me/business", async (req) => {
+    app.put("/me/business", { preHandler: h.requireBusinessFlow }, async (req) => {
       const a = await h.user(req);
       const b = h.parse(businessBody, req.body);
       const cur = (await store.get<BusinessDoc>("businesses", a.userId)) ??
@@ -530,12 +535,21 @@ export const jobsModule: Module = {
       return { application: next };
     });
     // Employer side
+    const requireLegacyEmployerResponse = async (req: Parameters<typeof h.user>[0]) => {
+      const a = await h.user(req);
+      if (canAccessBusinessFlow({ id: a.userId })) return;
+      const application = await store.get<ApplicationDoc>("applications", h.idParam(req));
+      if (!application || application.ownerId !== a.userId) bad("Not your applicant.", 403);
+      const listing = await store.get<ListingDoc>("listings", application.jobId);
+      if (!listing || listing.kind !== "Job" || listing.ownerId !== a.userId || !isLegacyBusinessJob(listing.createdAt))
+        bad("Business features are temporarily unavailable for new listings.", 403);
+    };
     const employerApp = async (req: Parameters<typeof h.user>[0]) => {
       const { a, x } = await mineApp(req);
       if (x.ownerId !== a.userId) bad("Not your applicant.", 403);
       return { a, x };
     };
-    app.post("/applications/:id/decide", async (req) => {
+    app.post("/applications/:id/decide", { preHandler: requireLegacyEmployerResponse }, async (req) => {
       const { x } = await employerApp(req);
       const { decision } = h.parse(z.object({ decision: z.enum(["Shortlisted", "Declined"]).nullable() }), req.body);
       if (x.status === "Withdrawn") bad("The applicant withdrew.");
@@ -547,7 +561,7 @@ export const jobsModule: Module = {
       if (decision) await core.notify(x.applicantId, { userId: x.applicantId, kind: "job", title: decision === "Shortlisted" ? "You were shortlisted" : "Update on your application", text: `${x.title} at ${x.employer}`, to: "/activity" });
       return { application: next };
     });
-    app.post("/applications/:id/invite", async (req) => {
+    app.post("/applications/:id/invite", { preHandler: requireLegacyEmployerResponse }, async (req) => {
       const { x } = await employerApp(req);
       if (x.status === "Withdrawn" || x.status === "Not selected") bad("This application is closed.");
       const b = h.parse(interviewBody, req.body);
@@ -658,22 +672,33 @@ export const jobsModule: Module = {
     ]);
     // Old business pictures are removed from the database the next time the owner's data is read.
     if (business?.photos?.length) await coreRef.store.update("businesses", userId, { photos: [] });
+    const businessAccess = canAccessBusinessFlow(user);
+    const legacyListings = listings.filter((listing) =>
+      listing.kind === "Job" && isLegacyBusinessJob(listing.createdAt),
+    );
+    const legacyBusinessAccess = legacyListings.length > 0;
     const jobCredits =
-      credits?.value.remaining && credits.value.expiresAt > coreRef.clock()
+      businessAccess && credits?.value.remaining && credits.value.expiresAt > coreRef.clock()
         ? credits.value
         : null;
     return {
-      listings,
+      // Existing public jobs remain public via GET /jobs. Only the owner's private workspace data is filtered here.
+      ...(businessAccess || legacyBusinessAccess ? { listings: businessAccess ? listings : legacyListings } : {}),
       applications: mine,
-      applicants: theirs.map((t) => ({
-        ...t,
-        // A phone number is shared with the employer only once they shortlist the person.
-        phone: t.decision === "Shortlisted" || t.status === "Interview scheduled" || t.status === "Hired" ? t.phone : "",
-      })),
+      ...(businessAccess || legacyBusinessAccess ? {
+        applicants: theirs.filter((application) => {
+          const listing = listings.find((item) => item.id === application.jobId);
+          return businessAccess || Boolean(listing && listing.kind === "Job" && isLegacyBusinessJob(listing.createdAt));
+        }).map((t) => ({
+          ...t,
+          // A phone number is shared with the employer only once they shortlist the person.
+          phone: t.decision === "Shortlisted" || t.status === "Interview scheduled" || t.status === "Hired" ? t.phone : "",
+        })),
+        business: business ? { ...business, photos: [] } : null,
+      } : {}),
       saved: saved?.jobs ?? [],
-      business: business ? { ...business, photos: [] } : null,
-      jobCredits,
-      freeFirstPostUsed: Boolean(freePostClaim?.value),
+      ...(businessAccess ? { jobCredits, freeFirstPostUsed: Boolean(freePostClaim?.value) } : {}),
+      legacyBusinessAccess,
     };
   },
   adminCollections: ["listings"] as const,
