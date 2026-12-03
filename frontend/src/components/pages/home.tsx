@@ -39,7 +39,7 @@ const POPULAR_KEYS = ["plumber", "electrician", "ac-repair", "cleaner", "painter
 export function HomePage() {
   const [searchText, setSearchText] = useState("");
   const navigate = useNavigate();
-  const { state, workers } = useDemoState();
+  const { state, workers, businessFlowAccess } = useDemoState();
   const { applications, bookings } = state;
   const activeApps = applications.filter((a) => !["Withdrawn", "Not selected"].includes(a.status));
   const nextBooking = bookings.find(
@@ -400,7 +400,7 @@ export function HomePage() {
               title: "Hire for your shop",
               text: "Post a job, see applicants, invite them to interview.",
             },
-          ].map((c) => (
+          ].filter((c) => c.to !== "/post-job" || businessFlowAccess).map((c) => (
             <Link key={c.to} to={c.to}>
               <span className="hp-join-body">
                 {c.icon}
