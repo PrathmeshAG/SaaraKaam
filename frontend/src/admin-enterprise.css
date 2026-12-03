@@ -180,3 +180,6 @@
 @keyframes admin-shimmer { to { background-position:-200% 0; } }
 @media (max-width:780px) { .admin-skeleton-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (prefers-reduced-motion:reduce) { .admin-skeleton-card i, .admin-skeleton-panel i { animation:none; } }
+
+.admin-root .admin-search-results a span { display:grid; gap:3px; }
+.admin-root .admin-search-results a em { color:#0b8176; font-size:9px; font-style:normal; font-weight:800; text-transform:uppercase; letter-spacing:.06em; }
