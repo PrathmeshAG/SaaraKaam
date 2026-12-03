@@ -553,7 +553,7 @@ export const jobsModule: Module = {
       if (decision) await core.notify(x.applicantId, { userId: x.applicantId, kind: "job", title: decision === "Shortlisted" ? "You were shortlisted" : "Update on your application", text: `${x.title} at ${x.employer}`, to: "/activity" });
       return { application: next };
     });
-    app.post("/applications/:id/invite", { preHandler: requireLegacyEmployerResponse }, async (req) => {
+    app.post("/applications/:id/invite", { preHandler: requireEmployerBusinessFlow }, async (req) => {
       const { x } = await employerApp(req);
       if (x.status === "Withdrawn" || x.status === "Not selected") bad("This application is closed.");
       const b = h.parse(interviewBody, req.body);
