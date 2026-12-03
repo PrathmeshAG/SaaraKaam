@@ -389,7 +389,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const { since } = parse(z.object({ since: z.coerce.number().default(0) }), req.query);
     void reply.header("cache-control", "no-store");
     const result = await core.syncFor(a.userId, since);
-    if (canAccessBusinessFlow({ id: a.userId })) return { ...result, businessFlowAccess: true };
+    if (canAccessBusinessFlow({ id: a.userId })) return { ...result, businessFlowAccess: true, legacyBusinessAccess: false };
     const x = result.x && typeof result.x === "object" ? { ...result.x } : undefined;
     let legacyBusinessAccess = false;
     if (x && x.jobs && typeof x.jobs === "object") {
