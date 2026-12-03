@@ -147,6 +147,7 @@ export function ProfilePage() {
                 </em>
               )}
             </label>
+            {businessFlowAccess && (
             <label>
               <span>Your preference</span>
               <select
@@ -159,6 +160,7 @@ export function ProfilePage() {
                 ))}
               </select>
             </label>
+            )}
             <label>
               <span>City</span>
               <input
@@ -280,7 +282,7 @@ export function ProfilePage() {
             </Button>
           )}
           <ResumeCard />
-          <ReferralCard />
+          <ReferralCard businessFlowAccess={businessFlowAccess} />
           <div className="profile-side-links">
             <Link to="/settings">
               Profile settings <ChevronRight size={15} />
@@ -301,12 +303,12 @@ export function ProfilePage() {
 }
 
 /** Invite code, credit balance and "use a friend's code". Credit comes off the platform charge on the next booking. */
-function ReferralCard() {
+function ReferralCard({ businessFlowAccess }: { businessFlowAccess: boolean }) {
   const { state, dispatch } = useDemoState();
   const [friend, setFriend] = useState("");
   const code = referralCodeOf(state.profile);
   const credit = state.adminSettings.referralCredit;
-  const text = `Join me on SaaraKaam: find local workers and jobs near you. Use my code ${code} and get ₹${credit} off your first booking.`;
+  const text = `Join me on SaaraKaam: ${businessFlowAccess ? "find local workers and jobs near you" : "find trusted local workers near you"}. Use my code ${code} and get ₹${credit} off your first booking.`;
   return (
     <div className="referral-card rounded-xl border border-border bg-card p-3 text-left text-sm">
       <h3 className="flex items-center gap-1.5 font-semibold">

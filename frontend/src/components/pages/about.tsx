@@ -11,6 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { PageFrame } from "@/components/sabkaam-shell";
+import { useDemoState } from "@/lib/demo-state";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_JOB_PLANS, WORKER_PLANS, withGst } from "@/lib/payments";
 import { formatINR } from "@/lib/sabkaam";
@@ -73,11 +74,12 @@ const TRUST = [
 ];
 
 export function AboutPage() {
+  const { businessFlowAccess } = useDemoState();
   return (
     <PageFrame
       eyebrow="About us"
       title="Local people, good work."
-      description="SaaraKaam helps you book trusted local workers and find jobs near you. Simple, fair and safe for everyone."
+      description={businessFlowAccess ? "SaaraKaam helps you book trusted local workers and find jobs near you. Simple, fair and safe for everyone." : "SaaraKaam helps you book trusted local workers for everyday services near you. Simple, fair and safe."}
     >
       <div className="about">
         <section className="about-lead">
@@ -85,8 +87,7 @@ export function AboutPage() {
           <p>
             SaaraKaam is a marketplace for everyday work. Customers book plumbers, electricians,
             carpenters, painters, photographers, cleaners, movers, tutors, cooks, gardeners and
-            event helpers. Shops and businesses post local jobs. Workers and job seekers find
-            customers and jobs close to home. We are starting in Nagpur and growing across India.
+            event helpers. {businessFlowAccess ? "Shops and businesses post local jobs. Workers and job seekers find customers and jobs close to home. " : ""}We are starting in Nagpur and growing across India.
           </p>
           <div className="about-cta">
             <Button asChild size="lg">
@@ -94,9 +95,11 @@ export function AboutPage() {
                 Book a worker <ArrowRight size={16} />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link to="/jobs">Find work</Link>
-            </Button>
+            {businessFlowAccess && (
+              <Button asChild size="lg" variant="outline">
+                <Link to="/jobs">Find work</Link>
+              </Button>
+            )}
           </div>
         </section>
 
@@ -120,7 +123,7 @@ export function AboutPage() {
               <article key={t}>
                 <Icon size={22} aria-hidden="true" />
                 <h3>{t}</h3>
-                <p>{d}</p>
+                <p>{t === "Safe chat" && !businessFlowAccess ? d.replace(" Chats about a job with a shop are open.", "") : d}</p>
               </article>
             ))}
           </div>
@@ -162,6 +165,7 @@ export function AboutPage() {
           </Button>
         </section>
 
+        {businessFlowAccess && (
         <section>
           <h2>
             <BriefcaseBusiness size={20} aria-hidden="true" /> For businesses and job seekers
@@ -195,6 +199,7 @@ export function AboutPage() {
             </Button>
           </div>
         </section>
+        )}
 
         <section className="about-fair">
           <h2>Fair rules, in one place</h2>
@@ -208,7 +213,7 @@ export function AboutPage() {
               to the worker.
             </li>
             <li>If the worker does not come, you get everything back.</li>
-            <li>Plans and job packs cannot be refunded once used.</li>
+            {businessFlowAccess && <li>Plans and job packs cannot be refunded once used.</li>}
           </ul>
           <p>
             Read the full{" "}

@@ -6,6 +6,8 @@ export const Route = createFileRoute("/business")({
     pageHead(
       "Business workspace | SaaraKaam",
       "A sample business workspace with openings and applicants.",
+      undefined,
+      false,
     ),
   component: BusinessPage,
 });

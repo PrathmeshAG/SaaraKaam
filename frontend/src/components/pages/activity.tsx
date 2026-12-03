@@ -148,7 +148,9 @@ export function ActivityPage() {
                 onClick={() =>
                   setPending({
                     title: "Close this post?",
-                    text: "It stops appearing in Find work. You can post again any time.",
+                    text: businessFlowAccess
+                      ? "It stops appearing in Find work. You can post again any time."
+                      : "It stops appearing on your workman profile. You can post again any time.",
                     label: "Close post",
                     run: () => {
                       dispatch({ type: "closeListing", id: post.id });
@@ -188,19 +190,26 @@ export function ActivityPage() {
         Activity is saved locally in this browser for your demo. “Simulate” and “Mark as done” are
         demo controls standing in for other people.
       </DemoNotice>
-      <div className="activity-stats">
-        <span>
-          <strong>{counts.Applications}</strong>
-          <small>Applications</small>
-        </span>
+      <div
+        className="activity-stats"
+        style={{ gridTemplateColumns: businessFlowAccess ? undefined : "minmax(0, 1fr)" }}
+      >
+        {businessFlowAccess && (
+          <span>
+            <strong>{counts.Applications}</strong>
+            <small>Applications</small>
+          </span>
+        )}
         <span>
           <strong>{counts["My work posts"]}</strong>
           <small>Work posts</small>
         </span>
-        <span>
-          <strong>{counts["Saved jobs"]}</strong>
-          <small>Saved jobs</small>
-        </span>
+        {businessFlowAccess && (
+          <span>
+            <strong>{counts["Saved jobs"]}</strong>
+            <small>Saved jobs</small>
+          </span>
+        )}
       </div>
       <div className="filter-tabs activity-tabs" role="tablist" aria-label="Activity type">
         {tabs.map((item) => (

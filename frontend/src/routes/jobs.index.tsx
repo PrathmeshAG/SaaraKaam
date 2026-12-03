@@ -20,6 +20,7 @@ export const Route = createFileRoute("/jobs/")({
       "Find work | SaaraKaam",
       "Explore local jobs, flexible shifts and work opportunities nearby.",
       "/jobs",
+      false,
     ),
   component: JobsRoute,
 });

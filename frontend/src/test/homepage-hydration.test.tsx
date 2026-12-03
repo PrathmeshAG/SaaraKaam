@@ -1,7 +1,11 @@
 import { renderToString } from "react-dom/server";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "@/components/pages/home";
+import { AboutPage } from "@/components/pages/about";
+import { safePostLoginPath } from "@/lib/entrypoint-access";
+
+const mockAccess = vi.hoisted(() => ({ businessFlowAccess: false }));
 
 vi.mock("@/lib/demo-state", () => ({
   useDemoState: () => ({
@@ -12,7 +16,7 @@ vi.mock("@/lib/demo-state", () => ({
       signedIn: false,
     },
     workers: [],
-    businessFlowAccess: false,
+    businessFlowAccess: mockAccess.businessFlowAccess,
   }),
 }));
 
@@ -30,6 +34,8 @@ vi.mock("@/components/sabkaam-shell", async () => {
   return {
     SectionHeading: ({ title, action }: { title: string; action?: ReactNode }) =>
       React.createElement("section", null, React.createElement("h2", null, title), action),
+    PageFrame: ({ title, description, children }: { title: string; description?: string; children: ReactNode }) =>
+      React.createElement("main", null, React.createElement("h1", null, title), description, children),
   };
 });
 
@@ -38,14 +44,51 @@ vi.mock("@/components/workers/worker-ui", () => ({
   WorkerCard: () => null,
 }));
 
-describe("homepage server rendering", () => {
-  it("renders a stable homepage and hides demo job/business links until access is granted", () => {
-    const first = renderToString(<HomePage />);
-    const second = renderToString(<HomePage />);
+describe("homepage and About server rendering", () => {
+  beforeEach(() => {
+    mockAccess.businessFlowAccess = false;
+  });
 
-    expect(first).toBe(second);
-    expect(first).toContain("Earn with your skill");
-    expect(first).not.toContain("Find a job");
-    expect(first).not.toContain("Hire for your shop");
+  it("does not render job or business entry points for a normal user", () => {
+    const home = renderToString(<HomePage />);
+    const about = renderToString(<AboutPage />);
+
+    expect(home).toContain("Earn with your skill");
+    expect(home).not.toContain("Find a job");
+    expect(home).not.toContain("Hire for your shop");
+    expect(about).not.toContain("For businesses and job seekers");
+    expect(about).not.toContain("Find work");
+    expect(about).not.toContain("job posts");
+  });
+
+  it("renders the same job and business entry points for an allowlisted user", () => {
+    mockAccess.businessFlowAccess = true;
+    const home = renderToString(<HomePage />);
+    const about = renderToString(<AboutPage />);
+
+    expect(home).toContain("Find a job");
+    expect(home).toContain("Hire for your shop");
+    expect(about).toContain("For businesses and job seekers");
+    expect(about).toContain("Find work");
+    expect(about).toContain("job posts");
+  });
+});
+
+describe("post-login destination policy", () => {
+  it("blocks jobs and business destinations for non-allowlisted users", () => {
+    expect(safePostLoginPath("/jobs", false)).toBeUndefined();
+    expect(safePostLoginPath("/jobs/store-associate", false)).toBeUndefined();
+    expect(safePostLoginPath("/business", false)).toBeUndefined();
+    expect(safePostLoginPath("/post-job", false)).toBeUndefined();
+    expect(safePostLoginPath("/shops/sample-shop", false)).toBeUndefined();
+  });
+
+  it("keeps normal users on home or worker routes and preserves allowlisted destinations", () => {
+    expect(safePostLoginPath("/", false)).toBe("/");
+    expect(safePostLoginPath("/worker", false)).toBe("/worker");
+    expect(safePostLoginPath("/worker/setup", false)).toBe("/worker/setup");
+    expect(safePostLoginPath("/jobs?type=full-time", true)).toBe("/jobs?type=full-time");
+    expect(safePostLoginPath("/business", true)).toBe("/business");
+    expect(safePostLoginPath("//external.example", true)).toBeUndefined();
   });
 });

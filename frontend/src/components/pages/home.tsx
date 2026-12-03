@@ -41,7 +41,9 @@ export function HomePage() {
   const navigate = useNavigate();
   const { state, workers, businessFlowAccess } = useDemoState();
   const { applications, bookings } = state;
-  const activeApps = applications.filter((a) => !["Withdrawn", "Not selected"].includes(a.status));
+  const activeApps = businessFlowAccess
+    ? applications.filter((a) => !["Withdrawn", "Not selected"].includes(a.status))
+    : [];
   const nextBooking = bookings.find(
     (b) => b.status === "Confirmed" || b.status === "Requested" || b.status === "Awaiting payment",
   );
@@ -377,7 +379,7 @@ export function HomePage() {
       <section className="hp-join" aria-labelledby="hp-join">
         <h2 id="hp-join">Put your skill to work with SaaraKaam</h2>
         <p>{businessFlowAccess ? "Not here to book? Earn from your trade, find a job, or hire for your shop." : "Not here to book? Earn from your trade."}</p>
-        <div>
+        <div style={{ gridTemplateColumns: businessFlowAccess ? undefined : "minmax(0, 1fr)" }}>
           {[
             {
               to: myWorker ? "/worker" : "/worker/setup",
