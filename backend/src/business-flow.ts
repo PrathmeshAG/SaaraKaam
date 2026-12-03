@@ -9,12 +9,4 @@ export function canAccessBusinessFlow(user: BusinessFlowUser | null | undefined)
   if (!user || typeof user.id !== "string" || !user.id) return false;
   return config.businessFlowAllowedUserIds.includes(user.id);
 }
-
-/** Existing employer responses are retained only for their own pre-deployment Job listings. */
-export function isLegacyBusinessJob(createdAt: string): boolean {
-  const cutoff = config.businessFlowLegacyCutoff;
-  if (!cutoff || !createdAt) return false;
-  const created = Date.parse(createdAt);
-  const boundary = Date.parse(cutoff);
-  return Number.isFinite(created) && Number.isFinite(boundary) && created < boundary;
-}
+\n
