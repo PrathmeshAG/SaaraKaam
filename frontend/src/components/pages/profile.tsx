@@ -27,7 +27,7 @@ export const profileCompletion = (p: Profile) =>
   );
 
 export function ProfilePage() {
-  const { state, dispatch } = useDemoState();
+  const { state, dispatch, businessFlowAccess } = useDemoState();
   const [form, setForm] = useState<Profile>(state.profile);
   const [skill, setSkill] = useState("");
   const [errors, setErrors] = useState<{ name?: string; about?: string; phone?: string }>({});
@@ -269,19 +269,27 @@ export function ProfilePage() {
             <Sparkles size={20} />
           </span>
           <h3>Your next opportunity starts with you.</h3>
-          <p>Add the skills you enjoy using, and help local businesses find a great fit.</p>
-          <Button asChild variant="outline">
-            <Link to="/jobs">Explore opportunities</Link>
-          </Button>
+          <p>
+            {businessFlowAccess
+              ? "Add the skills you enjoy using, and help local businesses find a great fit."
+              : "Add the skills and experience you want customers to see."}
+          </p>
+          {businessFlowAccess && (
+            <Button asChild variant="outline">
+              <Link to="/jobs">Explore opportunities</Link>
+            </Button>
+          )}
           <ResumeCard />
           <ReferralCard />
           <div className="profile-side-links">
             <Link to="/settings">
               Profile settings <ChevronRight size={15} />
             </Link>
-            <Link to="/business">
-              Business workspace <ChevronRight size={15} />
-            </Link>
+            {businessFlowAccess && (
+              <Link to="/business">
+                Business workspace <ChevronRight size={15} />
+              </Link>
+            )}
             <Link to="/support">
               Get help <ChevronRight size={15} />
             </Link>

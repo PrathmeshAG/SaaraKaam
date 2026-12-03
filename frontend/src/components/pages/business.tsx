@@ -44,7 +44,7 @@ import {
   slugify,
 } from "@/lib/sabkaam";
 import { emptyBusiness, enabledCategoryNames } from "@/lib/store";
-import { StatusChip } from "./shared";
+import { ComingSoonPage, StatusChip } from "./shared";
 import { planQuote } from "@/lib/payments";
 
 const TABS = ["Overview", "Openings & applicants", "Plans & billing", "Business profile"] as const;
@@ -52,8 +52,16 @@ type Tab = (typeof TABS)[number];
 
 /** First screen of "Business": one clear step. Nothing else is shown until the profile exists. */
 export function BusinessPage() {
-  const { state } = useDemoState();
+  const { state, businessFlowAccess } = useDemoState();
   const [creating, setCreating] = useState(false);
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Business features are coming soon"
+        description="Business registration, job posting and applicant management are not available yet."
+      />
+    );
+  }
   if (state.business.ready) return <BusinessWorkspace key="ready" />;
   if (creating) return <BusinessWorkspace key="setup" setup />;
   return (

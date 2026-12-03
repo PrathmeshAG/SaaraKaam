@@ -39,7 +39,7 @@ import {
 } from "@/lib/sabkaam";
 import { InterviewCard, JobWhere } from "@/components/jobs/job-extras";
 import { cleanText, digitsOnly, expectedPayProblem } from "@/lib/contact";
-import { ConfirmDialog, EmptyState, JobCard, ReportButton, StatusChip } from "./shared";
+import { ComingSoonPage, ConfirmDialog, EmptyState, JobCard, ReportButton, StatusChip } from "./shared";
 
 const TYPES: ("All work" | JobType)[] = ["All work", "Full-time", "Part-time", "Temporary"];
 const SORTS = ["Closest to you", "Newest first", "Highest pay"] as const;
@@ -53,7 +53,7 @@ export function JobsPage({
   initialType?: string;
   initialCategory?: string;
 }) {
-  const { state, jobs } = useDemoState();
+  const { state, jobs, businessFlowAccess } = useDemoState();
   const [query, setQuery] = useState(initialQuery);
   const [type, setType] = useState<string>(
     TYPES.includes(initialType as JobType) ? initialType : "All work",
@@ -113,6 +113,15 @@ export function JobsPage({
     setSavedOnly(false);
     setHideApplied(false);
   };
+
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Find work is coming soon"
+        description="Job listings and applications are currently available only to approved SaaraKaam accounts."
+      />
+    );
+  }
 
   return (
     <PageFrame
@@ -268,7 +277,7 @@ function writeApplyDefaults(v: ApplyDefaults) {
 }
 
 export function JobDetailPage({ jobId }: { jobId: string }) {
-  const { state, dispatch, getJob, applyToJob, openConversation, blocked, busyFor } =
+  const { state, dispatch, getJob, applyToJob, openConversation, blocked, busyFor, businessFlowAccess } =
     useDemoState();
   const navigate = useNavigate();
   const [note, setNote] = useState("");
@@ -285,6 +294,14 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
   const [fieldError, setFieldError] = useState("");
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const { file: resumeFile } = useResumeFile();
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Job details are coming soon"
+        description="Job listings and applications are currently available only to approved SaaraKaam accounts."
+      />
+    );
+  }
   const job = getJob(jobId);
   const km = job ? jobDistanceKm(state.profile.city, job.location) : null;
   const tooFar = km !== null && km > MAX_JOB_KM;

@@ -1,6 +1,7 @@
 import { buildApp } from "../src/app-builder.js";
 import { devVerifier } from "../src/auth.js";
 import { Core } from "../src/core.js";
+import { config } from "../src/config.js";
 import { FirestoreStore } from "../src/store/firestore.js";
 import { MemoryStore } from "../src/store/memory.js";
 import { FakeFirestore } from "./fake-firestore.js";
@@ -8,6 +9,8 @@ import { FakeFirestore } from "./fake-firestore.js";
 export type Kind = "memory" | "firestore";
 
 export async function setup(kind: Kind = "memory") {
+  // Existing integration tests assume the feature is enabled; access-denial behavior is tested separately.
+  config.businessFlowEnabled = true;
   const store = kind === "memory" ? new MemoryStore() : new FirestoreStore(new FakeFirestore() as never);
   const clock = { t: Date.parse("2026-10-27T10:00:00+05:30") };
   const core = new Core(store, () => new Date(clock.t).toISOString());

@@ -24,6 +24,9 @@ export const config = {
   adminEmails: (env["ADMIN_EMAILS"] ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   sentryDsn: env["SENTRY_DSN"] ?? "",
   authProvider: (env["AUTH_PROVIDER"] ?? "dev") as "dev" | "firebase",
+  /** Business registration/job posting is off unless globally enabled or the verified internal user ID is allowlisted. */
+  businessFlowEnabled: env["BUSINESS_FLOW_ENABLED"] === "true",
+  businessFlowAllowedUserIds: (env["BUSINESS_FLOW_ALLOWED_USER_IDS"] ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   /** "demo": no money moves. "razorpay": real orders, signature checks, webhooks and refunds. Set automatically when the keys are present. */
   razorpay: {
     keyId: env["RAZORPAY_KEY_ID"] ?? "",

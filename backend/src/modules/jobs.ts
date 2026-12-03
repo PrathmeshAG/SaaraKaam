@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { config } from "../config.js";
+import { canAccessBusinessFlow } from "../business-flow.js";
 import { z } from "zod";
 import { cityDistanceKm } from "../shared/geo.js";
 /** Jobs farther than this are not shown as open to apply. */
@@ -82,7 +83,12 @@ export const jobsModule: Module = {
     const today = () => core.clock().slice(0, 10);
     const ownerName = async (u: UserDoc) => u.name || u.email;
 
-    app.get("/jobs", async (req, reply) => {
+    app.get("/jobs", {
+      preHandler: async (req) => {
+        // With the global feature flag on, the public job board stays public; otherwise require the allowlisted session.
+        if (!config.businessFlowEnabled) await h.requireBusinessFlow(req);
+      },
+    }, async (req, reply) => {
       const rows = await feed.get("f", () =>
         store.query<ListingDoc>("listings", { where: [["status", "==", "Live"]], orderBy: ["createdAt", "desc"], limit: 100 }),
       );
@@ -96,7 +102,7 @@ export const jobsModule: Module = {
           return bTier - aTier || b.createdAt.localeCompare(a.createdAt);
         });
       const etag = `W/"j${feedVersion}-${live.length}-${live[0]?.id ?? ""}"`;
-      void reply.header("etag", etag).header("cache-control", "public, max-age=15");
+      void reply.header("etag", etag).header("cache-control", "private, no-store");
       if (req.headers["if-none-match"] === etag) return reply.code(304).send();
       return { listings: live };
     });
@@ -141,7 +147,7 @@ export const jobsModule: Module = {
       return { listing: doc };
     });
 
-    app.post("/listings/job", async (req) => {
+    app.post("/listings/job", { preHandler: h.requireBusinessFlow }, async (req) => {
       const a = await h.user(req);
       const b = h.parse(jobBody, req.body);
       const u = await core.mustUser(a.userId);
@@ -366,7 +372,11 @@ export const jobsModule: Module = {
       };
     });
 
-    app.post("/listings/:id/close", async (req) => {
+    app.post("/listings/:id/close", { preHandler: async (req) => {
+      const a = await h.user(req);
+      const l = await store.get<ListingDoc>("listings", h.idParam(req));
+      if (l?.kind === "Job" && l.ownerId === a.userId && !canAccessBusinessFlow({ id: a.userId })) bad("Business features are temporarily unavailable.", 403);
+    } }, async (req) => {
       const a = await h.user(req);
       const l = await store.get<ListingDoc>("listings", h.idParam(req));
       if (!l || l.ownerId !== a.userId) bad("Listing not found.", 404);
@@ -388,7 +398,7 @@ export const jobsModule: Module = {
       await core.touch([a.userId]);
       return { saved: jobs };
     });
-    app.put("/me/business", async (req) => {
+    app.put("/me/business", { preHandler: h.requireBusinessFlow }, async (req) => {
       const a = await h.user(req);
       const b = h.parse(businessBody, req.body);
       const cur = (await store.get<BusinessDoc>("businesses", a.userId)) ??
@@ -413,7 +423,7 @@ export const jobsModule: Module = {
     });
 
     // ----- applications -----
-    app.post("/applications", async (req) => {
+    app.post("/applications", { preHandler: h.requireBusinessFlow }, async (req) => {
       const a = await h.user(req);
       const b = h.parse(applyBody, req.body);
       const u = await core.mustUser(a.userId);
@@ -495,14 +505,14 @@ export const jobsModule: Module = {
       return next;
     };
 
-    app.post("/applications/:id/withdraw", async (req) => {
+    app.post("/applications/:id/withdraw", { preHandler: h.requireBusinessFlow }, async (req) => {
       const { a, x } = await mineApp(req);
       if (x.applicantId !== a.userId) bad("Not your application.", 403);
       if (x.status === "Not selected" || x.status === "Withdrawn") bad("This application is closed.");
       return { application: await save(x, { status: "Withdrawn" }) };
     });
     // Sample jobs have no real employer, so the applicant moves them along with the demo controls.
-    app.post("/applications/:id/advance", async (req) => {
+    app.post("/applications/:id/advance", { preHandler: h.requireBusinessFlow }, async (req) => {
       const { a, x } = await mineApp(req);
       if (x.applicantId !== a.userId) bad("Not your application.", 403);
       if (x.ownerId) bad("Only the employer can move this application.", 403);
@@ -520,7 +530,7 @@ export const jobsModule: Module = {
       await core.notify(a.userId, { userId: a.userId, kind: "job", title: status === "Interview scheduled" ? "You have an interview" : `Update: ${status}`, text: `${x.title} at ${x.employer} (sample job)`, to: "/activity" });
       return { application: next };
     });
-    app.post("/applications/:id/interview-response", async (req) => {
+    app.post("/applications/:id/interview-response", { preHandler: h.requireBusinessFlow }, async (req) => {
       const { a, x } = await mineApp(req);
       if (x.applicantId !== a.userId) bad("Not your application.", 403);
       const { response } = h.parse(z.object({ response: z.enum(["Pending", "Confirmed", "Cannot attend"]) }), req.body);
@@ -529,13 +539,14 @@ export const jobsModule: Module = {
       if (x.ownerId) await core.notify(x.ownerId, { userId: x.ownerId, kind: "job", title: "Interview reply", text: `${x.applicantName}: ${response}`, to: "/business" });
       return { application: next };
     });
-    // Employer side
+    // Employer-side applicant management is available only to allowlisted users.
+    const requireEmployerBusinessFlow = h.requireBusinessFlow;
     const employerApp = async (req: Parameters<typeof h.user>[0]) => {
       const { a, x } = await mineApp(req);
       if (x.ownerId !== a.userId) bad("Not your applicant.", 403);
       return { a, x };
     };
-    app.post("/applications/:id/decide", async (req) => {
+    app.post("/applications/:id/decide", { preHandler: requireEmployerBusinessFlow }, async (req) => {
       const { x } = await employerApp(req);
       const { decision } = h.parse(z.object({ decision: z.enum(["Shortlisted", "Declined"]).nullable() }), req.body);
       if (x.status === "Withdrawn") bad("The applicant withdrew.");
@@ -547,7 +558,7 @@ export const jobsModule: Module = {
       if (decision) await core.notify(x.applicantId, { userId: x.applicantId, kind: "job", title: decision === "Shortlisted" ? "You were shortlisted" : "Update on your application", text: `${x.title} at ${x.employer}`, to: "/activity" });
       return { application: next };
     });
-    app.post("/applications/:id/invite", async (req) => {
+    app.post("/applications/:id/invite", { preHandler: requireEmployerBusinessFlow }, async (req) => {
       const { x } = await employerApp(req);
       if (x.status === "Withdrawn" || x.status === "Not selected") bad("This application is closed.");
       const b = h.parse(interviewBody, req.body);
@@ -646,7 +657,7 @@ export const jobsModule: Module = {
     });
   },
 
-  async snapshot(userId) {
+  async snapshot(userId, user) {
     const [listings, mine, theirs, saved, business, credits, freePostClaim] = await Promise.all([
       coreRef.store.query<ListingDoc>("listings", { where: [["ownerId", "==", userId]], orderBy: ["createdAt", "desc"], limit: 50 }),
       coreRef.store.query<ApplicationDoc>("applications", { where: [["applicantId", "==", userId]], orderBy: ["at", "desc"], limit: 100 }),
@@ -658,22 +669,23 @@ export const jobsModule: Module = {
     ]);
     // Old business pictures are removed from the database the next time the owner's data is read.
     if (business?.photos?.length) await coreRef.store.update("businesses", userId, { photos: [] });
+    const businessAccess = canAccessBusinessFlow(user);
     const jobCredits =
-      credits?.value.remaining && credits.value.expiresAt > coreRef.clock()
+      businessAccess && credits?.value.remaining && credits.value.expiresAt > coreRef.clock()
         ? credits.value
         : null;
     return {
-      listings,
-      applications: mine,
-      applicants: theirs.map((t) => ({
+      // Until launch, every job/business record and its related applications are private to allowlisted users.
+      listings: businessAccess ? listings : listings.filter((listing) => listing.kind !== "Job"),
+      applications: businessAccess ? mine : [],
+      applicants: businessAccess ? theirs.map((t) => ({
         ...t,
         // A phone number is shared with the employer only once they shortlist the person.
         phone: t.decision === "Shortlisted" || t.status === "Interview scheduled" || t.status === "Hired" ? t.phone : "",
-      })),
+      })) : [],
+      business: businessAccess && business ? { ...business, photos: [] } : null,
       saved: saved?.jobs ?? [],
-      business: business ? { ...business, photos: [] } : null,
-      jobCredits,
-      freeFirstPostUsed: Boolean(freePostClaim?.value),
+      ...(businessAccess ? { jobCredits, freeFirstPostUsed: Boolean(freePostClaim?.value) } : {}),
     };
   },
   adminCollections: ["listings"] as const,

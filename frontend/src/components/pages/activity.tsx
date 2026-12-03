@@ -24,7 +24,7 @@ type Entry = {
 };
 
 export function ActivityPage() {
-  const { state, dispatch, getJob } = useDemoState();
+  const { state, dispatch, getJob, businessFlowAccess } = useDemoState();
   const [tab, setTab] = useState<Tab>("All activity");
   const [pending, setPending] = useState<{
     title: string;
@@ -32,13 +32,24 @@ export function ActivityPage() {
     label: string;
     run: () => void;
   } | null>(null);
-  const saved = state.savedJobs
-    .map((id) => jobs.find((j) => j.id === id))
-    .filter((j): j is NonNullable<typeof j> => Boolean(j));
+  const visibleApplications = businessFlowAccess ? state.applications : [];
+  const visibleListings = businessFlowAccess
+    ? state.listings
+    : state.listings.filter((listing) => listing.kind !== "Job");
+  const saved = businessFlowAccess
+    ? state.savedJobs
+        .map((id) => jobs.find((job) => job.id === id))
+        .filter((job): job is NonNullable<typeof job> => Boolean(job))
+    : [];
+  const tabs = businessFlowAccess
+    ? TABS
+    : TABS.filter((item) => item === "All activity" || item === "My work posts");
+  const visibleTab =
+    !businessFlowAccess && (tab === "Applications" || tab === "Saved jobs") ? "All activity" : tab;
   const at = () => nowIso();
 
   const entries = useMemo<Entry[]>(() => {
-    const apps: Entry[] = state.applications.map((app) => ({
+    const apps: Entry[] = visibleApplications.map((app) => ({
       id: app.id,
       kind: "Applications",
       at: app.at,
@@ -111,7 +122,7 @@ export function ActivityPage() {
         </>
       ),
     }));
-    const posts: Entry[] = state.listings
+    const posts: Entry[] = visibleListings
       .filter((l) => l.source === "user")
       .map((post) => ({
         id: post.id,
@@ -153,13 +164,13 @@ export function ActivityPage() {
         ),
       }));
     return [...apps, ...posts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  }, [state.applications, state.listings, dispatch, getJob]);
+  }, [visibleApplications, visibleListings, dispatch, getJob]);
 
-  const shown = tab === "All activity" ? entries : entries.filter((e) => e.kind === tab);
+  const shown = visibleTab === "All activity" ? entries : entries.filter((e) => e.kind === visibleTab);
   const counts: Record<Tab, number> = {
     "All activity": entries.length,
-    Applications: state.applications.length,
-    "My work posts": state.listings.filter((l) => l.source === "user").length,
+    Applications: visibleApplications.length,
+    "My work posts": visibleListings.filter((l) => l.source === "user").length,
     "Saved jobs": saved.length,
   };
   const icon = (kind: Entry["kind"]) =>
@@ -192,12 +203,12 @@ export function ActivityPage() {
         </span>
       </div>
       <div className="filter-tabs activity-tabs" role="tablist" aria-label="Activity type">
-        {TABS.map((item) => (
+        {tabs.map((item) => (
           <Button
             key={item}
             role="tab"
-            aria-selected={tab === item}
-            variant={tab === item ? "default" : "outline"}
+            aria-selected={visibleTab === item}
+            variant={visibleTab === item ? "default" : "outline"}
             size="sm"
             onClick={() => setTab(item)}
           >
@@ -205,7 +216,7 @@ export function ActivityPage() {
           </Button>
         ))}
       </div>
-      {tab === "Saved jobs" ? (
+      {visibleTab === "Saved jobs" ? (
         saved.length ? (
           <div className="activity-list">
             {saved.map((job) => (
@@ -270,17 +281,23 @@ export function ActivityPage() {
         <EmptyState
           image="schedule-service"
           title={
-            tab === "All activity"
+            visibleTab === "All activity"
               ? "Your next step starts nearby."
               : `No ${tab.toLowerCase()} yet.`
           }
-          text="When you apply for a job or post work, you’ll find it here."
+          text={
+            businessFlowAccess
+              ? "When you apply for a job or post work, you’ll find it here."
+              : "Your work posts and service activity will appear here."
+          }
           action={
-            <Button asChild>
-              <Link to="/jobs">
-                Explore what’s nearby <ArrowRight size={15} />
-              </Link>
-            </Button>
+            businessFlowAccess ? (
+              <Button asChild>
+                <Link to="/jobs">
+                  Explore what’s nearby <ArrowRight size={15} />
+                </Link>
+              </Button>
+            ) : undefined
           }
         />
       )}
