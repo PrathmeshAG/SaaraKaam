@@ -1,5 +1,5 @@
-.admin-root /* Enterprise admin console — scoped exclusively to the admin route tree. */
-.admin-enterprise {
+/* Enterprise admin console — scoped exclusively to the admin route tree. */
+.admin-root.admin-enterprise {
   --admin-ink: #172b3d;
   --admin-muted: #66788a;
   --admin-line: #e4eaf0;
