@@ -24,14 +24,23 @@ describe("admin worker profile editing", () => {
     const s = await setup("memory"); const person = await s.login("profile-user");
     expect((await s.call("PATCH", `/admin/users/${person.id}/profile`, person.token, { name: "Not allowed", reason: "Trying to change a profile" })).status).toBe(403);
   });
-  it("rejects protected fields, blank names and missing reasons", async () => {
+  it("rejects protected fields individually, blank names and reasons shorter than 10 characters", async () => {
     cfg.adminPasscode = "profile-edit-test"; cfg.production = false;
     const s = await setup("memory"); const person = await s.login("profile-locked");
     await s.core.saveWorker(person.id, { trade: "plumber", city: "Nagpur", area: "Dharampeth" });
     const admin = (await s.call("POST", "/auth/admin", null, { passcode: "profile-edit-test" })).body["token"] as string;
     const path = `/admin/users/${person.id}/profile`;
-    expect((await s.call("PATCH", path, admin, { name: "Should not save", phone: "9876543210", email: "new@example.com", authUid: "replacement", wallet: 999999, verified: true, roleLabel: "admin", plan: "premium", leadCredits: 500, reason: "Protected values test" })).status).toBe(400);
+    const protectedFields = [
+      { role: "admin" }, { phone: "9876543210" }, { email: "new@example.com" },
+      { authUid: "replacement" }, { wallet: 999999 }, { verified: true },
+      { roleLabel: "admin" }, { plan: "premium" }, { leadCredits: 500 },
+    ];
+    for (const field of protectedFields) {
+      expect((await s.call("PATCH", path, admin, { bio: "Must not save", ...field, reason: "Protected field test" })).status).toBe(400);
+    }
     expect((await s.call("PATCH", path, admin, { name: "   ", reason: "Name cleanup" })).status).toBe(400);
-    expect((await s.call("PATCH", path, admin, { bio: "Changed", reason: "  " })).status).toBe(400);
+    expect((await s.call("PATCH", path, admin, { bio: "Changed", reason: "123456789" })).status).toBe(400);
+    const exactMinimum = await s.call("PATCH", path, admin, { bio: "Reason length boundary", reason: "1234567890" });
+    expect(exactMinimum.status).toBe(200);
   });
 });
