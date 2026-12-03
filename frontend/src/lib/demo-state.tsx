@@ -272,7 +272,9 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     for (const m of clientModules) {
       if (!m.load) continue;
       try {
-        rawDispatch({ type: "serverLoad", name: m.name, data: await m.load() });
+        const data = await m.load();
+        if (m.name === "jobs") setBusinessFlowAccess(true);
+        rawDispatch({ type: "serverLoad", name: m.name, data });
       } catch {
         /* keep what is on screen */
       }
