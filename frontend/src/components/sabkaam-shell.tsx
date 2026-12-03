@@ -125,7 +125,7 @@ function PlaceActions({ onDone }: { onDone: () => void }) {
 
 /** Asked once, on the first visit. "Not now" keeps the default city and does not ask again. */
 function LocationPrompt() {
-  const { state, dispatch } = useDemoState();
+  const { state, dispatch, businessFlowAccess } = useDemoState();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -139,7 +139,7 @@ function LocationPrompt() {
         <DialogHeader>
           <DialogTitle>Where do you need help?</DialogTitle>
           <DialogDescription>
-            Allow your live location to find workmen and jobs nearby. You can also enter any city in India in your profile.
+            {businessFlowAccess ? "Allow your live location to find workmen and jobs nearby. You can also enter any city in India in your profile." : "Allow your live location to find workmen nearby. You can also enter any city in India in your profile."}
           </DialogDescription>
         </DialogHeader>
         <PlaceActions onDone={close} />
@@ -269,7 +269,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             />
           </form>
           <nav className="v2-nav" aria-label="Main navigation">
-            {navItems.slice(1, 5).map((item) => (
+            {navItems.filter((item) => businessFlowAccess || item.to !== "/jobs").slice(1, 5).map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
@@ -345,7 +345,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                   })}
                   <div className="v2-menu-sep" role="separator" />
                   <p className="v2-menu-group">
-                    {hasWorker || hasBusiness ? "Your spaces" : "Earn or hire"}
+                    {hasWorker || (businessFlowAccess && hasBusiness) ? "Your spaces" : businessFlowAccess ? "Earn or hire" : "Earn"}
                   </p>
                   {hasWorker ? (
                     <Link to="/worker" className="v2-menu-link">
@@ -402,7 +402,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
         <div className="v2-footer-inner">
           <div className="v2-footer-brand">
             <BrandLogo size={30} />
-            <p>Local people, good work. Book trusted workmen and find jobs near you.</p>
+            <p>{businessFlowAccess ? "Local people, good work. Book trusted workmen and find jobs near you." : "Local people, good work. Book trusted workmen for everyday services near you."}</p>
             <SocialLinks />
             {!apiEnabled && <small>Demo mode: sample data.</small>}
           </div>
@@ -415,7 +415,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             {businessFlowAccess && <Link to="/jobs">Find work</Link>}
             <Link to="/explore">Explore</Link>
           </nav>
-          <nav aria-label="Workmen and businesses">
+          <nav aria-label={businessFlowAccess ? "Workmen and businesses" : "Workmen"}>
             <h3>Work with us</h3>
             <Link to="/worker/setup">Become a workman</Link>
             {businessFlowAccess && <Link to="/business">For businesses</Link>}
@@ -458,7 +458,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       </footer>
       <LiveStatus />
       <nav className="mobile-bottom-nav lg:hidden" aria-label="Bottom navigation">
-        {bottomItems.map((item) => {
+        {bottomItems.filter((item) => businessFlowAccess || item.to !== "/jobs").map((item) => {
           const Icon = item.icon;
           const active = isActivePath(pathname, item.to);
           return (
