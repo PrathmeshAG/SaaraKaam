@@ -82,32 +82,32 @@ export function ExplorePage() {
             <span>{shown.length} categories</span>
           </div>
           {shown.length ? (
-        <div className="category-grid">
-          {shown.map((category, index) => {
-            const count = counts[category] ?? 0;
-            const art = ART[category] ?? "garden";
-            const label = count
-              ? `${count} ${count === 1 ? "listing" : "listings"} nearby`
-              : "Be the first to post here";
-            const inner = (
-              <>
-                <span className={`category-art category-tone-${index % 4}`}>
-                  <Art name={art} />
-                </span>
-                <span>
-                  <strong>{category}</strong>
-                  <small>{label}</small>
-                </span>
-                <ArrowUpRight size={15} />
-              </>
-            );
-            return (
-              <Link key={category} to="/jobs" search={{ category }} className="category-tile">
-                {inner}
-              </Link>
-            );
-          })}
-        </div>
+            <div className="category-grid">
+              {shown.map((category, index) => {
+                const count = counts[category] ?? 0;
+                const art = ART[category] ?? "garden";
+                const label = count
+                  ? `${count} ${count === 1 ? "listing" : "listings"} nearby`
+                  : "Be the first to post here";
+                const inner = (
+                  <>
+                    <span className={`category-art category-tone-${index % 4}`}>
+                      <Art name={art} />
+                    </span>
+                    <span>
+                      <strong>{category}</strong>
+                      <small>{label}</small>
+                    </span>
+                    <ArrowUpRight size={15} />
+                  </>
+                );
+                return (
+                  <Link key={category} to="/jobs" search={{ category }} className="category-tile">
+                    {inner}
+                  </Link>
+                );
+              })}
+            </div>
           ) : (
             <EmptyState
               title="No exact match found."
