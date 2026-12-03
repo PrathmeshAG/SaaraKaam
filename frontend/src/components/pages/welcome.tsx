@@ -24,7 +24,7 @@ import {
 type Mode = "signin" | "signup" | "reset" | "verify";
 
 export function WelcomePage() {
-  const { signIn } = useDemoState();
+  const { signIn, businessFlowAccess } = useDemoState();
   const navigate = useNavigate();
   const router = useRouter();
   const next =
@@ -98,7 +98,7 @@ export function WelcomePage() {
     <PageFrame
       eyebrow="Welcome to SaaraKaam"
       title="Har Kaam Ke Liye, Sahi Insaan."
-      description="Book trusted local workmen and everyday services in one place."
+      description={businessFlowAccess ? "Find work, hire people, and book services in one place." : "Book trusted local workmen and everyday services in one place."}
     >
       <div className="welcome-layout">
         <div className="welcome-copy">
@@ -122,7 +122,7 @@ export function WelcomePage() {
             <>
               <DemoNotice>Demo sign-in only. No account is created.</DemoNotice>
               <h2>Welcome to SaaraKaam</h2>
-              <p>Start exploring local services.</p>
+              <p>{businessFlowAccess ? "Start exploring local work and services." : "Start exploring local services."}</p>
               <Button className="w-full" type="button" onClick={() => finish({})}>
                 Continue in demo mode <ArrowRight size={15} />
               </Button>
@@ -137,7 +137,7 @@ export function WelcomePage() {
                 <strong>SaaraKaam</strong>
               </div>
               <h2>Welcome back</h2>
-              <p>Sign in to book workers and manage your bookings.</p>
+              <p>{businessFlowAccess ? "Sign in to book workers, post tasks and apply for jobs." : "Sign in to book workers and manage your bookings."}</p>
               <button
                 type="button"
                 className="google-btn"
