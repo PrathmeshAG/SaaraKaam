@@ -523,11 +523,11 @@ export class Core {
   /** Staff can correct public-facing worker profile text only. */
   async updateWorkerProfile(
     userId: string,
-    patch: { name?: string | undefined; city?: string | undefined; area?: string | undefined; trade?: WorkerDoc["trade"] | undefined; headline?: string | undefined; bio?: string | undefined; skills?: string[] | undefined; languages?: string[] | undefined; workingDays?: string | undefined; hours?: string | undefined; serviceAreas?: string[] | undefined },
+    patch: { name?: string | undefined; city?: string | undefined; area?: string | undefined; trade?: WorkerDoc["trade"] | undefined; headline?: string | undefined; bio?: string | undefined; skills?: string[] | undefined; languages?: string[] | undefined },
     rawReason: string, adminId: string, actor: string,
   ) {
     const reason = cleanText(rawReason, 500);
-    if (reason.length < 5) bad("Enter a reason for this edit.");
+    if (reason.length < 10) bad("Enter a reason of at least 10 characters.");
     const clean: Record<string, unknown> = {};
     if (patch.name !== undefined) { const v = cleanText(patch.name, 60); if (v.length < 2) bad("Enter the worker's full name."); clean["name"] = v; }
     if (patch.city !== undefined) clean["city"] = cleanText(patch.city, 40);
@@ -537,9 +537,6 @@ export class Core {
     if (patch.bio !== undefined) clean["bio"] = cleanText(patch.bio, 600);
     if (patch.skills !== undefined) clean["skills"] = patch.skills.map((v) => cleanText(v, 40));
     if (patch.languages !== undefined) clean["languages"] = patch.languages.map((v) => cleanText(v, 30));
-    if (patch.workingDays !== undefined) clean["workingDays"] = cleanText(patch.workingDays, 40);
-    if (patch.hours !== undefined) clean["hours"] = cleanText(patch.hours, 40);
-    if (patch.serviceAreas !== undefined) clean["serviceAreas"] = patch.serviceAreas.map((v) => cleanText(v, 30));
     if (!Object.keys(clean).length) bad("Change at least one profile field.");
     const at = this.clock();
     const result = await this.store.tx(async (tx) => {
