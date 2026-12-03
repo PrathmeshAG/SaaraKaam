@@ -1,4 +1,5 @@
 import { renderToString } from "react-dom/server";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { HomePage } from "@/components/pages/home";
 
@@ -18,7 +19,7 @@ vi.mock("@/lib/demo-state", () => ({
 vi.mock("@tanstack/react-router", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
   return {
-    Link: ({ children, to, ...props }: { children?: React.ReactNode; to?: unknown; [key: string]: unknown }) =>
+    Link: ({ children, to, ...props }: { children?: ReactNode; to?: unknown; [key: string]: unknown }) =>
       React.createElement("a", { ...props, href: typeof to === "string" ? to : "#" }, children),
     useNavigate: () => () => undefined,
   };
