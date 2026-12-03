@@ -24,6 +24,11 @@ export const config = {
   adminEmails: (env["ADMIN_EMAILS"] ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   sentryDsn: env["SENTRY_DSN"] ?? "",
   authProvider: (env["AUTH_PROVIDER"] ?? "dev") as "dev" | "firebase",
+  /** Business registration/job posting is off unless globally enabled or the verified internal user ID is allowlisted. */
+  businessFlowEnabled: env["BUSINESS_FLOW_ENABLED"] === "true",
+  businessFlowAllowedUserIds: (env["BUSINESS_FLOW_ALLOWED_USER_IDS"] ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  /** UTC ISO timestamp captured at deployment; only Job listings created before this may use legacy employer responses. */
+  businessFlowLegacyCutoff: env["BUSINESS_FLOW_LEGACY_CUTOFF"] ?? "",
   /** "demo": no money moves. "razorpay": real orders, signature checks, webhooks and refunds. Set automatically when the keys are present. */
   razorpay: {
     keyId: env["RAZORPAY_KEY_ID"] ?? "",
