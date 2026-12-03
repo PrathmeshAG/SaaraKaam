@@ -671,7 +671,7 @@ export const jobsModule: Module = {
         : null;
     return {
       // Until launch, every job/business record and its related applications are private to allowlisted users.
-      listings: businessAccess ? listings : [],
+      listings: businessAccess ? listings : listings.filter((listing) => listing.kind !== "Job"),
       applications: businessAccess ? mine : [],
       applicants: businessAccess ? theirs.map((t) => ({
         ...t,
