@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminLayout } from "@/components/admin/admin-shell";
 import { AdminOverview } from "@/components/admin/overview";
+import { AdminDataTable } from "@/components/admin/data-table";
 
 const mockState = vi.hoisted(() => ({
   state: {
@@ -19,7 +20,9 @@ const mockState = vi.hoisted(() => ({
     audit: [],
     adminGateway: null,
     adminUsage: null,
+    adminWorkers: [] as { id: string; name: string; city: string; area: string; trade: string }[],
   },
+  adminSync: { loading: false, loaded: false, error: null as string | null },
   reviewQueue: 0,
   openReports: 0,
   pendingSuggestions: 0,
@@ -36,6 +39,7 @@ vi.mock("@/components/pages/shared", () => ({
   Time: () => <span>Just now</span>,
 }));
 vi.mock("@/lib/sabkaam", () => ({ formatINR: (value: number) => `₹${value}` }));
+vi.mock("@/lib/store", () => ({ allBookings: (state: { platformBookings?: unknown[]; bookings?: unknown[] }) => state.platformBookings ?? state.bookings ?? [] }));
 vi.mock("@tanstack/react-router", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
   return {
@@ -62,7 +66,9 @@ describe("enterprise admin UI", () => {
       audit: [],
       adminGateway: null,
       adminUsage: null,
+      adminWorkers: [],
     };
+    mockState.adminSync = { loading: false, loaded: false, error: null };
   });
 
   it("renders the grouped enterprise navigation, breadcrumb, search and admin profile", () => {
@@ -72,16 +78,48 @@ describe("enterprise admin UI", () => {
     expect(screen.getByText("Workspace")).toBeInTheDocument();
     expect(screen.getByText("Operations")).toBeInTheDocument();
     expect(screen.getByText("Finance")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Search admin pages" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Search loaded workers and bookings" })).toBeInTheDocument();
+    expect(document.querySelector(".admin-root.admin-enterprise")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Admin profile menu" })).toBeInTheDocument();
     expect(screen.getByText("Route content")).toBeInTheDocument();
   });
 
-  it("filters global navigation search results without changing route behavior", () => {
+  it("searches loaded workers and navigates to the matching admin screen", () => {
+    mockState.state.adminWorkers = [{ id: "w1", name: "Arun Patil", city: "Nagpur", area: "Dighori", trade: "plumber" }];
     render(<AdminLayout />);
-    fireEvent.change(screen.getByRole("textbox", { name: "Search admin pages" }), { target: { value: "workers" } });
-    expect(screen.getByRole("listbox", { name: "Matching pages" })).toHaveTextContent("Workers");
-    expect(within(screen.getByRole("listbox", { name: "Matching pages" })).queryByRole("link", { name: "Bookings" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search loaded workers and bookings" }), { target: { value: "Arun" } });
+    const option = screen.getByRole("option", { name: /Arun Patil/ });
+    expect(option.closest("a")).toHaveAttribute("href", "/admin/workers");
+  });
+
+  it("shows a skeleton while the initial admin dataset is loading", () => {
+    mockState.adminSync = { loading: true, loaded: false, error: null };
+    render(<AdminLayout />);
+    expect(screen.getByRole("region", { name: "Loading admin data" })).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("shows a retryable error when the initial admin dataset fails", () => {
+    mockState.adminSync = { loading: false, loaded: false, error: "Network unavailable" };
+    render(<AdminLayout />);
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn’t load admin data");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("sorts loaded table rows and paginates them client-side", () => {
+    const rows = Array.from({ length: 30 }, (_, index) => ({ name: "User " + (30 - index), age: 30 - index }));
+    render(<AdminDataTable label="Test records"><table><thead><tr><th>Name</th><th>Age</th></tr></thead><tbody>
+      {rows.map((row) => <tr key={row.name}><td>{row.name}</td><td>{row.age}</td></tr>)}
+    </tbody></table></AdminDataTable>);
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(26);
+    fireEvent.click(within(table).getByRole("button", { name: /Age/ }));
+    expect(table.querySelector("tbody tr")?.textContent).toContain("1");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(table.querySelector("tbody tr")?.textContent).toContain("26");
+    fireEvent.change(screen.getByRole("combobox", { name: "Rows per page in Test records" }), { target: { value: "50" } });
+    expect(within(table).getAllByRole("row")).toHaveLength(31);
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter Test records" }), { target: { value: "User 2" } });
+    expect(screen.getByText("11 records")).toBeInTheDocument();
   });
 
   it("renders dashboard metrics from the current state and shows the operational queues", () => {
