@@ -392,18 +392,18 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     if (canAccessBusinessFlow({ id: a.userId })) return { ...result, businessFlowAccess: true, legacyBusinessAccess: false };
     const x = result.changed && result.x && typeof result.x === "object" ? { ...result.x } : undefined;
     let legacyBusinessAccess = false;
-    if (x && x.jobs && typeof x.jobs === "object") {
-      const jobs = { ...(x.jobs as Record<string, unknown>) };
-      legacyBusinessAccess = jobs.legacyBusinessAccess === true;
+    if (x && x["jobs"] && typeof x["jobs"] === "object") {
+      const jobs = { ...(x["jobs"] as Record<string, unknown>) };
+      legacyBusinessAccess = jobs["legacyBusinessAccess"] === true;
       if (!legacyBusinessAccess) {
         // Keep the client module's stable shape while withholding private employer workspace data.
-        jobs.listings = [];
-        jobs.applicants = [];
-        jobs.business = null;
+        jobs["listings"] = [];
+        jobs["applicants"] = [];
+        jobs["business"] = null;
       }
-      delete jobs.jobCredits;
-      delete jobs.freeFirstPostUsed;
-      x.jobs = jobs;
+      delete jobs["jobCredits"];
+      delete jobs["freeFirstPostUsed"];
+      x["jobs"] = jobs;
     }
     return { ...result, ...(x ? { x } : {}), businessFlowAccess: false, ...(result.changed ? { legacyBusinessAccess } : {}) };
   });
