@@ -18,7 +18,7 @@ import { CITY_NAMES, areasOf, isSafeMapsUrl, mapsSearchUrl } from "@/lib/geo";
 import { planQuote, withGst } from "@/lib/payments";
 import { type JobType, formatINR, monthlyPay, normalizeIndianMobile } from "@/lib/sabkaam";
 import { keywordHit } from "@/lib/store";
-import { EmptyState } from "./shared";
+import { ComingSoonPage, EmptyState } from "./shared";
 
 const STEPS = ["The job", "Where & who", "Plan & pay"] as const;
 const UNITS = ["month", "day", "hour", "shift"] as const;
@@ -55,11 +55,7 @@ const MIN_MONTHLY = 8000;
 /** Posting a job needs a business profile first: the shop page and address come from it. */
 export function PostJobPage() {
   const { state, businessFlowAccess } = useDemoState();
-  if (!businessFlowAccess) return (
-    <PageFrame eyebrow="Business features paused" title="Job posting is temporarily unavailable" description="Existing job listings remain visible and applications continue normally. New business job posting is currently restricted.">
-      <p className="text-sm text-muted-foreground">Existing employers can continue responding to applicants on eligible pre-deployment listings from Business space.</p>
-    </PageFrame>
-  );
+  if (!businessFlowAccess) return <ComingSoonPage title="Job posting is coming soon" description="Business registration, hiring and job management are currently restricted while SaaraKaam prepares for launch." />;
   if (state.business.ready) return <PostJobForm />;
   return (
     <PageFrame
