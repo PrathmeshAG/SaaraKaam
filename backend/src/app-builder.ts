@@ -105,9 +105,7 @@ const adminWorkerProfilePatch = z.object({
   headline: z.string().trim().max(100).optional(), bio: z.string().trim().max(600).optional(),
   skills: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   languages: z.array(z.string().trim().min(1).max(30)).max(8).optional(),
-  workingDays: z.string().trim().max(40).optional(), hours: z.string().trim().max(40).optional(),
-  serviceAreas: z.array(z.string().trim().min(1).max(30)).max(15).optional(),
-  reason: z.string().trim().min(5, "Enter a reason for this edit.").max(500),
+  reason: z.string().trim().min(10, "Enter a reason of at least 10 characters.").max(500),
 }).strict().superRefine((value, ctx) => {
   if (Object.keys(value).every((key) => key === "reason"))
     ctx.addIssue({ code: "custom", message: "Change at least one profile field." });
