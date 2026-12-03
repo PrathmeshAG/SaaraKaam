@@ -74,6 +74,7 @@ export function WorkersPage({
     () =>
       workers.filter(
         (w) =>
+          w.accepting &&
           (!activeTrade || w.trade === activeTrade.key) &&
           (!query.trim() || trade || matchesWorker(w, query) || searchTrade?.key === w.trade) &&
           (!verifiedOnly || w.verified) &&
@@ -190,7 +191,7 @@ export function WorkersPage({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {TRADES.map((tr) => {
                 const count = workers.filter(
-                  (w) => w.trade === tr.key && serveability(w, city, 0, area).ok,
+                  (w) => w.accepting && w.trade === tr.key && serveability(w, city, 0, area).ok,
                 ).length;
                 return (
                   <button
