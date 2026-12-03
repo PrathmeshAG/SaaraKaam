@@ -23,13 +23,15 @@ export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
     "Terms & Conditions",
     `
 ## 1. Who we are
-{{companyName}} ("SaaraKaam", "we") runs a website and app where people book local service workers (plumber, electrician, carpenter, painter, photographer, cleaner and similar) and where shops and businesses post local jobs. Our address: {{companyAddress}}. By using SaaraKaam you accept these terms, the Refund & Cancellation Policy, the Privacy Policy and the Rules & Regulations.
+**Last updated: 4 December 2026**
+
+{{companyName}} ("SaaraKaam", "we") runs a website and app where customers book local service workers (plumber, electrician, carpenter, painter, photographer, cleaner and similar). Our address: {{companyAddress}}. By using SaaraKaam you accept these terms, the Refund & Cancellation Policy, the Privacy Policy and the Rules & Regulations.
 
 ## 2. We are a marketplace
-SaaraKaam connects customers, workers, employers and job seekers. Workers and employers are independent people and businesses, not our employees. Workers set their own work price, time and method. We do not do the work, we do not guarantee its quality, and we are not a party to the agreement between a customer and a worker, or between an employer and a job seeker. We do our best to keep people safe (ID checks, visit code, reviews, reports), but you must use your own judgement.
+SaaraKaam connects customers with independent workers. Workers set their own work price, time and method. We do not do the work, we do not guarantee its quality, and we are not a party to the agreement between a customer and a worker. We do our best to keep people safe (ID checks, visit code, reviews, reports), but you must use your own judgement.
 
 ## 3. Your account
-Customers, workers and business representatives must be at least 18 years old. A worker gives a date of birth and a government ID when registering: the type of ID, its full number, a clear photo of the ID and the name printed on it, which must be the same as the account name. Our team checks them against each other and may call you. Once the ID is on file, the worker cannot change it or the account name; to change either, contact support. Under-18 registrations are not eligible. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
+Customers and workers must be at least 18 years old. A worker gives a date of birth and a government ID when registering: the type of ID, its full number, a clear photo of the ID and the name printed on it, which must be the same as the account name. Our team checks them against each other and may call you. Once the ID is on file, the worker cannot change it or the account name; to change either, contact support. Under-18 registrations are not eligible. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
 
 ## 4. Booking a worker (customers)
 1. You send a request to a worker with the work, date, time and address.
@@ -41,43 +43,38 @@ Customers, workers and business representatives must be at least 18 years old. A
 7. After the work, tap **Confirm** if it is fine. If you do nothing, the job is accepted automatically **3 hours** after the worker marks the work done, and the visit charge goes to the worker. If something went wrong, report a problem within those 3 hours instead. Rating the worker is separate and optional: it neither releases nor holds the visit charge, and you can rate after the job is complete.
 The platform charge is not refunded, except in the cases in the Refund & Cancellation Policy.
 
-## 5. Workers
+## 6. Workers
 - **Profile.** A clear profile photo is compulsory. The green "ID verified" tick means our team saw an original ID. Do not use someone else's photo or identity.
 - **First customer is free.** After that you need a plan to take more customers. A customer is used when you enter the customer's visit code.
 - **Plans.** Mistri ₹129: 3 customers, 5 work photos. Karigar ₹199: 5 customers, Instagram and Facebook on your profile, 10 work photos, Karigar badge, a lift in the list, priority support. Ustaad ₹499: 10 customers, premium Ustaad tag, a place among the first 3 workers shown, priority for booking requests, special support, Instagram and Facebook, 10 work photos. The perks of a plan last until its customers are used. A higher plan can be added or upgraded; a lower plan cannot be bought while a higher one is running, and the plan that is running is shown as your current plan. You can still receive urgent requests with no customers left; the count never goes below zero. A plan cannot be refunded once any of its customers has been used.
 - **Wallet.** The visit charge of a finished job is added to your wallet after the customer confirms it, or automatically 3 hours after you mark the work done if no problem is reported. You can withdraw when the balance reaches the minimum shown. A transfer fee is deducted and shown before you confirm. Money is sent to the UPI ID you enter, which must be your own. Small withdrawals to a UPI ID we have already paid you on are sent automatically; a new UPI ID or a larger amount is checked by our team first. We may check, delay or refuse a payout if something looks wrong.
 - **Arrive on time.** If you have not entered the visit code within one hour after the booked time (for urgent bookings: within two hours after the customer pays), the booking is cancelled automatically, the customer gets a full refund including the platform charge, you lose one customer, and a missed booking is added to your record. Three missed bookings pause your profile for review. If you report that nobody was at home and the team finds the customer was home, it counts as a missed booking too. Message the customer in chat if you will be late.
 
-## 6. Businesses and job seekers
-- Job seekers pay nothing to SaaraKaam. No employer may ask a job seeker for money, deposits, training fees or payment to secure an interview or offer.
-- Businesses must provide truthful company and contact details, post genuine vacancies, clearly describe responsibilities and compensation where applicable, and must not post misleading, discriminatory, illegal, pyramid-scheme, or paid-to-apply listings. SaaraKaam may request verification and hold listings for review.
-- Applicant information may be used only for the relevant recruitment process and must be handled confidentially; businesses must not sell, forward, or misuse it.
-- A business can post one job free. After that it buys a monthly plan: Basic ₹499 (2 job posts, up to 40 applications on each job), Pro ₹999 (5 job posts, up to 100 applications each), Premium ₹1,999 (12 job posts, up to 250 applications each). When a job reaches its limit it stops taking applications.
-- To protect job seekers, a business may be asked for ID proof. A business whose ID our team checked gets a "Verified business" tag. Jobs from a business that is not yet checked may wait for review before they go live.
-- Jobs must be real, legal and not discriminatory. Fake, misleading or paid-to-apply jobs are removed and the business may be blocked.
+## 7. Repeat Booking Perks
+Visit Code Safety and the Service Guarantee are available only when you book through the SaaraKaam app or website. If you contact or hire a worker directly outside the SaaraKaam app or website, SaaraKaam is not responsible or liable for that service, and Visit Code Safety and the Service Guarantee do not apply.
 
-## 7. Chat and contact details
+## 8. Chat and contact details
 Before a booking, you can talk to a worker only with ready-made messages. When a booking is made, normal typing opens. When the booking is completed, declined, cancelled or in dispute, typing closes again and only ready-made messages remain. Phone numbers and social links are shared only as the app allows. Do not try to take the booking or payment off SaaraKaam.
 
-## 8. Payments
+## 9. Payments
 Online payments are processed by our payment partner (Razorpay). We do not store card or UPI details. If a payment fails or is charged twice, the extra amount is returned.
 
-## 9. What you upload
+## 10. What you upload
 Photos, voice introductions, résumés and messages you add stay yours. You allow us to store and show them as the app is meant to (for example your photo on your profile). Do not upload anything illegal, offensive, false or that belongs to someone else. We may remove content that breaks these terms.
 
-## 10. Not allowed
-Cheating, fake accounts, fake reviews, abuse, harassment, sharing contact details to avoid fees, using the service for anything illegal, trying to break or overload the service, or collecting other people's data.
+## 11. Not allowed
+Cheating, fake accounts, fake reviews, abuse, harassment, sharing contact details to take a booking or payment outside SaaraKaam, using the service for anything illegal, trying to break or overload the service, or collecting other people's data.
 
-## 11. Suspension
+## 12. Suspension
 We may warn, limit, pause or close an account, or remove content, if these terms are broken, if there are repeated complaints or missed bookings, or to keep people safe. You can close your account any time from Settings.
 
-## 12. Our responsibility
-We provide the service "as is". To the extent the law allows, we are not responsible for the work, behaviour, injury or loss caused by a worker, customer or employer, or for delays outside our control. Our total liability to you for any one booking or purchase is limited to the amount you paid us for it.
+## 13. Our responsibility
+We provide the service "as is". To the extent the law allows, we are not responsible for the work, behaviour, injury or loss caused by a worker or customer, or for delays outside our control. Our total liability to you for any one booking or purchase is limited to the amount you paid us for it.
 
-## 13. Changes
+## 14. Changes
 We may change these terms. We will show the new version and ask you to accept it again when the change is important. Using SaaraKaam after that means you accept it.
 
-## 14. Law and contact
+## 15. Law and contact
 Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or complaints: {{grievanceName}}, {{grievanceEmail}}, {{grievancePhone}}.
 `,
   ),
@@ -86,25 +83,26 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
     "Privacy Policy",
     `
 ## 1. What this covers
+**Last updated: 4 December 2026**
+
 {{companyName}} ("SaaraKaam", "we") respects your privacy. This policy explains what we collect, why, who sees it, and your choices. It follows Indian law, including the Digital Personal Data Protection Act, 2023.
 
 ## 2. What we collect
 - **Account:** name, email and profile picture from Google sign-in (or the email you register with); phone number if you add it.
 - **Location:** the city and area you choose, the address and map pin of the place where work is needed, and your live location only if you press "use my live location".
 - **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick (the type of ID, the full ID number, a photo of the ID and the name on it). The ID number and the photo are stored encrypted and are opened only by our verification staff, and each time is recorded. We use them only to check who you are, never for any other purpose.
-- **Businesses and job seekers:** business details, HR contact, business ID proof, résumé, applications, interview details.
 - **Bookings and payments:** bookings, amounts, payment and refund records, withdrawal requests and the UPI ID you give. We do not store full card or UPI credentials. Our payment partner does.
 - **Messages and reports:** chat, reports and support requests.
 - **Device and usage:** basic technical data, notification settings and security logs.
 
 ## 3. Why we use it
-To run bookings and jobs, show nearby workers, take payments and refunds, send alerts, keep the service safe (fraud checks, ID checks, reviews, reports), give support, meet legal duties, and improve the service.
+To run bookings, show nearby workers, take payments and refunds, send alerts, keep the service safe (fraud checks, ID checks, reviews, reports), give support, meet legal duties, and improve the service.
 
 ## 4. Who sees what
 - A worker sees the customer's phone and exact address only after accepting and (where the app says so) after payment. A customer sees a worker's phone only as the worker allows after a booking.
 - Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Karigar and Ustaad plans.
-- An employer sees the résumé and details of people who apply to their job. HR phone numbers are hidden from the public job feed.
-- The ID number and photo are seen only by our verification staff, never by customers, employers or other workers. Business proof is seen only by our staff.
+- Your account and verification details are used only as described in this policy and are not shown to other customers or workers.
+- The ID number and photo are seen only by our verification staff, never by customers or other workers.
 - We do not sell your personal data.
 
 ## 5. Who helps us run SaaraKaam
@@ -134,39 +132,43 @@ We keep a small amount of data in your browser (for example, to keep you signed 
     "Refund & Cancellation Policy",
     `
 ## 1. The two charges
+**Last updated: 4 December 2026**
+
 When you book a worker you pay a **visit charge** and a **platform charge**, both shown before you pay. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed under the applicable policy. Rating the worker is separate and does not affect it. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
 
-## 2. Before you pay
+## 2. Repeat Booking Perks
+Visit Code Safety and the Service Guarantee are available only when you book through the SaaraKaam app or website. If you contact or hire a worker directly outside the SaaraKaam app or website, SaaraKaam is not responsible or liable for that service, and these protections do not apply.
+
+## 3. Before you pay
 If the worker does not reply, declines, or you do not pay in time, nothing is charged. If you cancel before paying, nothing is charged.
 
-## 3. If you cancel after paying
+## 4. If you cancel after paying
 - **{{freeCancelHours}} hours or more before the booked time** (for urgent bookings, within the short window shown on the booking): the visit charge is refunded. The platform charge is not refunded.
 - **Less than that:** the visit charge goes to the worker for keeping the time free. The platform charge is not refunded.
 - **Cancelling closes** one hour before the booked time, and once the worker has left for your place. An urgent booking can be cancelled only in the first 10 minutes after the worker accepts. After that, tell the worker in chat or contact support.
 
-## 4. If the worker does not come (no-show)
+## 5. If the worker does not come (no-show)
 If the worker has not entered the visit code within **one hour after the booked time** (for urgent bookings: within two hours after you pay), the booking is cancelled automatically and you get a **full refund: the visit charge and the platform charge**. The worker is penalised and you see an alert on the booking. You do not need to do anything.
 
-## 5. After the worker has arrived (visit code entered)
+## 6. After the worker has arrived (visit code entered)
 Once the visit code is entered, the visit has happened. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is separate from the final work/service price and will not be included in, deducted from, or adjusted against that final payment. From then on:
 - The **platform charge is never refunded**, even if the booking is cancelled or closed afterwards.
 - The **visit charge** is released to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed. Rating the worker is separate and does not affect it.
 - If the worker **reaches your address and you are not available**, the app asks you to confirm. If you were not available, the visit charge goes to the worker and the platform charge is not refunded. If you were home, our team checks with both sides and you are refunded in full, including the platform charge.
 - If the worker **does not arrive** within one hour after the booked time (two hours after payment for urgent bookings), the booking is cancelled automatically and you are refunded in full, including the platform charge. If you raise an issue (for example, the work was not done as agreed, the person was not the one booked, or there was unsafe or improper behaviour), our team reviews it and may refund all, part or none of the visit charge, or release it to the worker, based on what happened.
 
-## 6. Issues and disputes
+## 7. Issues and disputes
 Raise an issue from the booking page or report the worker. Our team looks at both sides and the chat, and aims to decide within 2 working days. Our decision on the visit charge is final inside SaaraKaam. We cannot decide money that was paid to the worker directly.
 
-## 7. How refunds are paid
+## 8. How refunds are paid
 Refunds go back to the **same payment method** (UPI or card) used to pay, automatically, usually within 2 to 24 hours. Some banks take up to 5 working days. We cannot send a refund to a different account. If a refund fails we try again.
 
-## 8. Plans and purchases
+## 9. Plans and purchases
 - **Worker plans** (Mistri, Karigar, Ustaad) are not refundable once any customer from the plan has been used.
-- **Business plans** (Basic, Pro, Premium) are not refundable once any job post from the plan has been used. A job removed by us for breaking the rules does not get its price back.
 - A double charge or a payment that went through but did not give you what you bought is refunded in full.
 - Worker withdrawals: the transfer fee shown at withdrawal is not refunded.
 
-## 9. Contact
+## 10. Contact
 Write to {{grievanceEmail}} or call {{grievancePhone}}. Please send the booking details.
 `,
   ),
@@ -174,15 +176,15 @@ Write to {{grievanceEmail}} or call {{grievancePhone}}. Please send the booking 
     "disclaimer",
     "Disclaimer",
     `
-SaaraKaam is a marketplace. Workers, employers and job seekers are independent. We do not employ them, supervise their work, or guarantee the quality, price, safety, timing or result of any work or any job.
+**Last updated: 4 December 2026**
+
+SaaraKaam is a platform that connects customers with independent workers. We do not employ workers, supervise their work, or guarantee the quality, price, safety, timing or result of any service.
 
 **Your safety.** Check the worker's profile, reviews and ID tick. Share the visit code only when the worker has arrived. Do not pay the worker anything beyond the agreed work price. For emergencies (fire, gas leak, injury) call the emergency services first.
 
 **Prices.** Visit and platform charges are shown before you pay. The work price is the worker's own and is paid to the worker directly.
 
-**Jobs.** Applying to a job does not mean you will be hired. A "Verified business" tag means our team checked the business ID. It is not a promise about the job. Never pay money to get a job.
-
-**Information.** Profiles, reviews, distances and times are shown in good faith and may be wrong or late. Maps and addresses come from third parties.
+ **Information.** Profiles, reviews, distances and times are shown in good faith and may be wrong or late. Maps and addresses come from third parties.
 
 **Third parties.** We are not responsible for payment partners, banks, telecom or internet problems, or for websites linked from SaaraKaam.
 
@@ -194,6 +196,8 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
     "Rules & Regulations",
     `
 ## For everyone
+**Last updated: 4 December 2026**
+
 - Be polite. No abuse, threats, hate, harassment or sexual remarks.
 - Use your own account, your own photo and true details.
 - Keep bookings and payments on SaaraKaam. Do not share phone numbers, links or payment details in chat to avoid fees.
@@ -215,17 +219,7 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 - Keep your profile photo clear and real. Work photos must be your own work (5 photos; 10 with Karigar or Ustaad).
 - Do not take extra money, ask for advance payment off the app, or take the customer away from SaaraKaam.
 
-## Businesses and employers
-- Keep business information accurate and cooperate with identity/business verification when requested.
-- Post only real, legal jobs. No misleading listings, discriminatory requirements, paid-to-apply offers, deposits, recruitment fees or scams. Each job has a limit on applications set by your plan.
-- Do not ask applicants for money, deposits or documents you do not need.
-- Treat applicants fairly and do not discriminate.
-- Keep applicants' details private and use them only for hiring.
-
-## Job seekers
-- Apply with true details. Your résumé is shared with the employer you apply to.
-
-## What happens if rules are broken
+ ## What happens if rules are broken
 We may remove content, warn, limit features, pause or close the account, hold or refuse a payout, and report illegal acts to the authorities. Reports are reviewed by our team, usually within 2 working days.
 `,
   ),
@@ -233,18 +227,20 @@ We may remove content, warn, limit features, pause or close the account, hold or
     "grievance",
     "Grievance Redressal",
     `
-If you have a complaint about a booking, a payment, a refund, a worker, an employer, content on SaaraKaam, or your data, write to our Grievance Officer.
+**Last updated: 4 December 2026**
+
+If you have a complaint about a booking, a payment, a refund, a worker, content on SaaraKaam, or your data, write to our Grievance Officer.
 
 **Grievance Officer:** {{grievanceName}}
 **Email:** {{grievanceEmail}}
 **Phone:** {{grievancePhone}}
 **Address:** {{companyAddress}}
 
-**What to send:** your name, the phone or email on your account, the booking or job (if any), what happened, and screenshots if you have them.
+**What to send:** your name, the phone or email on your account, the booking (if any), what happened, and screenshots if you have them.
 
 **What we do:** we acknowledge your complaint within 48 hours and aim to resolve it within 30 days. For bookings and refunds we aim to decide within 2 working days. If you are not satisfied, you may approach the consumer forum or other authority under Indian law.
 
-You can also use "Report" on a worker, job or chat, or "Help & support" in the app.
+You can also use "Report" on a worker or chat, or "Help & support" in the app.
 `,
   ),
 ];
