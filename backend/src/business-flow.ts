@@ -9,4 +9,3 @@ export function canAccessBusinessFlow(user: BusinessFlowUser | null | undefined)
   if (!user || typeof user.id !== "string" || !user.id) return false;
   return config.businessFlowAllowedUserIds.includes(user.id);
 }
-\n
