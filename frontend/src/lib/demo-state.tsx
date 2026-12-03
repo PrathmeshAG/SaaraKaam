@@ -245,7 +245,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         `/sync?since=${force ? 0 : revRef.current}`,
       );
       if (typeof res.businessFlowAccess === "boolean") setBusinessFlowAccess(res.businessFlowAccess);
-      if (typeof res.legacyBusinessAccess === "boolean") setLegacyBusinessAccess(res.legacyBusinessAccess);
+      if (res.changed && typeof res.legacyBusinessAccess === "boolean") setLegacyBusinessAccess(res.legacyBusinessAccess);
       if (res.changed) {
         revRef.current = res.rev;
         rawDispatch({ type: "serverSync", snapshot: res as ServerSnapshot });
