@@ -147,7 +147,12 @@ export type PaymentDoc = {
   note: string;
 };
 
-export type AuditDoc = { id: string; at: string; actor: string; action: string };
+export type AuditDoc = {
+  id: string; at: string; actor: string; action: string;
+  /** Structured, append-only details for staff profile edits. */
+  adminId?: string; targetUserId?: string; field?: string;
+  oldValue?: unknown; newValue?: unknown; reason?: string;
+};
 export type AdminRole = "owner" | "admin" | "reviewer";
 /** Rank of each role. A higher role can do everything a lower one can. */
 export const ADMIN_RANK: Record<AdminRole, number> = { reviewer: 1, admin: 2, owner: 3 };

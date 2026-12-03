@@ -98,6 +98,20 @@ const workerBody = z
   })
   .partial();
 
+const adminWorkerProfilePatch = z.object({
+  name: z.string().trim().min(2, "Enter the worker's full name.").max(60).optional(),
+  city: z.string().trim().min(1).max(40).optional(), area: z.string().trim().max(60).optional(),
+  trade: z.enum(["plumber","electrician","carpenter","painter","photographer","ac-repair","cleaner","mover","tutor","cook","gardener","event-helper"]).optional(),
+  headline: z.string().trim().max(100).optional(), bio: z.string().trim().max(600).optional(),
+  skills: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
+  languages: z.array(z.string().trim().min(1).max(30)).max(8).optional(),
+  workingDays: z.string().trim().max(40).optional(), hours: z.string().trim().max(40).optional(),
+  serviceAreas: z.array(z.string().trim().min(1).max(30)).max(15).optional(),
+  reason: z.string().trim().min(5, "Enter a reason for this edit.").max(500),
+}).strict().superRefine((value, ctx) => {
+  if (Object.keys(value).every((key) => key === "reason"))
+    ctx.addIssue({ code: "custom", message: "Change at least one profile field." });
+});
 const num = (min: number, max: number) => z.number().finite().min(min).max(max);
 const text = (max: number) => z.string().max(max);
 const settingsPatch = z
@@ -186,6 +200,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   };
   const admin = (req: FastifyRequest, min: AdminRole = "reviewer"): Actor => {
     const c = claims(req) as { sub?: string; role?: string; email?: string } | null;
+    if (c?.role === "user") throw new HttpError(403, "Admin access required.");
     if (!c || c.role !== "admin") throw new HttpError(401, "Admin sign-in needed.");
     let who: { label: string; role: AdminRole };
     if (c.sub === "passcode") {
@@ -581,6 +596,12 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const b = parse(z.object({ status: z.enum(["Active", "Suspended"]) }), req.body);
     await core.setUserStatus(idParam(req), b.status, a.label ?? "admin");
     return { ok: true };
+  });
+  app.patch("/admin/users/:id/profile", async (req) => {
+    const a = admin(req, "admin");
+    const b = parse(adminWorkerProfilePatch, req.body);
+    const { reason, ...patch } = b;
+    return { ok: true, ...(await core.updateWorkerProfile(idParam(req), patch, reason, claims(req)?.sub ?? "admin", a.label ?? "admin")) };
   });
   // Support only: a worker cannot change their own name once the government ID is on file, so support does it here.
   app.post("/admin/users/:id/rename", async (req) => {
