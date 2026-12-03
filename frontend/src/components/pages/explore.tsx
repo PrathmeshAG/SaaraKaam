@@ -28,12 +28,12 @@ const ART: Record<string, ArtKey> = {
 };
 
 export function ExplorePage() {
-  const { state, workers } = useDemoState();
+  const { state, workers, businessFlowAccess } = useDemoState();
   const [query, setQuery] = useState("");
   const names = enabledCategoryNames(state);
   const counts = categoryCounts(state);
   const shownTrades = TRADES.filter((t) => matchesQuery(`${t.label} ${t.hi} ${t.mr}`, query));
-  const shown = names.filter((item) => matchesQuery(item, query));
+  const shown = businessFlowAccess ? names.filter((item) => matchesQuery(item, query)) : [];
 
   return (
     <PageFrame
@@ -75,11 +75,13 @@ export function ExplorePage() {
           </div>
         </>
       )}
-      <div className="explore-heading-row">
-        <span>Jobs by category</span>
-        <span>{shown.length} categories</span>
-      </div>
-      {shown.length || shownTrades.length ? (
+      {businessFlowAccess && (
+        <>
+          <div className="explore-heading-row">
+            <span>Jobs by category</span>
+            <span>{shown.length} categories</span>
+          </div>
+          {shown.length ? (
         <div className="category-grid">
           {shown.map((category, index) => {
             const count = counts[category] ?? 0;
@@ -106,11 +108,13 @@ export function ExplorePage() {
             );
           })}
         </div>
-      ) : (
-        <EmptyState
-          title="No exact match found."
-          text="Try a different search or describe the work you need."
-        />
+          ) : (
+            <EmptyState
+              title="No exact match found."
+              text="Try a different search or describe the work you need."
+            />
+          )}
+        </>
       )}
       {!apiEnabled && (
         <p className="results-footnote">
