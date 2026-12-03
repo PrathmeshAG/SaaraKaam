@@ -391,16 +391,20 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const result = await core.syncFor(a.userId, since);
     if (canAccessBusinessFlow({ id: a.userId })) return { ...result, businessFlowAccess: true };
     const x = result.x && typeof result.x === "object" ? { ...result.x } : undefined;
+    let legacyBusinessAccess = false;
     if (x && x.jobs && typeof x.jobs === "object") {
       const jobs = { ...(x.jobs as Record<string, unknown>) };
-      delete jobs.listings;
-      delete jobs.applicants;
-      delete jobs.business;
+      legacyBusinessAccess = jobs.legacyBusinessAccess === true;
+      if (!legacyBusinessAccess) {
+        delete jobs.listings;
+        delete jobs.applicants;
+        delete jobs.business;
+      }
       delete jobs.jobCredits;
       delete jobs.freeFirstPostUsed;
       x.jobs = jobs;
     }
-    return { ...result, ...(x ? { x } : {}), businessFlowAccess: false };
+    return { ...result, ...(x ? { x } : {}), businessFlowAccess: false, ...(result.changed ? { legacyBusinessAccess } : {}) };
   });
   app.post("/me/referral", async (req) => {
     const a = await user(req);
