@@ -243,6 +243,15 @@ describe("business flow access policy", () => {
     config.businessFlowAllowedUserIds = [];
     const normal = await server.login("normalworker");
 
+    const workPost = await server.call("POST", "/listings/work", normal.token, {
+      id: "work_post_1", title: "Need a plumber", workKind: "Plumbing", people: 1,
+      when: "Today", location: "Dharampeth, Nagpur", budget: "500",
+      skills: ["Tap repair"], category: "Repairs", description: "Fix a leaking tap.",
+      suggestion: null,
+    });
+    expect(workPost.status).toBe(200);
+    expect((await server.call("POST", "/listings/work_post_1/close", normal.token, {})).status).toBe(200);
+
     const saved = await server.call("POST", "/me/saved", normal.token, { id: "job_demo_123" });
     expect(saved.status).toBe(200);
     expect(saved.body["saved"]).toEqual(["job_demo_123"]);
