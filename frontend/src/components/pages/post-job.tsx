@@ -54,7 +54,8 @@ const MIN_MONTHLY = 8000;
 
 /** Posting a job needs a business profile first: the shop page and address come from it. */
 export function PostJobPage() {
-  const { state } = useDemoState();
+  const { state, businessFlowAccess } = useDemoState();
+  if (!businessFlowAccess) return <PageFrame eyebrow="Business features paused" title="Job posting is temporarily unavailable" description="Existing job listings remain visible and applications continue normally. New business job posting is currently restricted." />;
   if (state.business.ready) return <PostJobForm />;
   return (
     <PageFrame
