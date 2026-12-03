@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
 import { canAccessBusinessFlow, isLegacyBusinessJob } from "../src/business-flow.js";
+import { setup } from "./helpers.js";
 
 const previous = {
   enabled: config.businessFlowEnabled,
@@ -46,3 +47,16 @@ describe("business flow access policy", () => {
     expect(isLegacyBusinessJob("2026-12-03T23:59:59.000Z")).toBe(false);
   });
 });
+
+  it("blocks business write and verification routes for a signed-in non-allowlisted user", async () => {
+    const server = await setup();
+    config.businessFlowEnabled = false;
+    config.businessFlowAllowedUserIds = [];
+    const owner = await server.login("featureflag");
+
+    expect((await server.call("PUT", "/me/business", owner.token, {})).status).toBe(403);
+    expect((await server.call("GET", "/me/business-verification", owner.token)).status).toBe(403);
+    expect((await server.call("POST", "/me/business-verification", owner.token, {})).status).toBe(403);
+    expect((await server.call("POST", "/listings/job", owner.token, {})).status).toBe(403);
+    expect((await server.call("POST", "/payments/order", owner.token, { kind: "job-listing" })).status).toBe(403);
+  });
