@@ -96,6 +96,8 @@ export type DemoApi = {
   saveWorker: (worker: Worker, govId?: GovIdInput) => Promise<void>;
   ready: boolean;
   blocked: boolean;
+  businessFlowAccess: boolean;
+  legacyBusinessAccess: boolean;
   unreadNotifications: number;
   unreadMessages: number;
   reviewQueue: number;
@@ -152,6 +154,8 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   const [state, rawDispatch] = useReducer(reducer, undefined, initialState);
   const dispatch = rawDispatch;
   const [ready, setReady] = useState(false);
+  const [businessFlowAccess, setBusinessFlowAccess] = useState(!apiEnabled);
+  const [legacyBusinessAccess, setLegacyBusinessAccess] = useState(false);
   const [busyKeys, setBusyKeys] = useState<string[]>([]);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -240,6 +244,8 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       const res = await api<{ changed: boolean; rev: number } & Partial<ServerSnapshot>>(
         `/sync?since=${force ? 0 : revRef.current}`,
       );
+      if (typeof res.businessFlowAccess === "boolean") setBusinessFlowAccess(res.businessFlowAccess);
+      if (typeof res.legacyBusinessAccess === "boolean") setLegacyBusinessAccess(res.legacyBusinessAccess);
       if (res.changed) {
         revRef.current = res.rev;
         rawDispatch({ type: "serverSync", snapshot: res as ServerSnapshot });
@@ -566,6 +572,8 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       },
       ready,
       blocked: isBlocked(state),
+      businessFlowAccess,
+      legacyBusinessAccess,
       unreadNotifications: unreadNotificationCount(state),
       unreadMessages: unreadMessageCount(state),
       reviewQueue: reviewQueueCount(state),
@@ -594,7 +602,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       anyBusy: busyKeys.length > 0,
       busyFor: (id) => busyKeys.some((k) => k.endsWith(`:${id}`)),
     };
-  }, [state, ready, dispatchSmart, busyKeys]);
+  }, [state, ready, dispatchSmart, busyKeys, businessFlowAccess, legacyBusinessAccess]);
 
   return (
     <DemoStateContext.Provider value={apiValue}>
