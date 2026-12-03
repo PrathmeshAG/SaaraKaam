@@ -188,7 +188,10 @@ export function ActivityPage() {
         Activity is saved locally in this browser for your demo. “Simulate” and “Mark as done” are
         demo controls standing in for other people.
       </DemoNotice>
-      <div className="activity-stats">
+      <div
+        className="activity-stats"
+        style={{ gridTemplateColumns: businessFlowAccess ? undefined : "minmax(0, 1fr)" }}
+      >
         {businessFlowAccess && (
           <span>
             <strong>{counts.Applications}</strong>
