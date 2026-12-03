@@ -520,6 +520,58 @@ export class Core {
    * If the ID on file still matches the new name (a capital letter, a space), it stays. If it no longer matches, the ID and its
    * photo are cleared, the verified tick is removed, and the worker is asked to give the ID again.
    */
+  /** Staff can correct public-facing worker profile text only. */
+  async updateWorkerProfile(
+    userId: string,
+    patch: { name?: string | undefined; city?: string | undefined; area?: string | undefined; trade?: WorkerDoc["trade"] | undefined; headline?: string | undefined; bio?: string | undefined; skills?: string[] | undefined; languages?: string[] | undefined },
+    rawReason: string, adminId: string, actor: string,
+  ) {
+    const reason = cleanText(rawReason, 500);
+    if (reason.length < 10) bad("Enter a reason of at least 10 characters.");
+    const clean: Record<string, unknown> = {};
+    if (patch.name !== undefined) { const v = cleanText(patch.name, 60); if (v.length < 2) bad("Enter the worker's full name."); clean["name"] = v; }
+    if (patch.city !== undefined) clean["city"] = cleanText(patch.city, 40);
+    if (patch.area !== undefined) clean["area"] = cleanText(patch.area, 60);
+    if (patch.trade !== undefined) clean["trade"] = patch.trade;
+    if (patch.headline !== undefined) clean["headline"] = cleanText(patch.headline, 100);
+    if (patch.bio !== undefined) clean["bio"] = cleanText(patch.bio, 600);
+    if (patch.skills !== undefined) clean["skills"] = patch.skills.map((v) => cleanText(v, 40));
+    if (patch.languages !== undefined) clean["languages"] = patch.languages.map((v) => cleanText(v, 30));
+    if (!Object.keys(clean).length) bad("Change at least one profile field.");
+    const at = this.clock();
+    const result = await this.store.tx(async (tx) => {
+      const user = await tx.get<UserDoc>("users", userId);
+      if (!user) bad("User not found.", 404);
+      if (!user.workerId) bad("This account does not have a worker profile.", 404);
+      const worker = await tx.get<WorkerDoc>("workers", user.workerId);
+      if (!worker) bad("Worker profile not found.", 404);
+      const nextUser: Partial<UserDoc> = { updatedAt: at };
+      const nextWorker = { ...worker, updatedAt: at } as WorkerDoc;
+      const entries: AuditDoc[] = [];
+      for (const field of Object.keys(clean)) {
+        const newValue = clean[field];
+        let oldValue: unknown;
+        if (field === "name") { oldValue = user.name; nextUser.name = String(newValue); nextWorker.name = String(newValue); }
+        else if (field === "city") { oldValue = worker.city; nextUser.city = String(newValue); nextWorker.city = String(newValue); }
+        else if (field === "area") { oldValue = worker.area; nextUser.locality = String(newValue); nextWorker.area = String(newValue); }
+        else { oldValue = (worker as unknown as Record<string, unknown>)[field]; (nextWorker as unknown as Record<string, unknown>)[field] = newValue; }
+        if (JSON.stringify(oldValue) === JSON.stringify(newValue)) continue;
+        entries.push({ id: newId("a"), at, actor, action: `Edited worker profile field ${field} for ${userId}`, adminId, targetUserId: userId, field, oldValue, newValue, reason });
+      }
+      if (!entries.length) bad("The profile already has these values.", 409);
+      await tx.update("users", userId, nextUser as unknown as Record<string, unknown>);
+      await tx.set("workers", nextWorker);
+      for (const entry of entries) await tx.set("audit", entry);
+      return { worker: nextWorker, auditEntries: entries.length };
+    });
+    this.userCache.drop(userId);
+    this.workers.upsert(result.worker);
+    await this.bump([userId]);
+    this.invalidateAdmin("workers");
+    this.invalidateAdmin("audit");
+    return result;
+  }
+
   async renameByStaff(id: string, rawName: string, rawReason: string, by: string) {
     const name = cleanText(rawName, 60);
     const reason = cleanText(rawReason, 200);
