@@ -25,20 +25,22 @@ if (!authUid) {
   console.error("Usage: node scripts/resolve-business-owner.mjs <FIREBASE_AUTH_UID>");
   process.exit(1);
 }
-if (!projectId || !serviceAccountRaw) {
-  console.error("Missing FIREBASE_PROJECT_ID or FIREBASE_SERVICE_ACCOUNT in backend/.env.");
+if (!projectId) {
+  console.error("Missing FIREBASE_PROJECT_ID in backend/.env.");
   process.exit(1);
 }
 
-let serviceAccount;
-try {
-  serviceAccount = JSON.parse(serviceAccountRaw);
-} catch {
-  console.error("FIREBASE_SERVICE_ACCOUNT must be the complete service-account JSON on one line.");
-  process.exit(1);
+let credential;
+if (serviceAccountRaw) {
+  try {
+    credential = cert(JSON.parse(serviceAccountRaw));
+  } catch {
+    console.error("FIREBASE_SERVICE_ACCOUNT must be the complete service-account JSON on one line.");
+    process.exit(1);
+  }
 }
 
-if (getApps().length === 0) initializeApp({ credential: cert(serviceAccount), projectId });
+if (getApps().length === 0) initializeApp({ projectId, ...(credential ? { credential } : {}) });
 
 const db = getFirestore();
 const matches = await db.collection("users").where("authUid", "==", authUid).limit(3).get();
