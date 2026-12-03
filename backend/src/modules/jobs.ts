@@ -83,7 +83,12 @@ export const jobsModule: Module = {
     const today = () => core.clock().slice(0, 10);
     const ownerName = async (u: UserDoc) => u.name || u.email;
 
-    app.get("/jobs", { preHandler: h.requireBusinessFlow }, async (req, reply) => {
+    app.get("/jobs", {
+      preHandler: async (req) => {
+        // With the global feature flag on, the public job board stays public; otherwise require the allowlisted session.
+        if (!config.businessFlowEnabled) await h.requireBusinessFlow(req);
+      },
+    }, async (req, reply) => {
       const rows = await feed.get("f", () =>
         store.query<ListingDoc>("listings", { where: [["status", "==", "Live"]], orderBy: ["createdAt", "desc"], limit: 100 }),
       );
