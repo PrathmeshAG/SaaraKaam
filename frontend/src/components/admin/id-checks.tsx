@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { apiEnabled } from "@/lib/api";
 import { toast } from "sonner";
-import { Time } from "@/components/pages/shared";
+import { EmptyState, Time } from "@/components/pages/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { nowIso, useDemoState } from "@/lib/demo-state";
@@ -186,7 +186,7 @@ export function IdChecks() {
   const decided = (state.adminLive ? state.adminVerifications : [])
     .filter((r) => r.status !== "Submitted")
     .slice(0, 10);
-  if (rows.length === 0 && decided.length === 0) return null;
+  if (rows.length === 0 && decided.length === 0) return <section className="admin-card"><h2>ID checks</h2><EmptyState title="No identity checks yet." text="Government ID submissions appear here when a worker completes verification." /></section>;
   return (
     <section className="admin-card">
       <h2>ID checks waiting ({rows.length})</h2>
