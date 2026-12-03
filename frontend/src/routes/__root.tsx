@@ -122,7 +122,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "SaaraKaam | Local services" },
       {
         property: "og:description",
-        content: "Find local work, hire people, and book services with SaaraKaam.",
+        content: "Book trusted local workmen and everyday services with SaaraKaam.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
