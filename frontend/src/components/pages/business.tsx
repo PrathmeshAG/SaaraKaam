@@ -135,7 +135,7 @@ function BusinessWorkspace({ setup = false, legacyMode = false }: { setup?: bool
     void api<{ verification: typeof businessVerification }>("/me/business-verification")
       .then((result) => setBusinessVerification(result.verification))
       .catch(() => undefined);
-  }, [state.serverLive]);
+  }, [state.serverLive, legacyMode]);
   useEffect(() => setLegalName(form.name), [form.name]);
   const submitBusinessVerification = async (event: React.FormEvent) => {
     event.preventDefault();
