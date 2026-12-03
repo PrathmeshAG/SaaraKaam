@@ -253,6 +253,8 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       if ((e as { status?: number }).status === 401) {
         setToken("");
+        setBusinessFlowAccess(!apiEnabled);
+        setLegacyBusinessAccess(false);
         revRef.current = 0;
       }
     } finally {
@@ -330,6 +332,8 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       void loadModules();
     }, 180000);
     const onToken = () => {
+      setBusinessFlowAccess(false);
+      setLegacyBusinessAccess(false);
       revRef.current = 0;
       void pull(true);
       void loadWorkers();
@@ -376,6 +380,8 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     (action: Action) => {
       if (action.type === "signOut" && apiEnabled) {
         setToken("");
+        setBusinessFlowAccess(!apiEnabled);
+        setLegacyBusinessAccess(false);
         revRef.current = 0;
         rawDispatch({ type: "serverSignOut" });
         void import("@/lib/firebase-auth").then((m) => m.firebaseSignOut()).catch(() => {});
