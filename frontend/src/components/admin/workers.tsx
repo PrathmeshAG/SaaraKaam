@@ -1,3 +1,4 @@
+import { AdminDataTable } from "@/components/admin/data-table";
 import { BadgeCheck, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -59,7 +60,7 @@ export function AdminWorkers() {
             ))}
           </select>
         </div>
-        <div className="table-scroll">
+        <AdminDataTable label="Workers">
           <table className="data-table">
             <thead>
               <tr>
@@ -178,7 +179,7 @@ export function AdminWorkers() {
               )}
             </tbody>
           </table>
-        </div>
+        </AdminDataTable>
       </section>
     </>
   );
