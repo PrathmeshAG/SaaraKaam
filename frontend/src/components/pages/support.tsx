@@ -66,8 +66,10 @@ const LIVE_QUESTIONS = [
 ];
 
 export function SupportPage() {
-  const { state, dispatch, anyBusy } = useDemoState();
-  const questions = apiEnabled ? LIVE_QUESTIONS : QUESTIONS;
+  const { state, dispatch, anyBusy, businessFlowAccess } = useDemoState();
+  const questions = (apiEnabled ? LIVE_QUESTIONS : QUESTIONS).filter(
+    (question) => businessFlowAccess || !["Why is my work post waiting for review?", "Why is my job post waiting?"].includes(question.q),
+  );
   const [open, setOpen] = useState(questions[0]?.q ?? "");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -99,7 +101,7 @@ export function SupportPage() {
       title="Support, made simple."
       description={
         apiEnabled
-          ? "Worker, customer and business support. Send a request and follow the team’s reply here."
+          ? businessFlowAccess ? "Worker, customer and business support. Send a request and follow the team’s reply here." : "Worker and customer support. Send a request and follow the team’s reply here."
           : "A few useful answers about the SaaraKaam prototype."
       }
     >
@@ -182,7 +184,7 @@ export function SupportPage() {
           <strong>Prefer to chat?</strong>
           <small>
             {apiEnabled
-              ? "Chat with workers and employers."
+              ? businessFlowAccess ? "Chat with workers and employers." : "Chat with workers."
               : "Messages here are automatic samples."}
           </small>
         </span>
