@@ -1,3 +1,4 @@
+import { AdminDataTable } from "@/components/admin/data-table";
 import { Search, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -113,7 +114,7 @@ export function AdminUsers() {
       <p className="table-count">
         {rows.length} of {liveUsers.length} people
       </p>
-      <div className="table-scroll">
+      <AdminDataTable label="People">
         <table className="data-table">
           <thead>
             <tr>
@@ -163,7 +164,7 @@ export function AdminUsers() {
             )}
           </tbody>
         </table>
-      </div>
+      </AdminDataTable>
       <Sheet open={Boolean(selected)} onOpenChange={(open) => !open && setSelectedId(null)}>
         <SheetContent className="admin-sheet">
           {selected && (
