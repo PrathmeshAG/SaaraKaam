@@ -12,6 +12,6 @@ export const Route = createFileRoute("/welcome")({
     const next = safeNext(search["next"]);
     return next ? { next } : {};
   },
-  head: () => pageHead("Welcome | SaaraKaam", "Start exploring local work and services."),
+  head: () => pageHead("Welcome | SaaraKaam", "Sign in to manage your SaaraKaam account and bookings."),
   component: WelcomePage,
 });
