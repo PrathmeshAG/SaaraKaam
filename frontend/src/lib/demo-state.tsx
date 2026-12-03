@@ -273,7 +273,6 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       if (!m.load) continue;
       try {
         const data = await m.load();
-        if (m.name === "jobs") setBusinessFlowAccess(true);
         rawDispatch({ type: "serverLoad", name: m.name, data });
       } catch {
         /* keep what is on screen */
