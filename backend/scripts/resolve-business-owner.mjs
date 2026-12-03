@@ -66,6 +66,10 @@ console.log("Firebase UID matched exactly one user.");
 console.log(`Firebase authUid: ${authUid}`);
 console.log(`Firestore document ID: ${doc.id}`);
 console.log(`Internal users.id: ${internalId}`);
-console.log(`Document ID equals users.id: ${doc.id === internalId ? "yes" : "NO — investigate before allowlisting"}`);
+console.log(`Document ID equals users.id: ${doc.id === internalId ? "yes" : "NO"}`);
+if (doc.id !== internalId) {
+  console.error("Document ID and users.id do not match. Investigate this record before adding any value to the allowlist.");
+  process.exit(5);
+}
 console.log("");
 console.log("Only the internal users.id belongs in BUSINESS_FLOW_ALLOWED_USER_IDS.");
