@@ -547,6 +547,12 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     await core.setUserStatus(idParam(req), b.status, a.label ?? "admin");
     return { ok: true };
   });
+  // Support only: a worker cannot change their own name once the government ID is on file, so support does it here.
+  app.post("/admin/users/:id/rename", async (req) => {
+    const a = admin(req, "admin");
+    const b = parse(z.object({ name: z.string().min(2).max(60), reason: z.string().min(3).max(200) }), req.body);
+    return { ok: true, ...(await core.renameByStaff(idParam(req), b.name, b.reason, a.label ?? "admin")) };
+  });
   app.post("/admin/users/:id/flags", async (req) => {
     const a = admin(req, "admin");
     const b = parse(z.object({ verified: z.boolean(), roleLabel: z.string().max(40), note: z.string().max(300) }).partial(), req.body);

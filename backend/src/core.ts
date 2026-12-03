@@ -515,6 +515,47 @@ export class Core {
     await this.bump([id]);
     return publicUser(await this.mustUser(id));
   }
+  /**
+   * Support only. A worker whose government ID is on file cannot change their own name (it must match the ID), so support does it.
+   * If the ID on file still matches the new name (a capital letter, a space), it stays. If it no longer matches, the ID and its
+   * photo are cleared, the verified tick is removed, and the worker is asked to give the ID again.
+   */
+  async renameByStaff(id: string, rawName: string, rawReason: string, by: string) {
+    const name = cleanText(rawName, 60);
+    const reason = cleanText(rawReason, 200);
+    if (name.length < 2) bad("Enter the full name.");
+    if (reason.length < 3) bad("Write the reason for the change.");
+    const cur = await this.mustUser(id);
+    if (name === cur.name) bad("That is already the name.", 409);
+    await this.store.update("users", id, { name, updatedAt: this.clock() });
+    let idCleared = false;
+    if (cur.workerId) {
+      const worker = await this.store.get<WorkerDoc>("workers", cur.workerId);
+      const v = await this.store.get<{ id: string; nameOnId: string }>("verifications", id);
+      const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      if (v && norm(v.nameOnId) !== norm(name)) {
+        await this.store.delete("verifications", id);
+        await this.store.delete("verificationImages", id);
+        idCleared = true;
+      }
+      if (worker) {
+        const next: WorkerDoc = { ...worker, name, verified: idCleared ? false : worker.verified, updatedAt: this.clock() };
+        await this.store.set("workers", next);
+        this.workers.upsert(next);
+      }
+    }
+    this.userCache.drop(id);
+    await this.audit(by, `Changed the name of ${cur.name} to ${name}. Reason: ${reason}${idCleared ? ". The ID on file did not match the new name, so it was cleared" : ""}`);
+    await this.notify(id, {
+      userId: id,
+      kind: "system",
+      title: idCleared ? "Your name was changed. Please give your ID again" : "Your name was changed",
+      text: idCleared ? `Support changed your name to ${name}. Open your worker page and give your ID again with this name.` : `Support changed your name to ${name}.`,
+      to: cur.workerId ? "/worker" : "/profile",
+    });
+    await this.bump([id]);
+    return { name, idCleared };
+  }
   async applyReferral(userId: string, rawCode: string) {
     const code = rawCode.trim().toUpperCase();
     const settings = await this.settings();

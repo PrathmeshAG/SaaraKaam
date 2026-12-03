@@ -11,11 +11,48 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { api, apiEnabled } from "@/lib/api";
 import { type AdminUser, type UserRole, type UserStatus, YOU_ID } from "@/lib/admin-data";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 
 const ROLES: UserRole[] = ["Job seeker", "Employer", "Service provider", "Business"];
 const STATUSES: ("All" | UserStatus)[] = ["All", "Active", "Pending", "Suspended"];
+
+/**
+ * Support only. A worker whose government ID is on file cannot change their own name, so support does it here. If the ID on file
+ * no longer matches the new name, it is cleared and the worker is asked to give it again.
+ */
+function RenameBlock({ user }: { user: AdminUser }) {
+  const [name, setName] = useState(user.name);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!apiEnabled) return null;
+  const run = async () => {
+    if (name.trim().length < 2 || reason.trim().length < 3) return void toast.error("Enter the new name and the reason.");
+    if (!window.confirm(`Change the name of ${user.name} to ${name.trim()}?`)) return;
+    setBusy(true);
+    try {
+      const r = await api<{ idCleared: boolean }>(`/admin/users/${user.id}/rename`, { body: { name: name.trim(), reason: reason.trim() }, admin: true });
+      toast.success("Name changed", { description: r.idCleared ? "The ID on file did not match, so it was cleared. The worker will give it again." : undefined });
+      setReason("");
+      window.dispatchEvent(new Event("sabkaam:admin-token")); // reload the admin data
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not change the name");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="grid gap-2 rounded-lg border border-border p-3">
+      <strong className="text-sm">Change name (support)</strong>
+      <Input aria-label="New name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+      <Input aria-label="Reason for the change" placeholder="Reason (for example: certificate seen)" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+      <Button size="sm" variant="outline" onClick={run} disabled={busy || name.trim() === user.name}>
+        {busy ? "Changing…" : "Change name"}
+      </Button>
+    </div>
+  );
+}
 
 export function AdminUsers() {
   const { state, dispatch } = useDemoState();
@@ -153,6 +190,7 @@ export function AdminUsers() {
                   <strong>{(state.adminLive ? state.listings : []).filter((l) => l.ownerId === selected.id).length}</strong>
                 </div>
                 {selected.note && <p className="sheet-note">{selected.note}</p>}
+                <RenameBlock key={selected.id + selected.name} user={selected} />
                 <label className="field-label" htmlFor="user-role">
                   Role
                 </label>

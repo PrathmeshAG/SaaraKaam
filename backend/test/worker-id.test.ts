@@ -97,3 +97,46 @@ describe("worker registration needs a government ID with its photo", () => {
     expect((await s.call("POST", "/me/verification", w.token, other)).status).toBe(200);
   });
 });
+
+describe("changing a name", () => {
+  beforeEach(() => { flag.requireWorkerId = true; flag.adminPasscode = PASS; });
+  afterEach(() => { flag.requireWorkerId = false; flag.adminPasscode = ""; });
+  const adminOf = async (s: Awaited<ReturnType<typeof setup>>) => (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
+
+  it("a customer with no worker profile can change their own name", async () => {
+    const s = await setup("memory");
+    const c = await s.login("9822222222");
+    const r = await s.call("PATCH", "/me", c.token, { name: "Asha Verma" });
+    expect(r.status).toBe(200);
+    expect(r.body["user"].name).toBe("Asha Verma");
+  });
+
+  it("support can change a worker's name; the ID stays if it still matches, and is cleared if it does not", async () => {
+    const s = await setup("memory");
+    const w = await s.login("9811111111");
+    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
+    const adm = await adminOf(s);
+    // only staff, and a reason is needed
+    expect((await s.call("POST", `/admin/users/${w.id}/rename`, w.token, { name: "X Y", reason: "typo" })).status).toBe(401);
+    expect((await s.call("POST", `/admin/users/${w.id}/rename`, adm, { name: "PERSON 9811111111", reason: "" })).status).toBe(400);
+    // same name apart from capitals: the ID on file still matches, so it stays
+    const same = await s.call("POST", `/admin/users/${w.id}/rename`, adm, { name: "PERSON 9811111111", reason: "Capital letters as on the ID" });
+    expect(same.status).toBe(200);
+    expect(same.body["idCleared"]).toBe(false);
+    expect(await s.store.get("verifications", w.id)).toBeTruthy();
+    // a different name: the ID no longer matches, so it is cleared and the worker gives it again
+    const diff = await s.call("POST", `/admin/users/${w.id}/rename`, adm, { name: "Ravi Sharma", reason: "Legal name change, certificate seen" });
+    expect(diff.status).toBe(200);
+    expect(diff.body["idCleared"]).toBe(true);
+    expect(await s.store.get("verifications", w.id)).toBeFalsy();
+    expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
+    const snap = (await s.call("GET", "/sync?since=0", w.token)).body;
+    expect(snap["worker"].name).toBe("Ravi Sharma");
+    expect(snap["worker"].verified).toBe(false);
+    // the worker can give the ID again, now with the new name
+    const again = await s.call("POST", "/me/verification", w.token, { ...govId, nameOnId: "Ravi Sharma" });
+    expect(again.status).toBe(200);
+    // the worker still cannot rename themselves
+    expect((await s.call("PATCH", "/me", w.token, { name: "Someone Else" })).status).toBe(409);
+  });
+});
