@@ -1,3 +1,4 @@
+import { AdminDataTable } from "@/components/admin/data-table";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -185,7 +186,7 @@ export function AdminCategories() {
             {addError}
           </p>
         )}
-        <div className="table-scroll">
+        <AdminDataTable label="Categories">
           <table className="data-table">
             <thead>
               <tr>
@@ -243,7 +244,7 @@ export function AdminCategories() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminDataTable>
       </section>
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent>
