@@ -147,7 +147,9 @@ export function AdminOverview() {
         )}
         <section className="admin-card">
           <h2>Recent decisions</h2>
-          <ol className="audit-list">
+          {state.audit.length === 0 ? (
+            <p className="muted-text">No admin decisions have been recorded yet.</p>
+          ) : <ol className="audit-list">
             {state.audit.slice(0, 8).map((entry) => (
               <li key={entry.id}>
                 <span>
@@ -158,7 +160,7 @@ export function AdminOverview() {
                 </span>
               </li>
             ))}
-          </ol>
+          </ol>}
         </section>
       </div>
       {!state.adminLive && (
