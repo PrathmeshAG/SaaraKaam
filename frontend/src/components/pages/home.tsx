@@ -379,7 +379,7 @@ export function HomePage() {
       <section className="hp-join" aria-labelledby="hp-join">
         <h2 id="hp-join">Put your skill to work with SaaraKaam</h2>
         <p>{businessFlowAccess ? "Not here to book? Earn from your trade, find a job, or hire for your shop." : "Not here to book? Earn from your trade."}</p>
-        <div>
+        <div style={{ gridTemplateColumns: businessFlowAccess ? undefined : "minmax(0, 1fr)" }}>
           {[
             {
               to: myWorker ? "/worker" : "/worker/setup",
