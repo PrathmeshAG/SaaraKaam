@@ -4,6 +4,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap");
 @import "./styles-extra.css";
 @import "./marketplace-polish.css";
+@import "./admin-enterprise.css";
 
 @custom-variant dark (&:is(.dark *));
 
