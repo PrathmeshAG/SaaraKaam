@@ -114,7 +114,14 @@ export function JobsPage({
     setHideApplied(false);
   };
 
-  if (!businessFlowAccess) return <ComingSoonPage title="Find work is coming soon" description="Job listings and applications are currently available only to approved SaaraKaam accounts." />;
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Find work is coming soon"
+        description="Job listings and applications are currently available only to approved SaaraKaam accounts."
+      />
+    );
+  }
 
   return (
     <PageFrame
@@ -287,7 +294,14 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
   const [fieldError, setFieldError] = useState("");
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const { file: resumeFile } = useResumeFile();
-  if (!businessFlowAccess) return <ComingSoonPage title="Job details are coming soon" description="Job listings and applications are currently available only to approved SaaraKaam accounts." />;
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Job details are coming soon"
+        description="Job listings and applications are currently available only to approved SaaraKaam accounts."
+      />
+    );
+  }
   const job = getJob(jobId);
   const km = job ? jobDistanceKm(state.profile.city, job.location) : null;
   const tooFar = km !== null && km > MAX_JOB_KM;
