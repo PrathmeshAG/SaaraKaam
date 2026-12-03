@@ -370,7 +370,7 @@ export const jobsModule: Module = {
     app.post("/listings/:id/close", { preHandler: async (req) => {
       const a = await h.user(req);
       const l = await store.get<ListingDoc>("listings", h.idParam(req));
-      if (l?.kind === "Job" && !canAccessBusinessFlow({ id: a.userId })) bad("Business features are temporarily unavailable.", 403);
+      if (l?.kind === "Job" && l.ownerId === a.userId && !canAccessBusinessFlow({ id: a.userId })) bad("Business features are temporarily unavailable.", 403);
     } }, async (req) => {
       const a = await h.user(req);
       const l = await store.get<ListingDoc>("listings", h.idParam(req));
