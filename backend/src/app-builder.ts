@@ -456,10 +456,19 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { ok: true };
   });
   // Step 1 of paying for a recharge, Pro or a job post. Step 2 is the same request as before, with Razorpay's answer attached.
-  app.post("/payments/order", async (req) => {
+  const purchaseOrderBody = z.object({
+    kind: z.enum(["lead-pack", "worker-pro", "job-listing", "worker-plan"]),
+    days: z.union([z.literal(7), z.literal(30)]).optional(),
+    planId: z.string().max(40).optional(),
+  });
+  app.post("/payments/order", { preHandler: async (req) => {
     const a = await user(req);
-    const b = parse(z.object({ kind: z.enum(["lead-pack", "worker-pro", "job-listing", "worker-plan"]), days: z.union([z.literal(7), z.literal(30)]).optional(), planId: z.string().max(40).optional() }), req.body);
-    if (b.kind === "job-listing" && !canAccessBusinessFlow({ id: a.userId })) throw new HttpError(403, "Business features are temporarily unavailable.");
+    const b = parse(purchaseOrderBody, req.body);
+    if (b.kind === "job-listing" && !canAccessBusinessFlow({ id: a.userId }))
+      throw new HttpError(403, "Business features are temporarily unavailable.");
+  } }, async (req) => {
+    const a = await user(req);
+    const b = parse(purchaseOrderBody, req.body);
     return core.createPurchaseOrder(a.userId, b.kind, { ...(b.days ? { days: b.days } : {}), ...(b.planId ? { planId: b.planId } : {}) });
   });
 
