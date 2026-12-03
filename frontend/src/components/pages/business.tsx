@@ -44,7 +44,7 @@ import {
   slugify,
 } from "@/lib/sabkaam";
 import { emptyBusiness, enabledCategoryNames } from "@/lib/store";
-import { StatusChip } from "./shared";
+import { ComingSoonPage, StatusChip } from "./shared";
 import { planQuote } from "@/lib/payments";
 
 const TABS = ["Overview", "Openings & applicants", "Plans & billing", "Business profile"] as const;
@@ -52,14 +52,9 @@ type Tab = (typeof TABS)[number];
 
 /** First screen of "Business": one clear step. Nothing else is shown until the profile exists. */
 export function BusinessPage() {
-  const { state, businessFlowAccess, legacyBusinessAccess } = useDemoState();
+  const { state, businessFlowAccess } = useDemoState();
   const [creating, setCreating] = useState(false);
-  if (!businessFlowAccess && legacyBusinessAccess) return <BusinessWorkspace key="legacy" legacyMode />;
-  if (!businessFlowAccess) return (
-    <PageFrame eyebrow="Business features paused" title="Business registration is temporarily unavailable" description="Existing job listings remain visible to job seekers. New business registration and job posting are currently restricted.">
-      <p className="text-sm text-muted-foreground">If you are an existing employer, your eligible pre-deployment applicant workspace remains available here.</p>
-    </PageFrame>
-  );
+  if (!businessFlowAccess) return <ComingSoonPage title="Business features are coming soon" description="Business registration, job posting and applicant management are not available yet." />;
   if (state.business.ready) return <BusinessWorkspace key="ready" />;
   if (creating) return <BusinessWorkspace key="setup" setup />;
   return (
@@ -110,10 +105,10 @@ export function BusinessPage() {
   );
 }
 
-function BusinessWorkspace({ setup = false, legacyMode = false }: { setup?: boolean; legacyMode?: boolean }) {
+function BusinessWorkspace({ setup = false }: { setup?: boolean }) {
   const { state, dispatch, jobs, openConversation } = useDemoState();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>(legacyMode ? "Openings & applicants" : setup ? "Business profile" : "Overview");
+  const [tab, setTab] = useState<Tab>(setup ? "Business profile" : "Overview");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState(setup ? emptyBusiness() : state.business);
@@ -135,11 +130,11 @@ function BusinessWorkspace({ setup = false, legacyMode = false }: { setup?: bool
   const [legalName, setLegalName] = useState(form.name);
   const [verificationBusy, setVerificationBusy] = useState(false);
   useEffect(() => {
-    if (!state.serverLive || legacyMode) return;
+    if (!state.serverLive) return;
     void api<{ verification: typeof businessVerification }>("/me/business-verification")
       .then((result) => setBusinessVerification(result.verification))
       .catch(() => undefined);
-  }, [state.serverLive, legacyMode]);
+  }, [state.serverLive]);
   useEffect(() => setLegalName(form.name), [form.name]);
   const submitBusinessVerification = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -250,9 +245,9 @@ function BusinessWorkspace({ setup = false, legacyMode = false }: { setup?: bool
                   View shop page
                 </Link>
               </Button>
-              {!legacyMode && <Button variant="outline" onClick={() => setTab("Business profile")}>
+              <Button variant="outline" onClick={() => setTab("Business profile")}>
                 Edit business profile
-              </Button>}
+              </Button>
             </div>
           </div>
           <div className="business-stats">
@@ -290,7 +285,7 @@ function BusinessWorkspace({ setup = false, legacyMode = false }: { setup?: bool
             </span>
           </div>
           <div className="filter-tabs business-tabs" role="tablist" aria-label="Business sections">
-            {TABS.filter((item) => !legacyMode || item === "Openings & applicants").map((item) => (
+            {TABS.map((item) => (
               <Button
                 key={item}
                 role="tab"
@@ -323,7 +318,7 @@ function BusinessWorkspace({ setup = false, legacyMode = false }: { setup?: bool
                         : "Review sample applicants and decide who to shortlist."}
             </p>
           </div>
-          {!setup && !legacyMode && (
+          {!setup && (
             <Button asChild>
               <Link to="/post-job">
                 <Plus size={15} /> Post a job
