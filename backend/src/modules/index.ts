@@ -8,6 +8,8 @@ import type { Coll } from "../store/types.js";
 export type Helpers = {
   /** The signed-in person, or a 401. Also refuses a paused account. */
   user(req: FastifyRequest): Promise<Actor>;
+  /** Fastify preHandler: authenticate from the verified session and enforce the business-flow feature flag. */
+  requireBusinessFlow(req: FastifyRequest): Promise<void>;
   /** The signed-in admin, or a 401. */
   admin(req: FastifyRequest, min?: "reviewer" | "admin" | "owner"): Actor;
   /** The person if signed in, otherwise null. For public pages that show a little more to the owner. */
