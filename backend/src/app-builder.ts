@@ -396,9 +396,10 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       const jobs = { ...(x.jobs as Record<string, unknown>) };
       legacyBusinessAccess = jobs.legacyBusinessAccess === true;
       if (!legacyBusinessAccess) {
-        delete jobs.listings;
-        delete jobs.applicants;
-        delete jobs.business;
+        // Keep the client module's stable shape while withholding private employer workspace data.
+        jobs.listings = [];
+        jobs.applicants = [];
+        jobs.business = null;
       }
       delete jobs.jobCredits;
       delete jobs.freeFirstPostUsed;
