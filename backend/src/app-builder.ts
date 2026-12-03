@@ -390,7 +390,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     void reply.header("cache-control", "no-store");
     const result = await core.syncFor(a.userId, since);
     if (canAccessBusinessFlow({ id: a.userId })) return { ...result, businessFlowAccess: true, legacyBusinessAccess: false };
-    const x = result.x && typeof result.x === "object" ? { ...result.x } : undefined;
+    const x = result.changed && result.x && typeof result.x === "object" ? { ...result.x } : undefined;
     let legacyBusinessAccess = false;
     if (x && x.jobs && typeof x.jobs === "object") {
       const jobs = { ...(x.jobs as Record<string, unknown>) };
