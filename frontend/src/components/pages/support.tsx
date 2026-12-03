@@ -68,7 +68,7 @@ const LIVE_QUESTIONS = [
 export function SupportPage() {
   const { state, dispatch, anyBusy, businessFlowAccess } = useDemoState();
   const questions = (apiEnabled ? LIVE_QUESTIONS : QUESTIONS).filter(
-    (question) => businessFlowAccess || !["Why is my work post waiting for review?", "Why is my job post waiting?"].includes(question.q),
+    (question) => businessFlowAccess || question.q !== "Why is my job post waiting?",
   );
   const [open, setOpen] = useState(questions[0]?.q ?? "");
   const [subject, setSubject] = useState("");
@@ -117,7 +117,13 @@ export function SupportPage() {
               <span>{q}</span>
               <ChevronDown size={17} />
             </button>
-            {open === q && <p>{a}</p>}
+            {open === q && (
+              <p>
+                {q === "Why is my work post waiting for review?" && !businessFlowAccess
+                  ? "The team reviews new work posts before they appear on your worker profile. Check your Activity page for updates."
+                  : a}
+              </p>
+            )}
           </div>
         ))}
       </section>
