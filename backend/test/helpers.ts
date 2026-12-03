@@ -9,7 +9,7 @@ import { FakeFirestore } from "./fake-firestore.js";
 export type Kind = "memory" | "firestore";
 
 export async function setup(kind: Kind = "memory") {
-  // Existing integration tests exercise the historical, fully enabled app. Feature-flag denial is covered separately.
+  // Existing integration tests assume the feature is enabled; access-denial behavior is tested separately.
   config.businessFlowEnabled = true;
   const store = kind === "memory" ? new MemoryStore() : new FirestoreStore(new FakeFirestore() as never);
   const clock = { t: Date.parse("2026-10-27T10:00:00+05:30") };
