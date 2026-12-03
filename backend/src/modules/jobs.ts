@@ -660,7 +660,7 @@ export const jobsModule: Module = {
     });
   },
 
-  async snapshot(userId) {
+  async snapshot(userId, user) {
     const [listings, mine, theirs, saved, business, credits, freePostClaim] = await Promise.all([
       coreRef.store.query<ListingDoc>("listings", { where: [["ownerId", "==", userId]], orderBy: ["createdAt", "desc"], limit: 50 }),
       coreRef.store.query<ApplicationDoc>("applications", { where: [["applicantId", "==", userId]], orderBy: ["at", "desc"], limit: 100 }),
