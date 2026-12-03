@@ -148,7 +148,9 @@ export function ActivityPage() {
                 onClick={() =>
                   setPending({
                     title: "Close this post?",
-                    text: "It stops appearing in Find work. You can post again any time.",
+                    text: businessFlowAccess
+                      ? "It stops appearing in Find work. You can post again any time."
+                      : "It stops appearing on your workman profile. You can post again any time.",
                     label: "Close post",
                     run: () => {
                       dispatch({ type: "closeListing", id: post.id });
