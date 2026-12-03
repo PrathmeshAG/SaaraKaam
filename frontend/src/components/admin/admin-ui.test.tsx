@@ -124,6 +124,8 @@ describe("enterprise admin UI", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(31);
     fireEvent.change(screen.getByRole("textbox", { name: "Filter Test records" }), { target: { value: "User 2" } });
     expect(screen.getByText("11 records")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter Test records" }), { target: { value: "no-such-record" } });
+    expect(screen.getByText("No records match your search.")).toBeInTheDocument();
   });
 
   it("shows analytics skeletons while its data request is pending", () => {
