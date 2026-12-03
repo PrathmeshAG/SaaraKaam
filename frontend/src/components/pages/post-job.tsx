@@ -55,7 +55,14 @@ const MIN_MONTHLY = 8000;
 /** Posting a job needs a business profile first: the shop page and address come from it. */
 export function PostJobPage() {
   const { state, businessFlowAccess } = useDemoState();
-  if (!businessFlowAccess) return <ComingSoonPage title="Job posting is coming soon" description="Business registration, hiring and job management are currently restricted while SaaraKaam prepares for launch." />;
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Job posting is coming soon"
+        description="Business registration, hiring and job management are currently restricted while SaaraKaam prepares for launch."
+      />
+    );
+  }
   if (state.business.ready) return <PostJobForm />;
   return (
     <PageFrame
