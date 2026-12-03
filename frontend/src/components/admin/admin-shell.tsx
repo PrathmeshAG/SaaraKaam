@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useDemoState } from "@/lib/demo-state";
 import { useAdminWho } from "@/lib/admin-auth";
 import { SignOutButton } from "./admin-gate";
+import { allBookings } from "@/lib/store";
+import { tradeOf } from "@/lib/workers";
 
 const GROUPS = [
   { title: "Workspace", items: [
@@ -66,7 +68,7 @@ function SyncButton() {
 export function AdminLayout() {
   const who = useAdminWho();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { state, reviewQueue, openReports, pendingSuggestions, pendingWorkers } = useDemoState();
+  const { state, adminSync, reviewQueue, openReports, pendingSuggestions, pendingWorkers } = useDemoState();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
   const openDisputes = (state.adminLive ? state.adminDisputes : []).filter((b) => b.issueStatus === "Open").length
@@ -77,13 +79,22 @@ export function AdminLayout() {
     : to === "/admin/reports" ? openReports
     : to === "/admin/categories" ? pendingSuggestions : 0;
   const navItems = useMemo(() => GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.title }))), []);
-  const matches = navItems.filter((i) => i.label.toLowerCase().includes(search.trim().toLowerCase()));
+  const term = search.trim().toLowerCase();
+  const workerMatches = state.adminLive ? state.adminWorkers
+    .filter((w) => (w.name + " " + w.city + " " + w.area + " " + (tradeOf(w.trade)?.label ?? w.trade)).toLowerCase().includes(term))
+    .slice(0, 5)
+    .map((w) => ({ key: "worker-" + w.id, title: w.name, detail: (tradeOf(w.trade)?.label ?? w.trade) + " · " + w.area + ", " + w.city, to: "/admin/workers", kind: "Worker" })) : [];
+  const bookingMatches = state.adminLive ? allBookings(state)
+    .filter((b) => (b.customer + " " + b.service + " " + b.provider + " " + b.id).toLowerCase().includes(term))
+    .slice(0, 5)
+    .map((b) => ({ key: "booking-" + b.id, title: b.service + " · " + b.customer, detail: b.provider + " · " + b.status, to: "/admin/bookings", kind: "Booking" })) : [];
+  const searchResults = term ? [...workerMatches, ...bookingMatches].slice(0, 7) : [];
   const active = navItems.find((i) => ("exact" in i && i.exact ? pathname === i.to : pathname === i.to || pathname.startsWith(i.to + "/")));
   const crumbs = pathname.split("/").filter(Boolean).map((part) => part === "admin" ? "Admin" : part.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
   const first = who?.name?.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase() || "AD";
 
   return (
-    <div className="admin-enterprise">
+    <div className="admin-root admin-enterprise">
       <a className="admin-skip" href="#admin-main">Skip to content</a>
       <aside className={`admin-sidebar ${mobileOpen ? "is-open" : ""}`} aria-label="Admin sidebar">
         <div className="admin-brand">
@@ -124,13 +135,13 @@ export function AdminLayout() {
           <div className="admin-topbar-actions">
             <div className="admin-global-search">
               <Search size={16}/>
-              <input aria-label="Search admin pages" placeholder="Find a page…" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => {
-                if (e.key === "Enter" && matches[0]) { window.location.assign(matches[0].to); setSearch(""); }
+              <input aria-label="Search loaded workers and bookings" placeholder="Search workers or bookings…" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => {
+                if (e.key === "Enter" && searchResults[0]) { window.location.assign(searchResults[0].to); setSearch(""); }
                 if (e.key === "Escape") setSearch("");
               }}/>
               <kbd>↵</kbd>
-              {search.trim() && <div className="admin-search-results" role="listbox" aria-label="Matching pages">
-                {matches.length ? matches.slice(0, 6).map((item) => <Link key={item.to} to={item.to} onClick={() => setSearch("")}>{item.label}<small>{item.group}</small></Link>) : <p>No matching admin pages</p>}
+              {term && <div className="admin-search-results" role="listbox" aria-label="Matching workers and bookings">
+                {searchResults.length ? searchResults.map((item) => <Link key={item.key} to={item.to} role="option" onClick={() => setSearch("")}><span>{item.title}<small>{item.detail}</small></span><em>{item.kind}</em></Link>) : <p>{state.adminLive ? "No loaded workers or bookings match." : "Live admin data is not available in demo mode."}</p>}
               </div>}
             </div>
             <SyncButton/>
@@ -150,7 +161,24 @@ export function AdminLayout() {
             <div><span className="admin-eyebrow">SAARAKAAM / OPERATIONS</span><h1>{active?.label || "Admin"}</h1><p>{active?.label === "Overview" ? "A clear view of platform activity and operational priorities." : `Manage ${(active?.label || "workspace").toLowerCase()} and review the latest platform activity.`}</p></div>
             <span className="admin-page-context"><span className="admin-live-indicator"/>{state.adminLive ? "Live data" : "Demo workspace"}</span>
           </div>
-          <div className="admin-body"><Outlet/></div>
+          <div className="admin-body">
+            {adminSync.loading && !adminSync.loaded ? (
+              <section className="admin-loading-state" aria-label="Loading admin data" aria-busy="true">
+                <div className="admin-skeleton-grid">{[1,2,3,4].map((n) => <span key={n} className="admin-skeleton-card"><i/><i/><i/></span>)}</div>
+                <div className="admin-skeleton-panel"><i/><i/><i/><i/><i/></div>
+              </section>
+            ) : adminSync.error && !adminSync.loaded ? (
+              <section className="admin-fetch-error" role="alert">
+                <strong>We couldn’t load admin data</strong><p>{adminSync.error}</p>
+                <button type="button" onClick={() => window.dispatchEvent(new Event("sabkaam:admin-token"))}>Try again</button>
+              </section>
+            ) : (
+              <>
+                {adminSync.error && <div className="admin-stale-warning" role="status">Latest refresh failed: {adminSync.error}. Showing the last successfully loaded data. <button type="button" onClick={() => window.dispatchEvent(new Event("sabkaam:admin-token"))}>Retry</button></div>}
+                <Outlet/>
+              </>
+            )}
+          </div>
         </main>
       </div>
     </div>
