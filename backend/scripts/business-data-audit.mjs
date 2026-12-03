@@ -7,8 +7,6 @@
  * Requires FIREBASE_PROJECT_ID and FIREBASE_SERVICE_ACCOUNT in backend/.env
  * (or the equivalent environment variables). This script never writes data.
  */
-import { readFileSync } from "node:fs";
-import { process } from "node:process";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 
