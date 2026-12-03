@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminLayout } from "@/components/admin/admin-shell";
 import { AdminOverview } from "@/components/admin/overview";
 import { AdminDataTable } from "@/components/admin/data-table";
+import { AdminAnalytics } from "@/components/admin/analytics";
 
+const mockApi = vi.hoisted(() => vi.fn());
 const mockState = vi.hoisted(() => ({
   state: {
     adminLive: true,
@@ -39,6 +41,7 @@ vi.mock("@/components/pages/shared", () => ({
   Time: () => <span>Just now</span>,
 }));
 vi.mock("@/lib/sabkaam", () => ({ formatINR: (value: number) => `₹${value}` }));
+vi.mock("@/lib/api", () => ({ api: (...args: unknown[]) => mockApi(...args), apiEnabled: true, getAdminToken: () => "test-admin-token" }));
 vi.mock("@/lib/store", () => ({ allBookings: (state: { platformBookings?: unknown[]; bookings?: unknown[] }) => state.platformBookings ?? state.bookings ?? [] }));
 vi.mock("@tanstack/react-router", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
@@ -52,6 +55,7 @@ vi.mock("@tanstack/react-router", async () => {
 
 describe("enterprise admin UI", () => {
   beforeEach(() => {
+    mockApi.mockReset();
     mockState.state = {
       adminLive: true,
       adminDisputes: [],
@@ -122,6 +126,18 @@ describe("enterprise admin UI", () => {
     expect(screen.getByText("11 records")).toBeInTheDocument();
   });
 
+  it("shows analytics skeletons while its data request is pending", () => {
+    mockApi.mockReturnValue(new Promise(() => {}));
+    render(<AdminAnalytics />);
+    expect(screen.getByRole("region", { name: "Loading analytics" })).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("shows a retryable analytics error when the data request fails", async () => {
+    mockApi.mockRejectedValueOnce(new Error("Analytics unavailable"));
+    render(<AdminAnalytics />);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Analytics could not be loaded"));
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
   it("renders dashboard metrics from the current state and shows the operational queues", () => {
     render(<AdminOverview />);
     expect(screen.getByText("People")).toBeInTheDocument();
