@@ -13,6 +13,9 @@ export const extrasModules: ClientModule[] = ["wallet", "account", "content", "f
 export type WalletInfo = {
   balance: number;
   minWithdrawal: number;
+  /** Small withdrawals to a UPI ID that was paid before go out by themselves, up to `autoMax` rupees. */
+  auto?: boolean;
+  autoMax?: number;
   fee: number;
   gst: number;
   payouts: {

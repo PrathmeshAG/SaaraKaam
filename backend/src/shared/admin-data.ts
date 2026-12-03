@@ -609,6 +609,11 @@ export type AdminSettings = {
   payoutFee: number;
   /** GST charged on that fee, in %. */
   payoutGstPct: number;
+  /**
+   * Withdrawals up to this many rupees are sent to the worker's UPI by themselves (through RazorpayX), when the worker has been
+   * paid on that same UPI ID before. A new UPI ID, a bigger amount, or RazorpayX being off means staff look at it first. 0 = always staff.
+   */
+  autoPayoutMax: number;
   /** Where each service is on or off. See zones.ts. */
   zones: ZoneRule[];
   /** What applies where no zone rule matches. True: open everywhere until staff pause a place. */
@@ -658,6 +663,7 @@ export const defaultAdminSettings = (): AdminSettings => ({
   grievancePhone: "[Phone]",
   minWithdrawal: 300,
   payoutFee: 10,
+  autoPayoutMax: 2000,
   payoutGstPct: 18,
   zones: [],
   openByDefault: true,

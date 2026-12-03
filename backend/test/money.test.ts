@@ -712,7 +712,7 @@ describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
   /** A stand-in for RazorpayX: remembers what it was asked and answers with the status we choose. */
   function fakeX() {
     const calls: { path: string; body: Record<string, unknown>; idem: string }[] = [];
-    const state = { payoutStatus: "processing", failNext: false };
+    const state = { payoutStatus: "processing", failNext: false, failReason: null as string | null };
     const http = async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
       const path = url.replace("https://api.razorpay.com/v1", "");
       const body = init.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
@@ -724,6 +724,8 @@ describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
       }
       if (path === "/contacts") return ok({ id: "cont_1" });
       if (path === "/fund_accounts") return ok({ id: "fa_1" });
+      if (init.method === "GET" && path.startsWith("/payouts/"))
+        return ok({ id: "pout_1", status: state.payoutStatus, utr: state.payoutStatus === "processed" ? "UTR555" : null, failure_reason: state.failReason });
       if (path === "/payouts") return ok({ id: "pout_1", status: state.payoutStatus, utr: state.payoutStatus === "processed" ? "UTR555" : null });
       return { ok: false, status: 404, json: async () => ({}) };
     };
@@ -792,6 +794,93 @@ describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
     // staff can still pay it by hand
     expect((await s.call("POST", "/admin/payouts/po_x_000002/decide", adm, { decision: "paid", note: "UTR999111" })).status).toBe(200);
     expect((await mine()).payouts[0]!.status).toBe("Paid");
+  });
+
+  it("sends a small withdrawal by itself when the UPI ID has been paid before, and leaves a new UPI ID for staff", async () => {
+    const { s, w, x, adm, mine, hook } = await ready();
+    const ask = (id: string, upi: string, amount = 300) => s.call("POST", "/me/payouts", w.token, { id, amount, upi });
+    // a first withdrawal to a UPI ID nobody has been paid on is never automatic
+    const first = await ask("po_auto_0001", "worker@okbank");
+    expect(first.body["auto"]).toBe(false);
+    expect(x.calls.filter((c) => c.path === "/payouts")).toHaveLength(0);
+    expect((await mine()).payouts[0]!.status).toBe("Requested");
+    // staff send it, the bank confirms: now this UPI ID has been paid before
+    await s.call("POST", "/admin/payouts/po_auto_0001/send", adm, {});
+    await hook("payout.processed", "po_auto_0001", "processed", "evt_a1", { utr: "UTR1" });
+    expect((await mine()).payouts[0]!.status).toBe("Paid");
+    // the next small withdrawal to the same UPI ID goes out without anyone pressing anything
+    x.calls.length = 0;
+    const second = await ask("po_auto_0002", "worker@okbank");
+    expect(second.status).toBe(200);
+    expect(second.body["auto"]).toBe(true);
+    expect(x.calls.map((c) => c.path)).toEqual(["/contacts", "/fund_accounts", "/payouts"]);
+    expect(x.calls.find((c) => c.path === "/payouts")!.idem).toBe("po_auto_0002");
+    expect((await mine()).payouts.find((p) => p.id === "po_auto_0002")!.status).toBe("Processing");
+    // a different UPI ID, even for a small amount, waits for staff
+    const other = await ask("po_auto_0003", "someone.else@okbank");
+    expect(other.body["auto"]).toBe(false);
+    expect(x.calls.filter((c) => c.path === "/payouts")).toHaveLength(1);
+    // so does an amount above the limit, even to the trusted UPI ID
+    await s.core.store.update("users", w.id, { wallet: 9000 });
+    s.core.dropUser(w.id);
+    const big = await ask("po_auto_0004", "worker@okbank", 2500);
+    expect(big.body["auto"]).toBe(false);
+    expect(x.calls.filter((c) => c.path === "/payouts")).toHaveLength(1);
+    // and with the limit set to 0 nothing is automatic
+    await s.core.saveSettings({ autoPayoutMax: 0 }, "test");
+    expect((await ask("po_auto_0005", "worker@okbank")).body["auto"]).toBe(false);
+  });
+
+  it("if the automatic send fails, the withdrawal waits for staff and the worker is told", async () => {
+    const { s, w, x, adm, mine, hook } = await ready();
+    await s.call("POST", "/me/payouts", w.token, { id: "po_auto_0011", amount: 300, upi: "worker@okbank" });
+    await s.call("POST", "/admin/payouts/po_auto_0011/send", adm, {});
+    await hook("payout.processed", "po_auto_0011", "processed", "evt_a11", { utr: "UTR2" });
+    x.state.failNext = true;
+    const r = await s.call("POST", "/me/payouts", w.token, { id: "po_auto_0012", amount: 300, upi: "worker@okbank" });
+    expect(r.status).toBe(200);
+    expect(r.body["auto"]).toBe(false);
+    const row = (await mine()).payouts.find((p) => p.id === "po_auto_0012")!;
+    expect(row.status).toBe("Requested");
+    expect(row.note).toContain("Insufficient balance");
+    const notes = (await s.call("GET", "/sync?since=0", w.token)).body["notifications"] as { title: string }[];
+    expect(notes.some((n) => n.title.includes("being checked"))).toBe(true);
+    // staff can still send it afterwards
+    expect((await s.call("POST", "/admin/payouts/po_auto_0012/send", adm, {})).status).toBe(200);
+  });
+
+  it("if the webhook never comes, the server asks RazorpayX after 5 minutes and finishes the withdrawal itself", async () => {
+    const { s, x, adm, ask, mine } = await ready();
+    await ask("po_rec_000001");
+    await s.call("POST", "/admin/payouts/po_rec_000001/send", adm, {});
+    const sweeps = async () => { for (let i = 0; i < 6; i += 1) await s.core.sweep(); };
+    // too early: still waiting, and RazorpayX is not asked yet
+    await sweeps();
+    expect((await mine()).payouts[0]!.status).toBe("Processing");
+    expect(x.calls.filter((c) => c.path.startsWith("/payouts/"))).toHaveLength(0);
+    // 6 minutes later RazorpayX still says "processing": nothing changes
+    s.clock.t += 6 * 60_000;
+    await sweeps();
+    expect((await mine()).payouts[0]!.status).toBe("Processing");
+    // the bank has paid, but we never got the webhook: the check finds out
+    x.state.payoutStatus = "processed";
+    await sweeps();
+    const row = (await mine()).payouts[0]!;
+    expect(row.status).toBe("Paid");
+    expect(row.note).toContain("UTR555");
+  });
+
+  it("the same check puts a bounced withdrawal back for staff when the webhook is missing", async () => {
+    const { s, x, adm, ask, mine } = await ready();
+    await ask("po_rec_000002");
+    await s.call("POST", "/admin/payouts/po_rec_000002/send", adm, {});
+    s.clock.t += 6 * 60_000;
+    x.state.payoutStatus = "reversed";
+    x.state.failReason = "Beneficiary bank down";
+    for (let i = 0; i < 6; i += 1) await s.core.sweep();
+    const row = (await mine()).payouts[0]!;
+    expect(row.status).toBe("Requested");
+    expect(row.note).toContain("Beneficiary bank down");
   });
 
   it("refuses to send when RazorpayX is not connected", async () => {

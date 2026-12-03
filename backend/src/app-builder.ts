@@ -114,7 +114,7 @@ const settingsPatch = z
     openByDefault: z.boolean(),
     companyName: text(120), companyAddress: text(300), gstin: text(20), jurisdiction: text(60),
     grievanceName: text(80), grievanceEmail: text(120), grievancePhone: text(20),
-    minWithdrawal: num(1, 100000), payoutFee: num(0, 1000), payoutGstPct: num(0, 40),
+    minWithdrawal: num(1, 100000), payoutFee: num(0, 1000), payoutGstPct: num(0, 40), autoPayoutMax: num(0, 100000),
     zones: z
       .array(
         z.object({

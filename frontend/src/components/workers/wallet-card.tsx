@@ -173,6 +173,11 @@ export function WalletCard() {
         >
           {busy ? "Sending request…" : "Withdraw"}
         </Button>
+        <small className="wallet-note">
+          {w.auto && (w.autoMax ?? 0) > 0
+            ? `Withdrawals up to ${formatINR(w.autoMax ?? 0)} to a UPI ID we have paid you on before are sent by themselves, usually within a few minutes. A new UPI ID or a bigger amount is checked by our team first.`
+            : "Our team sends your money to your UPI ID after checking the request."}
+        </small>
         </div>
       </div>
       {w.payouts.length > 0 && (

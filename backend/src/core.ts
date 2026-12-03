@@ -1718,6 +1718,31 @@ export class Core {
    * A withdrawal sent through the gateway finished. Only a payout that is "Processing" moves, so a repeated webhook
    * changes nothing. "failed" puts it back to "Requested" (the wallet stays deducted) for staff to retry or reject.
    */
+  /**
+   * Safety net: a withdrawal sent through RazorpayX is finished by RazorpayX's webhook. If that webhook was never set up or one was
+   * missed, the withdrawal would stay "Processing" for ever. So every few sweeps we ask RazorpayX about the ones that have been
+   * waiting for more than 5 minutes, and finish them the same way the webhook would.
+   */
+  async reconcilePayouts(): Promise<number> {
+    if (!this.gateway.payouts) return 0;
+    const waiting = await this.store.query<PayoutDoc>("payouts", { where: [["status", "==", "Processing"]], limit: 20 });
+    const cutoff = Date.parse(this.clock()) - 5 * 60_000;
+    let n = 0;
+    for (const p of waiting) {
+      if (!p.gatewayId || Date.parse(p.decidedAt || "") > cutoff) continue;
+      try {
+        const r = await this.gateway.fetchPayout(p.gatewayId);
+        if (r.status === "processed") await this.finishPayout(p.id, "paid", `RazorpayX ${r.id}${r.utr ? ` · UTR ${r.utr}` : ""}`, "RazorpayX");
+        else if (["rejected", "cancelled", "reversed", "failed"].includes(r.status))
+          await this.finishPayout(p.id, "failed", `RazorpayX ${r.status}${r.failureReason ? `: ${r.failureReason}` : ""}`, "RazorpayX");
+        else continue;
+        n += 1;
+      } catch (e) {
+        reportError(e, { where: "reconcilePayout", id: p.id });
+      }
+    }
+    return n;
+  }
   async finishPayout(id: string, outcome: "paid" | "failed", note: string, by: string) {
     const at = this.clock();
     const out = await this.store.tx(async (tx) => {
@@ -2000,6 +2025,7 @@ export class Core {
     if (periodicMaintenance) await this.loadAdmins().catch(() => undefined);
     this.usage.check();
     await this.retryRefunds().catch((e) => reportError(e, { where: "retryRefunds" }));
+    if (periodicMaintenance) await this.reconcilePayouts().catch((e) => reportError(e, { where: "reconcilePayouts" }));
     for (const m of this.modules) {
       // Paid-listing expiry is housekeeping, not a dispatch deadline; check it every five sweeps.
       if (m.sweep && (m.name !== "jobs" || periodicMaintenance)) await m.sweep().catch(() => undefined);

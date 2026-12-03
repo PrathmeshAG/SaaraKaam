@@ -28,6 +28,7 @@ type NumKey =
   | "firstListingOffPct"
   | "minWithdrawal"
   | "payoutFee"
+  | "autoPayoutMax"
   | "payoutGstPct";
 const NUM_FIELDS: {
   key: NumKey;
@@ -150,6 +151,14 @@ const NUM_FIELDS: {
     suffix: "₹",
   },
   { key: "payoutGstPct", label: "GST on that fee", hint: "Percent", min: 0, max: 28, suffix: "%" },
+  {
+    key: "autoPayoutMax",
+    label: "Automatic withdrawal limit",
+    hint: "Withdrawals up to this are sent by themselves (RazorpayX) when the worker was paid on that UPI ID before. New UPI IDs and bigger amounts wait for staff. 0 = always staff",
+    min: 0,
+    max: 20000,
+    suffix: "₹",
+  },
   {
     key: "referralCredit",
     label: "Referral credit",

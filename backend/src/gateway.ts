@@ -25,6 +25,8 @@ export interface Gateway {
   readonly payouts: boolean;
   /** Sends `amountRupees` to a UPI id. `reference` is our withdrawal id: sending the same one twice never pays twice. */
   payoutUpi(input: { amountRupees: number; vpa: string; name: string; reference: string }): Promise<GatewayPayout>;
+  /** Asks RazorpayX where a payout stands now. The safety net for a webhook that never came. */
+  fetchPayout(id: string): Promise<GatewayPayout & { reference: string }>;
 }
 
 export const toPaise = (rupees: number) => Math.round(rupees * 100);
@@ -60,6 +62,9 @@ export class DemoGateway implements Gateway {
   }
   readonly payouts = false;
   async payoutUpi(): Promise<GatewayPayout> {
+    throw new Error("Automatic payouts are not switched on.");
+  }
+  async fetchPayout(): Promise<GatewayPayout & { reference: string }> {
     throw new Error("Automatic payouts are not switched on.");
   }
 }
@@ -136,6 +141,14 @@ export class RazorpayGateway implements Gateway {
       { "X-Payout-Idempotency": i.reference },
     );
     return { id: p.id, status: p.status, utr: p.utr ?? "", failureReason: p.failure_reason ?? p.status_details?.description ?? "" };
+  }
+  async fetchPayout(id: string): Promise<GatewayPayout & { reference: string }> {
+    if (!this.payouts) throw new Error("Automatic payouts are not switched on.");
+    const p = await this.call<{ id: string; status: string; reference_id?: string; utr?: string | null; failure_reason?: string | null; status_details?: { description?: string } }>(
+      "GET",
+      `/payouts/${encodeURIComponent(id)}`,
+    );
+    return { id: p.id, status: p.status, reference: p.reference_id ?? "", utr: p.utr ?? "", failureReason: p.failure_reason ?? p.status_details?.description ?? "" };
   }
   /** Razorpay signs the exact raw request body with the webhook secret. */
   verifyWebhook(rawBody: string, signature: string) {

@@ -25,6 +25,42 @@ export const maskUpi = (upi: string) => (upi ? upi.replace(/^(.{2}).*(@.*)$/, "$
 
 let coreRef: Core;
 
+/**
+ * Sends one withdrawal to the worker's UPI through RazorpayX. Used by the "Send" button in the admin and by the automatic path.
+ * It never pays twice: the withdrawal is marked "Processing" first, and RazorpayX gets the withdrawal id as its idempotency key.
+ * When it cannot send, the withdrawal goes back to "Requested" for staff and this throws the reason.
+ */
+async function sendThroughRazorpayX(core: Core, id: string, by: string): Promise<PayoutDoc> {
+  if (!core.gateway.payouts) bad("Automatic payouts are not switched on. Send the money yourself and mark it paid.");
+  const at = core.clock();
+  const p = await core.store.tx(async (tx) => {
+    const cur = await tx.get<PayoutDoc>("payouts", id);
+    if (!cur) return bad("Withdrawal not found.", 404);
+    // "Processing" without a gateway id means an earlier send never got an answer. The idempotency key makes a retry safe.
+    if (!(cur.status === "Requested" || (cur.status === "Processing" && !cur.gatewayId))) return bad("This withdrawal was already decided.");
+    const next: PayoutDoc = { ...cur, status: "Processing", decidedAt: at, decidedBy: by, note: "Sending through RazorpayX…" };
+    await tx.set("payouts", next);
+    return next;
+  });
+  core.invalidateAdmin("payouts");
+  try {
+    const r = await core.gateway.payoutUpi({ amountRupees: p.net, vpa: p.upi, name: p.workerName, reference: p.id });
+    if (r.status === "processed") await core.finishPayout(id, "paid", `RazorpayX ${r.id}${r.utr ? ` · UTR ${r.utr}` : ""}`, by);
+    else if (["rejected", "cancelled", "reversed", "failed"].includes(r.status))
+      await core.finishPayout(id, "failed", `RazorpayX ${r.status}${r.failureReason ? `: ${r.failureReason}` : ""}`, by);
+    else {
+      await core.store.update("payouts", id, { gatewayId: r.id, note: `Sent through RazorpayX (${r.status})` });
+      core.invalidateAdmin("payouts");
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "request failed";
+    await core.finishPayout(id, "failed", `Could not send: ${msg}`, by);
+    return bad(`RazorpayX could not send this payout: ${msg}`, 502);
+  }
+  await core.audit(by, `Withdrawal ₹${p.amount} by ${p.workerName} sent to RazorpayX`);
+  return p;
+}
+
 export const walletModule: Module = {
   name: "wallet",
   register(app, core, h) {
@@ -56,46 +92,34 @@ export const walletModule: Module = {
         });
       });
       core.dropUser(a.userId);
-      // A UPI ID the worker has not used before is a risk (a stolen account could redirect money), so staff are told.
-      const before = await core.store.query<{ id: string; upi?: string }>("payouts", { where: [["userId", "==", a.userId]], limit: 5 });
-      const fresh = before.length > 0 && !before.some((p) => p.upi === b.upi.trim());
-      void core.tellStaff("Withdrawal requested", `₹${b.amount} to ${b.upi.trim()}${fresh ? " (NEW UPI ID: check the name before paying)" : ""}`, "/admin/money").catch(() => undefined);
+      // A UPI ID the worker has not been paid on before is a risk (a stolen account could redirect money), so staff look at it.
+      const before = await core.store.query<{ id: string; upi?: string; status?: string }>("payouts", { where: [["userId", "==", a.userId]], limit: 50 });
+      const upi = b.upi.trim();
+      const fresh = before.length > 0 && !before.some((p) => p.upi === upi);
+      const trusted = before.some((p) => p.id !== b.id && p.upi === upi && p.status === "Paid");
+      // Small withdrawals to a UPI ID that has been paid before go out by themselves. Everything else waits for staff.
+      let sentByItself = false;
+      if (core.gateway.payouts && s.autoPayoutMax > 0 && b.amount <= s.autoPayoutMax && trusted) {
+        try {
+          await sendThroughRazorpayX(core, b.id, "Automatic");
+          sentByItself = true;
+        } catch {
+          await core.notify(a.userId, {
+            userId: a.userId, kind: "payment", title: "Your withdrawal is being checked",
+            text: "We could not send it automatically. Our team will send it to you shortly. Your money is safe.", to: "/worker?tab=earnings",
+          });
+        }
+      }
+      if (!sentByItself)
+        void core.tellStaff("Withdrawal requested", `₹${b.amount} to ${upi}${fresh ? " (NEW UPI ID: check the name before paying)" : ""}`, "/admin/money").catch(() => undefined);
       await core.touch([a.userId]);
-      return { ok: true, ...q };
+      return { ok: true, ...q, auto: sentByItself };
     });
 
     // One click: send the worker's money to their UPI through RazorpayX, then watch for the result.
     app.post("/admin/payouts/:id/send", async (req) => {
       const adm = h.admin(req, "admin");
-      const id = h.idParam(req);
-      if (!core.gateway.payouts) bad("Automatic payouts are not switched on. Send the money yourself and mark it paid.");
-      const by = adm.label ?? "admin";
-      const at = core.clock();
-      const p = await core.store.tx(async (tx) => {
-        const cur = await tx.get<PayoutDoc>("payouts", id);
-        if (!cur) return bad("Withdrawal not found.", 404);
-        // "Processing" without a gateway id means an earlier send never got an answer. The idempotency key makes a retry safe.
-        if (!(cur.status === "Requested" || (cur.status === "Processing" && !cur.gatewayId))) return bad("This withdrawal was already decided.");
-        const next: PayoutDoc = { ...cur, status: "Processing", decidedAt: at, decidedBy: by, note: "Sending through RazorpayX…" };
-        await tx.set("payouts", next);
-        return next;
-      });
-      core.invalidateAdmin("payouts");
-      try {
-        const r = await core.gateway.payoutUpi({ amountRupees: p.net, vpa: p.upi, name: p.workerName, reference: p.id });
-        if (r.status === "processed") await core.finishPayout(id, "paid", `RazorpayX ${r.id}${r.utr ? ` · UTR ${r.utr}` : ""}`, by);
-        else if (["rejected", "cancelled", "reversed", "failed"].includes(r.status))
-          await core.finishPayout(id, "failed", `RazorpayX ${r.status}${r.failureReason ? `: ${r.failureReason}` : ""}`, by);
-        else {
-          await core.store.update("payouts", id, { gatewayId: r.id, note: `Sent through RazorpayX (${r.status})` });
-          core.invalidateAdmin("payouts");
-        }
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : "request failed";
-        await core.finishPayout(id, "failed", `Could not send: ${msg}`, by);
-        return bad(`RazorpayX could not send this payout: ${msg}`, 502);
-      }
-      await core.audit(by, `Withdrawal ₹${p.amount} by ${p.workerName} sent to RazorpayX`);
+      await sendThroughRazorpayX(core, h.idParam(req), adm.label ?? "admin");
       return { ok: true };
     });
 
@@ -139,6 +163,9 @@ export const walletModule: Module = {
     return {
       balance: round2(user.wallet ?? 0),
       minWithdrawal: s.minWithdrawal,
+      /** Whether small withdrawals to a UPI ID paid before go out by themselves, and up to how much. */
+      auto: coreRef.gateway.payouts && s.autoPayoutMax > 0,
+      autoMax: s.autoPayoutMax,
       fee: q.fee,
       gst: q.gst,
       payouts: rows.map((p) => ({ id: p.id, amount: p.amount, fee: p.fee, gst: p.gst, net: p.net, upi: maskUpi(p.upi), status: p.status, at: p.requestedAt, note: p.note })),
