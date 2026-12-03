@@ -33,12 +33,19 @@ export function ActivityPage() {
     run: () => void;
   } | null>(null);
   const visibleApplications = businessFlowAccess ? state.applications : [];
-  const visibleListings = businessFlowAccess ? state.listings : state.listings.filter((l) => l.kind !== "Job");
+  const visibleListings = businessFlowAccess
+    ? state.listings
+    : state.listings.filter((listing) => listing.kind !== "Job");
   const saved = businessFlowAccess
-    ? state.savedJobs.map((id) => jobs.find((j) => j.id === id)).filter((j): j is NonNullable<typeof j> => Boolean(j))
+    ? state.savedJobs
+        .map((id) => jobs.find((job) => job.id === id))
+        .filter((job): job is NonNullable<typeof job> => Boolean(job))
     : [];
-  const tabs = businessFlowAccess ? TABS : TABS.filter((item) => item === "All activity" || item === "My work posts");
-  const visibleTab = !businessFlowAccess && (tab === "Applications" || tab === "Saved jobs") ? "All activity" : tab;
+  const tabs = businessFlowAccess
+    ? TABS
+    : TABS.filter((item) => item === "All activity" || item === "My work posts");
+  const visibleTab =
+    !businessFlowAccess && (tab === "Applications" || tab === "Saved jobs") ? "All activity" : tab;
   const at = () => nowIso();
 
   const entries = useMemo<Entry[]>(() => {
@@ -200,8 +207,8 @@ export function ActivityPage() {
           <Button
             key={item}
             role="tab"
-            aria-selected={tab === item}
-            variant={tab === item ? "default" : "outline"}
+            aria-selected={visibleTab === item}
+            variant={visibleTab === item ? "default" : "outline"}
             size="sm"
             onClick={() => setTab(item)}
           >
@@ -278,14 +285,20 @@ export function ActivityPage() {
               ? "Your next step starts nearby."
               : `No ${tab.toLowerCase()} yet.`
           }
-          text={businessFlowAccess ? "When you apply for a job or post work, you’ll find it here." : "Your work posts and service activity will appear here."}
-          action={businessFlowAccess ? (
-            <Button asChild>
-              <Link to="/jobs">
-                Explore what’s nearby <ArrowRight size={15} />
-              </Link>
-            </Button>
-          ) : undefined}
+          text={
+            businessFlowAccess
+              ? "When you apply for a job or post work, you’ll find it here."
+              : "Your work posts and service activity will appear here."
+          }
+          action={
+            businessFlowAccess ? (
+              <Button asChild>
+                <Link to="/jobs">
+                  Explore what’s nearby <ArrowRight size={15} />
+                </Link>
+              </Button>
+            ) : undefined
+          }
         />
       )}
       <ConfirmDialog
