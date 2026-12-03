@@ -16,7 +16,7 @@ import { formatINR } from "@/lib/sabkaam";
 import { EmptyState, StatusChip, Time } from "./shared";
 
 export function PaymentsPage() {
-  const { state } = useDemoState();
+  const { state, businessFlowAccess } = useDemoState();
   const [open, setOpen] = useState<Payment | null>(null);
   const sum = (status: Payment["status"]) =>
     state.payments.filter((p) => p.status === status).reduce((s, p) => s + p.amount, 0);
@@ -53,7 +53,7 @@ export function PaymentsPage() {
       {state.payments.length === 0 ? (
         <EmptyState
           title="No payments yet."
-          text="When you book a worker or post a job, the payment shows up here with a receipt."
+          text={businessFlowAccess ? "When you book a worker or post a job, the payment shows up here with a receipt." : "When you book a worker, the payment shows up here with a receipt."}
           action={
             <Button asChild>
               <Link to="/workers">

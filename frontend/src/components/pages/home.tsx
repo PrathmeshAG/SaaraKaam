@@ -39,9 +39,11 @@ const POPULAR_KEYS = ["plumber", "electrician", "ac-repair", "cleaner", "painter
 export function HomePage() {
   const [searchText, setSearchText] = useState("");
   const navigate = useNavigate();
-  const { state, workers } = useDemoState();
+  const { state, workers, businessFlowAccess } = useDemoState();
   const { applications, bookings } = state;
-  const activeApps = applications.filter((a) => !["Withdrawn", "Not selected"].includes(a.status));
+  const activeApps = businessFlowAccess
+    ? applications.filter((a) => !["Withdrawn", "Not selected"].includes(a.status))
+    : [];
   const nextBooking = bookings.find(
     (b) => b.status === "Confirmed" || b.status === "Requested" || b.status === "Awaiting payment",
   );
@@ -376,8 +378,8 @@ export function HomePage() {
 
       <section className="hp-join" aria-labelledby="hp-join">
         <h2 id="hp-join">Put your skill to work with SaaraKaam</h2>
-        <p>Not here to book? Earn from your trade, find a job, or hire for your shop.</p>
-        <div>
+        <p>{businessFlowAccess ? "Not here to book? Earn from your trade, find a job, or hire for your shop." : "Not here to book? Earn from your trade."}</p>
+        <div style={{ gridTemplateColumns: businessFlowAccess ? undefined : "minmax(0, 1fr)" }}>
           {[
             {
               to: myWorker ? "/worker" : "/worker/setup",
@@ -400,7 +402,7 @@ export function HomePage() {
               title: "Hire for your shop",
               text: "Post a job, see applicants, invite them to interview.",
             },
-          ].map((c) => (
+          ].filter((c) => businessFlowAccess || (c.to !== "/post-job" && c.to !== "/jobs")).map((c) => (
             <Link key={c.to} to={c.to}>
               <span className="hp-join-body">
                 {c.icon}

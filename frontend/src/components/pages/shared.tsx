@@ -75,6 +75,24 @@ export function StatusChip({ status, label }: { status: string; label?: string }
   return <span className={`status-chip chip-${toneOf(status)}`}>{label ?? status}</span>;
 }
 
+export function ComingSoonPage({
+  title = "This feature is coming soon",
+  description = "We’re getting this experience ready. Please check back soon.",
+}: {
+  title?: string;
+  description?: string;
+}) {
+  return (
+    <div className="page-container py-10">
+      <section className="mx-auto max-w-xl rounded-2xl border border-border bg-card px-6 py-10 text-center shadow-sm">
+        <span className="mb-3 inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">Coming soon</span>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+      </section>
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   text,

@@ -10,14 +10,23 @@ import { nowIso, useDemoState } from "@/lib/demo-state";
 import { containsPhoneNumber } from "@/lib/contact";
 import { averageRating, findShop, reviewsFor } from "@/lib/shops";
 import { uid } from "@/lib/store";
-import { EmptyState, ReportButton } from "./shared";
+import { ComingSoonPage, EmptyState, ReportButton } from "./shared";
 
 export function ShopPage({ shopId }: { shopId: string }) {
-  const { state, jobs, dispatch } = useDemoState();
+  const { state, jobs, dispatch, businessFlowAccess } = useDemoState();
   const shop = findShop(state, jobs, shopId);
   const [rating, setRating] = useState(0);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Business profiles are coming soon"
+        description="Business pages and demo openings are hidden until SaaraKaam launches this feature."
+      />
+    );
+  }
 
   if (!shop)
     return (

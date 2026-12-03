@@ -119,7 +119,7 @@ export const verificationModule: Module = {
       proofLast4: z.string().regex(/^[0-9A-Za-z]{4}$/, "Enter only the last 4 characters of the proof number."),
       legalName: z.string().min(2).max(100),
     });
-    app.get("/me/business-verification", async (req) => {
+    app.get("/me/business-verification", { preHandler: h.requireBusinessFlow }, async (req) => {
       const a = await h.user(req);
       const v = await store.get<BusinessVerificationDoc>("businessVerifications", a.userId);
       return { verification: v ? {
@@ -127,7 +127,7 @@ export const verificationModule: Module = {
         decidedAt: v.decidedAt, decidedBy: v.decidedBy,
       } : null };
     });
-    app.post("/me/business-verification", async (req) => {
+    app.post("/me/business-verification", { preHandler: h.requireBusinessFlow }, async (req) => {
       const a = await h.user(req);
       const b = h.parse(businessProof, req.body);
       const business = await store.get<BusinessDoc>("businesses", a.userId);

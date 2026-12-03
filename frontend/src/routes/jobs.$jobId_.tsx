@@ -6,6 +6,8 @@ export const Route = createFileRoute("/jobs/$jobId_")({
     pageHead(
       `${params.jobId.replaceAll("-", " ")} | SaaraKaam`,
       "Explore an example local job and apply in the SaaraKaam demo.",
+      undefined,
+      false,
     ),
   component: JobDetailRoute,
 });

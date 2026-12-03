@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import { config } from "./config.js";
+import { canAccessBusinessFlow } from "./business-flow.js";
 import { type Actor, type Core, HttpError, publicUser } from "./core.js";
 import { ADMIN_RANK, type AdminRole, type BookingDoc } from "./domain/docs.js";
 import type { Helpers } from "./modules/index.js";
@@ -179,6 +180,10 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     if (u.status !== "Active") throw new HttpError(403, "Your account is paused. Contact support.");
     return { userId: u.id };
   };
+  const requireBusinessFlow = async (req: FastifyRequest): Promise<void> => {
+    const a = await user(req);
+    if (!canAccessBusinessFlow({ id: a.userId })) throw new HttpError(403, "Business features are temporarily unavailable.");
+  };
   const admin = (req: FastifyRequest, min: AdminRole = "reviewer"): Actor => {
     const c = claims(req) as { sub?: string; role?: string; email?: string } | null;
     if (!c || c.role !== "admin") throw new HttpError(401, "Admin sign-in needed.");
@@ -281,7 +286,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     reportError(new Error(`[browser] ${b.message}`), { page: b.page, stack: b.stack });
     return reply.code(204).send();
   });
-  const helpers: Helpers = { user, admin, optionalUser, parse, idParam };
+  const helpers: Helpers = { user, requireBusinessFlow, admin, optionalUser, parse, idParam };
   for (const m of core.modules) m.register(app, core, helpers);
 
   // ---------- sign in ----------
@@ -372,7 +377,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   app.get("/me", async (req) => {
     const a = await user(req);
     const u = await core.mustUser(a.userId);
-    return { user: publicUser(u), rev: u.rev };
+    return { user: publicUser(u), rev: u.rev, businessFlowAccess: canAccessBusinessFlow(u) };
   });
   app.patch("/me", async (req) => {
     const a = await user(req);
@@ -383,7 +388,25 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const a = await user(req);
     const { since } = parse(z.object({ since: z.coerce.number().default(0) }), req.query);
     void reply.header("cache-control", "no-store");
-    return core.syncFor(a.userId, since);
+    const result = await core.syncFor(a.userId, since);
+    const businessFlowAccess = canAccessBusinessFlow({ id: a.userId });
+    if (businessFlowAccess) return { ...result, businessFlowAccess: true };
+    const x = result.changed && result.x && typeof result.x === "object" ? { ...result.x } : undefined;
+    if (x && x["jobs"] && typeof x["jobs"] === "object") {
+      const jobs = { ...(x["jobs"] as Record<string, unknown>) };
+      // All business/job records are demo data until the feature is enabled for this internal user.
+      const ownListings = jobs["listings"];
+      jobs["listings"] = Array.isArray(ownListings)
+        ? ownListings.filter((listing) => Boolean(listing && typeof listing === "object" && (listing as { kind?: unknown }).kind !== "Job"))
+        : [];
+      jobs["applicants"] = [];
+      jobs["applications"] = [];
+      jobs["business"] = null;
+      delete jobs["jobCredits"];
+      delete jobs["freeFirstPostUsed"];
+      x["jobs"] = jobs;
+    }
+    return { ...result, ...(x ? { x } : {}), businessFlowAccess: false };
   });
   app.post("/me/referral", async (req) => {
     const a = await user(req);
@@ -434,9 +457,21 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { ok: true };
   });
   // Step 1 of paying for a recharge, Pro or a job post. Step 2 is the same request as before, with Razorpay's answer attached.
-  app.post("/payments/order", async (req) => {
+  const purchaseOrderBody = z.object({
+    kind: z.enum(["lead-pack", "worker-pro", "job-listing", "worker-plan"]),
+    days: z.union([z.literal(7), z.literal(30)]).optional(),
+    planId: z.string().max(40).optional(),
+  });
+  app.post("/payments/order", { preHandler: async (req) => {
     const a = await user(req);
-    const b = parse(z.object({ kind: z.enum(["lead-pack", "worker-pro", "job-listing", "worker-plan"]), days: z.union([z.literal(7), z.literal(30)]).optional(), planId: z.string().max(40).optional() }), req.body);
+    // Fail closed for every order kind except the explicitly worker-only purchases.
+    // This also protects future business-plan/hiring kinds before they are added to PurchaseKind.
+    const { kind } = parse(z.object({ kind: z.string().min(1).max(40) }).passthrough(), req.body);
+    if (!["lead-pack", "worker-pro", "worker-plan"].some((workerKind) => workerKind === kind) && !canAccessBusinessFlow({ id: a.userId }))
+      throw new HttpError(403, "Business features are temporarily unavailable.");
+  } }, async (req) => {
+    const a = await user(req);
+    const b = parse(purchaseOrderBody, req.body);
     return core.createPurchaseOrder(a.userId, b.kind, { ...(b.days ? { days: b.days } : {}), ...(b.planId ? { planId: b.planId } : {}) });
   });
 

@@ -66,8 +66,10 @@ const LIVE_QUESTIONS = [
 ];
 
 export function SupportPage() {
-  const { state, dispatch, anyBusy } = useDemoState();
-  const questions = apiEnabled ? LIVE_QUESTIONS : QUESTIONS;
+  const { state, dispatch, anyBusy, businessFlowAccess } = useDemoState();
+  const questions = (apiEnabled ? LIVE_QUESTIONS : QUESTIONS).filter(
+    (question) => businessFlowAccess || question.q !== "Why is my job post waiting?",
+  );
   const [open, setOpen] = useState(questions[0]?.q ?? "");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -99,7 +101,7 @@ export function SupportPage() {
       title="Support, made simple."
       description={
         apiEnabled
-          ? "Worker, customer and business support. Send a request and follow the team’s reply here."
+          ? businessFlowAccess ? "Worker, customer and business support. Send a request and follow the team’s reply here." : "Worker and customer support. Send a request and follow the team’s reply here."
           : "A few useful answers about the SaaraKaam prototype."
       }
     >
@@ -115,7 +117,13 @@ export function SupportPage() {
               <span>{q}</span>
               <ChevronDown size={17} />
             </button>
-            {open === q && <p>{a}</p>}
+            {open === q && (
+              <p>
+                {q === "Why is my work post waiting for review?" && !businessFlowAccess
+                  ? "The team reviews new work posts before they appear on your worker profile. Check your Activity page for updates."
+                  : a}
+              </p>
+            )}
           </div>
         ))}
       </section>
@@ -182,7 +190,7 @@ export function SupportPage() {
           <strong>Prefer to chat?</strong>
           <small>
             {apiEnabled
-              ? "Chat with workers and employers."
+              ? businessFlowAccess ? "Chat with workers and employers." : "Chat with workers."
               : "Messages here are automatic samples."}
           </small>
         </span>

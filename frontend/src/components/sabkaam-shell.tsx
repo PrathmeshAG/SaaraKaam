@@ -37,7 +37,6 @@ import { locate, placeFromPosition, reverseGeocode } from "@/lib/place";
 import { SocialLinks } from "@/components/social-links";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
-import { LiveDemoBanner } from "@/components/live-demo-banner";
 import { IncomingRequests } from "@/components/incoming-requests";
 import { PrivateGate } from "@/components/private-gate";
 import { startReveal } from "@/lib/reveal";
@@ -125,7 +124,7 @@ function PlaceActions({ onDone }: { onDone: () => void }) {
 
 /** Asked once, on the first visit. "Not now" keeps the default city and does not ask again. */
 function LocationPrompt() {
-  const { state, dispatch } = useDemoState();
+  const { state, dispatch, businessFlowAccess } = useDemoState();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -139,7 +138,7 @@ function LocationPrompt() {
         <DialogHeader>
           <DialogTitle>Where do you need help?</DialogTitle>
           <DialogDescription>
-            Allow your live location to find workmen and jobs nearby. You can also enter any city in India in your profile.
+            {businessFlowAccess ? "Allow your live location to find workmen and jobs nearby. You can also enter any city in India in your profile." : "Allow your live location to find workmen nearby. You can also enter any city in India in your profile."}
           </DialogDescription>
         </DialogHeader>
         <PlaceActions onDone={close} />
@@ -188,7 +187,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const { state, blocked, unreadNotifications, unreadMessages } = useDemoState();
+  const { state, blocked, unreadNotifications, unreadMessages, businessFlowAccess } = useDemoState();
   const t = useT();
   useEffect(() => startReveal(), [pathname]);
   const firstName = state.profile.name.split(" ")[0] || "You";
@@ -223,7 +222,6 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <LiveDemoBanner />
       <IncomingRequests />
       {bannerEnabled && (
         <div className="status-banner banner-info" role="status">
@@ -269,7 +267,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             />
           </form>
           <nav className="v2-nav" aria-label="Main navigation">
-            {navItems.slice(1, 5).map((item) => (
+            {navItems.filter((item) => businessFlowAccess || item.to !== "/jobs").slice(1, 5).map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
@@ -345,7 +343,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                   })}
                   <div className="v2-menu-sep" role="separator" />
                   <p className="v2-menu-group">
-                    {hasWorker || hasBusiness ? "Your spaces" : "Earn or hire"}
+                    {hasWorker || (businessFlowAccess && hasBusiness) ? "Your spaces" : businessFlowAccess ? "Earn or hire" : "Earn"}
                   </p>
                   {hasWorker ? (
                     <Link to="/worker" className="v2-menu-link">
@@ -356,7 +354,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                       <HardHat size={16} /> Become a workman
                     </Link>
                   )}
-                  {hasBusiness ? (
+                  {businessFlowAccess && (hasBusiness ? (
                     <>
                       <Link to="/business" className="v2-menu-link">
                         <BriefcaseBusiness size={16} /> Business space
@@ -369,7 +367,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                     <Link to="/business" className="v2-menu-link is-quiet">
                       <BriefcaseBusiness size={16} /> Hire for your shop
                     </Link>
-                  )}
+                  ))}
                 </PopoverContent>
               </Popover>
             ) : (
@@ -402,7 +400,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
         <div className="v2-footer-inner">
           <div className="v2-footer-brand">
             <BrandLogo size={30} />
-            <p>Local people, good work. Book trusted workmen and find jobs near you.</p>
+            <p>{businessFlowAccess ? "Local people, good work. Book trusted workmen and find jobs near you." : "Local people, good work. Book trusted workmen for everyday services near you."}</p>
             <SocialLinks />
             {!apiEnabled && <small>Demo mode: sample data.</small>}
           </div>
@@ -412,14 +410,14 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
               Book a workman
             </Link>
             {/* //<Link to="/services">All services</Link> */}
-            <Link to="/jobs">Find work</Link>
+            {businessFlowAccess && <Link to="/jobs">Find work</Link>}
             <Link to="/explore">Explore</Link>
           </nav>
-          <nav aria-label="Workmen and businesses">
+          <nav aria-label={businessFlowAccess ? "Workmen and businesses" : "Workmen"}>
             <h3>Work with us</h3>
             <Link to="/worker/setup">Become a workman</Link>
-            <Link to="/business">For businesses</Link>
-            <Link to="/post-job">Post a job</Link>
+            {businessFlowAccess && <Link to="/business">For businesses</Link>}
+            {businessFlowAccess && <Link to="/post-job">Post a job</Link>}
             <Link to="/about">About us</Link>
             <Link to="/careers">Careers</Link>
           </nav>
@@ -458,7 +456,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       </footer>
       <LiveStatus />
       <nav className="mobile-bottom-nav lg:hidden" aria-label="Bottom navigation">
-        {bottomItems.map((item) => {
+        {bottomItems.filter((item) => businessFlowAccess || item.to !== "/jobs").map((item) => {
           const Icon = item.icon;
           const active = isActivePath(pathname, item.to);
           return (
@@ -543,12 +541,17 @@ export function DemoNotice({
   );
 }
 
-export function pageHead(title: string, description: string, canonicalPath?: string) {
+export function pageHead(
+  title: string,
+  description: string,
+  canonicalPath?: string,
+  indexable = true,
+) {
   return {
     meta: [
       { title },
       { name: "description", content: description },
-      { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
+      { name: "robots", content: indexable ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" : "noindex, nofollow" },
       { property: "og:site_name", content: "SaaraKaam" },
       { property: "og:locale", content: "en_IN" },
       { property: "og:title", content: title },

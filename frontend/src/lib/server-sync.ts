@@ -12,6 +12,7 @@ export type ServerBooking = Booking & {
 };
 export type ServerSnapshot = {
   rev: number;
+  businessFlowAccess?: boolean;
   user: { id: string; email: string; phone: string; name: string; city: string; locality: string };
   worker: Worker | null;
   bookings: ServerBooking[];

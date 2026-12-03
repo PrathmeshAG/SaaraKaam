@@ -103,10 +103,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "SaaraKaam | Local work and services" },
+      { title: "SaaraKaam | Local services" },
       {
         name: "description",
-        content: "Find local work, hire people, and book services with SaaraKaam.",
+        content: "Book trusted local workmen and everyday services with SaaraKaam.",
       },
       { name: "author", content: "SaaraKaam" },
       { name: "application-name", content: "SaaraKaam" },
@@ -119,15 +119,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "format-detection", content: "telephone=no" },
       { name: "apple-mobile-web-app-title", content: "SaaraKaam" },
-      { property: "og:title", content: "SaaraKaam | Local work and services" },
+      { property: "og:title", content: "SaaraKaam | Local services" },
       {
         property: "og:description",
-        content: "Find local work, hire people, and book services with SaaraKaam.",
+        content: "Book trusted local workmen and everyday services with SaaraKaam.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "SaaraKaam | Local Jobs, Workers & Services in India" },
-      { name: "twitter:description", content: "Find local jobs, hire trusted workers, and book everyday services across India with SaaraKaam." },
+      { name: "twitter:title", content: "SaaraKaam | Local Workers & Services in India" },
+      { name: "twitter:description", content: "Book trusted local workers and everyday services across India with SaaraKaam." },
     ],
     links: [
       {
