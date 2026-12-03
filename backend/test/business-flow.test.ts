@@ -46,7 +46,6 @@ describe("business flow access policy", () => {
     config.businessFlowLegacyCutoff = "";
     expect(isLegacyBusinessJob("2026-12-03T23:59:59.000Z")).toBe(false);
   });
-});
 
   it("blocks business write and verification routes for a signed-in non-allowlisted user", async () => {
     const server = await setup();
@@ -60,3 +59,5 @@ describe("business flow access policy", () => {
     expect((await server.call("POST", "/listings/job", owner.token, {})).status).toBe(403);
     expect((await server.call("POST", "/payments/order", owner.token, { kind: "job-listing" })).status).toBe(403);
   });
+
+});
