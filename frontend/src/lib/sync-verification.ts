@@ -17,7 +17,7 @@ export const verificationModule: ClientModule = {
     switch (a.type) {
       case "submitVerification":
         return api("/me/verification", {
-          body: { idType: a.idType, idLast4: a.idLast4, nameOnId: a.nameOnId },
+          body: { idType: a.idType, idNumber: a.idNumber, nameOnId: a.nameOnId, image: a.image },
         }).then(() => true);
       case "decideVerification":
         if (!ctx.admin) return undefined;

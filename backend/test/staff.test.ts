@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { config } from "../src/config.js";
-import { type Kind, setup } from "./helpers.js";
+import { type Kind, TEST_ID_IMAGE, aadhaar, setup } from "./helpers.js";
 
 const cfg = config as unknown as { adminEmails: string[]; adminPasscode: string; production: boolean; autoHideReports: number; limits: { writesPerMin: number } };
 const tok = (email: string, name = "") => ({ idToken: `dev:${email}:${name}` });
@@ -114,23 +114,27 @@ describe.each<Kind>(["memory", "firestore"])("worker ID check on the %s store", 
       const s = await setup(kind);
       const boss = (await s.call("POST", "/auth/admin-google", null, tok("boss@sab.in", "Boss"))).body["token"] as string;
       const w = await s.login("idw");
-      const body = { idType: "Aadhaar", idLast4: "4321", nameOnId: "Ravi Kumar" };
+      const body = { idType: "Aadhaar", idNumber: aadhaar(), nameOnId: "Ravi Kumar", image: TEST_ID_IMAGE };
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(409); // no profile yet
       const put = (await s.call("PUT", "/me/worker", w.token, worker("Ravi Kumar"))).body["worker"] as { id: string; name: string };
       const wid = put.id;
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(400); // name differs from the profile (sign-in) name
       body.nameOnId = put.name;
       expect((await s.call("POST", "/me/verification", null, body)).status).toBe(401);
-      expect((await s.call("POST", "/me/verification", w.token, { ...body, idLast4: "123456789012" })).status).toBe(400);
+      expect((await s.call("POST", "/me/verification", w.token, { ...body, idNumber: "1234" })).status).toBe(400);
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(200);
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(409); // already waiting
       const data = (await s.call("GET", "/admin/data", boss)).body;
       const row = data["modules"]["verification"].verifications[0];
       expect(row.phone).toBeUndefined(); // hidden until staff open it
       expect(row.idLast4).toBeUndefined();
+      expect(JSON.stringify(data)).not.toContain(aadhaar()); // the number never travels in the admin list
+      expect(JSON.stringify(data)).not.toContain("base64");
       expect((await s.call("POST", `/admin/verifications/${row.id}/decide`, boss, { decision: "approve" })).status).toBe(409); // open first
       const opened = (await s.call("POST", `/admin/verifications/${row.id}/open`, boss, {})).body;
-      expect(opened["details"].idLast4).toBe("4321");
+      expect(opened["details"].idLast4).toBe(aadhaar().slice(-4));
+      expect(opened["details"].idNumber).toBe(aadhaar()); // staff see the full number once they open the check
+      expect(opened["details"].image).toBe(TEST_ID_IMAGE);
       expect(opened["details"].phone).toBe("9876543210");
       expect(opened["details"].nameMatches).toBe(true);
       expect((await s.call("POST", `/admin/verifications/${row.id}/decide`, w.token, { decision: "approve" })).status).toBe(401);

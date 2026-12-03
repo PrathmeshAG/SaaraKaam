@@ -40,3 +40,13 @@ export async function uploadResume(s: Caller, token: string) {
   const r = await s.call("PUT", "/me/resume-file", token, { name: "cv.pdf", data: PDF_B64 });
   if (r.status !== 200) throw new Error(`resume upload failed ${r.status}`);
 }
+
+// ---- pictures and numbers for the government ID tests ----
+import { verhoeffValid } from "../src/shared/govid.js";
+/** A tiny but real-looking JPEG (right first bytes, over the minimum size). */
+export const TEST_ID_IMAGE = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3000, 7)]).toString("base64")}`;
+/** An Aadhaar-shaped number that passes the check digit: the 11 digits given plus the right last digit. */
+export function aadhaar(first11 = "23456789012"): string {
+  for (let d = 0; d < 10; d += 1) if (verhoeffValid(`${first11}${d}`)) return `${first11}${d}`;
+  throw new Error("no check digit");
+}

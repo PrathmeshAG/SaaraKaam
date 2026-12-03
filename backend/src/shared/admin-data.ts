@@ -632,7 +632,7 @@ export const defaultAdminSettings = (): AdminSettings => ({
   contactVisibility: "after-booking",
   workerResponseMins: 10,
   scheduledResponseMins: 10,
-  confirmHours: 24,
+  confirmHours: 3,
   proPrice: 199,
   proMrp: 299,
   proWeekPrice: 99,

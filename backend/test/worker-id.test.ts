@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
-import { setup } from "./helpers.js";
+import { idProblem, normalizeId, verhoeffValid } from "../src/shared/govid.js";
+import { openSealed, seal } from "../src/security.js";
+import { TEST_ID_IMAGE, aadhaar, setup } from "./helpers.js";
 
 const PASS = "correct-horse-battery";
 const profile = {
@@ -8,52 +10,90 @@ const profile = {
   experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true,
   availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
 };
-const govId = { idType: "Aadhaar", idLast4: "1234", nameOnId: "Person 9811111111" };
+const govId = { idType: "Aadhaar", idNumber: aadhaar(), nameOnId: "Person 9811111111", image: TEST_ID_IMAGE };
 const flag = config as { requireWorkerId: boolean; adminPasscode: string };
 
-describe("worker registration needs a government ID", () => {
+describe("ID number rules", () => {
+  it("each kind of ID has its own shape, and Aadhaar has a check digit", () => {
+    expect(verhoeffValid(aadhaar())).toBe(true);
+    expect(idProblem("Aadhaar", aadhaar())).toBeNull();
+    expect(idProblem("Aadhaar", `${aadhaar().slice(0, 4)} ${aadhaar().slice(4, 8)} ${aadhaar().slice(8)}`)).toBeNull(); // spaces are fine
+    expect(idProblem("Aadhaar", "234567890123")).toMatch(/Check each digit/); // wrong check digit
+    expect(idProblem("Aadhaar", "1234")).toMatch(/does not look like/);
+    expect(idProblem("PAN", "abcde1234f")).toBeNull();
+    expect(idProblem("PAN", "ABCDE12345")).toMatch(/PAN/);
+    expect(idProblem("Voter ID", "ABC1234567")).toBeNull();
+    expect(idProblem("Voter ID", "AB12345678")).toMatch(/Voter ID/);
+    expect(idProblem("Driving licence", "MH12 2011 0062821")).toBeNull();
+    expect(idProblem("Driving licence", "MH-12-20110062821")).toBeNull();
+    expect(idProblem("Passport", "K1234567")).toBeNull();
+    expect(idProblem("Passport", "Q1234567")).toMatch(/Passport/);
+    expect(idProblem("PAN", "")).toMatch(/Enter your PAN/);
+    expect(normalizeId("mh12-2011 0062821")).toBe("MH1220110062821");
+  });
+  it("sealed text can be read back only with the same secret", () => {
+    const sealed = seal("ABCDE1234F", "secret-one-secret-one-secret-one");
+    expect(sealed).not.toContain("ABCDE");
+    expect(openSealed(sealed, "secret-one-secret-one-secret-one")).toBe("ABCDE1234F");
+    expect(openSealed(sealed, "secret-two-secret-two-secret-two")).toBeNull();
+    expect(openSealed(sealed.slice(0, -2) + "xx", "secret-one-secret-one-secret-one")).toBeNull();
+  });
+});
+
+describe("worker registration needs a government ID with its photo", () => {
   beforeEach(() => { flag.requireWorkerId = true; flag.adminPasscode = PASS; });
   afterEach(() => { flag.requireWorkerId = false; flag.adminPasscode = ""; });
 
-  it("refuses a first registration without an ID, and with a different name", async () => {
+  it("refuses a first registration without an ID, with a wrong number, without a photo, or with a different name", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
     const none = await s.call("PUT", "/me/worker", w.token, profile);
     expect(none.status).toBe(400);
     expect(none.body["error"]).toMatch(/government ID/i);
+    const badNumber = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "234567890123" } });
+    expect(badNumber.status).toBe(400);
+    const noPhoto = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, image: "" } });
+    expect(noPhoto.status).toBe(400);
+    const notPicture = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, image: `data:image/jpeg;base64,${Buffer.alloc(4000, 65).toString("base64")}` } });
+    expect(notPicture.status).toBe(400); // right label, but the bytes are not a JPEG
     const wrong = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: "Someone Else" } });
     expect(wrong.status).toBe(400);
-    // nothing was created by the failed tries
-    expect((await s.call("GET", "/sync?since=0", w.token)).body["worker"]).toBeNull();
+    expect((await s.call("GET", "/sync?since=0", w.token)).body["worker"]).toBeNull(); // nothing was created
   });
 
-  it("registers with an ID, queues it for the team, and keeps the verified badge for later", async () => {
+  it("registers with number and photo; only the last 4 reach the worker's screen; the badge waits for staff", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
     const ok = await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
     expect(ok.status).toBe(200);
     expect(ok.body["worker"].verified).toBe(false);
-    const snap = (await s.call("GET", "/sync?since=0", w.token)).body;
-    expect(snap["x"]["verification"].verification.status).toBe("Submitted");
-    expect(snap["x"]["verification"].verification.idLast4).toBe("1234");
+    const snapJson = JSON.stringify((await s.call("GET", "/sync?since=0", w.token)).body);
+    expect(snapJson).toContain('"status":"Submitted"');
+    expect(snapJson).toContain(`"idLast4":"${aadhaar().slice(-4)}"`);
+    expect(snapJson).not.toContain(aadhaar());
+    expect(snapJson).not.toContain("base64");
+    // what is stored is sealed
+    const stored = JSON.stringify(await s.store.get("verifications", w.id)) + JSON.stringify(await s.store.get("verificationImages", w.id));
+    expect(stored).not.toContain(aadhaar());
+    expect(stored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
   });
 
-  it("locks the ID: no second ID, no name change; support can clear it", async () => {
+  it("locks the ID: no second ID, no name change; support can clear it (and the photo)", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    const again = await s.call("POST", "/me/verification", w.token, { ...govId, idLast4: "9999" });
+    const other = { ...govId, idNumber: aadhaar("34567890123") };
+    const again = await s.call("POST", "/me/verification", w.token, other);
     expect(again.status).toBe(409);
     expect(again.body["error"]).toMatch(/contact support/i);
-    const viaProfile = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idLast4: "9999" } });
-    expect(viaProfile.status).toBe(409);
+    expect((await s.call("PUT", "/me/worker", w.token, { ...profile, govId: other })).status).toBe(409);
     const rename = await s.call("PATCH", "/me", w.token, { name: "New Name" });
     expect(rename.status).toBe(409);
     expect(rename.body["error"]).toMatch(/contact support/i);
 
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
     expect((await s.call("POST", `/admin/verifications/${w.id}/reset`, adm, {})).status).toBe(200);
-    const fresh = await s.call("POST", "/me/verification", w.token, { ...govId, idLast4: "9999" });
-    expect(fresh.status).toBe(200);
+    expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
+    expect((await s.call("POST", "/me/verification", w.token, other)).status).toBe(200);
   });
 });

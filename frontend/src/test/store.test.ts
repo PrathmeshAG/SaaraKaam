@@ -636,7 +636,7 @@ describe("job lifecycle after the worker accepts", () => {
     expect(b.released).toBe(b.advance);
     expect(s.workers.find((w) => w.id === nagpurPlumber.id)!.jobsDone).toBe(before + 1);
   });
-  it("needs no photo or price: the worker taps done, and the customer's rating completes the job", () => {
+  it("needs no photo or price: the worker taps done, the customer confirms, and rating comes after", () => {
     const done = {
       type: "markDone",
       id: "bk-1",
@@ -648,11 +648,15 @@ describe("job lifecycle after the worker accepts", () => {
     } as Action;
     const waiting = run([...accepted(), done]);
     expect(waiting.bookings[0]?.status).toBe("Awaiting confirmation");
-    const finished = reducer(waiting, { type: "rateBooking", id: "bk-1", rating: 5, at });
-    const b = finished.bookings[0]!;
-    expect(b.status).toBe("Completed");
-    expect(b.rating).toBe(5);
-    expect(b.released).toBe(b.advance);
+    // a rating alone neither confirms the work nor releases the visit charge
+    const early = reducer(waiting, { type: "rateBooking", id: "bk-1", rating: 5, at });
+    expect(early.bookings[0]?.status).toBe("Awaiting confirmation");
+    expect(early.bookings[0]?.rating).toBeFalsy();
+    const confirmed = reducer(waiting, { type: "confirmDone", id: "bk-1", at, actor: "customer" });
+    expect(confirmed.bookings[0]?.status).toBe("Completed");
+    expect(confirmed.bookings[0]?.released).toBe(confirmed.bookings[0]?.advance);
+    const rated = reducer(confirmed, { type: "rateBooking", id: "bk-1", rating: 5, at });
+    expect(rated.bookings[0]?.rating).toBe(5);
   });
   it("accepts a job automatically when the customer stays silent", () => {
     const s = run([...accepted(), ...doneSteps("bk-1")]);

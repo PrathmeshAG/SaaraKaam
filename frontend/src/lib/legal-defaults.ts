@@ -29,7 +29,7 @@ export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
 SaaraKaam connects customers, workers, employers and job seekers. Workers and employers are independent people and businesses, not our employees. Workers set their own work price, time and method. We do not do the work, we do not guarantee its quality, and we are not a party to the agreement between a customer and a worker, or between an employer and a job seeker. We do our best to keep people safe (ID checks, visit code, reviews, reports), but you must use your own judgement.
 
 ## 3. Your account
-Customers, workers and business representatives must be at least 18 years old. A worker gives a date of birth and a government ID when registering: the type of ID, its last 4 characters and the name printed on it, which must be the same as the account name. Our team checks the original ID. Once the ID is on file, the worker cannot change it or the account name; to change either, contact support. Under-18 registrations are not eligible. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
+Customers, workers and business representatives must be at least 18 years old. A worker gives a date of birth and a government ID when registering: the type of ID, its full number, a clear photo of the ID and the name printed on it, which must be the same as the account name. Our team checks them against each other and may call you. Once the ID is on file, the worker cannot change it or the account name; to change either, contact support. Under-18 registrations are not eligible. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
 
 ## 4. Booking a worker (customers)
 1. You send a request to a worker with the work, date, time and address.
@@ -38,14 +38,14 @@ Customers, workers and business representatives must be at least 18 years old. A
 4. When the worker arrives, you give the 4-digit **visit code**. This confirms the visit happened.
 5. The **visit charge is a separate fee for the worker’s visit, travel/arrival and initial assessment**. It is not free labour and is not included in, deducted from, adjusted against, or merged with the final work/service payment.
 6. The **work price** is agreed with the worker separately and paid to the worker directly (cash or UPI). SaaraKaam takes no commission on the work price and does not collect it. The visit charge remains separate from the final service bill.
-7. After the work, you rate the worker. Your rating confirms the job is done and releases the visit charge to the worker. If you do not respond within the time shown on the booking, the job is accepted automatically. If something went wrong, report a problem instead of rating.
+7. After the work, tap **Confirm** if it is fine. If you do nothing, the job is accepted automatically **3 hours** after the worker marks the work done, and the visit charge goes to the worker. If something went wrong, report a problem within those 3 hours instead. Rating the worker is separate and optional: it neither releases nor holds the visit charge, and you can rate after the job is complete.
 The platform charge is not refunded, except in the cases in the Refund & Cancellation Policy.
 
 ## 5. Workers
 - **Profile.** A clear profile photo is compulsory. The green "ID verified" tick means our team saw an original ID. Do not use someone else's photo or identity.
 - **First customer is free.** After that you need a plan to take more customers. A customer is used when you enter the customer's visit code.
 - **Plans.** Mistri ₹129: 3 customers, 5 work photos. Karigar ₹199: 5 customers, Instagram and Facebook on your profile, 10 work photos, Karigar badge, a lift in the list, priority support. Ustaad ₹499: 10 customers, premium Ustaad tag, a place among the first 3 workers shown, priority for booking requests, special support, Instagram and Facebook, 10 work photos. The perks of a plan last until its customers are used. A higher plan can be added or upgraded; a lower plan cannot be bought while a higher one is running, and the plan that is running is shown as your current plan. You can still receive urgent requests with no customers left; the count never goes below zero. A plan cannot be refunded once any of its customers has been used.
-- **Wallet.** The visit charge of a finished job is added to your wallet after the customer rates it or it is accepted automatically. You can withdraw when the balance reaches the minimum shown. A transfer fee is deducted and shown before you confirm. Money is sent to the UPI ID you enter, which must be your own. We may check, delay or refuse a payout if something looks wrong.
+- **Wallet.** The visit charge of a finished job is added to your wallet after the customer confirms it, or automatically 3 hours after you mark the work done if no problem is reported. You can withdraw when the balance reaches the minimum shown. A transfer fee is deducted and shown before you confirm. Money is sent to the UPI ID you enter, which must be your own. We may check, delay or refuse a payout if something looks wrong.
 - **Arrive on time.** If you have not entered the visit code within one hour after the booked time (for urgent bookings: within two hours after the customer pays), the booking is cancelled automatically, the customer gets a full refund including the platform charge, you lose one customer, and a missed booking is added to your record. Three missed bookings pause your profile for review. If you report that nobody was at home and the team finds the customer was home, it counts as a missed booking too. Message the customer in chat if you will be late.
 
 ## 6. Businesses and job seekers
@@ -91,7 +91,7 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
 ## 2. What we collect
 - **Account:** name, email and profile picture from Google sign-in (or the email you register with); phone number if you add it.
 - **Location:** the city and area you choose, the address and map pin of the place where work is needed, and your live location only if you press "use my live location".
-- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick (the type of ID, its last 4 characters and the name on it). We do not collect a photo or copy of the ID in the app; our team may look at the original during a check.
+- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick (the type of ID, the full ID number, a photo of the ID and the name on it). The ID number and the photo are stored encrypted and are opened only by our verification staff, and each time is recorded. We use them only to check who you are, never for any other purpose.
 - **Businesses and job seekers:** business details, HR contact, business ID proof, résumé, applications, interview details.
 - **Bookings and payments:** bookings, amounts, payment and refund records, withdrawal requests and the UPI ID you give. We do not store full card or UPI credentials. Our payment partner does.
 - **Messages and reports:** chat, reports and support requests.
@@ -104,14 +104,14 @@ To run bookings and jobs, show nearby workers, take payments and refunds, send a
 - A worker sees the customer's phone and exact address only after accepting and (where the app says so) after payment. A customer sees a worker's phone only as the worker allows after a booking.
 - Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Karigar and Ustaad plans.
 - An employer sees the résumé and details of people who apply to their job. HR phone numbers are hidden from the public job feed.
-- ID details and business proof are seen only by our staff.
+- The ID number and photo are seen only by our verification staff, never by customers, employers or other workers. Business proof is seen only by our staff.
 - We do not sell your personal data.
 
 ## 5. Who helps us run SaaraKaam
 Google (Firebase sign-in and database, Google Maps for maps and address search), Cloudflare (website hosting and storage of photos and voice introductions), Render (server hosting), Razorpay (payments), and message providers for SMS, WhatsApp and push alerts. They process data only to give us their service.
 
 ## 6. How long we keep it
-While your account is open. If you delete your account we remove your profile, photos and messages. Payment, refund and tax records are kept as long as the law requires.
+While your account is open. If you delete your account we remove your profile, photos and messages, and a worker’s ID number and ID photo. You can also ask us in writing to remove your ID details earlier. Payment, refund and tax records are kept as long as the law requires.
 
 ## 7. Your choices
 You can see and correct your details in Profile, switch notifications and profile visibility in Settings, withdraw your résumé, and delete your account from Settings. To ask for a copy of your data or for anything else, write to {{grievanceEmail}}.
@@ -134,7 +134,7 @@ We keep a small amount of data in your browser (for example, to keep you signed 
     "Refund & Cancellation Policy",
     `
 ## 1. The two charges
-When you book a worker you pay a **visit charge** and a **platform charge**, both shown before you pay. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker when you rate the finished job, when it is accepted automatically, or when the booking is closed under the applicable policy. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
+When you book a worker you pay a **visit charge** and a **platform charge**, both shown before you pay. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed under the applicable policy. Rating the worker is separate and does not affect it. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
 
 ## 2. Before you pay
 If the worker does not reply, declines, or you do not pay in time, nothing is charged. If you cancel before paying, nothing is charged.
@@ -150,7 +150,7 @@ If the worker has not entered the visit code within **one hour after the booked 
 ## 5. After the worker has arrived (visit code entered)
 Once the visit code is entered, the visit has happened. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is separate from the final work/service price and will not be included in, deducted from, or adjusted against that final payment. From then on:
 - The **platform charge is never refunded**, even if the booking is cancelled or closed afterwards.
-- The **visit charge** is released to the worker when you rate the finished job, when it is accepted automatically after the time shown, or when the booking is closed.
+- The **visit charge** is released to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed. Rating the worker is separate and does not affect it.
 - If the worker **reaches your address and you are not available**, the app asks you to confirm. If you were not available, the visit charge goes to the worker and the platform charge is not refunded. If you were home, our team checks with both sides and you are refunded in full, including the platform charge.
 - If the worker **does not arrive** within one hour after the booked time (two hours after payment for urgent bookings), the booking is cancelled automatically and you are refunded in full, including the platform charge. If you raise an issue (for example, the work was not done as agreed, the person was not the one booked, or there was unsafe or improper behaviour), our team reviews it and may refund all, part or none of the visit charge, or release it to the worker, based on what happened.
 

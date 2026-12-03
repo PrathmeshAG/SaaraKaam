@@ -12,7 +12,7 @@ import { reportError } from "./monitoring.js";
 import { signToken, verifyToken } from "./security.js";
 import { RateLimit } from "./domain/social.js";
 import { defaultAdminSettings } from "./shared/admin-data.js";
-import { ID_LOCKED, govIdBody, sameName, submitWorkerId } from "./modules/verification.js";
+import { ID_BODY_LIMIT, ID_LOCKED, govIdBody, sameName, submitWorkerId } from "./modules/verification.js";
 
 const phone = z.string().regex(/^([6-9]\d{9})?$/, "Enter a 10-digit Indian mobile number.");
 const method = z.enum(["UPI", "Card", "Netbanking", "Wallet"]).default("UPI");
@@ -106,7 +106,7 @@ const settingsPatch = z
     payWindowMins: num(1, 120), freeCancelHours: num(0, 72), advancePct: num(0, 100),
     minAdvance: num(0, 5000), commissionPct: num(0, 50),
     contactVisibility: z.enum(["after-booking", "always"]),
-    workerResponseMins: num(1, 10), scheduledResponseMins: num(1, 10), confirmHours: num(1, 168),
+    workerResponseMins: num(1, 10), scheduledResponseMins: num(1, 10), confirmHours: num(1, 3),
     proPrice: num(0, 100000), proMrp: num(0, 100000), proWeekPrice: num(0, 100000), proWeekMrp: num(0, 100000), referralCredit: num(0, 5000),
     requireListingReview: z.boolean(), requireBusinessVerification: z.boolean(), requireWorkerReview: z.boolean(), allowCategorySuggestions: z.boolean(),
     autoFlagKeywords: text(500), supportEmail: text(120), supportPhone: text(20),
@@ -399,7 +399,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
 
   // ---------- my worker profile ----------
-  app.put("/me/worker", async (req) => {
+  app.put("/me/worker", { bodyLimit: ID_BODY_LIMIT }, async (req) => {
     const a = await user(req);
     const { govId, ...body } = parse(workerBody, req.body);
     const me = await core.mustUser(a.userId);

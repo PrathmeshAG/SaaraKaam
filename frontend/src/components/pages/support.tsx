@@ -45,7 +45,7 @@ const LIVE_QUESTIONS = [
   },
   {
     q: "What do I pay on SaaraKaam?",
-    a: "The visit charge and a small platform charge. The visit charge is held safely and reaches the worker once you rate the finished job, or it is accepted automatically. SaaraKaam takes no commission on the work price.",
+    a: "The visit charge and a small platform charge. The visit charge is held safely and reaches the worker when you confirm the finished job, or automatically 3 hours after the worker marks the work done if you report no problem. Rating is separate. SaaraKaam takes no commission on the work price.",
   },
   {
     q: "How do refunds work?",

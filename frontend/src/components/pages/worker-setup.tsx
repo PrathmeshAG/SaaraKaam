@@ -17,6 +17,8 @@ import { areasOf, isValidCityName, normalizeCityName, suggestCityName } from "@/
 import { compressImage, imageProblem } from "@/lib/image";
 import { mediaEnabled, storeMedia } from "@/lib/upload";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
+import { IdFields } from "@/components/workers/id-fields";
+import { idProblem, normalizeId } from "@/lib/govid";
 import { uid, type IdType } from "@/lib/store";
 import {
   DEFAULT_NOTIFY,
@@ -145,7 +147,8 @@ export function WorkerSetupPage() {
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
   // A new worker gives a government ID here. Once it is on file it is locked (support can change it).
   const [idType, setIdType] = useState<IdType>("Aadhaar");
-  const [idLast4, setIdLast4] = useState("");
+  const [idNumber, setIdNumber] = useState("");
+  const [idImage, setIdImage] = useState("");
   const idOnFile = Boolean(state.verification);
   const needsId = !me && !idOnFile;
   const [form, setForm] = useState<Form>(() =>
@@ -218,8 +221,11 @@ export function WorkerSetupPage() {
         if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
       }
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
-      if (needsId && !/^[0-9A-Za-z]{4}$/.test(idLast4.trim()))
-        e["idLast4"] = "Enter the last 4 characters of your government ID.";
+      if (needsId) {
+        const p = idProblem(idType, idNumber);
+        if (p) e["idNumber"] = p;
+        if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
+      }
       if (form.headline.trim().length < 8)
         e["headline"] = "Write a short line about your work (8+ characters).";
       if (form.bio.trim().length < 20)
@@ -377,7 +383,7 @@ export function WorkerSetupPage() {
     try {
       await saveWorker(
         toWorker(),
-        needsId ? { idType, idLast4: idLast4.trim().toUpperCase(), nameOnId: form.name.trim() } : undefined,
+        needsId ? { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), image: idImage } : undefined,
       );
       toast.success(me ? "Profile saved" : "Profile submitted for review");
       navigate({ to: "/worker" });
@@ -487,28 +493,19 @@ export function WorkerSetupPage() {
                 <fieldset className="grid gap-3 rounded-lg border border-border p-3">
                   <legend className="px-1 text-sm font-semibold">Government ID (required)</legend>
                   <p className="text-xs text-muted-foreground">
-                    Customers trust workers whose ID is on file. We never ask for the full number or a photo here. Our team will call you and
-                    look at the original. The green “ID verified” tick comes after they approve it.
+                    Customers trust workers whose ID is on file. Give the full ID number and a clear photo of the ID. They are stored
+                    encrypted and only our verification team can see them. The green “ID verified” tick comes after they check it.
                   </p>
-                  <label className="grid gap-1 text-sm font-medium">
-                    ID type
-                    <select className="full-select" value={idType} onChange={(e) => setIdType(e.target.value as IdType)}>
-                      {(["Aadhaar", "PAN", "Voter ID", "Driving licence", "Passport"] as IdType[]).map((t) => (
-                        <option key={t}>{t}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-sm font-medium">
-                    Last 4 characters of the ID
-                    <Input
-                      value={idLast4}
-                      maxLength={4}
-                      autoComplete="off"
-                      onChange={(e) => setIdLast4(e.target.value)}
-                      aria-invalid={Boolean(errors["idLast4"])}
-                    />
-                    {err("idLast4")}
-                  </label>
+                  <IdFields
+                    idType={idType}
+                    onIdType={setIdType}
+                    idNumber={idNumber}
+                    onIdNumber={setIdNumber}
+                    image={idImage}
+                    onImage={setIdImage}
+                    numberError={errors["idNumber"]}
+                    imageError={errors["idImage"]}
+                  />
                   <p className="text-xs text-muted-foreground">
                     Name on the ID must be the same as the name above ({form.name.trim() || "your name"}).{" "}
                     <strong>Once you register, you cannot edit the ID.</strong> To change it later, you will have to contact support.

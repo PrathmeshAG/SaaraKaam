@@ -324,6 +324,8 @@ export class Core {
         await this.store.set<MetaDoc<boolean>>("meta", { id: "businessPlansV2DefaultApplied", value: true, updatedAt: this.clock() });
       }
       this.plansMigrated = true;
+      // The visit charge goes to the worker 3 hours after the work is marked done, unless a problem is reported.
+      value.confirmHours = Math.min(3, Math.max(1, value.confirmHours));
       // The accept window is ten minutes at most. Older saved values (15, 30) are read as 10.
       value.workerResponseMins = Math.min(10, Math.max(1, value.workerResponseMins));
       value.scheduledResponseMins = Math.min(10, Math.max(1, value.scheduledResponseMins));
@@ -1803,28 +1805,11 @@ export class Core {
     return this.act(id, a, "any", (c) => engine.resolveDispute(c.b, outcome, note, c.at, split));
   }
   /**
-   * The customer's rating is also their confirmation: rating a job the worker marked done completes the booking
-   * (and moves the visit charge to the worker) in the same step.
+   * A rating only rates. It never confirms the work and never releases the visit charge: that happens when the customer
+   * confirms, or by itself when the confirm window (3 hours) ends with no problem reported.
    */
   rate(id: string, a: Actor, rating: number, feedback = "") {
-    return this.act(id, a, "customer", (c) => {
-      if (c.b.status !== "Awaiting confirmation") return engine.rate(c.b, rating, feedback);
-      const done = engine.confirmDone(c.b, "customer", c.at);
-      if (!done.ok) return done;
-      const rated = engine.rate(done.booking, rating, feedback);
-      if (!rated.ok) return rated;
-      return {
-        ok: true as const,
-        booking: rated.booking,
-        effects: {
-          notices: [...done.effects.notices.filter((n) => n.userId !== c.b.customerId), ...rated.effects.notices],
-          refunds: [...done.effects.refunds, ...rated.effects.refunds],
-          creditBack: done.effects.creditBack + rated.effects.creditBack,
-          worker: { ...done.effects.worker, ...rated.effects.worker },
-          closeSiblings: done.effects.closeSiblings || rated.effects.closeSiblings,
-        },
-      };
-    });
+    return this.act(id, a, "customer", (c) => engine.rate(c.b, rating, feedback));
   }
   /** Removes the sign-in record at Firebase when running on Firebase. Set by the server start-up. */
   removeAuthUser?: (uid: string) => Promise<void>;

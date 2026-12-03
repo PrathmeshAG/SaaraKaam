@@ -246,6 +246,15 @@ export function timeProblem(w: Pick<Worker, "hours">, iso: string, time: string,
   if (minutes < earliestMinutes(w, iso, now)) return "Pick a time at least 1 hour from now.";
   return null;
 }
+/** A worker can report "customer not at home" from this many minutes before the booked time (urgent bookings: at once). */
+export const NOT_HOME_FROM_MIN = 15;
+/** When "customer not at home" opens for a booking, in ms. 0 means it is open already (urgent, or no clock time). */
+export function notHomeOpensAt(b: { date: string; time: string; urgent?: boolean }): number {
+  if (b.urgent) return 0;
+  const start = appointmentDate(b.date, b.time)?.getTime();
+  return start === undefined ? 0 : start - NOT_HOME_FROM_MIN * 60_000;
+}
+
 /** Date and time of a booking for deadline maths. Returns null for "ASAP" or old text values. */
 export function appointmentDate(iso: string, slot: string): Date | null {
   const d = parseIsoDate(iso);

@@ -20,7 +20,9 @@ import {
   parseIsoDate,
   replyPlan,
   BOOKING_DAYS,
+  NOT_HOME_FROM_MIN,
   addDays,
+  notHomeOpensAt,
   timeProblem,
   worksOn,
 } from "../shared/schedule.js";
@@ -427,9 +429,8 @@ export function remind(b: BookingDoc, at: string): Outcome | null {
 export function reportNotHome(b: BookingDoc, at: string): Outcome {
   if (b.status !== "Confirmed" || b.visitedAt) return fail("This visit is not waiting for you.");
   if (!b.leftAt) return fail("Tap “I have left for the visit” first. Report only after you have reached the address.");
-  const start = appointmentDate(b.date, b.time)?.getTime();
-  if (!b.urgent && start !== undefined && Date.parse(at) < start - 30 * 60_000)
-    return fail("You can report this from 30 minutes before the booked time.");
+  if (Date.parse(at) < notHomeOpensAt(b))
+    return fail(`You can report this from ${NOT_HOME_FROM_MIN} minutes before the booked time.`);
   const fx = noEffects();
   fx.notices.push(
     toCustomer(b, "The worker says nobody was at home", `${b.provider} reached your address and could not meet you. The SaaraKaam team will call you to check. If you were home, tell them.`),
@@ -778,7 +779,8 @@ export function markDone(
   at: string,
 ): Outcome {
   // Simple flow: the worker met the customer (visit code entered) and taps "Work is done". No price, amounts or photos are asked:
-  // the job price is settled directly between the two. The customer then rates the work, which completes the booking.
+  // the job price is settled directly between the two. The customer then confirms (or stays silent for 3 hours), which completes
+  // the booking and pays the visit charge to the worker. Rating is separate and comes after.
   if (!(b.status === "In progress" || b.status === "Confirmed") || !b.visitedAt)
     return fail("This job is not ready to be marked done.");
   const note = input.note ?? "";
@@ -789,7 +791,7 @@ export function markDone(
   const days = daysBetween(b.startedAt || b.acceptedAt || b.createdAt, at);
   const fx = noEffects();
   fx.notices.push(
-    toCustomer(b, `${b.provider} says the work is done`, `Please rate the work to finish the booking. If you do nothing it is accepted in ${settings.confirmHours} hours.`),
+    toCustomer(b, `${b.provider} says the work is done`, `Please check the work. If it is fine, tap Confirm. If you do nothing, it is accepted in ${settings.confirmHours} hours and the visit charge goes to ${b.provider}. Report a problem within that time if something is wrong. You can rate the work after.`),
   );
   return {
     ok: true,
@@ -997,6 +999,7 @@ export function answerNotHome(b: BookingDoc, wasHome: boolean, at: string): Outc
 }
 
 export function rate(b: BookingDoc, rating: number, feedback = ""): Outcome {
+  if (b.status === "Awaiting confirmation") return fail("Please confirm the work first. You can rate it right after.");
   if (b.status !== "Completed" || b.rating) return fail("You can rate a completed job once.");
   const value = Math.min(5, Math.max(1, Math.round(rating)));
   const note = cleanText(feedback, 300);

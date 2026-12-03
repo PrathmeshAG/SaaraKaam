@@ -1,10 +1,15 @@
-// Manual ID check for workers. The worker says which ID they hold and its last 4 digits; staff check the
-// real document outside the app (a video call, for example) and then approve or reject. No ID number or photo
-// is stored. The "ID verified" badge appears only after staff approve.
+// Manual ID check for workers. The worker gives which ID they hold, its full number and a photo of it. Staff look at the
+// photo and the number (and can call the worker), then approve or reject. The number and the photo are sealed (encrypted)
+// before they are stored, are never sent to any screen except staff who open the check, and every opening is logged.
+// The "ID verified" badge appears only after staff approve.
 import { z } from "zod";
+import { config } from "../config.js";
+import { ID_TYPES, idLast4, idProblem, normalizeId } from "../shared/govid.js";
+import { openSealed, seal } from "../security.js";
 import type { Core } from "../core.js";
 import type { WorkerDoc } from "../domain/docs.js";
 import type { BusinessDoc } from "../domain/jobs.js";
+import { HttpError } from "../core.js";
 import { bad } from "../errors.js";
 import { cleanText } from "../shared/contact.js";
 import type { Module } from "./index.js";
@@ -16,6 +21,8 @@ export type VerificationDoc = {
   workerName: string;
   idType: "Aadhaar" | "PAN" | "Voter ID" | "Driving licence" | "Passport";
   idLast4: string;
+  /** The full number, sealed. Older checks (last 4 only) do not have it. */
+  idNumberSealed?: string;
   nameOnId: string;
   status: "Submitted" | "Approved" | "Rejected";
   note: string;
@@ -48,23 +55,55 @@ export const sameName = (a: string, b: string) => norm(a) === norm(b);
 const MAX_TRIES = 5;
 let coreRef: Core;
 
-/** The ID a worker gives: which ID, its last 4 characters, and the name printed on it. No number or photo is stored. */
-export const govIdBody = z.object({
-  idType: z.enum(["Aadhaar", "PAN", "Voter ID", "Driving licence", "Passport"]),
-  idLast4: z.string().regex(/^[0-9A-Za-z]{4}$/, "Enter the last 4 characters of the ID."),
-  nameOnId: z.string().min(2).max(80),
-});
+/** A photo of the ID as sent by the app: a small JPEG, PNG or WebP picture, as text. */
+const IMAGE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+export const MAX_ID_IMAGE_BYTES = 450_000;
+/** Reads the picture and checks it really is one of the allowed kinds. Null when it is not usable. */
+export function readIdImage(dataUrl: string): { mime: string; bytes: number } | null {
+  const m = IMAGE.exec(dataUrl);
+  if (!m) return null;
+  const buf = Buffer.from(m[2] as string, "base64");
+  if (buf.length < 2_000 || buf.length > MAX_ID_IMAGE_BYTES) return null;
+  const jpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const png = buf[0] === 0x89 && buf.subarray(1, 4).toString("latin1") === "PNG";
+  const webp = buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP";
+  const ok = m[1] === "image/jpeg" ? jpeg : m[1] === "image/png" ? png : webp;
+  return ok ? { mime: m[1] as string, bytes: buf.length } : null;
+}
+
+/** The ID a worker gives: which ID, its full number, a photo of it, and the name printed on it. */
+export const govIdBody = z
+  .object({
+    idType: z.enum(ID_TYPES),
+    idNumber: z.string().min(4).max(40),
+    nameOnId: z.string().min(2).max(80),
+    image: z.string().max(650_000),
+  })
+  .superRefine((v, ctx) => {
+    const problem = idProblem(v.idType, v.idNumber);
+    if (problem) ctx.addIssue({ code: "custom", path: ["idNumber"], message: problem });
+    if (!readIdImage(v.image))
+      ctx.addIssue({ code: "custom", path: ["image"], message: "Add a clear photo of the ID (a JPEG, PNG or WebP picture, under 450 KB)." });
+  });
 export type GovId = z.infer<typeof govIdBody>;
+/** Routes that carry an ID photo accept a bigger body than the rest of the API. */
+export const ID_BODY_LIMIT = 1_000_000;
+const sealSecret = () => config.idKey || config.jwtSecret;
 export const ID_LOCKED = "Your government ID is already on file and cannot be changed here. Please contact support.";
 
 /** Puts a worker's ID in the queue for the team. The \"ID verified\" badge still waits for the team's approval. */
 export async function submitWorkerId(core: Core, userId: string, worker: { id: string; name: string }, id: GovId): Promise<void> {
+  const number = normalizeId(id.idNumber);
+  const image = readIdImage(id.image);
+  if (!image) throw new HttpError(400, "Add a clear photo of the ID.");
   const doc: VerificationDoc = {
-    id: userId, workerId: worker.id, workerName: worker.name, idType: id.idType, idLast4: id.idLast4.toUpperCase(),
-    nameOnId: cleanText(id.nameOnId, 80), status: "Submitted", note: "", tries: 1,
+    id: userId, workerId: worker.id, workerName: worker.name, idType: id.idType, idLast4: idLast4(number),
+    idNumberSealed: seal(number, sealSecret()), nameOnId: cleanText(id.nameOnId, 80), status: "Submitted", note: "", tries: 1,
     submittedAt: core.clock(), decidedAt: "", decidedBy: "", openedBy: "", openedAt: "",
   };
   await core.store.set("verifications", doc);
+  // The picture is kept apart from the check itself, sealed, and is never part of any snapshot.
+  await core.store.set("verificationImages", { id: userId, mime: image.mime, sealed: seal(id.image, sealSecret()) });
   void core.tellStaff("ID check submitted", `${worker.name} sent an ID for checking.`, "/admin/workers").catch(() => undefined);
   await core.notify(userId, { userId, kind: "worker", title: "ID received", text: "Our team will check your ID and call you on your profile number. Keep it ready. Your profile can be seen by customers once it is approved.", to: "/worker" });
 }
@@ -177,7 +216,7 @@ export const verificationModule: Module = {
       return { ok: true, status };
     });
 
-    app.post("/me/verification", async (req) => {
+    app.post("/me/verification", { bodyLimit: ID_BODY_LIMIT }, async (req) => {
       const a = await h.user(req);
       const b = h.parse(govIdBody, req.body);
       const u = await core.mustUser(a.userId);
@@ -208,8 +247,13 @@ export const verificationModule: Module = {
       const bookings = await store.query<{ id: string; status: string }>("bookings", { where: [["workerId", "==", v!.workerId]], limit: 500 });
       const by: Record<string, number> = {};
       for (const x of bookings) by[x.status] = (by[x.status] ?? 0) + 1;
+      // The number and the picture are unsealed only here, for staff who opened the check. Each opening is logged.
+      const sealedImage = await store.get<{ id: string; mime: string; sealed: string }>("verificationImages", v!.id);
+      const idNumber = v!.idNumberSealed ? (openSealed(v!.idNumberSealed, sealSecret()) ?? "") : "";
+      const image = sealedImage ? (openSealed(sealedImage.sealed, sealSecret()) ?? "") : "";
+      await core.audit(label, `Viewed the ID number and photo of ${v!.workerName}`);
       return {
-        details: { idType: v!.idType, idLast4: v!.idLast4, nameOnId: v!.nameOnId, phone: w?.contact.phone ?? "", nameMatches: norm(v!.nameOnId) === norm(w?.name ?? v!.workerName) },
+        details: { idType: v!.idType, idLast4: v!.idLast4, idNumber, image, nameOnId: v!.nameOnId, phone: w?.contact.phone ?? "", nameMatches: norm(v!.nameOnId) === norm(w?.name ?? v!.workerName) },
         worker: w ? { name: w.name, trade: w.trade, city: w.city, area: w.area, rating: w.rating, reviews: w.reviews, jobsDone: w.jobsDone, since: w.createdAt, status: w.status, bookings: bookings.length, byStatus: by } : null,
       };
     });
@@ -220,6 +264,7 @@ export const verificationModule: Module = {
       const v = await store.get<VerificationDoc>("verifications", h.idParam(req));
       if (!v) bad("ID check not found.", 404);
       await store.delete("verifications", v!.id);
+      await store.delete("verificationImages", v!.id);
       if (v!.status === "Approved") await core.setWorkerVerified(v!.workerId, false, adm.label ?? "admin");
       await core.audit(adm.label ?? "admin", `Cleared the ID on file for ${v!.workerName} so a new one can be given`);
       await core.notify(v!.id, { userId: v!.id, kind: "worker", title: "Please give your ID again", text: "Support cleared your ID. Open your worker page and enter it again.", to: "/worker" });

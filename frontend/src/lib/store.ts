@@ -42,6 +42,7 @@ import {
   nextApplicationStatus,
 } from "./sabkaam";
 import { DEFAULT_CITY, DEFAULT_AREA } from "./geo";
+import { idLast4 } from "./govid";
 import { containsPhoneNumber, cleanText, findContactLeak } from "./contact";
 import {
   type Flow,
@@ -201,7 +202,7 @@ export type AdminUsage = {
 };
 export type IdType = "Aadhaar" | "PAN" | "Voter ID" | "Driving licence" | "Passport";
 /** The government ID a new worker gives when registering: which ID, its last 4 characters, and the name on it. */
-export type GovIdInput = { idType: IdType; idLast4: string; nameOnId: string };
+export type GovIdInput = { idType: IdType; idNumber: string; nameOnId: string; image: string };
 export type WorkerVerification = {
   idType: IdType;
   idLast4: string;
@@ -773,7 +774,7 @@ export type Action =
   | { type: "decideApplicant"; key: string; decision: ApplicantDecision | null }
   | { type: "submitTicket"; id: string; subject: string; message: string; at: string }
   | { type: "answerTicket"; id: string; answer: string; at: string }
-  | { type: "submitVerification"; idType: IdType; idLast4: string; nameOnId: string; at: string }
+  | { type: "submitVerification"; idType: IdType; idNumber: string; image: string; nameOnId: string; at: string }
   | {
       type: "decideVerification";
       id: string;
@@ -1101,7 +1102,7 @@ function finishJob(s: AppState, t: Target, at: string, how: string): AppState {
     t,
     "Job completed",
     t.kind === "booking"
-      ? `${t.rec.provider} · ${rupees(final)}. The visit charge is adjusted in this price. Please rate the work.`
+      ? `${t.rec.provider} · ${rupees(final)}. The visit charge is adjusted in this price. Please rate the work after you confirm it.`
       : `${t.rec.customer} · job price ${rupees(final)}, settled directly with the customer.`,
     at,
   );
@@ -1874,12 +1875,8 @@ export function reducer(state: AppState, action: Action): AppState {
       };
     }
     case "rateBooking": {
-      // Rating is also the customer's confirmation: rating a job the worker marked done completes it.
-      const pending = findTarget(state, action.id);
-      const base =
-        pending && pending.rec.status === "Awaiting confirmation"
-          ? finishJob(state, pending, action.at ?? pending.rec.doneAt ?? "", "Customer rated the work")
-          : state;
+      // Rating only rates, after the job is completed. It does not confirm the work or release the visit charge.
+      const base = state;
       const booking = base.bookings.find((b) => b.id === action.id);
       if (!booking || booking.status !== "Completed" || booking.rating) return state;
       const rating = Math.min(5, Math.max(1, Math.round(action.rating)));
@@ -2333,7 +2330,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ),
         t,
         "Work marked done",
-        `Please rate the work to finish. If you do nothing it is accepted in ${state.adminSettings.confirmHours} hours.`,
+        `Please check the work and tap Confirm. If you do nothing it is accepted in ${state.adminSettings.confirmHours} hours.`,
         action.at,
       );
     }
@@ -2953,7 +2950,7 @@ export function reducer(state: AppState, action: Action): AppState {
           ...state,
           verification: {
             idType: action.idType,
-            idLast4: action.idLast4,
+            idLast4: idLast4(action.idNumber),
             nameOnId: cleanText(action.nameOnId, 80),
             status: "Submitted",
             note: "",

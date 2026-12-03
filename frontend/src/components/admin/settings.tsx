@@ -112,9 +112,9 @@ const NUM_FIELDS: {
   {
     key: "confirmHours",
     label: "Customer confirm window",
-    hint: "Hours the customer has to check finished work before it counts as accepted",
-    min: 6,
-    max: 168,
+    hint: "Hours the customer has to report a problem before the visit charge goes to the worker (3 at most)",
+    min: 1,
+    max: 3,
     suffix: "hours",
   },
   {

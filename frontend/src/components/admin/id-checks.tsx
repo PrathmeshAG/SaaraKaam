@@ -22,6 +22,9 @@ type OpenedWorker = {
 type Opened = {
   idType: string;
   idLast4: string;
+  /** The full number and the photo (as a picture address). Older checks have neither. */
+  idNumber?: string;
+  image?: string;
   nameOnId: string;
   phone: string;
   nameMatches: boolean;
@@ -86,7 +89,15 @@ function Row({ row }: { row: VerificationRow }) {
       ) : (
         <>
           <p>
-            {open.idType} ending <strong>{open.idLast4}</strong> · name on ID: {open.nameOnId}{" "}
+            {open.idType}{" "}
+            {open.idNumber ? (
+              <strong className="select-all tracking-wide">{open.idNumber}</strong>
+            ) : (
+              <>
+                ending <strong>{open.idLast4}</strong> (an older check: no full number or photo was taken)
+              </>
+            )}{" "}
+            · name on ID: {open.nameOnId}{" "}
             {open.nameMatches ? (
               "(matches profile)"
             ) : (
@@ -100,9 +111,14 @@ function Row({ row }: { row: VerificationRow }) {
               {open.worker.reviews}) · {open.worker.jobsDone} jobs done
             </p>
           )}
+          {open.image && (
+            <a href={open.image} target="_blank" rel="noreferrer" className="block w-fit" title="Open the photo full size">
+              <img src={open.image} alt={`ID photo of ${row.workerName}`} className="max-h-72 w-auto rounded-md border border-border object-contain" />
+            </a>
+          )}
           <p>
-            Call: <strong>{open.phone || "no number on profile"}</strong>. Ask them to show the
-            original ID on a video call and check that the name, photo and last digits match.
+            Call: <strong>{open.phone || "no number on profile"}</strong>. Check that the name, photo and number on the ID photo match what
+            the worker gave, and that the face matches if they show the original on a video call.
           </p>
         </>
       )}

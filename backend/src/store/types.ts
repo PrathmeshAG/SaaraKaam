@@ -4,7 +4,7 @@ export const COLLS = [
   "users", "workers", "bookings", "notifications", "payments", "meta", "audit",
   "listings", "applications", "interviews", "saved", "businesses",
   "conversations", "messages", "shopReviews", "reports", "tickets", "suggestions", "categories", "admins", "verifications", "businessVerifications",
-  "payouts", "deletions", "pages", "careers", "resumeFiles", "fraudFlags",
+  "payouts", "deletions", "pages", "careers", "resumeFiles", "fraudFlags", "verificationImages",
 ] as const;
 export type Coll = (typeof COLLS)[number];
 

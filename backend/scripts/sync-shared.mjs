@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const FILES = ["workers", "flow", "schedule", "payments", "admin-data", "contact", "geo", "zones", "ranking", "resume", "legal-defaults", "sabkaam"];
+export const FILES = ["workers", "flow", "schedule", "payments", "admin-data", "contact", "geo", "zones", "ranking", "resume", "legal-defaults", "sabkaam", "govid"];
 const here = dirname(fileURLToPath(import.meta.url));
 const from = join(here, "../../frontend/src/lib");
 const to = join(here, "../src/shared");

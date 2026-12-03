@@ -2145,3 +2145,123 @@
   .booking-form-shell .wizard-pane .price-breakdown { width: 100%; }
   .booking-form-shell .wizard-nav { width: 100%; }
 }
+
+/* ---- Booking progress: five steps in a row, joined by a dotted line that draws itself one step at a time ---- */
+.bstep {
+  --bstep-gap: 0.42s; /* time between one step and the next */
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 1rem 0 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+.bstep-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  text-align: center;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: var(--muted-foreground, #6b7280);
+}
+.bstep-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  border: 2px solid var(--border, #d1d5db);
+  background: var(--background, #fff);
+  color: #fff;
+}
+.bstep-core {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--border, #d1d5db);
+}
+/* the dotted line from this step to the next: grey underneath, coloured on top where the booking has already been */
+.bstep-line {
+  position: absolute;
+  top: 0.75rem;
+  left: calc(50% + 0.95rem);
+  right: calc(-50% + 0.95rem);
+  height: 0;
+  border-top: 2px dotted var(--border, #d1d5db);
+  transform: translateY(-1px);
+}
+.bstep-fill {
+  position: absolute;
+  inset: -2px auto auto 0;
+  width: 0;
+  height: 0;
+  border-top: 2px dotted #059669;
+  overflow: hidden;
+}
+.bstep-item.is-done .bstep-fill {
+  width: 100%;
+  animation: bstep-draw 0.38s ease-out both;
+  animation-delay: calc(var(--i) * var(--bstep-gap) + 0.22s);
+}
+.bstep-item.is-done .bstep-dot,
+.bstep-item.is-current .bstep-dot {
+  animation: bstep-pop 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  animation-delay: calc(var(--i) * var(--bstep-gap));
+}
+.bstep-item.is-done .bstep-dot {
+  background: #059669;
+  border-color: #059669;
+}
+.bstep-item.is-done,
+.bstep-item.is-current {
+  color: var(--foreground, #111827);
+  font-weight: 600;
+}
+.bstep-item.is-current .bstep-dot {
+  border-color: var(--primary, #2563eb);
+}
+.bstep-item.is-current .bstep-core {
+  background: var(--primary, #2563eb);
+  animation: bstep-pulse 1.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * var(--bstep-gap) + 0.4s);
+}
+@keyframes bstep-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes bstep-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes bstep-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.7);
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bstep-item .bstep-dot,
+  .bstep-item .bstep-fill,
+  .bstep-item .bstep-core {
+    animation: none !important;
+  }
+}

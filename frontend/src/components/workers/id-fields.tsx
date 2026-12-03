@@ -1,0 +1,108 @@
+import { Camera } from "lucide-react";
+import { useRef, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
+import { compressIdPhoto } from "@/lib/id-photo";
+
+/** The government ID a worker gives: which ID, its full number, and a photo of it. Used at registration and for older profiles. */
+export function IdFields({
+  idType,
+  onIdType,
+  idNumber,
+  onIdNumber,
+  image,
+  onImage,
+  numberError,
+  imageError,
+}: {
+  idType: GovIdType;
+  onIdType: (t: GovIdType) => void;
+  idNumber: string;
+  onIdNumber: (n: string) => void;
+  image: string;
+  onImage: (dataUrl: string) => void;
+  numberError?: string | undefined;
+  imageError?: string | undefined;
+}) {
+  const pick = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      onImage(await compressIdPhoto(file));
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Could not use that picture.");
+    } finally {
+      setBusy(false);
+      if (pick.current) pick.current.value = "";
+    }
+  };
+  return (
+    <>
+      <label className="grid gap-1 text-sm font-medium">
+        ID type
+        <select
+          className="full-select"
+          value={idType}
+          onChange={(e) => {
+            onIdType(e.target.value as GovIdType);
+          }}
+        >
+          {ID_TYPES.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm font-medium">
+        {idType} number
+        <Input
+          value={idNumber}
+          maxLength={24}
+          autoComplete="off"
+          autoCapitalize="characters"
+          placeholder={idExample(idType)}
+          onChange={(e) => onIdNumber(e.target.value)}
+          aria-invalid={Boolean(numberError)}
+        />
+        <span className="text-xs font-normal text-muted-foreground">{idHint(idType)}</span>
+        {numberError && (
+          <em className="form-error" role="alert">
+            {numberError}
+          </em>
+        )}
+      </label>
+      <div className="grid gap-2 text-sm font-medium">
+        Photo of the ID (required)
+        <input
+          ref={pick}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          id="id-photo"
+          onChange={(e) => void choose(e.target.files?.[0])}
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor="id-photo"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium"
+          >
+            <Camera size={15} /> {busy ? "Preparing…" : image ? "Change photo" : "Take or choose a photo"}
+          </label>
+          {image && <img src={image} alt="The ID photo you chose" className="h-20 w-auto rounded-md border border-border object-contain" />}
+        </div>
+        <span className="text-xs font-normal text-muted-foreground">
+          Put the ID on a flat surface in good light. All four corners and the text must be readable. Only our verification team can see this
+          photo.
+        </span>
+        {(problem || imageError) && (
+          <em className="form-error" role="alert">
+            {problem || imageError}
+          </em>
+        )}
+      </div>
+    </>
+  );
+}

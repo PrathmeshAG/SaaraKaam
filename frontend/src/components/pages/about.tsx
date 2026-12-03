@@ -48,7 +48,7 @@ const TRUST = [
   {
     icon: KeyRound,
     t: "Visit code",
-    d: "The worker is paid the visit charge only after you rate the finished job, and the code shows they came.",
+    d: "The worker is paid the visit charge only after you confirm the finished job (or 3 hours pass with no problem reported), and the code shows they came.",
   },
   {
     icon: Clock3,

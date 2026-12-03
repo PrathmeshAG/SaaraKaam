@@ -1,3 +1,4 @@
+import { BookingStepper, compactStage } from "@/components/booking-stepper";
 import { Illustration } from "@/components/illustration";
 import { api, apiEnabled } from "@/lib/api";
 import type { Worker } from "@/lib/workers";
@@ -425,24 +426,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 </div>
               </div>
             ) : (
-              <ol className="mt-4 grid gap-3" aria-label="Booking progress">
-                {steps.map((label, i) => {
-                  const done = stage > i;
-                  const current = stage === i;
-                  return (
-                    <li key={label} className="flex items-center gap-3 text-sm">
-                      <span
-                        className={`grid h-6 w-6 place-items-center rounded-full ${done ? "bg-emerald-600 text-white" : current ? "border-2 border-primary" : "border border-border text-muted-foreground"}`}
-                      >
-                        {done ? <Check size={14} /> : <Circle size={8} />}
-                      </span>
-                      <span className={done || current ? "font-medium" : "text-muted-foreground"}>
-                        {label}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
+              <BookingStepper stage={compactStage(stage, workAt, booking.status === "Completed", Boolean(booking.rating))} />
             )}
 
             {booking.status === "Requested" && (
@@ -535,33 +519,32 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           )}
 
           {booking.status === "Awaiting confirmation" && booking.doneAt && (
-            <section className="detail-section" aria-label="Rate the work">
+            <section className="detail-section" aria-label="Check the work">
               <h3>{first} says the work is done</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Was the work done properly? Rate {first} to finish the booking. Settle the work price directly with {first}.
+                Was the work done properly? Tap Confirm if it is fine. Settle the work price directly with {first}. If something is wrong,
+                report it before the time below ends. You can rate {first} after.
               </p>
-              <div className="mt-3">
-                <RateBox
-                  who={booking.provider}
-                  onSubmit={(rating, feedback) => {
-                    dispatch({ type: "rateBooking", id: booking.id, rating, feedback, at: at() });
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  loading={busy}
+                  onClick={() => {
+                    dispatch({ type: "confirmDone", id: booking.id, at: at(), actor: "customer" });
                     toast.success("Thanks. The booking is complete.");
                   }}
-                />
+                >
+                  <Check size={15} /> Confirm: the work is fine
+                </Button>
+                <Button variant="outline" onClick={() => setIssueOpen((v) => !v)}>
+                  <AlertTriangle size={15} /> Report a problem
+                </Button>
               </div>
-              <div className="mt-4 grid gap-2">
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Timer size={13} />
-                  {now && confirmLeft > 0
-                    ? `If you do nothing, the work is accepted in ${formatCountdown(confirmLeft)}.`
-                    : "Checking…"}
-                </p>
-                <div>
-                  <Button variant="outline" onClick={() => setIssueOpen((v) => !v)}>
-                    <AlertTriangle size={15} /> Report a problem
-                  </Button>
-                </div>
-              </div>
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Timer size={13} />
+                {now && confirmLeft > 0
+                  ? `If you do nothing, the work is accepted in ${formatCountdown(confirmLeft)} and the visit charge goes to ${first}.`
+                  : "Checking…"}
+              </p>
             </section>
           )}
 

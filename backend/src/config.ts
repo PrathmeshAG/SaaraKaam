@@ -32,6 +32,8 @@ export const config = {
     /** RazorpayX account number (RazorpayX dashboard). With it staff can send a worker's withdrawal in one click. */
     accountNumber: env["RAZORPAYX_ACCOUNT_NUMBER"] ?? "",
   },
+  /** Secret that seals government ID numbers and photos before they are stored. Set it once and never change it. */
+  idKey: env["ID_ENCRYPTION_KEY"] ?? "",
   /** A new worker must give a government ID when registering. On by default; set REQUIRE_WORKER_ID=0 to switch it off. */
   requireWorkerId: env["REQUIRE_WORKER_ID"] === "1" || (env["REQUIRE_WORKER_ID"] === undefined && env["NODE_ENV"] !== "test"),
   /** Set to 1 only to run a production server with pretend payments (never with real customers). */
@@ -91,6 +93,8 @@ export const config = {
 if (config.production) {
   if (config.jwtSecret.length < 32 || config.jwtSecret.startsWith("dev-only"))
     throw new Error("Set a long random JWT_SECRET before running in production.");
+  if (config.requireWorkerId && config.idKey.length < 24)
+    throw new Error("Set ID_ENCRYPTION_KEY (24 or more random characters) before running in production. It seals ID numbers and photos. Never change it later, or stored IDs cannot be read.");
   if (config.authProvider !== "firebase")
     throw new Error("AUTH_PROVIDER=dev cannot be used in production. Use AUTH_PROVIDER=firebase.");
   if (config.store !== "firestore") throw new Error("Use STORE=firestore in production.");

@@ -319,7 +319,8 @@ describe("worker wallet", () => {
     expect(await bal()).toBe(100); // never twice
   });
 
-  it("simple flow: worker taps done, the customer's rating completes the booking and pays the visit charge", async () => {
+  // The worker has met the customer and tapped done: the booking waits for the customer for 3 hours.
+  async function doneBooking() {
     const { s, w, c, book, wid } = await world();
     s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
     const id = await book();
@@ -329,26 +330,59 @@ describe("worker wallet", () => {
     // done is refused before the worker has met the customer
     expect((await s.call("POST", `/bookings/${id}/done`, w.token, {})).status).toBe(400);
     await s.call("POST", `/bookings/${id}/verify`, w.token, { code });
-    // no quote, no start, no price, no photos
     const done = await s.call("POST", `/bookings/${id}/done`, w.token, {});
     expect(done.status).toBe(200);
     expect(done.body["booking"].status).toBe("Awaiting confirmation");
-    expect(await bal()).toBe(0); // held until the customer rates
-    const before = ((await s.call("GET", "/sync?since=0", c.token)).body["notifications"] as unknown[]).length;
+    expect(await bal()).toBe(0); // held until the customer confirms, or 3 hours pass
+    return { s, w, c, id, wid, bal };
+  }
+
+  it("simple flow: the customer confirms, the visit charge is paid at once, and rating comes after", async () => {
+    const { s, c, id, wid, bal } = await doneBooking();
+    // a rating does not confirm the work and does not release anything
+    const early = await s.call("POST", `/bookings/${id}/rate`, c.token, { rating: 5, feedback: "" });
+    expect(early.status).toBe(400);
+    expect(await bal()).toBe(0);
+    const confirmed = await s.call("POST", `/bookings/${id}/confirm`, c.token, {});
+    expect(confirmed.body["booking"].status).toBe("Completed");
+    expect(await bal()).toBe(100);
     const rated = await s.call("POST", `/bookings/${id}/rate`, c.token, { rating: 5, feedback: "" });
     expect(rated.status).toBe(200);
-    expect(rated.body["booking"].status).toBe("Completed");
     expect(rated.body["booking"].rating).toBe(5);
     expect(await bal()).toBe(100);
     const profile = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
     expect(profile.jobsDone).toBe(1);
     expect(profile.reviews).toBeGreaterThanOrEqual(1);
-    // the customer is not buzzed about the step they just did themselves
-    const after = (await s.call("GET", "/sync?since=0", c.token)).body["notifications"] as unknown[];
-    expect(after.length).toBe(before);
     // a second rating changes nothing and pays nothing again
     await s.call("POST", `/bookings/${id}/rate`, c.token, { rating: 1, feedback: "" });
     expect(await bal()).toBe(100);
+  });
+
+  it("3 hours after the work is done with no report, the visit charge goes to the worker by itself, rated or not", async () => {
+    const { s, c, id, bal } = await doneBooking();
+    s.clock.t += 2 * 3_600_000 + 59 * 60_000; // 2 h 59 min: still waiting
+    await s.core.sweep();
+    expect(await bal()).toBe(0);
+    expect((await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id).status).toBe("Awaiting confirmation");
+    s.clock.t += 2 * 60_000; // past 3 hours
+    await s.core.sweep();
+    expect(await bal()).toBe(100);
+    const mine = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
+    expect(mine.status).toBe("Completed");
+    expect(mine.rating).toBeFalsy(); // never rated, still paid
+    // the customer can still rate later
+    expect((await s.call("POST", `/bookings/${id}/rate`, c.token, { rating: 4, feedback: "" })).status).toBe(200);
+  });
+
+  it("a problem reported inside the 3 hours stops the automatic release", async () => {
+    const { s, c, id, bal } = await doneBooking();
+    s.clock.t += 2 * 3_600_000;
+    const raised = await s.call("POST", `/bookings/${id}/issue`, c.token, { reason: "The work was not finished properly" });
+    expect(raised.status).toBe(200);
+    s.clock.t += 5 * 3_600_000;
+    await s.core.sweep();
+    expect(await bal()).toBe(0);
+    expect((await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id).status).toBe("Disputed");
   });
 
   it("customer who does not hire after the visit: no refund, the worker keeps the visit charge", async () => {
@@ -1473,5 +1507,32 @@ describe("concurrent stray payment refunds", () => {
     expect(rz.refunds).toHaveLength(1);
     expect(rz.refunds[0]!.key).toMatch(/^saara_refund_/);
     expect(rz.refunds[0]!.key.length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("customer not at home", () => {
+  it("opens 15 minutes before the booked time, and only after the worker has left", async () => {
+    const { s, w, c, book } = await world();
+    s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
+    const id = await book();
+    await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
+    const b = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
+    const { appointmentDate, NOT_HOME_FROM_MIN } = await import("../src/shared/schedule.js");
+    expect(NOT_HOME_FROM_MIN).toBe(15);
+    const start = appointmentDate(b.date, b.time)!.getTime();
+    // not before the worker has left
+    s.clock.t = start - 10 * 60_000;
+    expect((await s.call("POST", `/bookings/${id}/not-home`, w.token, {})).status).toBe(400);
+    await s.call("POST", `/bookings/${id}/left`, w.token, {});
+    // too early: 16 minutes before
+    s.clock.t = start - 16 * 60_000;
+    const early = await s.call("POST", `/bookings/${id}/not-home`, w.token, {});
+    expect(early.status).toBe(400);
+    expect(JSON.stringify(early.body)).toMatch(/15 minutes/);
+    // from 15 minutes before it works
+    s.clock.t = start - 15 * 60_000;
+    const ok = await s.call("POST", `/bookings/${id}/not-home`, w.token, {});
+    expect(ok.status).toBe(200);
+    expect(ok.body["booking"].status).toBe("Disputed");
   });
 });

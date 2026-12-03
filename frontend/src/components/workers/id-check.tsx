@@ -4,6 +4,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { IdFields } from "@/components/workers/id-fields";
+import { idProblem, normalizeId } from "@/lib/govid";
+import { apiEnabled } from "@/lib/api";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { myWorker, type IdType } from "@/lib/store";
 
@@ -14,10 +17,14 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
   const { state, dispatch } = useDemoState();
   const v = state.verification;
   const [idType, setIdType] = useState<IdType>("Aadhaar");
-  const [last4, setLast4] = useState("");
+  const [idNumber, setIdNumber] = useState("");
+  const [image, setImage] = useState("");
+  const [numberError, setNumberError] = useState("");
   const nameOnId = name;
   const [error, setError] = useState("");
 
+  // Before the first sync "no ID on file" is not known yet: show nothing rather than the form.
+  if (!verified && !v && apiEnabled && !state.serverLive) return null;
   if (verified)
     return (
       <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
@@ -32,18 +39,23 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
     );
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^[0-9A-Za-z]{4}$/.test(last4)) return setError("Enter the last 4 characters of the ID.");
+    const problem = idProblem(idType, idNumber);
+    setNumberError(problem ?? "");
+    if (problem) return;
+    if (!image) return setError("Add a clear photo of the ID.");
     if (nameOnId.trim().length < 2) return setError("Set your profile name first.");
     setError("");
     dispatch({
       type: "submitVerification",
       idType,
-      idLast4: last4.toUpperCase(),
+      idNumber: normalizeId(idNumber),
+      image,
       nameOnId: nameOnId.trim(),
       at: nowIso(),
     });
-    toast.success("ID check requested", { description: "We will call you soon." });
-    setLast4("");
+    toast.success("ID sent for checking", { description: "We will call you soon." });
+    setIdNumber("");
+    setImage("");
   };
   return (
     <form
@@ -53,31 +65,18 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
     >
       <strong>Get the green “ID verified” tick</strong>
       <p>
-        Verified workers rank higher. Tell us which ID you have. We never ask for the full number or
-        a photo here; our team will call you and look at the original ID.
+        Verified workers rank higher. Give the full ID number and a clear photo of the ID. They are stored
+        encrypted and only our verification team can see them. Our team may also call you.
       </p>
-      <label className="grid gap-1 font-medium">
-        ID type
-        <select
-          className="settings-select"
-          value={idType}
-          onChange={(e) => setIdType(e.target.value as IdType)}
-        >
-          {TYPES.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1 font-medium">
-        Last 4 characters of the ID
-        <Input
-          value={last4}
-          maxLength={4}
-          inputMode="text"
-          autoComplete="off"
-          onChange={(e) => setLast4(e.target.value)}
-        />
-      </label>
+      <IdFields
+        idType={idType}
+        onIdType={setIdType}
+        idNumber={idNumber}
+        onIdNumber={setIdNumber}
+        image={image}
+        onImage={setImage}
+        numberError={numberError}
+      />
       <label className="grid gap-1 font-medium">
         Name as written on the ID
         <Input value={nameOnId} readOnly aria-readonly className="bg-muted" />

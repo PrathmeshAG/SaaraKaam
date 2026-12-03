@@ -26,7 +26,7 @@ import { ProTab, ScheduleTab } from "@/components/workers/worker-tools";
 import { IdCheckCard } from "@/components/workers/id-check";
 import { MapLinks, WorkerAvatar } from "@/components/workers/worker-ui";
 import { whatsappUrl } from "@/lib/contact";
-import { formatDay } from "@/lib/schedule";
+import { NOT_HOME_FROM_MIN, formatDay, notHomeOpensAt } from "@/lib/schedule";
 import { Input } from "@/components/ui/input";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import {
@@ -141,7 +141,9 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           pause your profile until Support reviews it. Only an admin can reactivate your profile. Message the customer in chat if you will be late.
         </div>
       )}
-      {me.status === "Live" && !me.verified && (
+      {/* Only an older profile that never gave an ID sees this on top. Everyone else registered with an ID, so the
+          status lives in the Profile tab. Wait for the first sync: before it, "no ID on file" is not known yet. */}
+      {me.status === "Live" && !me.verified && state.serverLive && !state.verification && (
         <div className="mb-4">
           <IdCheckCard verified={false} name={me.name} />
         </div>
@@ -347,7 +349,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
               <Share2 size={14} /> Share my profile
             </Button>
           </div>
-          {me.verified && <IdCheckCard verified />}
+          <IdCheckCard verified={me.verified} name={me.name} />
         </section>
       )}
       {tabParam === "earnings" && (
@@ -371,7 +373,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           <p className="mb-3 text-xs text-muted-foreground">
             Only visit charges paid through SaaraKaam are listed here. You collect the work price from the
             customer directly (cash or UPI), so it is not shown. SaaraKaam takes no commission on it. A
-            visit charge reaches your wallet when the customer rates the job.
+            visit charge reaches your wallet when the customer confirms the job, or 3 hours after you mark it done if no problem is reported.
           </p>
           {requests.filter((r) => r.status === "Completed").length === 0 ? (
             <EmptyState
@@ -458,7 +460,7 @@ function RequestCard({ r }: { r: WorkRequest }) {
     dispatch({ type: "verifyVisit", id: r.id, code, at: nowIso() });
     if (!apiEnabled)
       toast.success("Visit confirmed", {
-        description: "Your visit charge moves to your wallet when the customer rates the job.",
+        description: "Your visit charge moves to your wallet when the customer confirms the job, or 3 hours after you mark it done if no problem is reported.",
       });
   };
   return (
@@ -535,11 +537,22 @@ function RequestCard({ r }: { r: WorkRequest }) {
           {r.leftAt && (
             <small className="text-muted-foreground">Customer knows you are on the way.</small>
           )}
-          {r.leftAt && state.serverLive && (
+          {r.leftAt && apiEnabled && (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setNotHomeOpen(true)}>
+              {/* Always on screen once the worker has left; it unlocks 15 minutes before the booked time. */}
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={now < notHomeOpensAt(r)}
+                onClick={() => setNotHomeOpen(true)}
+              >
                 I reached but the customer is not at home
               </Button>
+              {now < notHomeOpensAt(r) && (
+                <small className="text-muted-foreground">
+                  This button works from {NOT_HOME_FROM_MIN} minutes before the booked time ({formatDay(r.date)}, {r.time}).
+                </small>
+              )}
               <ConfirmDialog
                 open={notHomeOpen}
                 onOpenChange={setNotHomeOpen}
@@ -645,8 +658,8 @@ function RequestCard({ r }: { r: WorkRequest }) {
         <div className="mt-3 grid gap-2 rounded-lg border border-border p-3">
           <strong className="text-sm">Job finished?</strong>
           <p className="text-xs text-muted-foreground">
-            Settle the price directly with the customer. Tap below when the work is done: the customer rates it and your visit charge reaches
-            your wallet.
+            Settle the price directly with the customer. Tap below when the work is done: your visit charge reaches your wallet when the customer
+            confirms it, or automatically 3 hours later if no problem is reported.
           </p>
           <div>
             <Button size="sm" loading={busy} onClick={finish}>
