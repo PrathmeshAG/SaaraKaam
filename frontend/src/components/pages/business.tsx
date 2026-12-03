@@ -54,7 +54,14 @@ type Tab = (typeof TABS)[number];
 export function BusinessPage() {
   const { state, businessFlowAccess } = useDemoState();
   const [creating, setCreating] = useState(false);
-  if (!businessFlowAccess) return <ComingSoonPage title="Business features are coming soon" description="Business registration, job posting and applicant management are not available yet." />;
+  if (!businessFlowAccess) {
+    return (
+      <ComingSoonPage
+        title="Business features are coming soon"
+        description="Business registration, job posting and applicant management are not available yet."
+      />
+    );
+  }
   if (state.business.ready) return <BusinessWorkspace key="ready" />;
   if (creating) return <BusinessWorkspace key="setup" setup />;
   return (
