@@ -25,7 +25,7 @@ const dayOf = (iso: string) => {
 };
 
 export function MessagesPage({ initialConversation = "" }: { initialConversation?: string }) {
-  const { state, dispatch, sendMessage } = useDemoState();
+  const { state, dispatch, sendMessage, businessFlowAccess } = useDemoState();
   const [activeId, setActiveId] = useState(initialConversation);
   const [text, setText] = useState("");
   const [find, setFind] = useState("");
@@ -232,7 +232,7 @@ export function MessagesPage({ initialConversation = "" }: { initialConversation
           <section className="ms-thread ms-empty">
             <EmptyState
               title="No conversation selected."
-              text="Message a worker from their page or an employer from a job."
+              text={businessFlowAccess ? "Message a worker from their page or an employer from a job." : "Message a worker from their page."}
               action={
                 <Button asChild>
                   <Link to="/workers" search={{}}>
