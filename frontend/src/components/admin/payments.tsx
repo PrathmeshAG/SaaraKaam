@@ -1,3 +1,4 @@
+import { AdminDataTable } from "@/components/admin/data-table";
 import { refCode } from "@/lib/sabkaam";
 import { Download } from "lucide-react";
 import { StatusChip, Time } from "@/components/pages/shared";
@@ -56,7 +57,7 @@ export function AdminPayments() {
           <Download size={14} /> Export CSV
         </Button>
       </div>
-      <div className="table-scroll">
+      <AdminDataTable label="Payments">
         <table className="data-table">
           <thead>
             <tr>
@@ -98,7 +99,7 @@ export function AdminPayments() {
             )}
           </tbody>
         </table>
-      </div>
+      </AdminDataTable>
     </section>
   );
 }
