@@ -42,4 +42,15 @@ describe("legal pages, careers, resume", () => {
     const other = await s.login("9610000002");
     expect((await s.call("GET", "/applications/ap_res_1/resume", other.token)).status).toBe(404);
   });
+
+  it("serves Repeat Booking Perks from the backend terms fallback when no database override exists", async () => {
+    const s = await setup("memory");
+    const response = await s.call("GET", "/legal/terms", null);
+    expect(response.status).toBe(200);
+    expect(response.body["body"]).toContain("## 6. Repeat Booking Perks");
+    expect(response.body["body"]).toContain("Visit Code Safety and the Service Guarantee are available only when you book through the SaaraKaam app or website.");
+    expect(response.body["body"]).not.toMatch(/hiring|employer|job seeker|businesses and job seekers/i);
+    expect(await s.store.get("pages", "terms")).toBeUndefined();
+  });
+
 });
