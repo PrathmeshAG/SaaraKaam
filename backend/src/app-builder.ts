@@ -395,7 +395,10 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     if (x && x["jobs"] && typeof x["jobs"] === "object") {
       const jobs = { ...(x["jobs"] as Record<string, unknown>) };
       // All business/job records are demo data until the feature is enabled for this internal user.
-      jobs["listings"] = [];
+      const ownListings = jobs["listings"];
+      jobs["listings"] = Array.isArray(ownListings)
+        ? ownListings.filter((listing) => Boolean(listing && typeof listing === "object" && (listing as { kind?: unknown }).kind !== "Job"))
+        : [];
       jobs["applicants"] = [];
       jobs["applications"] = [];
       jobs["business"] = null;
