@@ -564,7 +564,7 @@ export class Core {
     const items = this.workers
       .all()
       // A worker with no customers left is not shown to customers until they recharge.
-      .filter((w) => w.leadCredits >= 1 && (!city || w.city.toLowerCase() === city) && (!f.trade || w.trade === f.trade))
+      .filter((w) => w.accepting && w.leadCredits >= 1 && (!city || w.city.toLowerCase() === city) && (!f.trade || w.trade === f.trade))
       .map((w) => noContact(withoutMedia(w)));
     // Keep paid-plan placement consistent with the frontend Best match rule at the API boundary.
     const ranked = sortWorkers(items, "Best match", { city: f.city ?? "", area: "", budget: 0 });
