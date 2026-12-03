@@ -189,18 +189,22 @@ export function ActivityPage() {
         demo controls standing in for other people.
       </DemoNotice>
       <div className="activity-stats">
-        <span>
-          <strong>{counts.Applications}</strong>
-          <small>Applications</small>
-        </span>
+        {businessFlowAccess && (
+          <span>
+            <strong>{counts.Applications}</strong>
+            <small>Applications</small>
+          </span>
+        )}
         <span>
           <strong>{counts["My work posts"]}</strong>
           <small>Work posts</small>
         </span>
-        <span>
-          <strong>{counts["Saved jobs"]}</strong>
-          <small>Saved jobs</small>
-        </span>
+        {businessFlowAccess && (
+          <span>
+            <strong>{counts["Saved jobs"]}</strong>
+            <small>Saved jobs</small>
+          </span>
+        )}
       </div>
       <div className="filter-tabs activity-tabs" role="tablist" aria-label="Activity type">
         {tabs.map((item) => (
