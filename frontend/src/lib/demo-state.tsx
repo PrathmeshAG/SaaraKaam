@@ -92,6 +92,7 @@ type ConfirmInput = Omit<Extract<Action, { type: "confirmPayment" }>, "type" | "
 
 export type DemoApi = {
   state: AppState;
+  adminSync: { loading: boolean; loaded: boolean; error: string | null };
   dispatch: Dispatch<Action>;
   saveWorker: (worker: Worker, govId?: GovIdInput) => Promise<void>;
   ready: boolean;
@@ -154,6 +155,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   const dispatch = rawDispatch;
   const [ready, setReady] = useState(false);
   const [businessFlowAccess, setBusinessFlowAccess] = useState(false);
+  const [adminSync, setAdminSync] = useState<{ loading: boolean; loaded: boolean; error: string | null }>({ loading: false, loaded: false, error: null });
   const [busyKeys, setBusyKeys] = useState<string[]>([]);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -352,11 +354,14 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       window.dispatchEvent(new Event("sabkaam:admin-synced"));
       return;
     }
+    setAdminSync((current) => ({ ...current, loading: !current.loaded, error: null }));
     try {
       const data = await api<AdminData>("/admin/data", { admin: true });
       rawDispatch({ type: "serverAdmin", data });
+      setAdminSync({ loading: false, loaded: true, error: null });
     } catch (e) {
       if ((e as { status?: number }).status === 401) setAdminToken("");
+      setAdminSync((current) => ({ ...current, loading: false, error: errorText(e) }));
     } finally {
       window.dispatchEvent(new Event("sabkaam:admin-synced"));
     }
@@ -547,6 +552,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     };
     return {
       state,
+      adminSync,
       dispatch: dispatchSmart,
       saveWorker: async (worker, govId) => {
         const action: Action = { type: "saveWorker", worker, at: nowIso(), ...(govId ? { govId } : {}) };
@@ -603,7 +609,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       anyBusy: busyKeys.length > 0,
       busyFor: (id) => busyKeys.some((k) => k.endsWith(`:${id}`)),
     };
-  }, [state, ready, dispatchSmart, busyKeys, businessFlowAccess]);
+  }, [state, ready, dispatchSmart, busyKeys, businessFlowAccess, adminSync]);
 
   return (
     <DemoStateContext.Provider value={apiValue}>
