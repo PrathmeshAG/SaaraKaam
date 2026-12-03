@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDemoState } from "@/lib/demo-state";
 import { api, apiEnabled, exchangeIdToken, setToken } from "@/lib/api";
+import { safePostLoginPath } from "@/lib/entrypoint-access";
 import {
   type AuthResult,
   authError,
@@ -38,13 +39,13 @@ export function WelcomePage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const finish = (who: { email?: string; name?: string }) => {
+  const finish = (who: { email?: string; name?: string }, access = false) => {
     signIn(who);
     toast.success(apiEnabled ? "You are signed in" : "You’re in demo mode", {
       description: apiEnabled ? "Welcome to SaaraKaam." : "No account was created.",
     });
-    if (next && /^\/(?!\/)[\w\-./$?=&%]*$/.test(next) && next.length < 200)
-      router.history.push(next);
+    const destination = safePostLoginPath(next, access);
+    if (destination) router.history.push(destination);
     else navigate({ to: "/" });
   };
   const exchange = async (result: AuthResult) => {
@@ -56,7 +57,10 @@ export function WelcomePage() {
     const res = await exchangeIdToken(result.idToken);
     setToken(res.token);
     void api("/me/accept-terms", { body: {} }).catch(() => undefined);
-    finish({ email: res.user.email, name: res.user.name });
+    const access = await api<{ businessFlowAccess?: boolean }>("/sync?since=0")
+      .then((snapshot) => snapshot.businessFlowAccess === true)
+      .catch(() => false);
+    finish({ email: res.user.email, name: res.user.name }, access);
   };
   const run = async (job: () => Promise<void>) => {
     setError("");
@@ -94,7 +98,7 @@ export function WelcomePage() {
     <PageFrame
       eyebrow="Welcome to SaaraKaam"
       title="Har Kaam Ke Liye, Sahi Insaan."
-      description="Find work, hire people, and book services in one place."
+      description="Book trusted local workmen and everyday services in one place."
     >
       <div className="welcome-layout">
         <div className="welcome-copy">
@@ -118,7 +122,7 @@ export function WelcomePage() {
             <>
               <DemoNotice>Demo sign-in only. No account is created.</DemoNotice>
               <h2>Welcome to SaaraKaam</h2>
-              <p>Start exploring local work and services.</p>
+              <p>Start exploring local services.</p>
               <Button className="w-full" type="button" onClick={() => finish({})}>
                 Continue in demo mode <ArrowRight size={15} />
               </Button>
@@ -133,7 +137,7 @@ export function WelcomePage() {
                 <strong>SaaraKaam</strong>
               </div>
               <h2>Welcome back</h2>
-              <p>Sign in to book workers, post tasks and apply for jobs.</p>
+              <p>Sign in to book workers and manage your bookings.</p>
               <button
                 type="button"
                 className="google-btn"
