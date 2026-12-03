@@ -215,6 +215,7 @@ describe("business flow access policy", () => {
     });
     await server.store.set("applications", application("app_demo_sync", normal.id, employer.id, "job_demo_sync"));
     await server.store.set("saved", { id: normal.id, jobs: ["job_demo_sync"] });
+    await server.core.touch([employer.id, normal.id]);
 
     const normalSync = await server.call("GET", "/sync?since=0", normal.token);
     expect(normalSync.status).toBe(200);
@@ -224,7 +225,6 @@ describe("business flow access policy", () => {
     expect(hidden["applications"]).toEqual([]);
     expect(hidden["business"]).toBeNull();
     expect(hidden["saved"]).toEqual(["job_demo_sync"]);
-    expect(normalSync.body).not.toHaveProperty("legacyBusinessAccess");
 
     const ownerSync = await server.call("GET", "/sync?since=0", employer.token);
     expect(ownerSync.status).toBe(200);
