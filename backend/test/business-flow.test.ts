@@ -200,6 +200,40 @@ describe("business flow access policy", () => {
     }
   });
 
+  it("hides demo jobs, businesses and applications from normal users in sync, but returns them to allowlisted users", async () => {
+    const server = await setup("memory");
+    config.businessFlowEnabled = false;
+    const employer = await server.login("syncallowlisted");
+    const normal = await server.login("syncnormal");
+    config.businessFlowAllowedUserIds = [employer.id];
+
+    await server.store.set("listings", listing("job_demo_sync", employer.id));
+    await server.store.set("businesses", {
+      id: employer.id, name: "Demo Shop", category: "Retail", city: "Nagpur",
+      locality: "Dharampeth", about: "Demo business", address: "Shop 4",
+      mapsUrl: "", hrName: "Meera", hrPhone: "9876501234", hours: "10 AM–8 PM", photos: [],
+    });
+    await server.store.set("applications", application("app_demo_sync", normal.id, employer.id, "job_demo_sync"));
+    await server.store.set("saved", { id: normal.id, jobs: ["job_demo_sync"] });
+
+    const normalSync = await server.call("GET", "/sync?since=0", normal.token);
+    expect(normalSync.status).toBe(200);
+    const hidden = normalSync.body["x"]["jobs"];
+    expect(hidden["listings"]).toEqual([]);
+    expect(hidden["applicants"]).toEqual([]);
+    expect(hidden["applications"]).toEqual([]);
+    expect(hidden["business"]).toBeNull();
+    expect(hidden["saved"]).toEqual(["job_demo_sync"]);
+    expect(normalSync.body).not.toHaveProperty("legacyBusinessAccess");
+
+    const ownerSync = await server.call("GET", "/sync?since=0", employer.token);
+    expect(ownerSync.status).toBe(200);
+    const visible = ownerSync.body["x"]["jobs"];
+    expect(visible["listings"]).toHaveLength(1);
+    expect(visible["business"]["name"]).toBe("Demo Shop");
+    expect(visible["applicants"]).toHaveLength(1);
+  });
+
   it("keeps work-post closing, saved-job IDs, and non-business payment orders outside the business gate", async () => {
     const server = await setup("memory");
     config.businessFlowEnabled = false;
