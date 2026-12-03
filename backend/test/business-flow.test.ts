@@ -273,5 +273,17 @@ describe("business flow access policy", () => {
     });
     expect(nonBusinessOrder.status).toBe(200);
     expect(nonBusinessOrder.body["mode"]).toBe("demo");
+
+    const leadPackOrder = await server.call("POST", "/payments/order", normal.token, {
+      kind: "lead-pack",
+    });
+    expect(leadPackOrder.status).toBe(200);
+    expect(leadPackOrder.body["mode"]).toBe("demo");
+
+    const workerProOrder = await server.call("POST", "/payments/order", normal.token, {
+      kind: "worker-pro", days: 7,
+    });
+    expect(workerProOrder.status).toBe(200);
+    expect(workerProOrder.body["mode"]).toBe("demo");
   });
 });
