@@ -60,7 +60,7 @@ Before a booking, you can talk to a worker only with ready-made messages. When a
 Online payments are processed by our payment partner (Razorpay). We do not store card or UPI details. If a payment fails or is charged twice, the extra amount is returned.
 
 ## 9. What you upload
-Photos, voice introductions, résumés and messages you add stay yours. You allow us to store and show them as the app is meant to (for example your photo on your profile). Do not upload anything illegal, offensive, false or that belongs to someone else. We may remove content that breaks these terms.
+Photos, voice introductions and messages you add stay yours. You allow us to store and show them as the app is meant to (for example your photo on your profile). Do not upload anything illegal, offensive, false or that belongs to someone else. We may remove content that breaks these terms.
 
 ## 10. Not allowed
 Cheating, fake accounts, fake reviews, abuse, harassment, sharing contact details to take a booking or payment outside SaaraKaam, using the service for anything illegal, trying to break or overload the service, or collecting other people's data.
@@ -112,7 +112,7 @@ Google (Firebase sign-in and database, Google Maps for maps and address search),
 While your account is open. If you delete your account we remove your profile, photos and messages, and a worker’s ID number and ID photo. You can also ask us in writing to remove your ID details earlier. Payment, refund and tax records are kept as long as the law requires.
 
 ## 7. Your choices
-You can see and correct your details in Profile, switch notifications and profile visibility in Settings, withdraw your résumé, and delete your account from Settings. To ask for a copy of your data or for anything else, write to {{grievanceEmail}}.
+You can see and correct your details in Profile, switch notifications and profile visibility in Settings, and delete your account from Settings. To ask for a copy of your data or for anything else, write to {{grievanceEmail}}.
 
 ## 8. Security
 Data is sent over HTTPS. Our database is not open to the public. Uploaded files are checked before they are stored. No system is perfectly safe, so tell us at once if you suspect misuse.
@@ -184,7 +184,7 @@ SaaraKaam is a platform that connects customers with independent workers. We do 
 
 **Prices.** Visit and platform charges are shown before you pay. The work price is the worker's own and is paid to the worker directly.
 
- **Information.** Profiles, reviews, distances and times are shown in good faith and may be wrong or late. Maps and addresses come from third parties.
+**Information.** Profiles, reviews, distances and times are shown in good faith and may be wrong or late. Maps and addresses come from third parties.
 
 **Third parties.** We are not responsible for payment partners, banks, telecom or internet problems, or for websites linked from SaaraKaam.
 
@@ -219,7 +219,7 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 - Keep your profile photo clear and real. Work photos must be your own work (5 photos; 10 with Karigar or Ustaad).
 - Do not take extra money, ask for advance payment off the app, or take the customer away from SaaraKaam.
 
- ## What happens if rules are broken
+## What happens if rules are broken
 We may remove content, warn, limit features, pause or close the account, hold or refuse a payout, and report illegal acts to the authorities. Reports are reviewed by our team, usually within 2 working days.
 `,
   ),
