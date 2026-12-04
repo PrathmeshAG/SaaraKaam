@@ -1,7 +1,7 @@
 // Everything the server does with data. Routes stay thin and call this.
 import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js";
 import { cleanText } from "./shared/contact.js";
-import { jobPostCreditsId, type JobPostCredits, withGst } from "./shared/payments.js";
+import { jobPostCreditsId, type JobPostCredits, withGst, DEFAULT_WORKER_PLAN_PRICING, gstIncludedBreakdown, type WorkerPlanPricingConfig, type WorkerPlanPricingEntry } from "./shared/payments.js";
 import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
@@ -824,13 +824,99 @@ export class Core {
     this.workers.upsert(next);
     return next;
   }
+  /** Reads the single worker-plan pricing document. Any read/shape failure falls back to actual defaults, never offers. */
+  private async readWorkerPlanPricing(): Promise<WorkerPlanPricingConfig> {
+    try {
+      const saved = await this.store.get<MetaDoc<WorkerPlanPricingConfig>>("meta", "worker_plan_pricing");
+      if (!saved?.value) return structuredClone(DEFAULT_WORKER_PLAN_PRICING);
+      const result = {} as WorkerPlanPricingConfig;
+      for (const id of ["mistri", "karigar", "ustaad"] as const) {
+        const entry = saved.value[id] as WorkerPlanPricingEntry | undefined;
+        if (!entry || !Number.isSafeInteger(entry.actualPrice) || entry.actualPrice < 1 || entry.actualPrice > 100000 ||
+            typeof entry.offerActive !== "boolean" ||
+            (entry.offerPrice !== null && (!Number.isSafeInteger(entry.offerPrice) || entry.offerPrice < 1 || entry.offerPrice >= entry.actualPrice)) ||
+            (entry.offerActive && entry.offerPrice === null) ||
+            (entry.offerEndsAt != null && (typeof entry.offerEndsAt !== "string" || !Number.isFinite(Date.parse(entry.offerEndsAt))))) {
+          return structuredClone(DEFAULT_WORKER_PLAN_PRICING);
+        }
+        result[id] = { actualPrice: entry.actualPrice, offerPrice: entry.offerPrice, offerActive: entry.offerActive, offerEndsAt: entry.offerEndsAt ?? null };
+      }
+      return result;
+    } catch {
+      return structuredClone(DEFAULT_WORKER_PLAN_PRICING);
+    }
+  }
+
+  private effectiveWorkerPlanPrice(entry: WorkerPlanPricingEntry, now = this.clock()) {
+    const inDate = !entry.offerEndsAt || Date.parse(entry.offerEndsAt) > Date.parse(now);
+    return entry.offerActive && entry.offerPrice !== null && inDate ? entry.offerPrice : entry.actualPrice;
+  }
+
+  async publicWorkerPlanPricing() {
+    const config = await this.readWorkerPlanPricing();
+    return {
+      plans: WORKER_PLANS.map((plan) => {
+        const entry = config[plan.id];
+        const offerActive = entry.offerActive && entry.offerPrice !== null &&
+          (!entry.offerEndsAt || Date.parse(entry.offerEndsAt) > Date.parse(this.clock()));
+        return {
+          id: plan.id, name: plan.name, price: this.effectiveWorkerPlanPrice(entry),
+          offerActive,
+          ...(offerActive ? { actualPrice: entry.actualPrice, offerEndsAt: entry.offerEndsAt ?? null } : {}),
+        };
+      }),
+    };
+  }
+
+  async adminWorkerPlanPricing() {
+    return { plans: await this.readWorkerPlanPricing() };
+  }
+
+  async updateWorkerPlanPricing(
+    planId: "mistri" | "karigar" | "ustaad",
+    entry: WorkerPlanPricingEntry,
+    reason: string,
+    adminId: string,
+    actor: string,
+  ) {
+    if (!Number.isSafeInteger(entry.actualPrice) || entry.actualPrice < 1 || entry.actualPrice > 100000)
+      bad("Actual price must be a whole rupee amount between ₹1 and ₹1,00,000.");
+    if (entry.offerPrice !== null && (!Number.isSafeInteger(entry.offerPrice) || entry.offerPrice < 1 || entry.offerPrice >= entry.actualPrice))
+      bad("Offer price must be a whole rupee amount below the actual price.");
+    if (entry.offerActive && entry.offerPrice === null) bad("Enter an offer price before activating the offer.");
+    if (entry.offerEndsAt != null && (!Number.isFinite(Date.parse(entry.offerEndsAt)) || Date.parse(entry.offerEndsAt) <= Date.parse(this.clock())))
+      bad("Offer end date must be in the future.");
+    if (reason.trim().length < 10) bad("Enter a reason with at least 10 characters.");
+    const all = await this.readWorkerPlanPricing();
+    const oldValue = all[planId];
+    const nextEntry: WorkerPlanPricingEntry = {
+      actualPrice: entry.actualPrice,
+      offerPrice: entry.offerPrice,
+      offerActive: entry.offerActive,
+      offerEndsAt: entry.offerEndsAt ?? null,
+    };
+    const next = { ...all, [planId]: nextEntry };
+    const at = this.clock();
+    await this.store.set<MetaDoc<WorkerPlanPricingConfig>>("meta", {
+      id: "worker_plan_pricing", value: next, updatedAt: at,
+    });
+    await this.store.set<AuditDoc>("audit", {
+      id: newId("a"), at, actor, action: `Worker plan pricing updated: ${planId}`,
+      adminId, field: planId, oldValue, newValue: nextEntry, reason: reason.trim(),
+    });
+    this.invalidateAdmin("audit");
+    return { plans: next };
+  }
+
   /** What a purchase costs right now, GST included: the same number the person sees on screen. */
   private async purchaseAmount(userId: string, kind: PurchaseKind, o: PurchaseOpts): Promise<number> {
     const s = await this.settings();
     if (kind === "lead-pack") return withGst(s.leadPackPrice).total;
     if (kind === "worker-plan") {
       const plan = workerPlanById(o.planId ?? "");
-      return plan ? withGst(plan.price).total : bad("That plan is not available.");
+      if (!plan) return bad("That plan is not available.");
+      const pricing = await this.readWorkerPlanPricing();
+      return this.effectiveWorkerPlanPrice(pricing[plan.id]);
     }
     if (kind === "worker-pro") return withGst(o.days === 7 ? s.proWeekPrice : s.proPrice).total;
     const credits = await this.store.get<MetaDoc<JobPostCredits>>("meta", jobPostCreditsId(userId));
@@ -941,8 +1027,8 @@ export class Core {
    * (or when it costs nothing). `again` means this very payment was already handled, so do nothing more.
    */
   async verifyPurchase(userId: string, kind: PurchaseKind, o: PurchaseOpts, proof?: PaymentProof) {
-    const amount = await this.purchaseAmount(userId, kind, o);
-    if (this.gateway.mode === "demo" || amount <= 0) return null;
+    const amount = kind === "worker-plan" ? 1 : await this.purchaseAmount(userId, kind, o);
+    if (this.gateway.mode === "demo" || (kind !== "worker-plan" && amount <= 0)) return null;
     let orderId = proof?.razorpay_order_id ?? "";
     let paymentId = proof?.razorpay_payment_id ?? "";
     const signature = proof?.razorpay_signature ?? "";
@@ -1062,7 +1148,7 @@ export class Core {
 
       const payment: PaymentDoc = {
         id: `purchase_${orderId}`.slice(0, 240), userId: meta.userId, kind, ref: worker.id, label,
-        amount: meta.amount, gst: Math.round((meta.amount - meta.amount / 1.18) * 100) / 100,
+        amount: meta.amount, gst: gstIncludedBreakdown(meta.amount).gst,
         method, status: "Paid", at, orderId, paymentId, note: "Paid through Razorpay (fulfilled by webhook or retry).",
       };
       await tx.set("workers", next);
