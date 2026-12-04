@@ -3,6 +3,13 @@ import type { Ticket } from "@/lib/store";
 /** Single source of truth for the support reply SLA: two hours from ticket creation. */
 export const SUPPORT_REPLY_TARGET_MS = 2 * 60 * 60 * 1000;
 
+export function supportReplyTargetLabel(): string {
+  const minutes = SUPPORT_REPLY_TARGET_MS / 60_000;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
+}
+
 export type SupportPlanTier = "ustaad" | "karigar" | "mistri" | "free";
 type TicketLike = Pick<Ticket, "at" | "status" | "supportPlan">;
 
