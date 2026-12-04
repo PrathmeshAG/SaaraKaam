@@ -204,6 +204,25 @@ export const WORKER_PLANS: WorkerPlan[] = [
   },
 ];
 export const workerPlanById = (id: string): WorkerPlan | undefined => WORKER_PLANS.find((p) => p.id === id);
+/** Customer-facing worker-plan prices. Values include GST and are the exact rupee amounts charged. */
+export type WorkerPlanPricingEntry = {
+  actualPrice: number;
+  offerPrice: number | null;
+  offerActive: boolean;
+  offerEndsAt?: string | null;
+};
+export type WorkerPlanPricingConfig = Record<WorkerPlanId, WorkerPlanPricingEntry>;
+export const DEFAULT_WORKER_PLAN_PRICING: WorkerPlanPricingConfig = {
+  mistri: { actualPrice: 129, offerPrice: null, offerActive: false, offerEndsAt: null },
+  karigar: { actualPrice: 199, offerPrice: null, offerActive: false, offerEndsAt: null },
+  ustaad: { actualPrice: 499, offerPrice: null, offerActive: false, offerEndsAt: null },
+};
+/** GST component extracted from a GST-inclusive customer price, rounded to paise. */
+export function gstIncludedBreakdown(total: number) {
+  const gst = Math.round((total * GST_RATE / (1 + GST_RATE)) * 100) / 100;
+  return { base: Math.round((total - gst) * 100) / 100, gst, total };
+}
+
 export const DEFAULT_FIRST_LISTING_OFF_PCT = 50;
 
 export type JobPostCredits = {
