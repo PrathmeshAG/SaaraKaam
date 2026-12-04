@@ -10,6 +10,7 @@ type Response = { plans: Record<WorkerPlanId, Entry> };
 type Draft = { actualPrice: string; offerPrice: string; offerActive: boolean; offerEndsAt: string; reason: string };
 
 const emptyDraft: Draft = { actualPrice: "", offerPrice: "", offerActive: false, offerEndsAt: "", reason: "" };
+const toLocalDateTime = (value: string) => { const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
 export function AdminWorkerPlanPricingPage() {
   const [saved, setSaved] = useState<Record<WorkerPlanId, Entry> | null>(null);
@@ -37,7 +38,7 @@ export function AdminWorkerPlanPricingPage() {
       actualPrice: String(current.actualPrice),
       offerPrice: current.offerPrice === null ? "" : String(current.offerPrice),
       offerActive: current.offerActive,
-      offerEndsAt: current.offerEndsAt ? new Date(current.offerEndsAt).toISOString().slice(0, 16) : "",
+      offerEndsAt: current.offerEndsAt ? toLocalDateTime(current.offerEndsAt) : "",
       reason: "",
     });
   }, [selected, saved]);
@@ -46,7 +47,7 @@ export function AdminWorkerPlanPricingPage() {
   const preview = useMemo(() => {
     const actual = Number(draft.actualPrice);
     const offer = Number(draft.offerPrice);
-    const active = draft.offerActive && Number.isSafeInteger(offer) && offer > 0 && offer < actual;
+    const active = draft.offerActive && Number.isSafeInteger(offer) && offer > 0 && offer < actual && (!draft.offerEndsAt || Date.parse(draft.offerEndsAt) > Date.now());
     return { actual, price: active ? offer : actual, active };
   }, [draft.actualPrice, draft.offerPrice, draft.offerActive]);
 
