@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, MapPin, ShieldCheck, Clock3, IndianRupee } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageFrame } from "@/components/sabkaam-shell";
-import { TRADES } from "@/lib/workers";
+import { JOB_SIZES, TRADES } from "@/lib/workers";
 import { formatINR } from "@/lib/sabkaam";
 import { SEO_LOCATIONS, type SeoLandingPage } from "@/data/seoLocations";
 
@@ -44,6 +44,7 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
   const trade = TRADES.find((item) => item.key === page.service.tradeKey);
   const startingPrice = trade?.from ?? 0;
   const unit = trade?.unit ?? "per service";
+  const jobSizes = JOB_SIZES[page.service.tradeKey] ?? [];
   const description = metaDescription(page);
   const faqs = makeFaqs(page, startingPrice, unit);
   const nearbyLocations = SEO_LOCATIONS.filter((location) =>
@@ -150,7 +151,7 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
           </div>
         </section>
 
-        <section className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+        <section className="grid gap-3">
           <div className="overflow-hidden rounded-2xl border border-border bg-muted/40">
             <img
               src={`/img/trades/${page.service.tradeKey}.webp`}
@@ -161,16 +162,24 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
             />
           </div>
           <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Common requests</p>
-            <h2 className="mt-1 text-xl font-bold">What can a {page.service.label.toLowerCase()} help with?</h2>
-            <ul className="mt-3 grid gap-2 text-sm text-muted-foreground">
-              {(trade?.problems ?? []).map((problem) => (
-                <li key={problem} className="flex items-start gap-2">
-                  <span className="mt-1 text-primary">•</span>
-                  {problem}
-                </li>
+            <h2 className="text-xl font-bold">Services and indicative starting prices</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Common {page.service.label.toLowerCase()} jobs people can enquire about in {page.location.displayName}.
+              Final pricing is confirmed with the workman after the task is understood.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {jobSizes.map((item) => (
+                <div key={item.label} className="rounded-xl border border-border p-3">
+                  <h3 className="font-semibold">{item.label}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{item.hint}</p>
+                  <p className="mt-2 text-sm font-semibold text-primary">
+                    {item.visit
+                      ? "Quote after inspection"
+                      : `Indicative: ${formatINR(item.from)}–${formatINR(item.to)}`}
+                  </p>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
         </section>
 
