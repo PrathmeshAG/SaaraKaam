@@ -41,6 +41,7 @@ import {
   workPhotoLimit,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
+import "./worker-setup.css";
 
 const STEPS = [
   "Personal details",
@@ -144,6 +145,9 @@ export function WorkerSetupPage() {
   const { state, me, saveWorker } = useDemoState();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
+  const [moreOptionsOpen, setMoreOptionsOpen] = useState<Record<string, boolean>>({});
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
   // A new worker gives a government ID here. Once it is on file it is locked (support can change it).
   const [idType, setIdType] = useState<IdType>("Aadhaar");
@@ -171,7 +175,8 @@ export function WorkerSetupPage() {
   const newId = useRef(uid("worker"));
   const photoRef = useRef<HTMLInputElement>(null);
   const workRef = useRef<HTMLInputElement>(null);
-  const patch = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
+  const invalidateStep = (index: number) => setCompletedSteps((done) => done.filter((completed) => completed !== index));
+  const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
   const trade = tradeOf(form.trade);
 
   // Karigar and Ustaad unlock 10 work photos and social links while customer credits remain.
@@ -183,9 +188,16 @@ export function WorkerSetupPage() {
   const pro = canShowSocial(planAccess);
   const photoLimit = workPhotoLimit(planAccess);
   const [storageOn, setStorageOn] = useState(false);
+  useEffect(() => { void mediaEnabled().then(setStorageOn); }, []);
   useEffect(() => {
-    void mediaEnabled().then(setStorageOn);
-  }, []);
+    if (!Object.keys(errors).length) return;
+    const frame = window.requestAnimationFrame(() => {
+      const firstInvalid = document.querySelector<HTMLElement>("[aria-invalid='true']");
+      firstInvalid?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      firstInvalid?.focus?.({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [step, errors]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -261,7 +273,11 @@ export function WorkerSetupPage() {
     setErrors(e);
     return Object.keys(e).length === 0;
   };
-  const next = () => validate(step) && setStep((s) => Math.min(STEPS.length - 1, s + 1));
+  const next = () => {
+    if (!validate(step)) return;
+    setCompletedSteps((done) => done.includes(step) ? done : [...done, step]);
+    setStep((current) => Math.min(STEPS.length - 1, current + 1));
+  };
 
   const addPhoto = async (files: FileList | null, kind: "profile" | "work") => {
     if (!files?.length) return;
@@ -379,6 +395,7 @@ export function WorkerSetupPage() {
         toast.error("Please fix the highlighted fields");
         return;
       }
+      setCompletedSteps((done) => done.includes(i) ? done : [...done, i]);
     setBusy(true);
     try {
       await saveWorker(
@@ -406,6 +423,7 @@ export function WorkerSetupPage() {
     list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
   const preview = toWorker();
   const completeness = profilePercent(preview);
+  const canOpenStep = (index: number) => Boolean(me) || index <= step || completedSteps.includes(index);
 
   return (
     <PageFrame
@@ -420,31 +438,28 @@ export function WorkerSetupPage() {
         </Button>
       }
     >
-      <ol className="mb-5 flex gap-1.5 overflow-x-auto" aria-label="Steps">
-        {STEPS.map((label, i) => (
-          <li key={label} className="flex-1">
-            <button
-              type="button"
-              onClick={() => (i <= step || validate(step) ? setStep(i) : undefined)}
+      <div className="worker-setup-page">
+      <ol className="worker-setup-stepper mb-5" aria-label="Registration steps">
+        {STEPS.map((label, i) => {
+          const accessible = canOpenStep(i);
+          const complete = completedSteps.includes(i);
+          return <li key={label}>
+            <button type="button" disabled={!accessible} aria-disabled={!accessible}
               aria-current={i === step ? "step" : undefined}
-              className={`w-full whitespace-nowrap rounded-lg border px-2 py-2 text-xs font-medium ${
-                i === step
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : i < step
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                    : "border-border text-muted-foreground"
-              }`}
-            >
-              {i < step ? <Check size={12} className="mr-1 inline" /> : `${i + 1}. `}
-              {label}
+              aria-label={"Step " + (i + 1) + ": " + label + (accessible ? "" : ", locked")}
+              onClick={() => { if (accessible) setStep(i); }}
+              className={"worker-setup-step " + (i === step ? "is-current " : "") + (complete ? "is-complete " : "") + (!accessible ? "is-locked" : "")}>
+              <span className="worker-setup-step-number">{!accessible ? <Lock size={11} /> : complete ? <Check size={12} /> : i + 1}</span>
+              <span className="worker-setup-step-label">{label}</span>
             </button>
-          </li>
-        ))}
+          </li>;
+        })}
       </ol>
 
+      <div className="worker-setup-preview-toggle lg:hidden"><Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen((open) => !open)} aria-expanded={previewOpen}>{previewOpen ? "Hide profile preview" : "Preview your profile"}</Button></div>
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <form
-          className="grid content-start gap-4 rounded-xl border border-border bg-card p-5"
+          className="worker-setup-form grid content-start gap-4 rounded-xl border border-border bg-card p-5"
           onSubmit={(e) => {
             e.preventDefault();
             if (step === STEPS.length - 1) submit();
@@ -465,7 +480,7 @@ export function WorkerSetupPage() {
                     d.setFullYear(d.getFullYear() - 18);
                     return d.toISOString().slice(0, 10);
                   })()}
-                  onChange={(e) => setDob(e.target.value)}
+                  onChange={(e) => { setDob(e.target.value); invalidateStep(0); }}
                   aria-invalid={Boolean(errors["dob"])}
                 />
                 <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
@@ -498,11 +513,11 @@ export function WorkerSetupPage() {
                   </p>
                   <IdFields
                     idType={idType}
-                    onIdType={setIdType}
+                    onIdType={(value) => { setIdType(value); invalidateStep(0); }}
                     idNumber={idNumber}
-                    onIdNumber={setIdNumber}
+                    onIdNumber={(value) => { setIdNumber(value); invalidateStep(0); }}
                     image={idImage}
-                    onImage={setIdImage}
+                    onImage={(value) => { setIdImage(value); invalidateStep(0); }}
                     numberError={errors["idNumber"]}
                     imageError={errors["idImage"]}
                   />
@@ -590,6 +605,8 @@ export function WorkerSetupPage() {
                     </button>
                   ))}
                 </div>
+                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.customSkill)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, customSkill: event.currentTarget.open }))}>
+                  <summary>More options (optional)</summary>
                 <Input
                   className="mt-2"
                   placeholder="Add your own skill and press Enter"
@@ -603,6 +620,7 @@ export function WorkerSetupPage() {
                     e.currentTarget.value = "";
                   }}
                 />
+                </details>
                 {err("skills")}
               </fieldset>
               <fieldset>
@@ -638,6 +656,8 @@ export function WorkerSetupPage() {
                   />
                   {err("city")}
                 </label>
+                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.area)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, area: event.currentTarget.open }))}>
+                  <summary>More options (optional)</summary>
                 <label className="grid gap-1 text-sm font-medium">
                   Your area
                   <input
@@ -648,6 +668,7 @@ export function WorkerSetupPage() {
                     autoComplete="off"
                   />
                 </label>
+                </details>
               </div>
               <label className="grid gap-1 text-sm font-medium">
                 How far do you go inside {form.city}? {form.travel.localRadiusKm} km
@@ -698,6 +719,7 @@ export function WorkerSetupPage() {
                       Farthest city (straight-line distance)
                       <select
                         className="full-select"
+                        aria-invalid={Boolean(errors["trip"])}
                         value={form.travel.maxTripKm}
                         onChange={(e) =>
                           patch({ travel: { ...form.travel, maxTripKm: Number(e.target.value) } })
@@ -726,6 +748,8 @@ export function WorkerSetupPage() {
                     </span>
                     {err("minOrder")}
                   </label>
+                  <details className="worker-setup-more" open={Boolean(moreOptionsOpen.travelNote)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, travelNote: event.currentTarget.open }))}>
+                    <summary>More options (optional)</summary>
                   <label className="grid gap-1 text-sm font-medium">
                     Travel and stay note{" "}
                     <span className="font-normal text-muted-foreground">optional</span>
@@ -738,6 +762,7 @@ export function WorkerSetupPage() {
                       placeholder="e.g. Travel and stay paid by customer"
                     />
                   </label>
+                  </details>
                 </div>
               )}
             </>
@@ -757,6 +782,8 @@ export function WorkerSetupPage() {
                   />
                   {err("price")}
                 </label>
+                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.dayRate || errors["dayRate"])} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, dayRate: event.currentTarget.open }))}>
+                  <summary>More options (optional)</summary>
                 <label className="grid gap-1 text-sm font-medium">
                   Full-day rate (₹){" "}
                   <span className="font-normal text-muted-foreground">optional</span>
@@ -768,7 +795,10 @@ export function WorkerSetupPage() {
                   />
                   {err("dayRate")}
                 </label>
+                </details>
               </div>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.otherPrices)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, otherPrices: event.currentTarget.open }))}>
+                <summary>More options (optional)</summary>
               <div className="grid gap-2">
                 <p className="text-sm font-medium">
                   Other prices <span className="font-normal text-muted-foreground">optional</span>
@@ -847,6 +877,7 @@ export function WorkerSetupPage() {
                   exceed that maximum. The first 3 visits are free for customers.
                 </small>
               </label>
+              </details>
               <p className="text-xs text-muted-foreground">
                 Customers see “Start from{" "}
                 {formatINR(
@@ -887,6 +918,8 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
               </div>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.advancedPreferences)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, advancedPreferences: event.currentTarget.open }))}>
+                <summary>More options (optional)</summary>
               <div>
                 <span className="text-sm font-medium">Mohallas you go to in {form.city}</span>
                 <p className="text-xs text-muted-foreground">
@@ -986,6 +1019,7 @@ export function WorkerSetupPage() {
                   aria-label="Free today"
                 />
               </label>
+              </details>
             </>
           )}
 
@@ -1052,6 +1086,8 @@ export function WorkerSetupPage() {
                   Your number stays hidden until you accept a booking.
                 </p>
               </fieldset>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.social || errors["instagram"] || errors["facebook"])} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, social: event.currentTarget.open }))}>
+                <summary>More options (optional)</summary>
               <div className={`social-lock ${pro ? "" : "is-locked"}`}>
                 <div className="social-lock-head">
                   <strong>Instagram and Facebook</strong>
@@ -1099,6 +1135,7 @@ export function WorkerSetupPage() {
                     : "Get Karigar or Ustaad to show your Instagram and Facebook on your profile."}
                 </p>
               </div>
+              </details>
             </>
           )}
 
@@ -1161,6 +1198,8 @@ export function WorkerSetupPage() {
                 )}
                 {err("photo")}
               </div>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.portfolio)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, portfolio: event.currentTarget.open }))}>
+                <summary>More options (optional)</summary>
               <div>
                 <p className="mb-2 text-sm font-medium">
                   Photos of your work{" "}
@@ -1218,6 +1257,7 @@ export function WorkerSetupPage() {
                     ` Pro workmen can show ${workPhotoLimit({ proUntil: "2999-01-01" })} photos.`}
                 </p>
               </div>
+              </details>
             </>
           )}
 
@@ -1255,6 +1295,8 @@ export function WorkerSetupPage() {
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>
               </div>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.notifications)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, notifications: event.currentTarget.open }))}>
+                <summary>More options (optional)</summary>
               <div className="worker-review-notify">
               <div>
                 <p className="mb-2 text-sm font-medium">
@@ -1287,6 +1329,7 @@ export function WorkerSetupPage() {
                 ))}
               </div>
               </div>
+              </details>
               <div className="worker-review-checklist">
                 <div className="worker-review-checklist-heading"><strong>Profile quality check</strong><span>{profileChecks(preview).filter(c=>c.done).length}/{profileChecks(preview).length} complete</span></div>
                 <div>
@@ -1319,7 +1362,8 @@ export function WorkerSetupPage() {
                   type="checkbox"
                   className="mt-1"
                   checked={agree}
-                  onChange={(e) => setAgree(e.target.checked)}
+                  onChange={(e) => { setAgree(e.target.checked); invalidateStep(5); }}
+                  aria-invalid={Boolean(errors["agree"])}
                 />
                 <span>
                   I confirm the details are true. I agree to a verification call, to arrive on time,
@@ -1330,7 +1374,7 @@ export function WorkerSetupPage() {
             </>
           )}
 
-          <div className="flex justify-between gap-2 border-t border-border pt-4">
+          <div className="worker-setup-actions flex justify-between gap-2 border-t border-border pt-4">
             <Button
               type="button"
               variant="ghost"
@@ -1346,7 +1390,7 @@ export function WorkerSetupPage() {
           </div>
         </form>
 
-        <aside className="grid content-start gap-3">
+        <aside className={`worker-setup-preview grid content-start gap-3 ${previewOpen ? "is-open" : ""}`}>
           <p className="text-sm font-semibold">How customers will see you</p>
           <WorkerCard worker={preview} ctx={{ city: form.city, area: form.area }} />
           <p className="text-xs text-muted-foreground">
@@ -1354,6 +1398,7 @@ export function WorkerSetupPage() {
             rank higher.
           </p>
         </aside>
+      </div>
       </div>
     </PageFrame>
   );
