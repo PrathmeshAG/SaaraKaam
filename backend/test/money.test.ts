@@ -124,6 +124,7 @@ describe("Razorpay payment", () => {
     expect(again.status).toBe(200);
     const pays = (await s.call("GET", "/sync?since=0", c.token)).body["payments"].filter((p: { kind: string }) => p.kind === "booking");
     expect(pays).toHaveLength(1);
+    expect(pays[0]).toMatchObject({ amount: total, baseAmount: total, gst: 0 });
   });
 
   it("never lets one captured Razorpay payment ID confirm two different bookings", async () => {

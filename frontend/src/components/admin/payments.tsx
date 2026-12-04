@@ -13,15 +13,12 @@ export function AdminPayments() {
     .filter((p) => p.status === "Paid" && p.kind !== "refund")
     .reduce((s, p) => s + p.amount, 0);
   const refunded = rows.filter((p) => p.kind === "refund").reduce((s, p) => s + p.amount, 0);
-  const gst = rows
-    .filter((p) => p.status === "Paid" && p.kind !== "refund")
-    .reduce((s, p) => s + p.gst, 0);
   const exportCsv = () => {
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const lines = [
-      "time,kind,label,amount,gst,method,status,order,payment",
+      "time,kind,label,amount,method,status,order,payment",
       ...rows.map((p) =>
-        [p.at, p.kind, p.label, p.amount, p.gst, p.method, p.status, p.orderId, p.paymentId]
+        [p.at, p.kind, p.label, p.amount, p.method, p.status, p.orderId, p.paymentId]
           .map(esc)
           .join(","),
       ),
@@ -43,10 +40,6 @@ export function AdminPayments() {
         <span>
           <small>Refunded</small>
           <strong>{formatINR(refunded)}</strong>
-        </span>
-        <span>
-          <small>GST in collected</small>
-          <strong>{formatINR(gst)}</strong>
         </span>
       </div>
       <div className="admin-toolbar">

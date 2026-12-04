@@ -2,17 +2,25 @@
 // Nothing here talks to a payment gateway: the checkout screen simulates one, and `lib/gateway.ts`
 // documents the single place to plug the real Razorpay Checkout in later.
 
+export const GST_ENABLED = false;
 export const GST_RATE = 0.18;
-export const gstOn = (amount: number) => Math.round(amount * GST_RATE);
-/** Price shown before GST, plus the GST and the total the customer is charged. */
+const establishedPriceUplift = (amount: number) => Math.round(amount * GST_RATE);
+export const gstOn = (amount: number) => GST_ENABLED ? establishedPriceUplift(amount) : 0;
+/**
+ * Keeps the established customer charge while GST is disabled. The historical uplift is
+ * retained only as part of the published price basis; it is not recorded or displayed as tax.
+ * Turning GST_ENABLED on restores the previous base + GST breakdown exactly.
+ */
 export function withGst(base: number) {
-  const gst = gstOn(base);
-  return { base, gst, total: base + gst };
+  const uplift = establishedPriceUplift(base);
+  const gst = GST_ENABLED ? uplift : 0;
+  const total = base + uplift;
+  return { base: GST_ENABLED ? base : total, gst, total };
 }
 
 // ---------- Booking quote ----------
 export type PricingSettings = {
-  /** Platform fee charged to the customer, as a % of the estimate (includes GST). */
+  /** Platform fee charged to the customer, as a % of the estimate. */
   platformFeePct: number;
   /** Share of the estimate collected online as a booking advance. */
   advancePct: number;
@@ -70,10 +78,10 @@ export function visitQuote(visitCharge: number, platformCharge: number, credit =
   return { advance: visit, fee, credit: credited, payNow: visit + fee - credited };
 }
 
-/** Where the platform charge goes: GST, the payment gateway and what is left for server, marketing and the team. */
+/** Platform-charge allocation. Gateway processing costs are unchanged when tax collection is off. */
 export function platformChargeBreakdown(charge: number, gatewayPct = 2) {
   const gross = Math.max(0, charge);
-  const gst = Math.round((gross * GST_RATE) / (1 + GST_RATE));
+  const gst = GST_ENABLED ? Math.round((gross * GST_RATE) / (1 + GST_RATE)) : 0;
   const gateway = Math.round(gross * (gatewayPct / 100) * (1 + GST_RATE));
   return { gross, gst, gateway, left: Math.max(0, gross - gst - gateway) };
 }
@@ -82,7 +90,7 @@ export function platformChargeBreakdown(charge: number, gatewayPct = 2) {
 export type JobPlan = {
   id: string;
   name: string;
-  /** Price before GST. */
+  /** Internal price basis used to preserve the established customer-facing total. */
   price: number;
   /** List price shown struck through next to the launch price. Display only. */
   mrp?: number | undefined;
@@ -103,7 +111,7 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
   {
     id: "basic",
     name: "Basic",
-    price: 423, // 423 + 18% GST = Rs 499 a month
+    price: 423, // Established customer-facing total: Rs 499 a month
     days: 30,
     posts: 2,
     applicantsPerJob: 40,
@@ -119,7 +127,7 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
   {
     id: "pro",
     name: "Pro",
-    price: 847, // 847 + 18% GST = Rs 999 a month
+    price: 847, // Established customer-facing total: Rs 999 a month
     days: 30,
     posts: 5,
     applicantsPerJob: 100,
@@ -136,7 +144,7 @@ export const DEFAULT_JOB_PLANS: JobPlan[] = [
   {
     id: "premium",
     name: "Premium",
-    price: 1694, // 1694 + 18% GST = Rs 1999 a month
+    price: 1694, // Established customer-facing total: Rs 1999 a month
     days: 30,
     posts: 12,
     applicantsPerJob: 250,
@@ -163,7 +171,7 @@ export type WorkerPlan = {
   features: string[];
   highlight: boolean;
 };
-/** Mistri Rs 129, Karigar Rs 199, Ustaad Rs 499, each with GST included. */
+/** Published customer prices: Mistri Rs 129, Karigar Rs 199, Ustaad Rs 499. */
 export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "mistri",
@@ -204,7 +212,7 @@ export const WORKER_PLANS: WorkerPlan[] = [
   },
 ];
 export const workerPlanById = (id: string): WorkerPlan | undefined => WORKER_PLANS.find((p) => p.id === id);
-/** Customer-facing worker-plan prices. Values include GST and are the exact rupee amounts charged. */
+/** Customer-facing worker-plan prices; these are the exact rupee amounts charged. */
 export type WorkerPlanPricingEntry = {
   actualPrice: number;
   offerPrice: number | null;
@@ -217,8 +225,9 @@ export const DEFAULT_WORKER_PLAN_PRICING: WorkerPlanPricingConfig = {
   karigar: { actualPrice: 199, offerPrice: null, offerActive: false, offerEndsAt: null },
   ustaad: { actualPrice: 499, offerPrice: null, offerActive: false, offerEndsAt: null },
 };
-/** GST component extracted from a GST-inclusive customer price, rounded to paise. */
+/** Compatibility split for stored payment records. Existing records retain their saved values. */
 export function gstIncludedBreakdown(total: number) {
+  if (!GST_ENABLED) return { base: total, gst: 0, total };
   const gst = Math.round((total * GST_RATE / (1 + GST_RATE)) * 100) / 100;
   return { base: Math.round((total - gst) * 100) / 100, gst, total };
 }
@@ -235,7 +244,7 @@ export type JobPostCredits = {
 };
 export const jobPostCreditsId = (userId: string) => `job-post-credits_${userId}`;
 
-/** Quote for a plan: launch discount (first listing only) is applied before GST. */
+/** Quote for a plan: the historical price uplift preserves the established customer total. */
 export function planQuote(plan: JobPlan, firstListing: boolean, offPct: number) {
   // The launch offer applies to the first individual post in a bundle, not the whole package.
   const discount = firstListing
@@ -257,10 +266,10 @@ export type Payment = {
   label: string;
   /** Total charged (positive) or refunded (positive, kind "refund"). */
   amount: number;
-  /** Taxable value before GST for worker-plan receipts; other payment kinds may omit it. */
+  /** Original charged amount on new GST-disabled records; absent on older records. */
   baseAmount?: number;
-  /** GST included in `amount`, for invoices. */
-  gst: number;
+  /** Legacy GST amount retained only for historical-record compatibility. */
+  gst?: number;
   method: PaymentMethod | "";
   status: PaymentStatus;
   at: string;
