@@ -257,6 +257,8 @@ export type Payment = {
   label: string;
   /** Total charged (positive) or refunded (positive, kind "refund"). */
   amount: number;
+  /** Taxable value before GST for worker-plan receipts; other payment kinds may omit it. */
+  baseAmount?: number;
   /** GST included in `amount`, for invoices. */
   gst: number;
   method: PaymentMethod | "";
