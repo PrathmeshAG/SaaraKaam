@@ -33,7 +33,7 @@ describe("admin-editable worker plan pricing", () => {
   });
 
   it("uses an active offer only until its server-side expiry", async () => {
-    const { s } = await workerAccount();
+    const { s, user } = await workerAccount();
     await s.store.set("meta", {
       id: "worker_plan_pricing",
       value: {
@@ -45,6 +45,13 @@ describe("admin-editable worker plan pricing", () => {
     expect((await s.core.publicWorkerPlanPricing()).plans[0]).toMatchObject({ price: 149, offerActive: true, actualPrice: 180 });
     s.clock.t += 60_000;
     expect((await s.core.publicWorkerPlanPricing()).plans[0]).toMatchObject({ price: 180, offerActive: false });
+    s.core.gateway = {
+      mode: "razorpay", keyId: "rzp_test_worker_plans",
+      createOrder: async ({ amountRupees }: { amountRupees: number }) => ({
+        orderId: "order_after_expiry", amountPaise: amountRupees * 100, currency: "INR",
+      }),
+    } as never;
+    expect((await s.core.createPurchaseOrder(user.id, "worker-plan", { planId: "mistri" })).amount).toBe(180);
   });
 
   it("falls back to actual defaults and never uses an offer when the pricing read fails", async () => {
