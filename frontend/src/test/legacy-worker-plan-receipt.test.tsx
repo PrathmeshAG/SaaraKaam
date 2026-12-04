@@ -36,7 +36,7 @@ describe("payment receipts without GST breakdown", () => {
 
     expect(screen.getByText("Mistri plan · 3 customers")).toBeInTheDocument();
     expect(screen.getByText("Total paid")).toBeInTheDocument();
-    expect(screen.getByText("₹129")).toBeInTheDocument();
+    expect(screen.getAllByText("₹129")).toHaveLength(3);
     expect(screen.queryByText(/GST|Taxable value/i)).not.toBeInTheDocument();
   });
 

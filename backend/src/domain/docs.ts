@@ -138,8 +138,8 @@ export type PaymentDoc = {
   amount: number;
   /** Original charged amount on new GST-disabled records; absent on older records. */
   baseAmount?: number;
-  /** Legacy GST amount retained only for historical-record compatibility. */
-  gst?: number;
+  /** Legacy GST amount retained for historical records; new records store zero. */
+  gst: number;
   method: PaymentMethod | "";
   status: "Paid" | "Failed" | "Refunded" | "Refund pending";
   /** The gateway's id for the refund, once it has one. */
