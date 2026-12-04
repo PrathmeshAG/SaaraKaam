@@ -1027,8 +1027,8 @@ export class Core {
    * (or when it costs nothing). `again` means this very payment was already handled, so do nothing more.
    */
   async verifyPurchase(userId: string, kind: PurchaseKind, o: PurchaseOpts, proof?: PaymentProof) {
-    const amount = kind === "worker-plan" ? 1 : await this.purchaseAmount(userId, kind, o);
-    if (this.gateway.mode === "demo" || (kind !== "worker-plan" && amount <= 0)) return null;
+    if (this.gateway.mode === "demo") return null;
+    if (kind !== "worker-plan" && (await this.purchaseAmount(userId, kind, o)) <= 0) return null;
     let orderId = proof?.razorpay_order_id ?? "";
     let paymentId = proof?.razorpay_payment_id ?? "";
     const signature = proof?.razorpay_signature ?? "";
