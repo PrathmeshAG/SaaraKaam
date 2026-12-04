@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { zoneDecision, zoneMessage } from "@/lib/zones";
-import { areasOf, CITY_NAMES } from "@/lib/geo";
+import { areasOf, CITIES, CITY_NAMES, haversineKm } from "@/lib/geo";
 import { pinLink, validPin } from "@/lib/place";
 import { visitQuote } from "@/lib/payments";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
@@ -45,10 +45,12 @@ export function BookingForm({
   again,
   urgentMode = false,
   anonymous = false,
+  initialCity,
 }: {
   worker: Worker;
   again?: string | undefined;
   urgentMode?: boolean;
+  initialCity?: string | undefined;
   /** Urgent booking opened without a worker profile: nobody is named, the worker is only the form's starting point. */
   anonymous?: boolean;
 }) {
@@ -65,8 +67,13 @@ export function BookingForm({
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
 
-  const [city, setCity] = useState(previous?.city ?? state.profile.city);
-  const [area, setArea] = useState(previous?.area ?? state.profile.locality);
+  const [city, setCity] = useState(previous?.city ?? initialCity ?? state.profile.city);
+  const [area, setArea] = useState(
+    previous?.area ??
+      (initialCity && initialCity !== state.profile.city
+        ? areasOf(initialCity)[0] ?? ""
+        : state.profile.locality),
+  );
   const [sizeIdx, setSizeIdx] = useState(0);
   const urgent = urgentMode;
   const [date, setDate] = useState("");
@@ -97,7 +104,28 @@ export function BookingForm({
   // A worker's personal starting price must never change the platform estimate.
   const platformWorkEstimate = size ? sizeEstimate(size) : 0;
   const estimate = visit ? visitCharge(worker, km) : platformWorkEstimate;
-  const fit = serveability(worker, city, estimate, area);
+  const fit = serveability(worker, city, Math.max(estimate, worker.price), area);
+  const addressParts = address.toLocaleLowerCase().split(/[,;\n]/).map((part) => part.trim());
+  const addressCityMismatch = CITIES.some((candidate) => {
+    if (candidate.name.toLocaleLowerCase() === city.trim().toLocaleLowerCase()) return false;
+    const candidateName = candidate.name.toLocaleLowerCase();
+    return addressParts.some((part) =>
+      part === candidateName ||
+      part.endsWith(" " + candidateName) ||
+      (part.startsWith(candidateName + " ") && part.includes(candidate.state.toLocaleLowerCase())),
+    );
+  });
+  const nearestPinnedCity = pin
+    ? CITIES.map((candidate) => ({
+        name: candidate.name,
+        distanceKm: haversineKm(pin, { lat: candidate.lat, lng: candidate.lng }),
+      })).sort((a, b) => a.distanceKm - b.distanceKm)[0]
+    : undefined;
+  const pinCityMismatch = Boolean(
+    nearestPinnedCity && nearestPinnedCity.distanceKm <= 35 &&
+      nearestPinnedCity.name.toLocaleLowerCase() !== city.trim().toLocaleLowerCase(),
+  );
+  const locationMismatch = addressCityMismatch || pinCityMismatch;
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
     state.adminSettings.openByDefault ?? true,
@@ -163,6 +191,7 @@ export function BookingForm({
 
   const validate = () => {
     const next: Record<string, string> = {};
+    if (!city.trim()) next["city"] = "Enter the city where the work is needed.";
     if (address.trim().length < 8)
       next["address"] = "Add the full address: house/shop, street, landmark.";
     if (!normalizeIndianMobile(phone))
@@ -253,6 +282,25 @@ export function BookingForm({
           Booking {first} again. Your address is filled in from last time.
         </p>
       )}
+      <label className="field-label" htmlFor="bk-city">
+        Job kahan karwana hai? <span className="optional">required</span>
+      </label>
+      <input
+        id="bk-city"
+        className="full-select"
+        aria-label="Job city"
+        aria-required="true"
+        aria-invalid={Boolean(errors["city"])}
+        required
+        value={city}
+        onChange={(e) => {
+          setCity(e.target.value);
+          setArea(areasOf(e.target.value)[0] ?? "");
+        }}
+        list="sk-city-list"
+        autoComplete="off"
+      />
+      {err("city")}
       <ol className="wizard-steps" aria-label="Booking steps">
         {["Work", "Time", "Review"].map((label, i) => (
           <li key={label} className={i === step ? "is-active" : i < step ? "is-done" : ""}>
@@ -314,28 +362,16 @@ export function BookingForm({
         </div>
       </div>
       <div className="wizard-pane" hidden={step !== 1}>
-        <span className="field-label">Where is the work?</span>
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            className="full-select"
-            aria-label="City"
-            value={city}
-            onChange={(e) => {
-              setCity(e.target.value);
-              setArea(areasOf(e.target.value)[0] ?? "");
-            }}
-            list="sk-city-list"
-            autoComplete="off"
-          />
-          <input
-            className="full-select"
-            aria-label="Area"
-            value={area}
-            onChange={(e) => setArea(e.target.value)}
-            list="sk-area-list"
-            autoComplete="off"
-          />
-        </div>
+        <label className="field-label" htmlFor="bk-area">Area <span className="optional">optional</span></label>
+        <input
+          id="bk-area"
+          className="full-select"
+          aria-label="Area"
+          value={area}
+          onChange={(e) => setArea(e.target.value)}
+          list="sk-area-list"
+          autoComplete="off"
+        />
         <p
           className={`rounded-md px-2.5 py-2 text-xs ${fit.ok || anonymous ? "bg-sky-50 text-sky-900" : "bg-destructive/10 text-destructive"}`}
           role="status"
@@ -468,6 +504,11 @@ export function BookingForm({
           aria-invalid={Boolean(errors["address"])}
         />
         {err("address")}
+        {locationMismatch && (
+          <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
+            Address aur city alag lag rahe hain, kripya City check karo.
+          </p>
+        )}
         <p className="field-label">Pin the exact spot</p>
         <p className="text-xs text-muted-foreground">
           {First} is sent to this pin, so place it on the exact door or gate

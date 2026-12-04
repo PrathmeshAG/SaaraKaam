@@ -53,10 +53,12 @@ export function WorkerDetailPage({
   workerId,
   again,
   urgent = false,
+  searchCity,
 }: {
   workerId: string;
   again?: string | undefined;
   urgent?: boolean;
+  searchCity?: string | undefined;
 }) {
   const { state, workers, openConversation } = useDemoState();
   const navigate = useNavigate();
@@ -157,7 +159,13 @@ export function WorkerDetailPage({
           </div>
         ) : (
           <div className="mx-auto max-w-2xl">
-            <BookingForm worker={worker} again={again} urgentMode anonymous />
+            <BookingForm
+              worker={worker}
+              again={again}
+              urgentMode
+              anonymous
+              initialCity={searchCity}
+            />
           </div>
         )}
       </PageFrame>
@@ -444,7 +452,12 @@ export function WorkerDetailPage({
               </Button>
             </div>
           ) : (
-            <BookingForm worker={worker} again={again} urgentMode={urgent} />
+            <BookingForm
+              worker={worker}
+              again={again}
+              urgentMode={urgent}
+              initialCity={searchCity}
+            />
           )}
           {unlocked && (
             <p className="mt-2 text-xs text-emerald-700">
