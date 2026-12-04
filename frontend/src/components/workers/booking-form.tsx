@@ -105,7 +105,7 @@ export function BookingForm({
   const platformWorkEstimate = size ? sizeEstimate(size) : 0;
   const estimate = visit ? visitCharge(worker, km) : platformWorkEstimate;
   const fit = serveability(worker, city, Math.max(estimate, worker.price), area);
-  const addressParts = address.toLocaleLowerCase().split(/[,;\\n]/).map((part) => part.trim());
+  const addressParts = address.toLocaleLowerCase().split(/[,;\n]/).map((part) => part.trim());
   const addressCityMismatch = CITIES.some((candidate) => {
     if (candidate.name.toLocaleLowerCase() === city.trim().toLocaleLowerCase()) return false;
     const candidateName = candidate.name.toLocaleLowerCase();
@@ -281,7 +281,26 @@ export function BookingForm({
           Booking {first} again. Your address is filled in from last time.
         </p>
       )}
-      <label className="field-label" htmlFor="bk-city">\n        Job kahan karwana hai? <span className="optional">required</span>\n      </label>\n      <input\n        id="bk-city"\n        className="full-select"\n        aria-label="Job city"\n        aria-required="true"\n        aria-invalid={Boolean(errors["city"])}\n        required\n        value={city}\n        onChange={(e) => {\n          setCity(e.target.value);\n          setArea(areasOf(e.target.value)[0] ?? "");\n        }}\n        list="sk-city-list"\n        autoComplete="off"\n      />\n      {err("city")}\n      <ol className="wizard-steps" aria-label="Booking steps">
+      <label className="field-label" htmlFor="bk-city">
+        Job kahan karwana hai? <span className="optional">required</span>
+      </label>
+      <input
+        id="bk-city"
+        className="full-select"
+        aria-label="Job city"
+        aria-required="true"
+        aria-invalid={Boolean(errors["city"])}
+        required
+        value={city}
+        onChange={(e) => {
+          setCity(e.target.value);
+          setArea(areasOf(e.target.value)[0] ?? "");
+        }}
+        list="sk-city-list"
+        autoComplete="off"
+      />
+      {err("city")}
+      <ol className="wizard-steps" aria-label="Booking steps">
         {["Work", "Time", "Review"].map((label, i) => (
           <li key={label} className={i === step ? "is-active" : i < step ? "is-done" : ""}>
             <span>{i < step ? <Check size={12} strokeWidth={3} /> : i + 1}</span>
