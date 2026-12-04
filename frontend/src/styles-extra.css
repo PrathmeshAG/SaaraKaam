@@ -2352,3 +2352,13 @@
 .worker-plans-grid .plan-price {
   align-items: center;
 }
+
+.worker-plans-grid .plan-card.is-dim {
+  opacity: 1 !important;
+}
+.worker-plans-grid .plan-card.is-free .plan-note {
+  display: grid;
+  min-height: 48px;
+  margin-top: auto;
+  place-items: center;
+}
