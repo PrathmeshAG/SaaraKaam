@@ -6,6 +6,15 @@ import { Input } from "@/components/ui/input";
 import type { Report, ReportStatus } from "@/lib/admin-data";
 import type { Ticket } from "@/lib/store";
 import { nowIso, useDemoState } from "@/lib/demo-state";
+import {
+  formatSupportWait,
+  isPrioritySupportTicket,
+  isSupportTicketOverdue,
+  sortSupportTickets,
+  supportPlanLabel,
+  supportPlanBadgeClass,
+  supportReplyTargetLabel,
+} from "@/lib/support-priority";
 
 const FILTERS = ["Open", "Investigating", "Resolved", "Dismissed", "All"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -145,10 +154,15 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
     setAnswer("");
     toast.success("Reply sent");
   };
+  const overdue = isSupportTicketOverdue(ticket);
+  const waiting = ticket.status === "Received";
   return (
-    <article className="moderation-card">
-      <header>
+    <article className={`moderation-card ${overdue ? "border border-red-300 bg-red-50/60" : ""}`}>
+      <header className="flex flex-wrap items-center gap-2">
         <strong>{ticket.subject}</strong>
+        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${supportPlanBadgeClass(ticket.supportPlan)}`}>
+          {supportPlanLabel(ticket.supportPlan)}
+        </span>
         <StatusChip status={ticket.status} />
       </header>
       {ticket.sender && (
@@ -162,9 +176,14 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
         </p>
       )}
       <p>{ticket.message}</p>
-      <small>
-        <Time iso={ticket.at} mode="date" />
-      </small>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span className="text-muted-foreground">Opened <Time iso={ticket.at} mode="ago" /></span>
+        {waiting && (
+          <span className={overdue ? "font-semibold text-red-700" : "text-muted-foreground"}>
+            Waiting {formatSupportWait(ticket.at)}{overdue ? ` · Overdue (${supportReplyTargetLabel()} target)` : ""}
+          </span>
+        )}
+      </div>
       {ticket.status === "Answered" ? (
         <p>
           <strong>Reply:</strong> {ticket.answer}
@@ -188,16 +207,44 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
 
 function SupportRequests() {
   const { state } = useDemoState();
-  const tickets = state.adminLive ? state.adminTickets : [];
-  if (tickets.length === 0) return null;
+  const allTickets = state.adminLive ? state.adminTickets : [];
+  const [ticketFilter, setTicketFilter] = useState<"All" | "Priority">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("ticketFilter") === "priority"
+      ? "Priority"
+      : "All",
+  );
+  const sorted = sortSupportTickets(allTickets);
+  const tickets = ticketFilter === "Priority" ? sorted.filter(isPrioritySupportTicket) : sorted;
+  if (allTickets.length === 0) return null;
   return (
     <section className="admin-card">
-      <h2>Support requests</h2>
-      <div className="moderation-list">
-        {tickets.map((t) => (
-          <TicketCard key={t.id} ticket={t} />
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2>Support requests</h2>
+        <div className="filter-tabs admin-tabs" role="tablist" aria-label="Support request filter">
+          {(["All", "Priority"] as const).map((filter) => (
+            <Button
+              key={filter}
+              role="tab"
+              aria-selected={ticketFilter === filter}
+              size="sm"
+              variant={ticketFilter === filter ? "default" : "outline"}
+              onClick={() => setTicketFilter(filter)}
+            >
+              {filter}
+              {filter === "Priority" && (
+                <span className="tab-count">{allTickets.filter(isPrioritySupportTicket).length}</span>
+              )}
+            </Button>
+          ))}
+        </div>
       </div>
+      {tickets.length === 0 ? (
+        <EmptyState title="No priority requests waiting." text="Ustaad and Karigar support requests appear here." />
+      ) : (
+        <div className="moderation-list">
+          {tickets.map((t) => <TicketCard key={t.id} ticket={t} />)}
+        </div>
+      )}
     </section>
   );
 }

@@ -166,6 +166,10 @@ export type Ticket = {
   answer?: string;
   answeredAt?: string;
   priority?: "Standard" | "Priority" | "Urgent";
+  /** Plan tier captured when the support request was created; absent on legacy tickets. */
+  supportPlan?: "ustaad" | "karigar" | "mistri" | "free";
+  /** User-facing label derived by the server for this person's own support request. */
+  supportLabel?: "Special support" | "Priority support" | "Priority help";
   /** Who wrote it. Only the team's view has this. */
   sender?: { id: string; name: string; email: string; phone: string; city: string; status: string; kind: string };
 };
