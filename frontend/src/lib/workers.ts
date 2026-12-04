@@ -559,7 +559,7 @@ export const planAfterCredits = (
   if ((w.planLeft ?? 0) <= credits) return {};
   return credits === 0 ? { planLeft: 0, plan: "" } : { planLeft: credits };
 };
-/** Ustaad: premium tag and a place among the top three in the list. */
+/** Ustaad: premium tag and priority placement near the top of the list. */
 export const isPremium = (w: Pick<Worker, "plan" | "planLeft">) => planTier(w) >= 3;
 /** Work photos a worker may show: 5 for everyone, 10 with Pro. */
 export const FREE_WORK_PHOTOS = 5;
