@@ -192,9 +192,16 @@ export function WorkerSetupPage() {
   useEffect(() => {
     if (!Object.keys(errors).length) return;
     const frame = window.requestAnimationFrame(() => {
-      const firstInvalid = document.querySelector<HTMLElement>("[aria-invalid='true']");
-      firstInvalid?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-      firstInvalid?.focus?.({ preventScroll: true });
+      const firstKey = Object.keys(errors)[0];
+      const firstField = firstKey
+        ? document.querySelector<HTMLElement>(`[data-worker-field="${firstKey}"]`)
+        : null;
+      const target = firstField?.matches("input,select,textarea,button")
+        ? firstField
+        : firstField?.querySelector<HTMLElement>("input,select,textarea,button") ??
+          document.querySelector<HTMLElement>("[aria-invalid='true']");
+      target?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      target?.focus?.({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [step, errors]);
@@ -389,13 +396,14 @@ export function WorkerSetupPage() {
       setStep(1);
       return;
     }
-    for (let i = 0; i <= 5; i += 1)
+    for (let i = 0; i <= 5; i += 1) {
       if (!validate(i)) {
         setStep(i);
         toast.error("Please fix the highlighted fields");
         return;
       }
       setCompletedSteps((done) => done.includes(i) ? done : [...done, i]);
+    }
     setBusy(true);
     try {
       await saveWorker(
@@ -590,7 +598,7 @@ export function WorkerSetupPage() {
                   onChange={(e) => patch({ experienceYears: Number(e.target.value) })}
                 />
               </label>
-              <fieldset>
+              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
                 <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
                 <div className="flex flex-wrap gap-1.5">
                   {[...new Set([...(trade?.problems ?? []), ...form.skills])].map((s) => (
@@ -623,7 +631,7 @@ export function WorkerSetupPage() {
                 </details>
                 {err("skills")}
               </fieldset>
-              <fieldset>
+              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["languages"])}>
                 <legend className="mb-1.5 text-sm font-medium">Languages you speak</legend>
                 <div className="flex flex-wrap gap-1.5">
                   {LANGUAGES.map((l) => (
@@ -646,7 +654,7 @@ export function WorkerSetupPage() {
           {step === 1 && (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <label className="grid gap-1 text-sm font-medium">
+                <label className="grid gap-1 text-sm font-medium" data-worker-field="city">
                   City
                   <CityCombobox
                     value={form.city}
@@ -1141,7 +1149,7 @@ export function WorkerSetupPage() {
 
           {step === 4 && (
             <>
-              <div>
+              <div data-worker-field="photo">
                 <p className="mb-2 text-sm font-medium">
                   Your photo{" "}
                   <span className="font-normal text-muted-foreground">
