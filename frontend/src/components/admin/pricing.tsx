@@ -87,7 +87,7 @@ export function AdminWorkerPlanPricingPage() {
   return <section className="grid gap-5">
     <div className="admin-card p-5">
       <h2 className="text-lg font-semibold">Worker plan pricing</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Enter customer-facing prices in whole rupees, including 18% GST. Razorpay charges the effective price exactly.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Enter customer-facing prices in whole rupees. Razorpay charges the effective price exactly.</p>
       <label className="mt-4 block text-sm font-medium">Plan
         <select className="mt-1 block w-full rounded-md border bg-background p-2" value={selected} onChange={(e) => setSelected(e.target.value as WorkerPlanId)}>
           {WORKER_PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -96,10 +96,10 @@ export function AdminWorkerPlanPricingPage() {
     </div>
     <form className="admin-card grid gap-4 p-5" onSubmit={save}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm">Actual price (GST included)
+        <label className="grid gap-1 text-sm">Price
           <input className="rounded-md border bg-background p-2" type="number" min="1" max="100000" step="1" value={draft.actualPrice} onChange={(e) => setDraft((d) => ({ ...d, actualPrice: e.target.value }))} required />
         </label>
-        <label className="grid gap-1 text-sm">Offer price (GST included)
+        <label className="grid gap-1 text-sm">Offer price
           <input className="rounded-md border bg-background p-2" type="number" min="1" max="100000" step="1" value={draft.offerPrice} onChange={(e) => setDraft((d) => ({ ...d, offerPrice: e.target.value }))} placeholder="Leave blank for no offer" />
         </label>
       </div>

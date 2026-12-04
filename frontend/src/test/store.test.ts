@@ -218,12 +218,12 @@ describe("money rules", () => {
     expect(bookingQuote(50).advance).toBe(50);
     expect(bookingQuote(0).payNow).toBe(0 + bookingQuote(0).fee);
   });
-  it("prices job plans with GST and the first-listing discount", () => {
+  it("preserves job-plan totals without a GST split and keeps the first-listing discount", () => {
     const pro = DEFAULT_JOB_PLANS.find((p) => p.id === "pro")!;
-    // Pro is Rs 847 + GST = Rs 999 for 5 posts. The first-listing discount applies to one post (a fifth of the price).
+    // The established Pro customer total remains Rs 999 for 5 posts. The first-listing discount applies to one post (a fifth of the price).
     const first = planQuote(pro, true, 50);
     expect(first.discount).toBe(85);
-    expect(first.gst).toBe(137);
+    expect(first.gst).toBe(0);
     expect(first.total).toBe(899);
     expect(planQuote(pro, false, 50).total).toBe(999);
     const full = planQuote(pro, true, 100);

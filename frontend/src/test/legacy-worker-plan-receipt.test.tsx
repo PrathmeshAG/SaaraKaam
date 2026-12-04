@@ -20,7 +20,7 @@ const payment = (overrides: Partial<Payment> = {}): Payment => ({
   ref: "worker-1",
   label: "Mistri plan · 3 customers",
   amount: 129,
-  gst: 19.68,
+  gst: 0,
   method: "UPI",
   status: "Paid",
   at: "2026-10-27T10:00:00.000Z",
@@ -30,24 +30,24 @@ const payment = (overrides: Partial<Payment> = {}): Payment => ({
   ...overrides,
 });
 
-describe("worker-plan receipt tax precision", () => {
-  it("renders two decimal places for a new payment with saved baseAmount", () => {
-    render(<ReceiptSheet p={payment({ baseAmount: 109.32 })} />);
+describe("payment receipts without GST breakdown", () => {
+  it("renders the item and total paid for a new payment record", () => {
+    render(<ReceiptSheet p={payment({ baseAmount: 129 })} />);
 
-    expect(screen.getByText("Taxable value")).toBeInTheDocument();
-    expect(screen.getByText("₹109.32")).toBeInTheDocument();
-    expect(screen.getByText("GST included (18%)")).toBeInTheDocument();
-    expect(screen.getByText("₹19.68")).toBeInTheDocument();
+    expect(screen.getByText("Mistri plan · 3 customers")).toBeInTheDocument();
+    expect(screen.getByText("Total paid")).toBeInTheDocument();
+    expect(screen.getAllByText("₹129")).toHaveLength(3);
+    expect(screen.queryByText(/GST|Taxable value/i)).not.toBeInTheDocument();
   });
 
-  it("renders two decimal places for a legacy payment without baseAmount", () => {
-    const legacyPayment = payment();
+  it("renders a legacy payment with stored GST fields without crashing or exposing GST", () => {
+    const legacyPayment = payment({ gst: 19.68 });
     expect(legacyPayment.baseAmount).toBeUndefined();
 
     expect(() => render(<ReceiptSheet p={legacyPayment} />)).not.toThrow();
-    expect(screen.getByText("Taxable value")).toBeInTheDocument();
-    expect(screen.getByText("₹109.32")).toBeInTheDocument();
-    expect(screen.getByText("GST included (18%)")).toBeInTheDocument();
-    expect(screen.getByText("₹19.68")).toBeInTheDocument();
+    expect(screen.getByText("Mistri plan · 3 customers")).toBeInTheDocument();
+    expect(screen.getByText("Total paid")).toBeInTheDocument();
+    expect(screen.getAllByText("₹129")).toHaveLength(3);
+    expect(screen.queryByText(/GST|Taxable value/i)).not.toBeInTheDocument();
   });
 });

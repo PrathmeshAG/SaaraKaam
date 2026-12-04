@@ -136,8 +136,9 @@ export type PaymentDoc = {
   ref: string;
   label: string;
   amount: number;
-  /** Taxable value before GST for GST-inclusive worker-plan purchases. */
+  /** Original charged amount on new GST-disabled records; absent on older records. */
   baseAmount?: number;
+  /** Legacy GST amount retained for historical records; new records store zero. */
   gst: number;
   method: PaymentMethod | "";
   status: "Paid" | "Failed" | "Refunded" | "Refund pending";

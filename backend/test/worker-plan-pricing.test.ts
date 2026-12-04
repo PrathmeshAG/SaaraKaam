@@ -126,8 +126,8 @@ describe("admin-editable worker plan pricing", () => {
     expect(webhook).toEqual({ ok: true, note: "worker purchase fulfilled" });
     const payment = await s.store.get("payments", `purchase_${orderId}`) as { amount: number; baseAmount?: number; gst: number } | undefined;
     expect(payment?.amount).toBe(129);
-    expect(payment?.baseAmount).toBe(109.32);
-    expect(payment?.gst).toBe(19.68);
+    expect(payment?.baseAmount).toBe(129);
+    expect(payment?.gst).toBe(0);
   });
 
   it("activates a pre-change worker-plan order on the browser return using its saved amount", async () => {
@@ -168,7 +168,7 @@ describe("admin-editable worker plan pricing", () => {
     const workerDoc = await s.store.get("workers", userDoc?.workerId ?? "") as { plan: string; planLeft: number } | undefined;
     expect(workerDoc).toMatchObject({ plan: "mistri", planLeft: 3 });
     const payment = await s.store.get("payments", `purchase_${orderId}`) as { amount: number; baseAmount?: number; gst: number } | undefined;
-    expect(payment).toMatchObject({ amount: 129, baseAmount: 109.32, gst: 19.68 });
+    expect(payment).toMatchObject({ amount: 129, baseAmount: 129, gst: 0 });
   });
 
   it("records structured pricing audit data and rejects invalid prices", async () => {

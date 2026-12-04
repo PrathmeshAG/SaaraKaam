@@ -1,7 +1,7 @@
 // Everything the server does with data. Routes stay thin and call this.
 import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js";
 import { cleanText } from "./shared/contact.js";
-import { jobPostCreditsId, type JobPostCredits, withGst, DEFAULT_WORKER_PLAN_PRICING, gstIncludedBreakdown, type WorkerPlanPricingConfig, type WorkerPlanPricingEntry } from "./shared/payments.js";
+import { jobPostCreditsId, type JobPostCredits, withGst, DEFAULT_WORKER_PLAN_PRICING, gstIncludedBreakdown, GST_ENABLED, type WorkerPlanPricingConfig, type WorkerPlanPricingEntry } from "./shared/payments.js";
 import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
@@ -919,7 +919,7 @@ export class Core {
     return { plans: next };
   }
 
-  /** What a purchase costs right now, GST included: the same number the person sees on screen. */
+  /** What a purchase costs right now: the exact customer-facing amount shown on screen. */
   private async purchaseAmount(userId: string, kind: PurchaseKind, o: PurchaseOpts): Promise<number> {
     if (kind === "worker-plan") {
       const plan = workerPlanById(o.planId ?? "");
@@ -1298,10 +1298,15 @@ export class Core {
   /** Records a purchase. With a real payment it keeps the real amount, method and Razorpay ids; otherwise it is a demo. */
   async recordPayment(userId: string, kind: PaymentDoc["kind"], ref: string, label: string, price: number, method: PaymentDoc["method"], tx?: Tx, real?: { orderId: string; paymentId: string; amount: number; method: PaymentDoc["method"] } | null) {
     const amount = real ? real.amount : price;
-    const split = kind === "worker-plan" ? gstIncludedBreakdown(amount) : null;
-    const gst = split?.gst ?? Math.round((amount - amount / 1.18) * 100) / 100;
+    const split = GST_ENABLED
+      ? kind === "worker-plan" ? gstIncludedBreakdown(amount) : null
+      : { base: amount, gst: 0, total: amount };
+    const gst = GST_ENABLED
+      ? split?.gst ?? Math.round((amount - amount / 1.18) * 100) / 100
+      : 0;
     const doc: PaymentDoc = {
-      id: newId("p"), userId, kind, ref, label, amount, ...(split ? { baseAmount: split.base } : {}), gst,
+      id: newId("p"), userId, kind, ref, label, amount,
+      ...(split ? { baseAmount: split.base } : GST_ENABLED ? {} : { baseAmount: amount }), gst,
       method: real ? real.method : method, status: "Paid", at: this.clock(),
       orderId: real ? real.orderId : `demo_order_${newId("o")}`, paymentId: real ? real.paymentId : `demo_pay_${newId("x")}`,
       note: real ? "Paid through Razorpay." : "Demo payment. No money moved.",
@@ -1597,7 +1602,7 @@ export class Core {
       const real = this.gateway.mode === "razorpay" && booking.txn.startsWith("pay_");
       const doc: PaymentDoc = {
         id: newId("p"), userId: booking.customerId, kind: "refund", ref: booking.id, label: `Refund · ${booking.service}`,
-        amount: r.amount, gst: 0, method: booking.method, status: real ? "Refund pending" : "Refunded", at, orderId: booking.orderId, paymentId: booking.txn, note: r.why,
+        amount: r.amount, ...(GST_ENABLED ? {} : { baseAmount: r.amount }), gst: 0, method: booking.method, status: real ? "Refund pending" : "Refunded", at, orderId: booking.orderId, paymentId: booking.txn, note: r.why,
       };
       await tx.set<PaymentDoc>("payments", doc);
       refundDocs.push(doc);
@@ -1758,7 +1763,8 @@ export class Core {
     if (existing) return existing;
     const doc: PaymentDoc = {
       id, userId: b.customerId, kind: "booking", ref: b.id, label: `${b.service} · ${b.provider}`,
-      amount: b.total, gst: Math.round((b.fee - b.fee / 1.18) * 100) / 100, method, status: "Paid", at: this.clock(),
+      amount: b.total, ...(GST_ENABLED ? {} : { baseAmount: b.total }),
+      gst: GST_ENABLED ? Math.round((b.fee - b.fee / 1.18) * 100) / 100 : 0, method, status: "Paid", at: this.clock(),
       orderId: b.orderId, paymentId: b.txn, note,
     };
     await this.store.set<PaymentDoc>("payments", doc);
@@ -1934,7 +1940,7 @@ export class Core {
       if (current) return current;
       const created: PaymentDoc = {
         id, userId: b.customerId, kind: "refund", ref: b.id, label: `Refund · ${b.service}`,
-        amount: amountPaise / 100, gst: 0, method: "UPI", status: "Refund pending", at: this.clock(), orderId: b.orderId, paymentId, note: why,
+        amount: amountPaise / 100, ...(GST_ENABLED ? {} : { baseAmount: amountPaise / 100 }), gst: 0, method: "UPI", status: "Refund pending", at: this.clock(), orderId: b.orderId, paymentId, note: why,
       };
       await tx.set("payments", created);
       return created;
