@@ -47,7 +47,7 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
   const description = metaDescription(page);
   const faqs = makeFaqs(page, startingPrice, unit);
   const nearbyLocations = SEO_LOCATIONS.filter((location) =>
-    page.location.nearby.includes(location.slug),
+    page.location.nearby.some((nearbySlug) => nearbySlug === location.slug),
   );
   const schema = [
     {
