@@ -460,6 +460,8 @@ export type Serveability = {
  * the order is big enough. A budget of 0 means "not told yet", which is reported as `needsBudget`.
  */
 export function serveability(worker: Worker, city: string, budget = 0, area = ""): Serveability {
+  // Match backend bookingProblem(): worker starting price contributes to outstation minimum-order eligibility.
+  budget = Math.max(budget, worker.price);
   const { travel } = worker;
   if (worker.city.toLowerCase() === city.trim().toLowerCase()) {
     if (area && worker.serviceAreas.length && !worker.serviceAreas.includes(area))
