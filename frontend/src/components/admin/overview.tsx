@@ -5,6 +5,7 @@ import { Time } from "@/components/pages/shared";
 import { useDemoState } from "@/lib/demo-state";
 import { formatINR } from "@/lib/sabkaam";
 import { allBookings, type AppState } from "@/lib/store";
+import { isPrioritySupportTicket } from "@/lib/support-priority";
 
 export function AdminOverview() {
   const { state, reviewQueue, openReports, pendingSuggestions } = useDemoState();
@@ -124,6 +125,19 @@ export function AdminOverview() {
               </span>
               <span className="queue-count has-items">{ticketRows.length}</span>
             </div>
+          )}
+          {state.adminLive && (
+            <a href="/admin/reports?ticketFilter=priority" className="queue-item">
+              <span className="queue-icon"><LifeBuoy size={17} /></span>
+              <span>
+                <strong>Priority support waiting</strong>
+                <small>Unanswered Ustaad and Karigar requests</small>
+              </span>
+              <span className={`queue-count ${ticketRows.filter((t) => t.status === "Received" && isPrioritySupportTicket(t)).length ? "has-items" : ""}`}>
+                {ticketRows.filter((t) => t.status === "Received" && isPrioritySupportTicket(t)).length}
+              </span>
+              <ArrowRight size={15} />
+            </a>
           )}
         </section>
         {state.adminUsage?.counted && (
