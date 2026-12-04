@@ -85,8 +85,8 @@ describe("admin-editable worker plan pricing", () => {
     for (const [planId, expected] of [["mistri", 129], ["karigar", 199], ["ustaad", 499]] as const) {
       const result = await s.call("POST", "/payments/order", user.token, { kind: "worker-plan", planId, amount: 1 });
       expect(result.status).toBe(200);
-      expect(result.body.amount).toBe(expected);
-      const order = await s.store.get("meta", `order_${String(result.body.orderId)}`) as { value?: { amount?: number } } | undefined;
+      expect(result.body["amount"]).toBe(expected);
+      const order = await s.store.get("meta", `order_${String(result.body["orderId"])}`) as { value?: { amount?: number } } | undefined;
       expect(order?.value?.amount).toBe(expected);
     }
     expect(requested).toEqual([129, 199, 499]);
@@ -115,7 +115,7 @@ describe("admin-editable worker plan pricing", () => {
     });
     const webhook = await s.core.handleWebhook(raw, "valid-test-signature", "event_old_order");
     expect(webhook).toEqual({ ok: true, note: "worker purchase fulfilled" });
-    const payment = await s.store.get("payments", `purchase_${orderId}`) as { amount: number; gst: number } | undefined;
+    const payment = await s.store.get("payments", `purchase_${orderId}`) as { amount: number; baseAmount?: number; gst: number } | undefined;
     expect(payment?.amount).toBe(129);
     expect(payment?.baseAmount).toBe(109.32);
     expect(payment?.gst).toBe(19.68);
@@ -127,7 +127,7 @@ describe("admin-editable worker plan pricing", () => {
       actualPrice: 250, offerPrice: 199, offerActive: true, offerEndsAt: "2026-10-28T10:00:00.000Z",
     }, "Seasonal offer setup", "admin@test.in", "Admin <admin@test.in>");
     const rows = await s.store.query("audit", { limit: 10 });
-    expect(rows.some((row) => row.action === "Worker plan pricing updated: karigar" && row.adminId === "admin@test.in")).toBe(true);
+    expect(rows.some((row) => row["action"] === "Worker plan pricing updated: karigar" && row["adminId"] === "admin@test.in")).toBe(true);
     await expect(s.core.updateWorkerPlanPricing("mistri", {
       actualPrice: 100, offerPrice: 100, offerActive: true, offerEndsAt: null,
     }, "Invalid offer reason", "admin@test.in", "Admin")).rejects.toThrow();
