@@ -55,7 +55,7 @@ describe("admin-editable worker plan pricing", () => {
   });
 
   it("falls back to actual defaults and never uses an offer when the pricing read fails", async () => {
-    const { s } = await workerAccount();
+    const { s, user } = await workerAccount();
     const mutableStore = s.store as unknown as { get: (collection: string, id: string) => Promise<unknown> };
     const original = mutableStore.get.bind(mutableStore);
     mutableStore.get = async (collection: string, id: string) => {
@@ -65,6 +65,13 @@ describe("admin-editable worker plan pricing", () => {
     try {
       expect((await s.core.publicWorkerPlanPricing()).plans.map((p) => p.price)).toEqual([129, 199, 499]);
       expect((await s.core.publicWorkerPlanPricing()).plans.every((p) => !p.offerActive)).toBe(true);
+      s.core.gateway = {
+        mode: "razorpay", keyId: "rzp_test_worker_plans",
+        createOrder: async ({ amountRupees }: { amountRupees: number }) => ({
+          orderId: "order_fallback_actual", amountPaise: amountRupees * 100, currency: "INR",
+        }),
+      } as never;
+      expect((await s.core.createPurchaseOrder(user.id, "worker-plan", { planId: "mistri" })).amount).toBe(129);
     } finally {
       mutableStore.get = original;
     }
