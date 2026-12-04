@@ -9,6 +9,7 @@ import {
 import { bad } from "../errors.js";
 import { cleanText, containsPhoneNumber, findSplitLeak, isChatTemplate, CHAT_OPEN_STATUSES, LEAK_MESSAGE, TEMPLATE_ONLY_MESSAGE } from "../shared/contact.js";
 import { seedCategories } from "../shared/admin-data.js";
+import { jobPostCreditsId, type JobPostCredits } from "../shared/payments.js";
 import { newId } from "../security.js";
 import { TtlCache } from "../store/cache.js";
 import type { Module } from "./index.js";
@@ -248,7 +249,9 @@ export const socialModule: Module = {
         ? worker!.plan as "ustaad" | "karigar" | "mistri"
         : "free";
       const supportPlan = activeWorkerPlan;
-      const priority = supportPlan === "ustaad" ? "Urgent" : supportPlan === "karigar" ? "Priority" : "Standard";
+      const credits = await store.get<{ id: string; value: JobPostCredits }>("meta", jobPostCreditsId(a.userId));
+      const businessPremium = credits?.value.planId === "premium" && credits.value.expiresAt > core.clock();
+      const priority = businessPremium || supportPlan === "ustaad" ? "Urgent" : supportPlan === "karigar" ? "Priority" : "Standard";
       await store.set<TicketDoc>("tickets", { id: b.id, userId: a.userId, subject: cleanText(b.subject, 120), message: cleanText(b.message, 1500), at: core.clock(), status: "Received", answer: "", answeredAt: "", priority, supportPlan });
       void core.tellStaff(`${priority} support request`, cleanText(b.subject, 80), "/admin/reports").catch(() => undefined);
       await core.notify(a.userId, { userId: a.userId, kind: "system", title: "Support request received", text: `“${cleanText(b.subject, 60)}”. We will reply here.`, to: "/support" });
