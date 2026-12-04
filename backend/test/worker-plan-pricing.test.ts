@@ -47,16 +47,17 @@ describe("admin-editable worker plan pricing", () => {
 
   it("falls back to actual defaults and never uses an offer when the pricing read fails", async () => {
     const { s } = await workerAccount();
-    const original = s.store.get.bind(s.store);
-    (s.store as unknown as { get: (...args: any[]) => Promise<unknown> }).get = async (collection: string, id: string) => {
+    const mutableStore = s.store as unknown as { get: (collection: string, id: string) => Promise<unknown> };
+    const original = mutableStore.get.bind(mutableStore);
+    mutableStore.get = async (collection: string, id: string) => {
       if (collection === "meta" && id === "worker_plan_pricing") throw new Error("temporary store failure");
-      return original(collection as never, id);
+      return original(collection, id);
     };
     try {
       expect((await s.core.publicWorkerPlanPricing()).plans.map((p) => p.price)).toEqual([129, 199, 499]);
       expect((await s.core.publicWorkerPlanPricing()).plans.every((p) => !p.offerActive)).toBe(true);
     } finally {
-      (s.store as unknown as { get: (...args: any[]) => Promise<unknown> }).get = original as never;
+      mutableStore.get = original;
     }
   });
 
