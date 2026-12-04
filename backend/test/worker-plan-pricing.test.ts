@@ -126,8 +126,8 @@ describe("admin-editable worker plan pricing", () => {
     await s.core.updateWorkerPlanPricing("karigar", {
       actualPrice: 250, offerPrice: 199, offerActive: true, offerEndsAt: "2026-10-28T10:00:00.000Z",
     }, "Seasonal offer setup", "admin@test.in", "Admin <admin@test.in>");
-    const rows = await s.store.query("audit", { limit: 10 });
-    expect(rows.some((row) => row["action"] === "Worker plan pricing updated: karigar" && row["adminId"] === "admin@test.in")).toBe(true);
+    const rows = await s.store.query("audit", { limit: 10 }) as unknown as { action?: string; adminId?: string }[];
+    expect(rows.some((row) => row.action === "Worker plan pricing updated: karigar" && row.adminId === "admin@test.in")).toBe(true);
     await expect(s.core.updateWorkerPlanPricing("mistri", {
       actualPrice: 100, offerPrice: 100, offerActive: true, offerEndsAt: null,
     }, "Invalid offer reason", "admin@test.in", "Admin")).rejects.toThrow();
