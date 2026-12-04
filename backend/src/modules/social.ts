@@ -357,7 +357,7 @@ export const socialModule: Module = {
           ? { supportLabel: "Special support" }
           : supportPlan === "karigar"
             ? { supportLabel: "Priority support" }
-            : ticket.priority === "Urgent"
+            : supportPlan === "free" && ticket.priority === "Urgent"
               ? { supportLabel: "Priority help" }
               : {}),
       })),
