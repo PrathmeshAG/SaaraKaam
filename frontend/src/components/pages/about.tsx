@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { DEFAULT_JOB_PLANS, WORKER_PLANS, withGst } from "@/lib/payments";
 import { formatINR } from "@/lib/sabkaam";
 import { supportReplyTargetLongLabel } from "@/lib/support-priority";
+import { useWorkerPlanPricing } from "@/lib/worker-plan-pricing";
 
 const STEPS = [
   {
@@ -76,6 +77,7 @@ const TRUST = [
 
 export function AboutPage() {
   const { businessFlowAccess } = useDemoState();
+  const workerPricing = useWorkerPlanPricing();
   return (
     <PageFrame
       eyebrow="About us"
@@ -139,13 +141,19 @@ export function AboutPage() {
             customers, and its perks last until those customers are used. We
             take no commission on your work price.
           </p>
-          <div className="about-plans">
-            {WORKER_PLANS.map((p) => (
-              <article key={p.id}>
+          {workerPricing.loading && <p role="status">Loading current worker plan prices…</p>}
+          {workerPricing.error && <div role="alert"><p>{workerPricing.error}</p><Button type="button" variant="outline" onClick={() => void workerPricing.reload()}>Retry</Button></div>}
+          {workerPricing.plans && <div className="about-plans">
+            {WORKER_PLANS.map((p) => {
+              const price = workerPricing.plans?.find((item) => item.id === p.id);
+              if (!price) return null;
+              return <article key={p.id}>
                 <h3>{p.name}</h3>
                 <p className="about-price">
-                  <small className="plan-launch-offer">Launch offer</small> <strong>{formatINR(withGst(p.price).total)}</strong>
+                  {price.offerActive && <><small className="plan-launch-offer">Launch offer</small> <s>{formatINR(price.actualPrice ?? price.price)}</s>{" "}</>}
+                  <strong>{formatINR(price.price)}</strong>
                 </p>
+                {price.offerActive && price.offerEndsAt && <p className="about-note">Offer ends {new Date(price.offerEndsAt).toLocaleDateString("en-IN")}</p>}
                 <p className="about-note">{p.customers} customers</p>
                 <ul>
                   {p.features.slice(1).map((f) => (
@@ -156,9 +164,9 @@ export function AboutPage() {
                     </li>
                   ))}
                 </ul>
-              </article>
-            ))}
-          </div>
+              </article>;
+            })}
+          </div>}
           <p className="about-p">
             Arrive on time. If you do not reach the customer within an hour of the booked time, the
             booking is cancelled, the customer is fully refunded, you lose one customer, and three
