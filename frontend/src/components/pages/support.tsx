@@ -179,6 +179,9 @@ export function SupportPage() {
                 {t.supportPlan === "karigar" && (
                   <span className="verified-mark">Priority support</span>
                 )}
+                {t.supportPlan === "free" && t.priority === "Urgent" && (
+                  <span className="verified-mark">Priority help</span>
+                )}
                 {t.answer && <p className="ticket-answer">Reply: {t.answer}</p>}
               </div>
             ))}
