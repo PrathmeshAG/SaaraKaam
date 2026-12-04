@@ -11,6 +11,7 @@ import { type Action, leadsLeft } from "@/lib/store";
 import { areasOf } from "@/lib/geo";
 import { WORKER_PLANS, type WorkerPlan, withGst } from "@/lib/payments";
 import { formatINR } from "@/lib/sabkaam";
+import { supportReplyTargetLongLabel } from "@/lib/support-priority";
 import { availabilityText, formatDay, isoDate, isReachableNow, parseIsoDate } from "@/lib/schedule";
 import { HOURS_OPTIONS, WEEKDAY_OPTIONS, type Worker, planTier } from "@/lib/workers";
 
@@ -376,7 +377,7 @@ export function ProTab({ me }: { me: Worker }) {
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           {running
-            ? `${running.name} plan is on. Its perks last until ${me.planLeft ?? 0} more customer${(me.planLeft ?? 0) === 1 ? " is" : "s are"} used.`
+            ? `${running.name} plan is on. Its perks continue while its plan customers remain.`
             : "Your first customer is free. Pick a plan to get more customers. A customer is used when you reach and enter their visit code."}{" "}
           There is no commission on your work price.
         </p>
@@ -419,16 +420,20 @@ export function ProTab({ me }: { me: Worker }) {
               <h3>{plan.name}</h3>
               <p className="plan-tag">{plan.tagline}</p>
               <p className="plan-price">
-                <s>{formatINR(plan.mrp)}</s> <strong>{formatINR(total)}</strong>
+                <small className="plan-launch-offer">Launch offer</small> <strong>{formatINR(total)}</strong>
               </p>
               <p className="plan-customers">{plan.customers} customers</p>
               <ul>
                 {plan.features.map((f) => (
-                  <li key={f}>{f}</li>
+                  <li key={f}>
+                    {plan.id === "ustaad" && f.startsWith("Priority support:")
+                      ? `Priority support: we reply within ${supportReplyTargetLongLabel()} when you send a request from the Support page`
+                      : f}
+                  </li>
                 ))}
               </ul>
               <Button
-                className="w-full"
+                className={`w-full ${lower ? "plan-action-unavailable" : ""}`}
                 size="lg"
                 variant={plan.highlight || plan.id === "ustaad" ? "default" : "outline"}
                 disabled={me.status !== "Live" || lower}
