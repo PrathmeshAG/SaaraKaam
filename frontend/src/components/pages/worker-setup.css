@@ -1,0 +1,21 @@
+/* Scoped worker registration wizard presentation. */
+.worker-setup-page{min-width:0;padding-bottom:1rem}
+.worker-setup-stepper{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem;padding:0;margin-top:0;list-style:none}
+.worker-setup-stepper li{min-width:0}
+.worker-setup-step{display:flex;width:100%;min-width:0;min-height:48px;align-items:center;justify-content:center;gap:.4rem;border:1px solid var(--border);border-radius:.7rem;padding:.45rem .35rem;background:var(--card);color:var(--muted-foreground);font-size:.72rem;font-weight:650;line-height:1.15;text-align:left}
+.worker-setup-step.is-current{border-color:var(--primary);background:var(--primary);color:var(--primary-foreground)}
+.worker-setup-step.is-complete:not(.is-current){border-color:#a7dfcb;background:#effaf5;color:#12664e}
+.worker-setup-step.is-locked{cursor:not-allowed;opacity:.55}
+.worker-setup-step-number{display:inline-grid;width:1.35rem;height:1.35rem;flex:0 0 1.35rem;place-items:center;border-radius:999px;background:rgb(127 127 127 / 12%);font-size:.68rem;font-weight:800}
+.worker-setup-step.is-current .worker-setup-step-number{background:rgb(255 255 255 / 20%)}
+.worker-setup-step-label{min-width:0}
+.worker-setup-form{min-width:0}
+.worker-setup-more{min-width:0;border:1px solid var(--border);border-radius:.75rem;padding:.15rem .8rem .75rem;background:color-mix(in srgb,var(--muted) 28%,transparent)}
+.worker-setup-more>summary{display:flex;min-height:44px;align-items:center;cursor:pointer;color:var(--primary);font-size:.84rem;font-weight:700;list-style-position:inside}
+.worker-setup-actions{position:sticky;z-index:20;bottom:calc(5.5rem + env(safe-area-inset-bottom));margin-inline:-1.25rem;padding:.8rem 1rem;background:color-mix(in srgb,var(--card) 94%,transparent);border-bottom-left-radius:.75rem;border-bottom-right-radius:.75rem;box-shadow:0 -8px 22px rgb(1 52 94 / 8%);backdrop-filter:blur(14px)}
+.worker-setup-preview-toggle{margin:0 0 .75rem}
+.worker-setup-preview{min-width:0}
+@media(max-width:1023px){.worker-setup-page{padding-bottom:calc(6.5rem + env(safe-area-inset-bottom))}.worker-setup-preview{display:none}.worker-setup-preview.is-open{display:grid}}
+@media(max-width:640px){.worker-setup-stepper{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}.worker-setup-step{min-height:44px;justify-content:flex-start;padding-inline:.45rem;font-size:.65rem}.worker-setup-step-number{width:1.2rem;height:1.2rem;flex-basis:1.2rem}.worker-setup-step-label{overflow-wrap:anywhere}.worker-setup-form{padding:1rem}.worker-setup-actions{margin-inline:-1rem;padding-inline:.75rem}}
+@media(max-width:960px) and (max-height:620px){.worker-setup-actions{position:static;margin-top:.5rem;box-shadow:none;backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){.worker-setup-step,.worker-setup-more{scroll-behavior:auto;transition:none}}
