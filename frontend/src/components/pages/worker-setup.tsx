@@ -424,6 +424,7 @@ export function WorkerSetupPage() {
   };
 
   useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
+  useEffect(() => { setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(me?.dayRate), tiers: current.tiers || Boolean(me?.priceTiers?.length), voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: current.travelNote || Boolean(me?.travel.outstationNote) })); }, [me]);
   const err = (k: string) =>
     errors[k] ? (
       <p className="form-error" role="alert">
@@ -618,6 +619,7 @@ export function WorkerSetupPage() {
                     </button>
                   ))}
                 </div>
+                <p className="mt-2 text-xs text-muted-foreground">Add a custom skill <span className="worker-setup-optional-tag">Optional</span></p>
                 <Input
                   className="mt-2"
                   placeholder="Add your own skill and press Enter"
@@ -756,8 +758,7 @@ export function WorkerSetupPage() {
                     {err("minOrder")}
                   </label>
                   {optionalIsOpen("travelNote", form.travel.outstationNote) ? <label className="grid gap-1 text-sm font-medium" data-worker-field="travelNote">
-                    Travel and stay note{" "}
-                    <span className="font-normal text-muted-foreground">optional</span>
+                    Travel and stay note <span className="worker-setup-optional-tag">Optional</span>
                     <Input
                       maxLength={120}
                       value={form.travel.outstationNote}
@@ -857,8 +858,8 @@ export function WorkerSetupPage() {
                 )}
               </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("tiers")}>+ Add another price</button>}
               <label className="grid gap-1 text-sm font-medium">
-                Visit charge (₹){" "}
-                <span className="worker-setup-optional-tag">Optional · automatic calculation available</span>
+                Visit charge (₹) <span className="worker-setup-optional-tag">Optional</span>
+                <span className="text-xs font-normal text-muted-foreground">Automatic calculation is available if left empty.</span>
                 <Input
                   inputMode="numeric"
                   placeholder="Leave empty: worked out for you"
@@ -1337,7 +1338,7 @@ export function WorkerSetupPage() {
                 </ul>
                 </div>
               </div>
-</div></section>              <label className="flex items-start gap-2 text-sm">
+<label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -1351,6 +1352,7 @@ export function WorkerSetupPage() {
                 </span>
               </label>
               {err("agree")}
+              </div></section>
             </>
           )}
 
