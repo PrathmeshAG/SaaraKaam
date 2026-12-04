@@ -28,8 +28,7 @@ type NumKey =
   | "firstListingOffPct"
   | "minWithdrawal"
   | "payoutFee"
-  | "autoPayoutMax"
-  | "payoutGstPct";
+  | "autoPayoutMax";
 const NUM_FIELDS: {
   key: NumKey;
   label: string;
@@ -144,13 +143,12 @@ const NUM_FIELDS: {
   },
   {
     key: "payoutFee",
-    label: "Withdrawal transfer fee",
-    hint: "Taken from each withdrawal, before GST",
+    label: "Payout fee",
+    hint: "Deducted once from each withdrawal. Set to 0 to pay the full requested amount.",
     min: 0,
     max: 200,
     suffix: "₹",
   },
-  { key: "payoutGstPct", label: "GST on that fee", hint: "Percent", min: 0, max: 28, suffix: "%" },
   {
     key: "autoPayoutMax",
     label: "Automatic withdrawal limit",
@@ -332,7 +330,7 @@ export function AdminSettingsPage() {
           <span className="fee-input">
             <Input
               aria-label={f.label}
-              inputMode="numeric"
+              inputMode={f.key === "payoutFee" ? "decimal" : "numeric"}
               value={nums[f.key]}
               onChange={(e) => setNums({ ...nums, [f.key]: e.target.value })}
             />
