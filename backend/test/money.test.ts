@@ -780,6 +780,27 @@ describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
     expect(notes.some((n) => n.title.includes("sent to your UPI"))).toBe(true);
   });
 
+  it("pays legacy pending withdrawals using their stored net even when the current fee changes", async () => {
+    const { s, w, x, adm } = await ready();
+    await s.core.saveSettings({ payoutFee: 0 }, "test");
+    const legacy = {
+      id: "po_legacy_0001", userId: w.id, workerName: "Legacy Worker", amount: 300,
+      fee: 10, gst: 1.8, net: 288.2, upi: "worker@okbank", status: "Requested" as const,
+      requestedAt: "2026-01-01T00:00:00.000Z", decidedAt: "", decidedBy: "", note: "",
+    };
+    await s.core.store.set("payouts", legacy);
+    const mine = (await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as {
+      payouts: { id: string; fee: number; net: number }[];
+    };
+    expect(mine.payouts[0]).toMatchObject({ id: legacy.id, fee: 11.8, net: 288.2 });
+    const sent = await s.call("POST", "/admin/payouts/po_legacy_0001/send", adm, {});
+    expect(sent.status).toBe(200);
+    const payout = x.calls.find((c) => c.path === "/payouts")!;
+    expect(payout.body).toMatchObject({ amount: 28820, reference_id: legacy.id });
+    const stored = await s.core.store.get<typeof legacy>("payouts", legacy.id);
+    expect(stored).toMatchObject({ fee: 10, gst: 1.8, net: 288.2 });
+  });
+
   it("puts a failed send back for another try, and the wallet stays deducted until staff decide", async () => {
     const { s, x, adm, ask, mine, hook } = await ready();
     await ask("po_x_000002");
