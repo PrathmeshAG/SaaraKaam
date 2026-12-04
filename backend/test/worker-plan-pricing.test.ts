@@ -21,13 +21,15 @@ async function workerAccount() {
 describe("admin-editable worker plan pricing", () => {
   it("publishes the default customer prices with no offer", async () => {
     const { s } = await workerAccount();
-    expect(await s.core.publicWorkerPlanPricing()).toEqual({
+    const expected = {
       plans: [
         { id: "mistri", name: "Mistri", price: 129, offerActive: false },
         { id: "karigar", name: "Karigar", price: 199, offerActive: false },
         { id: "ustaad", name: "Ustaad", price: 499, offerActive: false },
       ],
-    });
+    };
+    expect(await s.core.publicWorkerPlanPricing()).toEqual(expected);
+    expect((await s.call("GET", "/worker-plans/pricing", null)).body).toEqual(expected);
   });
 
   it("uses an active offer only until its server-side expiry", async () => {
@@ -108,6 +110,7 @@ describe("admin-editable worker plan pricing", () => {
     expect(webhook).toEqual({ ok: true, note: "worker purchase fulfilled" });
     const payment = await s.store.get("payments", `purchase_${orderId}`) as { amount: number; gst: number } | undefined;
     expect(payment?.amount).toBe(129);
+    expect(payment?.baseAmount).toBe(109.32);
     expect(payment?.gst).toBe(19.68);
   });
 
@@ -134,5 +137,13 @@ describe("admin-editable worker plan pricing", () => {
     expect((await s.call("GET", "/admin/worker-plan-pricing", reviewer)).status).toBe(403);
     const admin = await addAdmin("admin@test.in", "admin");
     expect((await s.call("GET", "/admin/worker-plan-pricing", admin)).status).toBe(200);
+    const saved = await s.call("PUT", "/admin/worker-plan-pricing", admin, {
+      planId: "mistri", actualPrice: 180, offerPrice: 149, offerActive: true,
+      offerEndsAt: "2026-10-28T10:00:00.000Z", reason: "Approved seasonal promotion",
+    });
+    expect(saved.status).toBe(200);
+    expect((await s.call("PUT", "/admin/worker-plan-pricing", reviewer, {
+      planId: "mistri", actualPrice: 200, offerPrice: null, offerActive: false, reason: "Reviewer must not update",
+    })).status).toBe(403);
   });
 });
