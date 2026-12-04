@@ -159,7 +159,13 @@ export function WorkerDetailPage({
           </div>
         ) : (
           <div className="mx-auto max-w-2xl">
-            <BookingForm worker={worker} again={again} urgentMode anonymous initialCity={searchCity} />
+            <BookingForm
+              worker={worker}
+              again={again}
+              urgentMode
+              anonymous
+              initialCity={searchCity}
+            />
           </div>
         )}
       </PageFrame>
@@ -446,7 +452,12 @@ export function WorkerDetailPage({
               </Button>
             </div>
           ) : (
-            <BookingForm worker={worker} again={again} urgentMode={urgent} initialCity={searchCity} />
+            <BookingForm
+              worker={worker}
+              again={again}
+              urgentMode={urgent}
+              initialCity={searchCity}
+            />
           )}
           {unlocked && (
             <p className="mt-2 text-xs text-emerald-700">
