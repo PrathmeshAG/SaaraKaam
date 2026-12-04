@@ -92,6 +92,9 @@ export function AdminLayout() {
   const active = navItems.find((i) => ("exact" in i && i.exact ? pathname === i.to : pathname === i.to || pathname.startsWith(i.to + "/")));
   const crumbs = pathname.split("/").filter(Boolean).map((part) => part === "admin" ? "Admin" : part.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
   const first = who?.name?.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase() || "AD";
+  useEffect(() => {
+    document.title = `${active?.label || "Overview"} | SaaraKaam Admin`;
+  }, [active?.label]);
 
   return (
     <div className="admin-root admin-enterprise">
@@ -132,7 +135,7 @@ export function AdminLayout() {
               {crumbs.map((crumb, index) => <span key={index}>{index > 0 && <ChevronRight size={13}/>}<span className={index === crumbs.length - 1 ? "current" : ""}>{crumb}</span></span>)}
             </div>
           </div>
-          <div className="admin-topbar-actions">
+          <div className="admin-topbar-search">
             <div className="admin-global-search">
               <Search size={16}/>
               <input aria-label="Search loaded workers and bookings" placeholder="Search workers or bookings…" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => {
@@ -144,6 +147,8 @@ export function AdminLayout() {
                 {searchResults.length ? searchResults.map((item) => <Link key={item.key} to={item.to} role="option" onClick={() => setSearch("")}><span>{item.title}<small>{item.detail}</small></span><em>{item.kind}</em></Link>) : <p>{state.adminLive ? "No loaded workers or bookings match." : "Live admin data is not available in demo mode."}</p>}
               </div>}
             </div>
+            </div>
+          <div className="admin-topbar-actions">
             <SyncButton/>
             <div className="admin-profile-menu">
               <button type="button" className="admin-profile-trigger" aria-label="Admin profile menu" onClick={(e) => {
