@@ -47,3 +47,11 @@
 @media(max-width:640px){.worker-setup-stepper{grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}.worker-setup-step{min-height:43px;justify-content:flex-start;padding-inline:.45rem;font-size:.65rem}.worker-setup-step-number{width:1.2rem;height:1.2rem;flex-basis:1.2rem}.worker-setup-step-label{overflow-wrap:anywhere}.worker-setup-section{padding:1rem;border-radius:14px}.worker-setup-actions{bottom:calc(5.5rem + env(safe-area-inset-bottom));padding-block:.7rem}.worker-setup-section-body>.grid.grid-cols-2{grid-template-columns:1fr}}
 @media(max-width:960px) and (max-height:620px){.worker-setup-actions{position:static;margin-top:.5rem;box-shadow:none;backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){.worker-setup-step,.worker-setup-progress-track>span{transition:none}}
+
+/* Keep nested controls flat inside the section cards. */
+.worker-setup-inline-group{display:grid;gap:1rem;padding:0;background:transparent;border:0;border-radius:0}
+.worker-setup-radio-row{display:flex;align-items:center;gap:.8rem;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:.7rem .1rem;background:transparent;color:var(--foreground)}
+.worker-setup-radio-row.is-selected{color:var(--primary)}
+.worker-setup-radio-row input{accent-color:var(--primary)}
+.worker-setup-section-body .worker-review-summary{border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
+.worker-setup-section-body .worker-review-checklist{border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
