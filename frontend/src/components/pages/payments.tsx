@@ -120,6 +120,14 @@ const STATUS_LOOK: Record<Payment["status"], { text: string; cls: string }> = {
 };
 
 /** A receipt that reads like a paper one: dark text on white, so it prints and saves to PDF properly. */
+const formatReceiptAmount = (amount: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+
 export function ReceiptSheet({ p }: { p: Payment }) {
   const { state } = useDemoState();
   const refund = p.kind === "refund";
@@ -191,11 +199,11 @@ export function ReceiptSheet({ p }: { p: Payment }) {
             {!refund && p.kind === "worker-plan" && p.gst > 0 && <>
               <tr className="text-slate-600">
                 <td className="py-1">Taxable value</td>
-                <td className="py-1 text-right">{formatINR(p.baseAmount ?? Math.round((p.amount - p.gst) * 100) / 100)}</td>
+                <td className="py-1 text-right">{formatReceiptAmount(p.baseAmount ?? Math.round((p.amount - p.gst) * 100) / 100)}</td>
               </tr>
               <tr className="text-slate-600">
                 <td className="py-1">GST included (18%)</td>
-                <td className="py-1 text-right">{formatINR(p.gst)}</td>
+                <td className="py-1 text-right">{formatReceiptAmount(p.gst)}</td>
               </tr>
             </>}
             <tr>
