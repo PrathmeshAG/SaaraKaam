@@ -159,7 +159,7 @@ export type WorkerPlan = {
   name: string;
   /** Price before GST. With GST it comes to exactly the price people see. */
   price: number;
-  /** List price shown struck through. Display only. */
+  /** Display-only reference amount; not verified as a previous selling price. */
   mrp: number;
   /** Customers the plan brings. Its perks last until these are used. */
   customers: number;
