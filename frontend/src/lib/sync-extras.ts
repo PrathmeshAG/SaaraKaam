@@ -17,12 +17,10 @@ export type WalletInfo = {
   auto?: boolean;
   autoMax?: number;
   fee: number;
-  gst: number;
   payouts: {
     id: string;
     amount: number;
     fee: number;
-    gst: number;
     net: number;
     upi: string;
     status: string;
@@ -36,7 +34,8 @@ export type AdminPayout = {
   workerName: string;
   amount: number;
   fee: number;
-  gst: number;
+  /** Legacy fee component retained only for historical payout rows. */
+  gst?: number;
   net: number;
   upi: string;
   status: string;
