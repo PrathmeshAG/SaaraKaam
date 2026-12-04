@@ -186,7 +186,39 @@ describe("business promotion and support entitlements", () => {
     await s.call("POST", "/tickets", karigarUser.token, {
       id: "ticket_karigar_1", subject: "Profile help", message: "Please help with my profile.",
     });
-    expect(((await s.store.get("tickets", "ticket_karigar_1")) as { priority?: string }).priority).toBe("Priority");
+    const karigarTicket = (await s.store.get("tickets", "ticket_karigar_1")) as { priority?: string; supportPlan?: string };
+    expect(karigarTicket.priority).toBe("Priority");
+    expect(karigarTicket.supportPlan).toBe("karigar");
+
+    const mistriUser = await s.login("ticketmistri");
+    const mistriSaved = await s.call("PUT", "/me/worker", mistriUser.token, worker());
+    await s.store.update("workers", mistriSaved.body["worker"].id as string, { plan: "mistri", planLeft: 2 });
+    await s.call("POST", "/tickets", mistriUser.token, {
+      id: "ticket_mistri_1", subject: "Mistri help", message: "Please help with my plan.",
+    });
+    const mistriTicket = (await s.store.get("tickets", "ticket_mistri_1")) as { priority?: string; supportPlan?: string };
+    expect(mistriTicket.priority).toBe("Standard");
+    expect(mistriTicket.supportPlan).toBe("mistri");
+
+    const usedUpUser = await s.login("ticketusedup");
+    const usedUpSaved = await s.call("PUT", "/me/worker", usedUpUser.token, worker());
+    await s.store.update("workers", usedUpSaved.body["worker"].id as string, { plan: "ustaad", planLeft: 0 });
+    await s.call("POST", "/tickets", usedUpUser.token, {
+      id: "ticket_used_up_1", subject: "Plan finished", message: "My plan customers are used up.",
+    });
+    const usedUpTicket = (await s.store.get("tickets", "ticket_used_up_1")) as { priority?: string; supportPlan?: string };
+    expect(usedUpTicket.priority).toBe("Standard");
+    expect(usedUpTicket.supportPlan).toBe("free");
+
+    const normalUser = await s.login("ticketfree");
+    await s.call("POST", "/tickets", normalUser.token, {
+      id: "ticket_free_1", subject: "General help", message: "I need general account help.",
+    });
+    const normalSync = await s.call("GET", "/sync?since=0", normalUser.token);
+    const ownTickets = (normalSync.body["x"] as Record<string, any>)?.["social"]?.["tickets"] as Record<string, unknown>[];
+    expect(ownTickets?.[0]?.["supportPlan"]).toBeUndefined();
+    expect(ownTickets?.[0]?.["sender"]).toBeUndefined();
+    expect((await s.call("GET", "/admin/data", normalUser.token)).status).toBe(401);
 
     const business = await s.login("ticketpremium");
     const at = "2026-11-24T12:00:00.000Z";
