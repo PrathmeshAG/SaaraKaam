@@ -13,6 +13,7 @@ import {
   sortSupportTickets,
   supportPlanLabel,
   supportPlanBadgeClass,
+  supportReplyTargetLabel,
 } from "@/lib/support-priority";
 
 const FILTERS = ["Open", "Investigating", "Resolved", "Dismissed", "All"] as const;
@@ -179,7 +180,7 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
         <span className="text-muted-foreground">Opened <Time iso={ticket.at} mode="ago" /></span>
         {waiting && (
           <span className={overdue ? "font-semibold text-red-700" : "text-muted-foreground"}>
-            Waiting {formatSupportWait(ticket.at)}{overdue ? " · Overdue (2h target)" : ""}
+            Waiting {formatSupportWait(ticket.at)}{overdue ? ` · Overdue (${supportReplyTargetLabel()} target)` : ""}
           </span>
         )}
       </div>
