@@ -207,6 +207,8 @@ export function WorkerSetupPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [step, errors, optionalOpen]);
+  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
+  useEffect(() => { setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(me?.dayRate), tiers: current.tiers || Boolean(me?.priceTiers?.length), voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: current.travelNote || Boolean(me?.travel.outstationNote) })); }, [me]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -423,8 +425,6 @@ export function WorkerSetupPage() {
     }
   };
 
-  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
-  useEffect(() => { setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(me?.dayRate), tiers: current.tiers || Boolean(me?.priceTiers?.length), voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: current.travelNote || Boolean(me?.travel.outstationNote) })); }, [me]);
   const err = (k: string) =>
     errors[k] ? (
       <p className="form-error" role="alert">
