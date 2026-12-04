@@ -157,10 +157,6 @@ export type WorkerPlanId = "mistri" | "karigar" | "ustaad";
 export type WorkerPlan = {
   id: WorkerPlanId;
   name: string;
-  /** Price before GST. With GST it comes to exactly the price people see. */
-  price: number;
-  /** Display-only reference amount; not verified as a previous selling price. */
-  mrp: number;
   /** Customers the plan brings. Its perks last until these are used. */
   customers: number;
   tagline: string;
@@ -172,8 +168,6 @@ export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "mistri",
     name: "Mistri",
-    price: 109,
-    mrp: 199,
     customers: 3,
     tagline: "Start getting bookings.",
     features: ["3 customers", "5 work photos on your profile", "No commission on your work price"],
@@ -182,8 +176,6 @@ export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "karigar",
     name: "Karigar",
-    price: 169,
-    mrp: 299,
     customers: 5,
     tagline: "Show your full work and get noticed.",
     features: [
@@ -198,8 +190,6 @@ export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "ustaad",
     name: "Ustaad",
-    price: 423,
-    mrp: 599,
     customers: 10,
     tagline: "Be seen first. Get booked first.",
     features: [
