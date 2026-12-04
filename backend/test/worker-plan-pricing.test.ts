@@ -3,6 +3,7 @@ import { DEFAULT_WORKER_PLAN_PRICING } from "../src/shared/payments.js";
 import { signToken } from "../src/security.js";
 import { config } from "../src/config.js";
 import { setup } from "./helpers.js";
+import type { Tx } from "../src/store/types.js";
 
 const worker = () => ({
   name: "Ravi Plumber", trade: "plumber", headline: "Fixes taps", bio: "Ten years of plumbing work in Nagpur.",
@@ -139,6 +140,25 @@ describe("admin-editable worker plan pricing", () => {
     await expect(s.core.updateWorkerPlanPricing("mistri", {
       actualPrice: 100, offerPrice: 100, offerActive: true, offerEndsAt: null,
     }, "Invalid offer reason", "admin@test.in", "Admin")).rejects.toThrow();
+  });
+
+  it("writes the pricing document and its audit record in one transaction", async () => {
+    const { s } = await workerAccount();
+    const txStore = s.store as unknown as { tx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> };
+    const original = txStore.tx.bind(s.store);
+    let transactionCount = 0;
+    txStore.tx = <T>(fn: (tx: Tx) => Promise<T>) => {
+      transactionCount += 1;
+      return original(fn);
+    };
+    await s.core.updateWorkerPlanPricing("mistri", {
+      actualPrice: 150, offerPrice: 129, offerActive: true, offerEndsAt: null,
+    }, "Approved price and offer", "owner@test.in", "Owner");
+    expect(transactionCount).toBe(1);
+    const saved = await s.store.get("meta", "worker_plan_pricing") as { value?: { mistri?: { actualPrice?: number } } } | undefined;
+    const audit = await s.store.query("audit", { limit: 10 }) as unknown as { action?: string; oldValue?: unknown; newValue?: unknown }[];
+    expect(saved?.value?.mistri?.actualPrice).toBe(150);
+    expect(audit.some((row) => row.action === "Worker plan pricing updated: mistri" && row.oldValue && row.newValue)).toBe(true);
   });
 
   it("denies the pricing admin endpoint to Reviewers but permits Admins", async () => {
