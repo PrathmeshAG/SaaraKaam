@@ -65,6 +65,13 @@ describe("worker plans render", () => {
     expect(locked.closest("article")).not.toHaveClass("is-dim");
   });
 
+  it("shows the current-plan state separately from the Premium Ustaad tag", () => {
+    render(<ProTab me={worker({ plan: "ustaad", planLeft: 10, leadCredits: 11 })} />);
+
+    expect(screen.getByText("★ Premium Ustaad")).toBeInTheDocument();
+    expect(screen.getByText("Current plan")).toBeInTheDocument();
+  });
+
   it("does not advertise Mistri chat support because the plan has no support-team live chat", () => {
     const mistri = WORKER_PLANS.find((plan) => plan.id === "mistri");
     expect(mistri?.features.join(" ").toLowerCase()).not.toContain("chat support");
