@@ -130,6 +130,44 @@ describe("admin-editable worker plan pricing", () => {
     expect(payment?.gst).toBe(19.68);
   });
 
+  it("activates a pre-change worker-plan order on the browser return using its saved amount", async () => {
+    const { s, user } = await workerAccount();
+    let orderId = "";
+    let fetchedAmount = 0;
+    s.core.gateway = {
+      mode: "razorpay", keyId: "rzp_test_worker_plans",
+      createOrder: async ({ amountRupees }: { amountRupees: number }) => {
+        orderId = "order_browser_before_price_change";
+        return { orderId, amountPaise: amountRupees * 100, currency: "INR" };
+      },
+      verifySignature: () => true,
+      fetchPayment: async (paymentId: string) => ({
+        id: paymentId, orderId, amountPaise: fetchedAmount, status: "captured", method: "upi",
+      }),
+    } as never;
+
+    const created = await s.core.createPurchaseOrder(user.id, "worker-plan", { planId: "mistri" });
+    expect(created.amount).toBe(129);
+    fetchedAmount = 12900;
+
+    await s.core.updateWorkerPlanPricing("mistri", {
+      actualPrice: 250, offerPrice: 199, offerActive: true, offerEndsAt: "2026-10-28T10:00:00.000Z",
+    }, "Price and offer changed after checkout", "owner@test.in", "Owner");
+
+    // Same proof-bearing browser-return path used after Razorpay Checkout; this does not call handleWebhook().
+    await s.core.buyWorkerPlan(user.id, "mistri", "UPI", {
+      razorpay_order_id: orderId,
+      razorpay_payment_id: "pay_browser_old_order",
+      razorpay_signature: "valid-browser-signature",
+    });
+
+    const userDoc = await s.store.get("users", user.id) as { workerId?: string };
+    const workerDoc = await s.store.get("workers", userDoc?.workerId ?? "") as { plan: string; planLeft: number } | undefined;
+    expect(workerDoc).toMatchObject({ plan: "mistri", planLeft: 3 });
+    const payment = await s.store.get("payments", `purchase_${orderId}`) as { amount: number; baseAmount?: number; gst: number } | undefined;
+    expect(payment).toMatchObject({ amount: 129, baseAmount: 109.32, gst: 19.68 });
+  });
+
   it("records structured pricing audit data and rejects invalid prices", async () => {
     const { s } = await workerAccount();
     await s.core.updateWorkerPlanPricing("karigar", {
