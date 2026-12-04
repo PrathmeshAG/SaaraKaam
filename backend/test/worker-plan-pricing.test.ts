@@ -154,12 +154,15 @@ describe("admin-editable worker plan pricing", () => {
       actualPrice: 250, offerPrice: 199, offerActive: true, offerEndsAt: "2026-10-28T10:00:00.000Z",
     }, "Price and offer changed after checkout", "owner@test.in", "Owner");
 
-    // Same proof-bearing browser-return path used after Razorpay Checkout; this does not call handleWebhook().
-    await s.core.buyWorkerPlan(user.id, "mistri", "UPI", {
+    // Exercise the actual browser-return endpoint with Razorpay's proof; this does not call handleWebhook().
+    const browserReturn = await s.call("POST", "/me/worker/plan", user.token, {
+      planId: "mistri",
+      method: "UPI",
       razorpay_order_id: orderId,
       razorpay_payment_id: "pay_browser_old_order",
       razorpay_signature: "valid-browser-signature",
     });
+    expect(browserReturn.status).toBe(200);
 
     const userDoc = await s.store.get("users", user.id) as { workerId?: string };
     const workerDoc = await s.store.get("workers", userDoc?.workerId ?? "") as { plan: string; planLeft: number } | undefined;
