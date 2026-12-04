@@ -580,7 +580,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const c = claims(req);
     return core.updateWorkerPlanPricing(
       b.planId, { actualPrice: b.actualPrice, offerPrice: b.offerPrice, offerActive: b.offerActive, offerEndsAt: b.offerEndsAt ?? null },
-      b.reason, c?.email ?? c?.sub ?? "admin", a.label ?? "admin",
+      b.reason, c?.sub ?? "admin", a.label ?? "admin",
     );
   });
   app.get("/admin/data", async (req) => (admin(req, "admin"), core.adminData()));
