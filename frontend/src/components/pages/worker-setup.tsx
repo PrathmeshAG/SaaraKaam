@@ -613,7 +613,7 @@ export function WorkerSetupPage() {
                     </button>
                   ))}
                 </div>
-                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.customSkill)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, customSkill: event.currentTarget.open }))}>
+                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.customSkill)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, customSkill: open })); }}>
                   <summary>More options (optional)</summary>
                 <Input
                   className="mt-2"
@@ -664,7 +664,7 @@ export function WorkerSetupPage() {
                   />
                   {err("city")}
                 </label>
-                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.area)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, area: event.currentTarget.open }))}>
+                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.area)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, area: open })); }}>
                   <summary>More options (optional)</summary>
                 <label className="grid gap-1 text-sm font-medium">
                   Your area
@@ -756,7 +756,7 @@ export function WorkerSetupPage() {
                     </span>
                     {err("minOrder")}
                   </label>
-                  <details className="worker-setup-more" open={Boolean(moreOptionsOpen.travelNote)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, travelNote: event.currentTarget.open }))}>
+                  <details className="worker-setup-more" open={Boolean(moreOptionsOpen.travelNote)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, travelNote: open })); }}>
                     <summary>More options (optional)</summary>
                   <label className="grid gap-1 text-sm font-medium">
                     Travel and stay note{" "}
@@ -790,7 +790,7 @@ export function WorkerSetupPage() {
                   />
                   {err("price")}
                 </label>
-                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.dayRate || errors["dayRate"])} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, dayRate: event.currentTarget.open }))}>
+                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.dayRate || errors["dayRate"])} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, dayRate: open })); }}>
                   <summary>More options (optional)</summary>
                 <label className="grid gap-1 text-sm font-medium">
                   Full-day rate (₹){" "}
@@ -805,7 +805,7 @@ export function WorkerSetupPage() {
                 </label>
                 </details>
               </div>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.otherPrices)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, otherPrices: event.currentTarget.open }))}>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.otherPrices)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, otherPrices: open })); }}>
                 <summary>More options (optional)</summary>
               <div className="grid gap-2">
                 <p className="text-sm font-medium">
@@ -926,7 +926,7 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
               </div>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.advancedPreferences)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, advancedPreferences: event.currentTarget.open }))}>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.advancedPreferences)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, advancedPreferences: open })); }}>
                 <summary>More options (optional)</summary>
               <div>
                 <span className="text-sm font-medium">Mohallas you go to in {form.city}</span>
@@ -1094,7 +1094,7 @@ export function WorkerSetupPage() {
                   Your number stays hidden until you accept a booking.
                 </p>
               </fieldset>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.social || errors["instagram"] || errors["facebook"])} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, social: event.currentTarget.open }))}>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.social || errors["instagram"] || errors["facebook"])} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, social: open })); }}>
                 <summary>More options (optional)</summary>
               <div className={`social-lock ${pro ? "" : "is-locked"}`}>
                 <div className="social-lock-head">
@@ -1206,7 +1206,7 @@ export function WorkerSetupPage() {
                 )}
                 {err("photo")}
               </div>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.portfolio)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, portfolio: event.currentTarget.open }))}>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.portfolio)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, portfolio: open })); }}>
                 <summary>More options (optional)</summary>
               <div>
                 <p className="mb-2 text-sm font-medium">
@@ -1303,7 +1303,7 @@ export function WorkerSetupPage() {
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>
               </div>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.notifications)} onToggle={(event) => setMoreOptionsOpen((current) => ({ ...current, notifications: event.currentTarget.open }))}>
+              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.notifications)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, notifications: open })); }}>
                 <summary>More options (optional)</summary>
               <div className="worker-review-notify">
               <div>
