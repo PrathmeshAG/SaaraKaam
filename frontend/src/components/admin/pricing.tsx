@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/sabkaam";
 import { WORKER_PLANS, type WorkerPlanId } from "@/lib/payments";
 
@@ -78,7 +79,7 @@ export function AdminWorkerPlanPricingPage() {
   };
 
   if (loading) return <section className="admin-card p-6" role="status">Loading worker plan pricing…</section>;
-  if (!saved) return <section className="admin-card p-6" role="alert"><p>{error || "Pricing could not be loaded."}</p><button className="admin-button" type="button" onClick={() => void load()}>Retry</button></section>;
+  if (!saved) return <section className="admin-card p-6" role="alert"><p>{error || "Pricing could not be loaded."}</p><Button type="button" variant="outline" onClick={() => void load()}>Retry</Button></section>;
 
   return <section className="grid gap-5">
     <div className="admin-card p-5">
@@ -114,7 +115,7 @@ export function AdminWorkerPlanPricingPage() {
         <textarea className="min-h-20 rounded-md border bg-background p-2" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))} required minLength={10} />
       </label>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-wrap gap-2"><button className="admin-button" type="submit" disabled={saving}>{saving ? "Saving…" : "Review and save pricing"}</button><button className="admin-button" type="button" onClick={() => void load()} disabled={saving}>Reload saved values</button></div>
+      <div className="flex flex-wrap gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Review and save pricing"}</Button><Button type="button" variant="outline" onClick={() => void load()} disabled={saving}>Reload saved values</Button></div>
     </form>
   </section>;
 }
