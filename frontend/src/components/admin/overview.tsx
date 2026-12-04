@@ -81,7 +81,7 @@ export function AdminOverview() {
 
   return (
     <>
-      <div className="admin-stat-grid">
+      <div className="admin-stat-grid admin-overview-grid" aria-label="Overview metrics">
         {kpis.map((kpi) => (
           <span key={kpi.label}>
             <small>{kpi.label}</small>
@@ -126,7 +126,6 @@ export function AdminOverview() {
             </div>
           )}
         </section>
-        {state.adminGateway && <PaymentsHealth g={state.adminGateway} />}
         {state.adminUsage?.counted && (
           <section className="admin-card">
             <h2>Free database quota today</h2>
@@ -163,6 +162,7 @@ export function AdminOverview() {
           </ol>}
         </section>
       </div>
+      {state.adminGateway && <PaymentsHealth g={state.adminGateway} />}
       {!state.adminLive && (
         <section className="admin-card admin-howto">
           <h2>Try the whole loop</h2>
@@ -207,9 +207,9 @@ function PaymentsHealth({ g }: { g: NonNullable<AppState["adminGateway"]> }) {
             ? `Razorpay refused the last order: ${g.lastError}`
             : "";
   return (
-    <section className="admin-card">
+    <section className="admin-card admin-payment-health">
       <h2>Payments health</h2>
-      <p className={problem ? "text-sm font-semibold text-destructive" : "muted-text"} role={problem ? "alert" : undefined}>
+      <p className={problem ? "admin-payment-warning" : "admin-payment-ok"} role={problem ? "alert" : undefined}>
         {problem || "Razorpay is switched on with live keys."}
       </p>
       <dl className="mt-2 grid gap-1 text-sm">

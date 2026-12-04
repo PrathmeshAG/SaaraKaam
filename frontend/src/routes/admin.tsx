@@ -5,7 +5,7 @@ import { useIsAdmin } from "@/lib/admin-auth";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
-    meta: [{ title: "Page not found" }, { name: "robots", content: "noindex,nofollow,noarchive" }],
+    meta: [{ title: "SaaraKaam Admin | Overview" }, { name: "robots", content: "noindex,nofollow,noarchive" }],
   }),
   component: AdminGate,
 });
