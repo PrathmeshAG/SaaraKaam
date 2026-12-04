@@ -167,7 +167,7 @@ describe("business promotion and support entitlements", () => {
     expect(Date.parse(premium.promotionUntil ?? "") - Date.parse(s.core.clock())).toBe(30 * 86_400_000);
   });
 
-  it("marks Ustaad and Premium support tickets as urgent, and Karigar as priority", async () => {
+  it("snapshots active worker support tiers and keeps business plan behavior explicit", async () => {
     const s = await setup("memory");
     const workerUser = await s.login("ticketustaad");
     const saved = await s.call("PUT", "/me/worker", workerUser.token, worker());
@@ -178,7 +178,8 @@ describe("business promotion and support entitlements", () => {
       id: "ticket_ustaad_1", subject: "Booking help", message: "Please help with a booking issue.",
     });
     expect(workerTicket.status).toBe(200);
-    expect(((await s.store.get("tickets", "ticket_ustaad_1")) as { priority?: string }).priority).toBe("Urgent");
+    expect(((await s.store.get("tickets", "ticket_ustaad_1")) as { priority?: string; supportPlan?: string }).priority).toBe("Urgent");
+    expect(((await s.store.get("tickets", "ticket_ustaad_1")) as { supportPlan?: string }).supportPlan).toBe("ustaad");
 
     const karigarUser = await s.login("ticketkarigar");
     const karigarSaved = await s.call("PUT", "/me/worker", karigarUser.token, worker());
@@ -230,6 +231,7 @@ describe("business promotion and support entitlements", () => {
     await s.call("POST", "/tickets", business.token, {
       id: "ticket_premium_1", subject: "Hiring help", message: "Please help with a hiring issue.",
     });
-    expect(((await s.store.get("tickets", "ticket_premium_1")) as { priority?: string }).priority).toBe("Urgent");
+    expect(((await s.store.get("tickets", "ticket_premium_1")) as { priority?: string; supportPlan?: string }).priority).toBe("Standard");
+    expect(((await s.store.get("tickets", "ticket_premium_1")) as { supportPlan?: string }).supportPlan).toBe("free");
   });
 });
