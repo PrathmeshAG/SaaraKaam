@@ -5,7 +5,7 @@ const IST_TIME_ZONE = "Asia/Kolkata";
 
 /** datetime-local values are interpreted as wall-clock time in India, independent of the browser timezone. */
 export function istDateTimeInputToIso(value: string): string {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) throw new Error("Enter a valid offer end date and time in IST.");
   const [, y, mo, d, h, mi] = match;
   return new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h) - 5, Number(mi) - 30)).toISOString();
