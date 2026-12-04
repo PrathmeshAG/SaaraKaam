@@ -173,15 +173,7 @@ export function SupportPage() {
                   </small>
                 </span>
                 <StatusChip status={t.status} />
-                {t.supportPlan === "ustaad" && (
-                  <span className="verified-mark">Special support</span>
-                )}
-                {t.supportPlan === "karigar" && (
-                  <span className="verified-mark">Priority support</span>
-                )}
-                {t.supportPlan === "free" && t.priority === "Urgent" && (
-                  <span className="verified-mark">Priority help</span>
-                )}
+                {t.supportLabel && <span className="verified-mark">{t.supportLabel}</span>}
                 {t.answer && <p className="ticket-answer">Reply: {t.answer}</p>}
               </div>
             ))}
