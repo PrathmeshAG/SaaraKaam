@@ -157,23 +157,17 @@ export type WorkerPlanId = "mistri" | "karigar" | "ustaad";
 export type WorkerPlan = {
   id: WorkerPlanId;
   name: string;
-  /** Price before GST. With GST it comes to exactly the price people see. */
-  price: number;
-  /** List price shown struck through. Display only. */
-  mrp: number;
   /** Customers the plan brings. Its perks last until these are used. */
   customers: number;
   tagline: string;
   features: string[];
   highlight: boolean;
 };
-/** Mistri Rs 129, Karigar Rs 199, Ustaad Rs 499, each with GST included. */
+/** Worker plan benefits and display metadata. All customer prices come from DEFAULT_WORKER_PLAN_PRICING. */
 export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "mistri",
     name: "Mistri",
-    price: 109,
-    mrp: 199,
     customers: 3,
     tagline: "Start getting bookings.",
     features: ["3 customers", "5 work photos on your profile", "Chat support", "No commission on your work price"],
@@ -182,8 +176,6 @@ export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "karigar",
     name: "Karigar",
-    price: 169,
-    mrp: 299,
     customers: 5,
     tagline: "Show your full work and get noticed.",
     features: [
@@ -198,8 +190,6 @@ export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "ustaad",
     name: "Ustaad",
-    price: 423,
-    mrp: 599,
     customers: 10,
     tagline: "Be seen first. Get booked first.",
     features: [
@@ -214,6 +204,25 @@ export const WORKER_PLANS: WorkerPlan[] = [
   },
 ];
 export const workerPlanById = (id: string): WorkerPlan | undefined => WORKER_PLANS.find((p) => p.id === id);
+/** Customer-facing worker-plan prices. Values include GST and are the exact rupee amounts charged. */
+export type WorkerPlanPricingEntry = {
+  actualPrice: number;
+  offerPrice: number | null;
+  offerActive: boolean;
+  offerEndsAt?: string | null;
+};
+export type WorkerPlanPricingConfig = Record<WorkerPlanId, WorkerPlanPricingEntry>;
+export const DEFAULT_WORKER_PLAN_PRICING: WorkerPlanPricingConfig = {
+  mistri: { actualPrice: 129, offerPrice: null, offerActive: false, offerEndsAt: null },
+  karigar: { actualPrice: 199, offerPrice: null, offerActive: false, offerEndsAt: null },
+  ustaad: { actualPrice: 499, offerPrice: null, offerActive: false, offerEndsAt: null },
+};
+/** GST component extracted from a GST-inclusive customer price, rounded to paise. */
+export function gstIncludedBreakdown(total: number) {
+  const gst = Math.round((total * GST_RATE / (1 + GST_RATE)) * 100) / 100;
+  return { base: Math.round((total - gst) * 100) / 100, gst, total };
+}
+
 export const DEFAULT_FIRST_LISTING_OFF_PCT = 50;
 
 export type JobPostCredits = {

@@ -9,7 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { type Action, leadsLeft } from "@/lib/store";
 import { areasOf } from "@/lib/geo";
-import { WORKER_PLANS, type WorkerPlan, withGst } from "@/lib/payments";
+import { WORKER_PLANS, type WorkerPlan } from "@/lib/payments";
+import { formatWorkerPlanOfferEnd, useWorkerPlanPricing } from "@/lib/worker-plan-pricing";
 import { formatINR } from "@/lib/sabkaam";
 import { supportReplyTargetLongLabel } from "@/lib/support-priority";
 import { availabilityText, formatDay, isoDate, isReachableNow, parseIsoDate } from "@/lib/schedule";
@@ -365,6 +366,8 @@ export function ScheduleTab({ me }: { me: Worker }) {
 export function ProTab({ me }: { me: Worker }) {
   const { state, dispatch } = useDemoState();
   const [buying, setBuying] = useState<WorkerPlan | null>(null);
+  const [buyingPrice, setBuyingPrice] = useState(0);
+  const pricing = useWorkerPlanPricing();
   const left = leadsLeft(state, me);
   const tier = planTier(me);
   const running = tier > 0 ? WORKER_PLANS[tier - 1] : undefined;
@@ -402,8 +405,12 @@ export function ProTab({ me }: { me: Worker }) {
           </ul>
           <p className="plan-note">Included for every new worker.</p>
         </article>
-        {WORKER_PLANS.map((plan, i) => {
-          const total = withGst(plan.price).total;
+        {pricing.loading && <p role="status" className="text-sm text-muted-foreground">Loading current plan prices…</p>}
+        {pricing.error && <div role="alert" className="rounded-lg border p-3 text-sm"><p>{pricing.error}</p><Button type="button" variant="outline" size="sm" onClick={() => void pricing.reload()}>Retry</Button></div>}
+        {pricing.plans && WORKER_PLANS.map((plan, i) => {
+          const price = pricing.plans?.find((item) => item.id === plan.id);
+          if (!price) return null;
+          const total = price.price;
           const lower = tier > i + 1; // a higher plan is running
           const current = tier === i + 1; // this is the plan that is on now
           return (
@@ -421,7 +428,9 @@ export function ProTab({ me }: { me: Worker }) {
               {current && plan.id === "ustaad" && <span className="plan-current-label">Current plan</span>}
               <p className="plan-tag">{plan.tagline}</p>
               <p className="plan-price">
-                <small className="plan-launch-offer">Launch offer</small> <strong>{formatINR(total)}</strong>
+                {price.offerActive && <><small className="plan-launch-offer">Launch offer</small> <s>{formatINR(price.actualPrice ?? total)}</s>{" "}</>}
+                <strong>{formatINR(total)}</strong>
+                {price.offerActive && price.offerEndsAt && <small>Offer ends {formatWorkerPlanOfferEnd(price.offerEndsAt)}</small>}
               </p>
               <p className="plan-customers">{plan.customers} customers</p>
               <ul>
@@ -438,7 +447,7 @@ export function ProTab({ me }: { me: Worker }) {
                 size="lg"
                 variant={plan.highlight || plan.id === "ustaad" ? "default" : "outline"}
                 disabled={me.status !== "Live" || lower}
-                onClick={() => setBuying(plan)}
+                onClick={() => { setBuying(plan); setBuyingPrice(total); }}
               >
                 {lower
                   ? "Not available: a higher plan is on"
@@ -462,20 +471,20 @@ export function ProTab({ me }: { me: Worker }) {
           purchase={{ kind: "worker-plan", planId: buying.id }}
           open
           onOpenChange={(o) => !o && setBuying(null)}
-          amount={withGst(buying.price).total}
+          amount={buyingPrice}
           title={`${buying.name} plan · ${buying.customers} customers`}
           lines={[
-            { label: `${buying.name} plan`, value: formatINR(withGst(buying.price).total) },
+            { label: `${buying.name} plan`, value: formatINR(buyingPrice) },
           ]}
           onSuccess={(r) => {
-            const g = withGst(buying.price);
+            const gst = Math.round((buyingPrice * 18 / 118) * 100) / 100;
             dispatch({
               type: "buyWorkerPlan",
               at: nowIso(),
               planId: buying.id,
               payment: {
-                amount: g.total,
-                gst: g.gst,
+                amount: buyingPrice,
+                gst,
                 method: r.method,
                 orderId: r.orderId,
                 paymentId: r.paymentId,

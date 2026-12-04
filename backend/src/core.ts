@@ -1,7 +1,7 @@
 // Everything the server does with data. Routes stay thin and call this.
 import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js";
 import { cleanText } from "./shared/contact.js";
-import { jobPostCreditsId, type JobPostCredits, withGst } from "./shared/payments.js";
+import { jobPostCreditsId, type JobPostCredits, withGst, DEFAULT_WORKER_PLAN_PRICING, gstIncludedBreakdown, type WorkerPlanPricingConfig, type WorkerPlanPricingEntry } from "./shared/payments.js";
 import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
@@ -824,14 +824,111 @@ export class Core {
     this.workers.upsert(next);
     return next;
   }
+  /** Parses saved plan pricing. A missing document means first-run defaults; malformed data fails closed. */
+  private normalizeWorkerPlanPricing(saved?: WorkerPlanPricingConfig): WorkerPlanPricingConfig {
+    if (!saved) return structuredClone(DEFAULT_WORKER_PLAN_PRICING);
+    const result = {} as WorkerPlanPricingConfig;
+    for (const id of ["mistri", "karigar", "ustaad"] as const) {
+      const entry = saved[id] as WorkerPlanPricingEntry | undefined;
+      if (!entry || !Number.isSafeInteger(entry.actualPrice) || entry.actualPrice < 1 || entry.actualPrice > 100000 ||
+          typeof entry.offerActive !== "boolean" ||
+          (entry.offerPrice !== null && (!Number.isSafeInteger(entry.offerPrice) || entry.offerPrice < 1 || entry.offerPrice >= entry.actualPrice)) ||
+          (entry.offerActive && entry.offerPrice === null) ||
+          (entry.offerEndsAt != null && (typeof entry.offerEndsAt !== "string" || !Number.isFinite(Date.parse(entry.offerEndsAt))))) {
+        throw new HttpError(503, "Worker plan pricing is temporarily unavailable. Please try again.");
+      }
+      result[id] = { actualPrice: entry.actualPrice, offerPrice: entry.offerPrice, offerActive: entry.offerActive, offerEndsAt: entry.offerEndsAt ?? null };
+    }
+    return result;
+  }
+
+  /** A database read/shape failure is surfaced; never silently price a live checkout from defaults. */
+  private async readWorkerPlanPricing(): Promise<WorkerPlanPricingConfig> {
+    try {
+      const saved = await this.store.get<MetaDoc<WorkerPlanPricingConfig>>("meta", "worker_plan_pricing");
+      return this.normalizeWorkerPlanPricing(saved?.value);
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new HttpError(503, "Worker plan pricing is temporarily unavailable. Please try again.");
+    }
+  }
+
+  private effectiveWorkerPlanPrice(entry: WorkerPlanPricingEntry, now = this.clock()) {
+    const inDate = !entry.offerEndsAt || Date.parse(entry.offerEndsAt) > Date.parse(now);
+    return entry.offerActive && entry.offerPrice !== null && inDate ? entry.offerPrice : entry.actualPrice;
+  }
+
+  async publicWorkerPlanPricing() {
+    const config = await this.readWorkerPlanPricing();
+    return {
+      plans: WORKER_PLANS.map((plan) => {
+        const entry = config[plan.id];
+        const offerActive = entry.offerActive && entry.offerPrice !== null &&
+          (!entry.offerEndsAt || Date.parse(entry.offerEndsAt) > Date.parse(this.clock()));
+        return {
+          id: plan.id, name: plan.name, price: this.effectiveWorkerPlanPrice(entry),
+          offerActive,
+          ...(offerActive ? { actualPrice: entry.actualPrice, offerEndsAt: entry.offerEndsAt ?? null } : {}),
+        };
+      }),
+    };
+  }
+
+  async adminWorkerPlanPricing() {
+    return { plans: await this.readWorkerPlanPricing() };
+  }
+
+  async updateWorkerPlanPricing(
+    planId: "mistri" | "karigar" | "ustaad",
+    entry: WorkerPlanPricingEntry,
+    reason: string,
+    adminId: string,
+    actor: string,
+  ) {
+    if (!Number.isSafeInteger(entry.actualPrice) || entry.actualPrice < 1 || entry.actualPrice > 100000)
+      bad("Actual price must be a whole rupee amount between ₹1 and ₹1,00,000.");
+    if (entry.offerPrice !== null && (!Number.isSafeInteger(entry.offerPrice) || entry.offerPrice < 1 || entry.offerPrice >= entry.actualPrice))
+      bad("Offer price must be a whole rupee amount below the actual price.");
+    if (entry.offerActive && entry.offerPrice === null) bad("Enter an offer price before activating the offer.");
+    if (entry.offerEndsAt != null && (!Number.isFinite(Date.parse(entry.offerEndsAt)) || Date.parse(entry.offerEndsAt) <= Date.parse(this.clock())))
+      bad("Offer end date must be in the future.");
+    if (reason.trim().length < 10) bad("Enter a reason with at least 10 characters.");
+    const nextEntry: WorkerPlanPricingEntry = {
+      actualPrice: entry.actualPrice,
+      offerPrice: entry.offerPrice,
+      offerActive: entry.offerActive,
+      offerEndsAt: entry.offerEndsAt ?? null,
+    };
+    const at = this.clock();
+    const audit: AuditDoc = {
+      id: newId("a"), at, actor, action: `Worker plan pricing updated: ${planId}`,
+      adminId, field: planId, newValue: nextEntry, reason: reason.trim(),
+    };
+    const next = await this.store.tx(async (tx) => {
+      const saved = await tx.get<MetaDoc<WorkerPlanPricingConfig>>("meta", "worker_plan_pricing");
+      const all = this.normalizeWorkerPlanPricing(saved?.value);
+      const oldValue = all[planId];
+      const updated = { ...all, [planId]: nextEntry };
+      await tx.set<MetaDoc<WorkerPlanPricingConfig>>("meta", {
+        id: "worker_plan_pricing", value: updated, updatedAt: at,
+      });
+      await tx.set<AuditDoc>("audit", { ...audit, oldValue });
+      return updated;
+    });
+    this.invalidateAdmin("audit");
+    return { plans: next };
+  }
+
   /** What a purchase costs right now, GST included: the same number the person sees on screen. */
   private async purchaseAmount(userId: string, kind: PurchaseKind, o: PurchaseOpts): Promise<number> {
-    const s = await this.settings();
-    if (kind === "lead-pack") return withGst(s.leadPackPrice).total;
     if (kind === "worker-plan") {
       const plan = workerPlanById(o.planId ?? "");
-      return plan ? withGst(plan.price).total : bad("That plan is not available.");
+      if (!plan) return bad("That plan is not available.");
+      const pricing = await this.readWorkerPlanPricing();
+      return this.effectiveWorkerPlanPrice(pricing[plan.id]);
     }
+    const s = await this.settings();
+    if (kind === "lead-pack") return withGst(s.leadPackPrice).total;
     if (kind === "worker-pro") return withGst(o.days === 7 ? s.proWeekPrice : s.proPrice).total;
     const credits = await this.store.get<MetaDoc<JobPostCredits>>("meta", jobPostCreditsId(userId));
     if (credits?.value.remaining && credits.value.expiresAt > this.clock()) {
@@ -852,14 +949,24 @@ export class Core {
       const w = await this.ownWorker(userId);
       if (kind === "worker-pro" && w.status !== "Live") bad("Your profile must be live to take a top spot.");
     }
+    let description: string | undefined;
+    let notes: Record<string, string> | undefined;
+    // Resolve payer/order notes first so the worker-plan offer is checked immediately before the gateway order is created.
+    if (this.gateway.mode === "razorpay" && kind === "worker-plan") {
+      description = await this.purchaseDescription(kind, o);
+      notes = await this.orderNotes(userId, { description, purchase: kind, ...(o.planId ? { plan: o.planId } : {}) });
+    }
     const amount = await this.purchaseAmount(userId, kind, o);
     if (this.gateway.mode === "demo" || amount <= 0) return { mode: this.gateway.mode, keyId: "", orderId: "", amount, free: amount <= 0 };
-    const description = await this.purchaseDescription(kind, o);
+    description ??= await this.purchaseDescription(kind, o);
+    notes ??= await this.orderNotes(userId, { description, purchase: kind, ...(o.planId ? { plan: o.planId } : {}) });
     const order = await this.placeOrder({
       amountRupees: amount,
       receipt: newId("pur"),
-      notes: await this.orderNotes(userId, { description, purchase: kind, ...(o.planId ? { plan: o.planId } : {}) }),
+      notes,
     });
+    if (kind === "worker-plan" && order.amountPaise !== toPaise(amount))
+      throw new HttpError(502, "The payment gateway returned an order for a different amount.");
     const meta: OrderMeta = { userId, kind, amount, paymentId: "", used: false, ...(o.days ? { days: o.days } : {}), ...(o.planId ? { planId: o.planId } : {}) };
     await this.store.set<MetaDoc<OrderMeta>>("meta", { id: `order_${order.orderId}`, value: meta, updatedAt: this.clock() });
     return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId: order.orderId, amount, free: false, description };
@@ -895,13 +1002,13 @@ export class Core {
 
   /** What the person is paying for, in plain words. It shows on Razorpay's payment page and in the Razorpay dashboard. */
   private async purchaseDescription(kind: PurchaseKind, o: PurchaseOpts): Promise<string> {
-    const s = await this.settings();
-    if (kind === "lead-pack") return `SaaraKaam: ${s.leadPackCredits} customers pack`;
-    if (kind === "worker-pro") return `SaaraKaam Pro for workers: ${o.days === 7 ? 7 : 30} days`;
     if (kind === "worker-plan") {
       const p = workerPlanById(o.planId ?? "");
       return p ? `SaaraKaam ${p.name} plan for workers: ${p.customers} customers` : "SaaraKaam worker plan";
     }
+    const s = await this.settings();
+    if (kind === "lead-pack") return `SaaraKaam: ${s.leadPackCredits} customers pack`;
+    if (kind === "worker-pro") return `SaaraKaam Pro for workers: ${o.days === 7 ? 7 : 30} days`;
     const j = s.jobPlans.find((p) => p.id === o.planId);
     return j ? `SaaraKaam ${j.name} hiring pack: ${j.posts} job post(s)` : "SaaraKaam job post";
   }
@@ -941,8 +1048,8 @@ export class Core {
    * (or when it costs nothing). `again` means this very payment was already handled, so do nothing more.
    */
   async verifyPurchase(userId: string, kind: PurchaseKind, o: PurchaseOpts, proof?: PaymentProof) {
-    const amount = await this.purchaseAmount(userId, kind, o);
-    if (this.gateway.mode === "demo" || amount <= 0) return null;
+    if (this.gateway.mode === "demo") return null;
+    if (kind !== "worker-plan" && (await this.purchaseAmount(userId, kind, o)) <= 0) return null;
     let orderId = proof?.razorpay_order_id ?? "";
     let paymentId = proof?.razorpay_payment_id ?? "";
     const signature = proof?.razorpay_signature ?? "";
@@ -1062,7 +1169,7 @@ export class Core {
 
       const payment: PaymentDoc = {
         id: `purchase_${orderId}`.slice(0, 240), userId: meta.userId, kind, ref: worker.id, label,
-        amount: meta.amount, gst: Math.round((meta.amount - meta.amount / 1.18) * 100) / 100,
+        amount: meta.amount, baseAmount: gstIncludedBreakdown(meta.amount).base, gst: gstIncludedBreakdown(meta.amount).gst,
         method, status: "Paid", at, orderId, paymentId, note: "Paid through Razorpay (fulfilled by webhook or retry).",
       };
       await tx.set("workers", next);
@@ -1114,13 +1221,14 @@ export class Core {
       await this.fulfilWorkerPurchaseOrder(real.orderId, real.paymentId, real.method);
       return;
     }
+    const customerPrice = await this.purchaseAmount(userId, "worker-plan", { planId: plan!.id });
     const running = planTier(w) > 0;
     await this.patchWorker(w, {
       leadCredits: w.leadCredits + plan!.customers,
       plan: plan!.id,
       planLeft: (running ? (w.planLeft ?? 0) : 0) + plan!.customers,
     });
-    await this.recordPayment(userId, "worker-plan", w.id, `${plan!.name} plan · ${plan!.customers} customers`, plan!.price, method, undefined, real);
+    await this.recordPayment(userId, "worker-plan", w.id, `${plan!.name} plan · ${plan!.customers} customers`, customerPrice, method, undefined, real);
     await this.notify(userId, { userId, kind: "worker", title: `${plan!.name} plan is on`, text: `${plan!.customers} more customers can now book you.`, to: "/worker" });
     await this.bump([userId]);
   }
@@ -1190,9 +1298,10 @@ export class Core {
   /** Records a purchase. With a real payment it keeps the real amount, method and Razorpay ids; otherwise it is a demo. */
   async recordPayment(userId: string, kind: PaymentDoc["kind"], ref: string, label: string, price: number, method: PaymentDoc["method"], tx?: Tx, real?: { orderId: string; paymentId: string; amount: number; method: PaymentDoc["method"] } | null) {
     const amount = real ? real.amount : price;
-    const gst = Math.round((amount - amount / 1.18) * 100) / 100;
+    const split = kind === "worker-plan" ? gstIncludedBreakdown(amount) : null;
+    const gst = split?.gst ?? Math.round((amount - amount / 1.18) * 100) / 100;
     const doc: PaymentDoc = {
-      id: newId("p"), userId, kind, ref, label, amount, gst,
+      id: newId("p"), userId, kind, ref, label, amount, ...(split ? { baseAmount: split.base } : {}), gst,
       method: real ? real.method : method, status: "Paid", at: this.clock(),
       orderId: real ? real.orderId : `demo_order_${newId("o")}`, paymentId: real ? real.paymentId : `demo_pay_${newId("x")}`,
       note: real ? "Paid through Razorpay." : "Demo payment. No money moved.",

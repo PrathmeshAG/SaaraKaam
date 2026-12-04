@@ -30,6 +30,7 @@ const GROUPS = [
   ]},
   { title: "Finance", items: [
     { to: "/admin/payments", label: "Payments", icon: Wallet },
+    { to: "/admin/pricing", label: "Worker plan pricing", icon: Tags },
     { to: "/admin/money", label: "Payouts & accounts", icon: Wallet },
   ]},
   { title: "Configuration", items: [

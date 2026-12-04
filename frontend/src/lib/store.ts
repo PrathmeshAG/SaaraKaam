@@ -73,7 +73,7 @@ import {
   visitQuote,
   planQuote,
 } from "./payments";
-import { WORKER_PLANS, withGst, workerPlanById } from "./payments";
+import { WORKER_PLANS, workerPlanById } from "./payments";
 import { planAfterCredits, planTier } from "./workers";
 import {
   type Worker,
@@ -2129,7 +2129,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case "buyWorkerPlan": {
       const me = state.workers.find((w) => w.ownerId === YOU_ID);
       const plan = workerPlanById(action.planId);
-      if (!me || !plan || action.payment.amount < withGst(plan.price).total) return state;
+      if (!me || !plan || !Number.isSafeInteger(action.payment.amount) || action.payment.amount < 1) return state;
       if (planTier(me) > WORKER_PLANS.findIndex((p) => p.id === plan.id) + 1) return state;
       const record = paymentRecord(
         {

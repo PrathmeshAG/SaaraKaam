@@ -17,6 +17,17 @@ vi.mock("@/lib/demo-state", () => ({
   useDemoState: () => ({ state: mocks.state, dispatch: mocks.dispatch }),
 }));
 
+vi.mock("@/lib/worker-plan-pricing", () => ({
+  useWorkerPlanPricing: () => ({
+    loading: false, error: "", reload: vi.fn(),
+    plans: [
+      { id: "mistri", name: "Mistri", price: 129, offerActive: false },
+      { id: "karigar", name: "Karigar", price: 199, offerActive: false },
+      { id: "ustaad", name: "Ustaad", price: 499, offerActive: false },
+    ],
+  }),
+}));
+
 vi.mock("@/components/checkout/purchase-checkout", () => ({
   PurchaseCheckout: () => null,
 }));
@@ -45,15 +56,17 @@ describe("worker plans render", () => {
     mocks.dispatch.mockClear();
   });
 
-  it("renders the shared SLA copy, launch offer labels and Premium Ustaad tag", () => {
+  it("renders server-provided prices, shared SLA copy and Premium Ustaad tag", () => {
     render(<ProTab me={worker()} />);
 
     expect(screen.getByText("6 customers left")).toBeInTheDocument();
     expect(screen.getByText("Priority support: we reply within 2 hours when you send a request from the Support page")).toBeInTheDocument();
     expect(screen.getByText("Priority support when you send a request from the Support page")).toBeInTheDocument();
     expect(screen.getByText("★ Premium Ustaad")).toBeInTheDocument();
-    expect(screen.getAllByText("Launch offer")).toHaveLength(3);
-    expect(screen.queryByText("₹599")).not.toBeInTheDocument();
+    expect(screen.queryByText("Launch offer")).not.toBeInTheDocument();
+    expect(screen.getByText("₹129")).toBeInTheDocument();
+    expect(screen.getByText("₹199")).toBeInTheDocument();
+    expect(screen.getByText("₹499")).toBeInTheDocument();
   });
 
   it("keeps higher-plan-locked actions readable and disabled without dimming the cards", () => {

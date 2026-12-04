@@ -268,7 +268,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     // This server is an API, not a website: search engines have no reason to crawl it.
     void reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer").header("cross-origin-resource-policy", "same-site").header("x-robots-tag", "noindex, nofollow");
     const path = req.url.split("?")[0] ?? "";
-    if (/^\/(auth|admin|sync|me|bookings|notifications|applications|conversations|reports|tickets)/.test(path)) void reply.header("cache-control", "no-store");
+    if (/^\/(auth|admin|sync|me|bookings|notifications|applications|conversations|reports|tickets|worker-plans)/.test(path)) void reply.header("cache-control", "no-store");
   });
 
   // ---------- uptime checks ----------
@@ -537,6 +537,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   book("rate", z.object({ rating: z.number().min(1).max(5), feedback: z.string().max(400).default("") }), (id, a, b) => core.rate(id, a, b.rating, b.feedback));
 
   // ---------- gateway: what the browser needs, and Razorpay's own calls ----------
+  app.get("/worker-plans/pricing", async (_req, reply) => { reply.header("cache-control", "no-store"); return core.publicWorkerPlanPricing(); });
   app.get("/config", async () => ({
     payments: { mode: core.gateway.mode, keyId: core.gateway.keyId },
     push: { publicKey: config.push.publicKey },
@@ -562,6 +563,28 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
 
   // ---------- admin ----------
+  app.get("/admin/worker-plan-pricing", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    admin(req, "admin");
+    return core.adminWorkerPlanPricing();
+  });
+  app.put("/admin/worker-plan-pricing", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    const a = admin(req, "admin");
+    const b = parse(z.object({
+      planId: z.enum(["mistri", "karigar", "ustaad"]),
+      actualPrice: z.number().int().min(1).max(100000),
+      offerPrice: z.number().int().min(1).max(100000).nullable(),
+      offerActive: z.boolean(),
+      offerEndsAt: z.string().datetime().nullable().optional(),
+      reason: z.string().min(10).max(500),
+    }).strict(), req.body);
+    const c = claims(req);
+    return core.updateWorkerPlanPricing(
+      b.planId, { actualPrice: b.actualPrice, offerPrice: b.offerPrice, offerActive: b.offerActive, offerEndsAt: b.offerEndsAt ?? null },
+      b.reason, c?.sub ?? "admin", a.label ?? "admin",
+    );
+  });
   app.get("/admin/data", async (req) => (admin(req, "admin"), core.adminData()));
   app.get("/admin/overview", async (req) => (admin(req, "admin"), core.adminOverview()));
   app.get("/admin/users", async (req) => (admin(req, "admin"), { users: await core.adminUsers() }));
