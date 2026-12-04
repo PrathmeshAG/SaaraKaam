@@ -824,26 +824,32 @@ export class Core {
     this.workers.upsert(next);
     return next;
   }
-  /** Reads the single worker-plan pricing document. Any read/shape failure falls back to actual defaults, never offers. */
+  /** Parses saved plan pricing. A missing document means first-run defaults; malformed data fails closed. */
+  private normalizeWorkerPlanPricing(saved?: WorkerPlanPricingConfig): WorkerPlanPricingConfig {
+    if (!saved) return structuredClone(DEFAULT_WORKER_PLAN_PRICING);
+    const result = {} as WorkerPlanPricingConfig;
+    for (const id of ["mistri", "karigar", "ustaad"] as const) {
+      const entry = saved[id] as WorkerPlanPricingEntry | undefined;
+      if (!entry || !Number.isSafeInteger(entry.actualPrice) || entry.actualPrice < 1 || entry.actualPrice > 100000 ||
+          typeof entry.offerActive !== "boolean" ||
+          (entry.offerPrice !== null && (!Number.isSafeInteger(entry.offerPrice) || entry.offerPrice < 1 || entry.offerPrice >= entry.actualPrice)) ||
+          (entry.offerActive && entry.offerPrice === null) ||
+          (entry.offerEndsAt != null && (typeof entry.offerEndsAt !== "string" || !Number.isFinite(Date.parse(entry.offerEndsAt))))) {
+        throw new HttpError(503, "Worker plan pricing is temporarily unavailable. Please try again.");
+      }
+      result[id] = { actualPrice: entry.actualPrice, offerPrice: entry.offerPrice, offerActive: entry.offerActive, offerEndsAt: entry.offerEndsAt ?? null };
+    }
+    return result;
+  }
+
+  /** A database read/shape failure is surfaced; never silently price a live checkout from defaults. */
   private async readWorkerPlanPricing(): Promise<WorkerPlanPricingConfig> {
     try {
       const saved = await this.store.get<MetaDoc<WorkerPlanPricingConfig>>("meta", "worker_plan_pricing");
-      if (!saved?.value) return structuredClone(DEFAULT_WORKER_PLAN_PRICING);
-      const result = {} as WorkerPlanPricingConfig;
-      for (const id of ["mistri", "karigar", "ustaad"] as const) {
-        const entry = saved.value[id] as WorkerPlanPricingEntry | undefined;
-        if (!entry || !Number.isSafeInteger(entry.actualPrice) || entry.actualPrice < 1 || entry.actualPrice > 100000 ||
-            typeof entry.offerActive !== "boolean" ||
-            (entry.offerPrice !== null && (!Number.isSafeInteger(entry.offerPrice) || entry.offerPrice < 1 || entry.offerPrice >= entry.actualPrice)) ||
-            (entry.offerActive && entry.offerPrice === null) ||
-            (entry.offerEndsAt != null && (typeof entry.offerEndsAt !== "string" || !Number.isFinite(Date.parse(entry.offerEndsAt))))) {
-          return structuredClone(DEFAULT_WORKER_PLAN_PRICING);
-        }
-        result[id] = { actualPrice: entry.actualPrice, offerPrice: entry.offerPrice, offerActive: entry.offerActive, offerEndsAt: entry.offerEndsAt ?? null };
-      }
-      return result;
-    } catch {
-      return structuredClone(DEFAULT_WORKER_PLAN_PRICING);
+      return this.normalizeWorkerPlanPricing(saved?.value);
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new HttpError(503, "Worker plan pricing is temporarily unavailable. Please try again.");
     }
   }
 
@@ -887,22 +893,27 @@ export class Core {
     if (entry.offerEndsAt != null && (!Number.isFinite(Date.parse(entry.offerEndsAt)) || Date.parse(entry.offerEndsAt) <= Date.parse(this.clock())))
       bad("Offer end date must be in the future.");
     if (reason.trim().length < 10) bad("Enter a reason with at least 10 characters.");
-    const all = await this.readWorkerPlanPricing();
-    const oldValue = all[planId];
     const nextEntry: WorkerPlanPricingEntry = {
       actualPrice: entry.actualPrice,
       offerPrice: entry.offerPrice,
       offerActive: entry.offerActive,
       offerEndsAt: entry.offerEndsAt ?? null,
     };
-    const next = { ...all, [planId]: nextEntry };
     const at = this.clock();
-    await this.store.set<MetaDoc<WorkerPlanPricingConfig>>("meta", {
-      id: "worker_plan_pricing", value: next, updatedAt: at,
-    });
-    await this.store.set<AuditDoc>("audit", {
+    const audit: AuditDoc = {
       id: newId("a"), at, actor, action: `Worker plan pricing updated: ${planId}`,
-      adminId, field: planId, oldValue, newValue: nextEntry, reason: reason.trim(),
+      adminId, field: planId, newValue: nextEntry, reason: reason.trim(),
+    };
+    const next = await this.store.tx(async (tx) => {
+      const saved = await tx.get<MetaDoc<WorkerPlanPricingConfig>>("meta", "worker_plan_pricing");
+      const all = this.normalizeWorkerPlanPricing(saved?.value);
+      const oldValue = all[planId];
+      const updated = { ...all, [planId]: nextEntry };
+      await tx.set<MetaDoc<WorkerPlanPricingConfig>>("meta", {
+        id: "worker_plan_pricing", value: updated, updatedAt: at,
+      });
+      await tx.set<AuditDoc>("audit", { ...audit, oldValue });
+      return updated;
     });
     this.invalidateAdmin("audit");
     return { plans: next };
