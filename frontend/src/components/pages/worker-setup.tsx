@@ -1263,7 +1263,7 @@ export function WorkerSetupPage() {
                     <div><strong>{form.portfolio.length + (form.photo ? 1 : 0)}</strong><span>Photos added</span></div>
                     <div><strong>{form.skills.length}</strong><span>Skills listed</span></div>
                   </div>
-                </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("social")}>+ Add Instagram or Facebook <span className="worker-setup-optional-tag">Optional</span></button>}
+                </div>
               </section>
               <div className="worker-review-summary">
                 <div className="worker-review-summary-title">Profile snapshot</div>
