@@ -54,7 +54,7 @@ describe("admin-editable worker plan pricing", () => {
     expect((await s.core.createPurchaseOrder(user.id, "worker-plan", { planId: "mistri" })).amount).toBe(180);
   });
 
-  it("falls back to actual defaults and never uses an offer when the pricing read fails", async () => {
+  it("rejects public reads and order creation when the pricing read fails", async () => {
     const { s, user } = await workerAccount();
     const mutableStore = s.store as unknown as { get: (collection: string, id: string) => Promise<unknown> };
     const original = mutableStore.get.bind(mutableStore);
@@ -63,15 +63,16 @@ describe("admin-editable worker plan pricing", () => {
       return original(collection, id);
     };
     try {
-      expect((await s.core.publicWorkerPlanPricing()).plans.map((p) => p.price)).toEqual([129, 199, 499]);
-      expect((await s.core.publicWorkerPlanPricing()).plans.every((p) => !p.offerActive)).toBe(true);
+      expect((await s.call("GET", "/worker-plans/pricing", null)).status).toBe(503);
       s.core.gateway = {
         mode: "razorpay", keyId: "rzp_test_worker_plans",
         createOrder: async ({ amountRupees }: { amountRupees: number }) => ({
-          orderId: "order_fallback_actual", amountPaise: amountRupees * 100, currency: "INR",
+          orderId: "order_must_not_be_created", amountPaise: amountRupees * 100, currency: "INR",
         }),
       } as never;
-      expect((await s.core.createPurchaseOrder(user.id, "worker-plan", { planId: "mistri" })).amount).toBe(129);
+      const result = await s.call("POST", "/payments/order", user.token, { kind: "worker-plan", planId: "mistri" });
+      expect(result.status).toBe(503);
+      expect(JSON.stringify(result.body)).toMatch(/pricing.*try again/i);
     } finally {
       mutableStore.get = original;
     }
