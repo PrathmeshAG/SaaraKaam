@@ -910,14 +910,14 @@ export class Core {
 
   /** What a purchase costs right now, GST included: the same number the person sees on screen. */
   private async purchaseAmount(userId: string, kind: PurchaseKind, o: PurchaseOpts): Promise<number> {
-    const s = await this.settings();
-    if (kind === "lead-pack") return withGst(s.leadPackPrice).total;
     if (kind === "worker-plan") {
       const plan = workerPlanById(o.planId ?? "");
       if (!plan) return bad("That plan is not available.");
       const pricing = await this.readWorkerPlanPricing();
       return this.effectiveWorkerPlanPrice(pricing[plan.id]);
     }
+    const s = await this.settings();
+    if (kind === "lead-pack") return withGst(s.leadPackPrice).total;
     if (kind === "worker-pro") return withGst(o.days === 7 ? s.proWeekPrice : s.proPrice).total;
     const credits = await this.store.get<MetaDoc<JobPostCredits>>("meta", jobPostCreditsId(userId));
     if (credits?.value.remaining && credits.value.expiresAt > this.clock()) {
@@ -981,13 +981,13 @@ export class Core {
 
   /** What the person is paying for, in plain words. It shows on Razorpay's payment page and in the Razorpay dashboard. */
   private async purchaseDescription(kind: PurchaseKind, o: PurchaseOpts): Promise<string> {
-    const s = await this.settings();
-    if (kind === "lead-pack") return `SaaraKaam: ${s.leadPackCredits} customers pack`;
-    if (kind === "worker-pro") return `SaaraKaam Pro for workers: ${o.days === 7 ? 7 : 30} days`;
     if (kind === "worker-plan") {
       const p = workerPlanById(o.planId ?? "");
       return p ? `SaaraKaam ${p.name} plan for workers: ${p.customers} customers` : "SaaraKaam worker plan";
     }
+    const s = await this.settings();
+    if (kind === "lead-pack") return `SaaraKaam: ${s.leadPackCredits} customers pack`;
+    if (kind === "worker-pro") return `SaaraKaam Pro for workers: ${o.days === 7 ? 7 : 30} days`;
     const j = s.jobPlans.find((p) => p.id === o.planId);
     return j ? `SaaraKaam ${j.name} hiring pack: ${j.posts} job post(s)` : "SaaraKaam job post";
   }
