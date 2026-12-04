@@ -14,7 +14,7 @@ export const Route = createFileRoute("/$seoSlug")({
     if (!loaderData) return {};
     const title = `${loaderData.service.label} in ${loaderData.location.displayName} | SaaraKaam`.slice(0, 60);
     const description =
-      `Find ${loaderData.service.label.toLowerCase()} services in ${loaderData.location.displayName} with SaaraKaam. Compare ID-checked workmen, view indicative prices and check local availability.`.slice(0, 155);
+      `Explore ${loaderData.service.label.toLowerCase()} in ${loaderData.location.displayName} on SaaraKaam. Local professionals can join while we build the area's service network.`.slice(0, 155);
     const canonical = `${SITE_URL}/${loaderData.slug}`;
 
     return {

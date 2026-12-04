@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, MapPin, ShieldCheck, Clock3, IndianRupee } from "lucide-react";
+import { ArrowRight, MapPin, IndianRupee, UserPlus, MapPinned, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { JOB_SIZES, TRADES } from "@/lib/workers";
@@ -8,36 +8,41 @@ import { SEO_LOCATIONS, type SeoLandingPage } from "@/data/seoLocations";
 
 const SITE_URL = "https://saarakaam.in";
 
-function makeFaqs(page: SeoLandingPage, startingPrice: number, unit: string) {
+function makeFaqs(page: SeoLandingPage) {
   const serviceName = page.service.label.toLowerCase();
   const areaName = page.location.displayName;
+  const profession = page.service.pluralLabel;
 
   return [
     {
-      question: `Can I book a ${serviceName} in ${areaName}?`,
-      answer: `You can browse ${serviceName} workmen on SaaraKaam and check the profiles available for ${areaName}. Availability and travel coverage depend on each workman's current listing.`,
+      question: `How can I join SaaraKaam as a ${page.service.joinAsLabel} in ${areaName}?`,
+      answer: `Choose “Join as a ${serviceName} in ${areaName}” to open the existing workman registration flow. Sign in, complete your work profile and submit it for review. You can add your skills, service area and starting prices there.`,
     },
     {
-      question: `How do I book ${serviceName} service in ${areaName}?`,
-      answer: `Select Book Now to open the ${page.service.label} category, compare the available profiles and discuss your work details. Confirm the exact address and visit details with the workman before proceeding.`,
+      question: `Are ${serviceName} bookings live in ${areaName}?`,
+      answer: `Not yet. SaaraKaam is growing in ${areaName} and is onboarding local ${profession} now. We do not currently promise service availability or a booking date for this area.`,
     },
     {
-      question: `What is the starting price for ${serviceName} in ${areaName}?`,
-      answer: `The category's indicative starting price is ${formatINR(startingPrice)} ${unit}. The final quote can change with the task, materials, time and workman's estimate, so confirm the amount before work begins.`,
+      question: `When will ${serviceName} services launch in ${areaName}?`,
+      answer: `There is no confirmed launch date yet. Launch timing will depend on local onboarding and readiness. This page will be updated when the status changes.`,
     },
     {
-      question: `Can I get same-day ${serviceName} service in ${areaName}?`,
-      answer: `Same-day service depends on workman availability and the time of your request. Check the available profiles and confirm a suitable time directly through the booking flow.`,
+      question: `Are the ${serviceName} prices shown for ${areaName} final quotes?`,
+      answer: `No. The prices on this page are approximate indicative estimates based on SaaraKaam category ranges. They are not quotes from a local professional and may vary with the job, materials and site conditions.`,
     },
     {
-      question: `Will the workman travel to my exact location in ${areaName}?`,
-      answer: `Workman coverage can vary by profile. Share your exact locality and address during the booking process and confirm that the workman can visit before you finalise the booking.`,
+      question: `Can I choose my work area and prices when I join?`,
+      answer: `Yes. The existing workman profile setup lets you enter your city, locality, service areas, skills and starting prices. Submitting a profile does not guarantee customer enquiries or bookings.`,
     },
   ];
 }
 
+function pageTitle(page: SeoLandingPage) {
+  return `${page.service.label} in ${page.location.displayName} | SaaraKaam`.slice(0, 60);
+}
+
 function metaDescription(page: SeoLandingPage) {
-  return `Find ${page.service.label.toLowerCase()} services in ${page.location.displayName} with SaaraKaam. Compare ID-checked workmen, view indicative prices and check local availability.`.slice(0, 155);
+  return `Explore ${page.service.label.toLowerCase()} in ${page.location.displayName} on SaaraKaam. Local professionals can join while we build the area's service network.`.slice(0, 155);
 }
 
 export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
@@ -46,33 +51,28 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
   const unit = trade?.unit ?? "per service";
   const jobSizes = JOB_SIZES[page.service.tradeKey] ?? [];
   const description = metaDescription(page);
-  const faqs = makeFaqs(page, startingPrice, unit);
+  const faqs = makeFaqs(page);
   const nearbyLocations = SEO_LOCATIONS.filter((location) =>
     page.location.nearby.some((nearbySlug) => nearbySlug === location.slug),
   );
+  const title = pageTitle(page);
+  const canonical = `${SITE_URL}/${page.slug}`;
   const schema = [
     {
       "@context": "https://schema.org",
-      "@type": "Service",
-      name: `${page.service.label} in ${page.location.displayName}`,
-      serviceType: page.service.label,
+      "@type": "WebPage",
+      name: title,
       description,
-      areaServed: {
-        "@type": "Place",
-        name: page.location.displayName,
-        address: {
-          "@type": "PostalAddress",
-          addressLocality: page.location.city,
-          addressRegion: page.location.state,
-          addressCountry: "IN",
-        },
+      url: canonical,
+      about: {
+        "@type": "Thing",
+        name: `${page.service.label} professional onboarding in ${page.location.displayName}`,
       },
-      provider: {
+      publisher: {
         "@type": "Organization",
         name: "SaaraKaam",
         url: SITE_URL,
       },
-      url: `${SITE_URL}/${page.slug}`,
     },
     {
       "@context": "https://schema.org",
@@ -87,13 +87,14 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
 
   return (
     <PageFrame
-      eyebrow={`Local services · ${page.location.displayName}`}
-      title={`Best ${page.service.label} in ${page.location.displayName} – Book Verified ${page.service.label} Near You`}
-      description={`${page.location.introduction} Explore ${page.service.label.toLowerCase()} options on SaaraKaam and check availability for your area.`}
+      eyebrow={`Local professional onboarding · ${page.location.displayName}`}
+      title={`${page.service.label} in ${page.location.displayName} – Find Local ${page.service.pluralLabel} on SaaraKaam`}
+      description={`${page.location.introduction} Explore how to join SaaraKaam as a ${page.service.label.toLowerCase()} in ${page.location.displayName}.`}
       action={
         <Button asChild>
-          <Link to="/workers" search={{ trade: page.service.tradeKey }}>
-            Book Now <ArrowRight size={16} />
+          <Link to="/worker/setup">
+            <UserPlus size={16} /> Join as a {page.service.joinAsLabel} in {page.location.displayName}
+            <ArrowRight size={16} />
           </Link>
         </Button>
       }
@@ -109,12 +110,13 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
         <section className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-center sm:p-6">
           <div>
             <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-primary">
-              <MapPin size={16} /> Service area
+              <MapPin size={16} /> Building the local network
             </p>
             <p className="text-sm leading-7 text-muted-foreground">
-              {page.location.introduction} Choose the {page.service.label.toLowerCase()} category to see
-              available profiles. The booking page filters by service; select and confirm your
-              locality with the workman before booking.
+              {page.location.introduction}
+            </p>
+            <p className="mt-3 rounded-lg bg-muted/60 px-3 py-2 text-sm font-medium text-foreground">
+              SaaraKaam is growing in {page.location.displayName}. We're onboarding local {page.service.pluralLabel} now.
             </p>
           </div>
           <div className="rounded-xl bg-muted/60 p-4">
@@ -122,64 +124,57 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
             <p className="mt-1 text-2xl font-bold text-foreground">{formatINR(startingPrice)}</p>
             <p className="text-xs text-muted-foreground">{unit}</p>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              Final pricing depends on the task and the workman's quote.
+              Approximate category estimate only, not a local professional's quote.
             </p>
           </div>
         </section>
 
-        <section className="grid gap-3 sm:grid-cols-3" aria-label="Why choose SaaraKaam">
+        <section className="grid gap-3 sm:grid-cols-3" aria-label="How professionals can join SaaraKaam">
           <div className="rounded-xl border border-border bg-card p-4">
-            <ShieldCheck className="mb-2 text-primary" size={21} />
-            <h2 className="font-semibold">ID-checked workmen</h2>
+            <UserPlus className="mb-2 text-primary" size={21} />
+            <h2 className="font-semibold">Create a work profile</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Worker identity checks are part of the SaaraKaam onboarding process.
+              Add your trade, experience, skills and a short introduction.
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4">
-            <Clock3 className="mb-2 text-primary" size={21} />
-            <h2 className="font-semibold">Check booking availability</h2>
+            <MapPinned className="mb-2 text-primary" size={21} />
+            <h2 className="font-semibold">Set your service area</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Review profiles and confirm a visit time that works for both sides.
+              Enter your city and the localities where you are willing to work.
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4">
-            <IndianRupee className="mb-2 text-primary" size={21} />
-            <h2 className="font-semibold">Clear price discussion</h2>
+            <Tags className="mb-2 text-primary" size={21} />
+            <h2 className="font-semibold">Add indicative pricing</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              See indicative category pricing and confirm the final quote before work starts.
+              Set your own starting price and explain the work you offer.
             </p>
           </div>
         </section>
 
-        <section className="grid gap-3">
-          <div className="overflow-hidden rounded-2xl border border-border bg-muted/40">
-            <img
-              src={`/img/trades/${page.service.tradeKey}.webp`}
-              alt={`${page.service.label} service in ${page.location.displayName}`}
-              loading="lazy"
-              decoding="async"
-              className="h-44 w-full object-cover sm:h-56"
-            />
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+          <div className="flex items-center gap-2">
+            <IndianRupee size={20} className="text-primary" />
             <h2 className="text-xl font-bold">Services and indicative starting prices</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Common {page.service.label.toLowerCase()} jobs people can enquire about in {page.location.displayName}.
-              Final pricing is confirmed with the workman after the task is understood.
-            </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {jobSizes.map((item) => (
-                <div key={item.label} className="rounded-xl border border-border p-3">
-                  <h3 className="font-semibold">{item.label}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{item.hint}</p>
-                  <p className="mt-2 text-sm font-semibold text-primary">
-                    {item.visit
-                      ? "Quote after inspection"
-                      : `Indicative: ${formatINR(item.from)}–${formatINR(item.to)}`}
-                  </p>
-                </div>
-              ))}
-            </div>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            The amounts below are approximate category estimates for common {page.service.label.toLowerCase()} jobs.
+            They are not confirmed local market rates or quotes from professionals in {page.location.displayName}.
+            Actual prices can vary by scope, materials, travel and site conditions.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {jobSizes.map((item) => (
+              <div key={item.label} className="rounded-xl border border-border p-3">
+                <h3 className="font-semibold">{item.label}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{item.hint}</p>
+                <p className="mt-2 text-sm font-semibold text-primary">
+                  {item.visit
+                    ? "Approximate price: inspection and quote needed"
+                    : `Approx. ${formatINR(item.from)}–${formatINR(item.to)}`}
+                </p>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -196,9 +191,9 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-          <h2 className="text-xl font-bold">Explore nearby service areas</h2>
+          <h2 className="text-xl font-bold">Explore other service areas</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Browse {page.service.label.toLowerCase()} listings in nearby locations.
+            Browse SaaraKaam's local onboarding information for nearby areas.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {nearbyLocations.map((location) => {

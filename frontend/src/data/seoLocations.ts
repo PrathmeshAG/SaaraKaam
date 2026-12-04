@@ -1,10 +1,10 @@
 export const SEO_SERVICES = [
-  { key: "plumber", tradeKey: "plumber", label: "Plumber" },
-  { key: "electrician", tradeKey: "electrician", label: "Electrician" },
-  { key: "carpenter", tradeKey: "carpenter", label: "Carpenter" },
-  { key: "painter", tradeKey: "painter", label: "Painter" },
-  { key: "ac-repair", tradeKey: "ac-repair", label: "AC repair" },
-  { key: "cleaning", tradeKey: "cleaner", label: "Home cleaning" },
+  { key: "plumber", tradeKey: "plumber", label: "Plumber", joinAsLabel: "plumber", pluralLabel: "plumbers" },
+  { key: "electrician", tradeKey: "electrician", label: "Electrician", joinAsLabel: "electrician", pluralLabel: "electricians" },
+  { key: "carpenter", tradeKey: "carpenter", label: "Carpenter", joinAsLabel: "carpenter", pluralLabel: "carpenters" },
+  { key: "painter", tradeKey: "painter", label: "Painter", joinAsLabel: "painter", pluralLabel: "painters" },
+  { key: "ac-repair", tradeKey: "ac-repair", label: "AC repair", joinAsLabel: "AC repair professional", pluralLabel: "AC repair professionals" },
+  { key: "cleaning", tradeKey: "cleaner", label: "Home cleaning", joinAsLabel: "home cleaner", pluralLabel: "home cleaners" },
 ] as const;
 
 export const SEO_LOCATIONS = [
@@ -15,7 +15,7 @@ export const SEO_LOCATIONS = [
     city: "Wardha",
     state: "Maharashtra",
     introduction:
-      "Across Wardha, homes, apartments and local shops can have very different repair and maintenance needs. Find the relevant service category, compare available workmen and confirm the job details before booking.",
+      "Wardha has independent homes, apartment buildings and neighbourhood shops with different maintenance needs. SaaraKaam is building its local network here and inviting service professionals to create profiles for the work they do.",
     nearby: ["hinganghat", "nagpur"],
   },
   {
@@ -25,7 +25,7 @@ export const SEO_LOCATIONS = [
     city: "Pune",
     state: "Maharashtra",
     introduction:
-      "Pune has a mix of apartments, independent homes, offices and neighbourhood businesses. SaaraKaam helps you explore the right local service category and check which workmen list coverage for your location.",
+      "Pune's mix of residential societies, independent homes and small businesses creates demand for a range of everyday services. Local professionals can use SaaraKaam to start setting up their service profiles for the city.",
     nearby: ["wagholi-pune"],
   },
   {
@@ -35,7 +35,7 @@ export const SEO_LOCATIONS = [
     city: "Pune",
     state: "Maharashtra",
     introduction:
-      "For homes and businesses in Wagholi and the eastern side of Pune, the right service often depends on the exact task and the workman's travel area. Browse the matching category and confirm availability for your address.",
+      "Wagholi's growing residential neighbourhoods and nearby commercial spaces have varied repair and maintenance requirements. SaaraKaam is inviting local professionals to join and tell us which services and areas they cover.",
     nearby: ["pune"],
   },
   {
@@ -45,7 +45,7 @@ export const SEO_LOCATIONS = [
     city: "Hinganghat",
     state: "Maharashtra",
     introduction:
-      "Households and local businesses in Hinganghat may need help with both everyday fixes and larger maintenance jobs. Use the service category to compare workman profiles and discuss the scope before confirming a booking.",
+      "Homes, workshops and local businesses in Hinganghat can need help with repairs, upkeep and improvement projects. SaaraKaam is at the local onboarding stage and welcomes service professionals from the area.",
     nearby: ["wardha", "nagpur"],
   },
   {
@@ -55,7 +55,7 @@ export const SEO_LOCATIONS = [
     city: "Nagpur",
     state: "Maharashtra",
     introduction:
-      "From residential streets to shops and offices across Nagpur, service requirements can range from a quick repair to planned work. Browse the relevant category, review workman details and check coverage for your locality.",
+      "Nagpur includes established residential areas, new housing and busy commercial localities. SaaraKaam is growing its local professional network and creating a place for service providers to introduce their work.",
     nearby: ["wardha", "hinganghat"],
   },
 ] as const;

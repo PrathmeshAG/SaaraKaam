@@ -5,8 +5,8 @@ import { SEO_LANDING_PAGES, SEO_LOCATIONS } from "@/data/seoLocations";
 export const Route = createFileRoute("/locations")({
   head: () =>
     pageHead(
-      "Service Areas | SaaraKaam",
-      "Browse local service pages for plumbers, electricians, carpenters, painters, AC repair and home cleaning.",
+      "Local Service Areas | SaaraKaam",
+      "Explore SaaraKaam's local service pages and join as a plumber, electrician, carpenter, painter, AC repair professional or home cleaner.",
       "/locations",
     ),
   component: LocationsPage,
@@ -15,9 +15,9 @@ export const Route = createFileRoute("/locations")({
 function LocationsPage() {
   return (
     <PageFrame
-      eyebrow="SaaraKaam service directory"
-      title="Local services by area"
-      description="Choose a service and location to explore local workman listings, indicative starting prices and booking information."
+      eyebrow="SaaraKaam local network"
+      title="Explore services and areas"
+      description="SaaraKaam is onboarding local service professionals in these areas. Choose a category to learn about joining and indicative price ranges."
     >
       <div className="grid gap-5">
         {SEO_LOCATIONS.map((location) => (
@@ -32,7 +32,7 @@ function LocationsPage() {
                   params={{ seoSlug: page.slug }}
                   className="rounded-full border border-border px-3 py-2 text-sm font-medium transition hover:border-primary hover:text-primary"
                 >
-                  {page.service.label}
+                  Join as {page.service.label}
                 </Link>
               ))}
             </div>
