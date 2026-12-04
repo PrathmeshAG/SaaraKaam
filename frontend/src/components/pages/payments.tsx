@@ -120,7 +120,7 @@ const STATUS_LOOK: Record<Payment["status"], { text: string; cls: string }> = {
 };
 
 /** A receipt that reads like a paper one: dark text on white, so it prints and saves to PDF properly. */
-function ReceiptSheet({ p }: { p: Payment }) {
+export function ReceiptSheet({ p }: { p: Payment }) {
   const { state } = useDemoState();
   const refund = p.kind === "refund";
   const no = `SK-${(p.paymentId || p.id).replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`;
