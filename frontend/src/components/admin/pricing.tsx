@@ -4,13 +4,13 @@ import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/sabkaam";
 import { WORKER_PLANS, type WorkerPlanId } from "@/lib/payments";
+import { formatWorkerPlanOfferEnd, isoToIstDateTimeInput, istDateTimeInputToIso } from "@/lib/worker-plan-pricing";
 
 type Entry = { actualPrice: number; offerPrice: number | null; offerActive: boolean; offerEndsAt?: string | null };
 type Response = { plans: Record<WorkerPlanId, Entry> };
 type Draft = { actualPrice: string; offerPrice: string; offerActive: boolean; offerEndsAt: string; reason: string };
 
 const emptyDraft: Draft = { actualPrice: "", offerPrice: "", offerActive: false, offerEndsAt: "", reason: "" };
-const toLocalDateTime = (value: string) => { const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
 export function AdminWorkerPlanPricingPage() {
   const [saved, setSaved] = useState<Record<WorkerPlanId, Entry> | null>(null);
@@ -38,7 +38,7 @@ export function AdminWorkerPlanPricingPage() {
       actualPrice: String(current.actualPrice),
       offerPrice: current.offerPrice === null ? "" : String(current.offerPrice),
       offerActive: current.offerActive,
-      offerEndsAt: current.offerEndsAt ? toLocalDateTime(current.offerEndsAt) : "",
+      offerEndsAt: current.offerEndsAt ? isoToIstDateTimeInput(current.offerEndsAt) : "",
       reason: "",
     });
   }, [selected, saved]);
@@ -47,9 +47,9 @@ export function AdminWorkerPlanPricingPage() {
   const preview = useMemo(() => {
     const actual = Number(draft.actualPrice);
     const offer = Number(draft.offerPrice);
-    const active = draft.offerActive && Number.isSafeInteger(offer) && offer > 0 && offer < actual && (!draft.offerEndsAt || Date.parse(draft.offerEndsAt) > Date.now());
+    const active = draft.offerActive && Number.isSafeInteger(offer) && offer > 0 && offer < actual && (!draft.offerEndsAt || Date.parse(istDateTimeInputToIso(draft.offerEndsAt)) > Date.now());
     return { actual, price: active ? offer : actual, active };
-  }, [draft.actualPrice, draft.offerPrice, draft.offerActive]);
+  }, [draft.actualPrice, draft.offerPrice, draft.offerActive, draft.offerEndsAt]);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -60,10 +60,10 @@ export function AdminWorkerPlanPricingPage() {
       setError("Offer price must be a whole rupee amount below actual price."); return;
     }
     if (draft.offerActive && !draft.offerPrice) { setError("Enter an offer price before activating the offer."); return; }
-    if (draft.offerEndsAt && Date.parse(draft.offerEndsAt) <= Date.now()) { setError("Offer end date must be in the future."); return; }
+    if (draft.offerEndsAt && Date.parse(istDateTimeInputToIso(draft.offerEndsAt)) <= Date.now()) { setError("Offer end date must be in the future."); return; }
     if (draft.reason.trim().length < 10) { setError("Reason must contain at least 10 characters."); return; }
     const next = { actualPrice: Number(draft.actualPrice), offerPrice: draft.offerPrice ? Number(draft.offerPrice) : null,
-      offerActive: draft.offerActive, offerEndsAt: draft.offerEndsAt ? new Date(draft.offerEndsAt).toISOString() : null };
+      offerActive: draft.offerActive, offerEndsAt: draft.offerEndsAt ? istDateTimeInputToIso(draft.offerEndsAt) : null };
     const oldOfferLive = Boolean(current?.offerActive && current.offerPrice !== null &&
       (!current.offerEndsAt || Date.parse(current.offerEndsAt) > Date.now()));
     const oldPrice = current ? (oldOfferLive ? current.offerPrice! : current.actualPrice) : 0;
@@ -104,7 +104,7 @@ export function AdminWorkerPlanPricingPage() {
         </label>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.offerActive} onChange={(e) => setDraft((d) => ({ ...d, offerActive: e.target.checked }))} /> Activate offer</label>
-      <label className="grid gap-1 text-sm">Offer end date (optional)
+      <label className="grid gap-1 text-sm">Offer end date and time (IST, optional)
         <input className="rounded-md border bg-background p-2" type="datetime-local" value={draft.offerEndsAt} onChange={(e) => setDraft((d) => ({ ...d, offerEndsAt: e.target.value }))} />
       </label>
       <div className="rounded-lg border p-4">
@@ -112,7 +112,7 @@ export function AdminWorkerPlanPricingPage() {
         <p className="mt-2 text-sm text-muted-foreground">Customer charge</p>
         {preview.active && <p className="text-sm"><s>{formatINR(preview.actual)}</s> <span className="font-semibold">Launch offer</span></p>}
         <p className="text-2xl font-bold">{Number.isFinite(preview.price) && preview.price > 0 ? formatINR(preview.price) : "Enter a valid price"}</p>
-        {draft.offerActive && draft.offerEndsAt && <p className="text-xs text-muted-foreground">Offer ends {new Date(draft.offerEndsAt).toLocaleString("en-IN")}</p>}
+        {draft.offerActive && draft.offerEndsAt && <p className="text-xs text-muted-foreground">Offer ends {formatWorkerPlanOfferEnd(istDateTimeInputToIso(draft.offerEndsAt))}</p>}
       </div>
       <label className="grid gap-1 text-sm">Mandatory reason (min. 10 characters)
         <textarea className="min-h-20 rounded-md border bg-background p-2" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))} required minLength={10} />
