@@ -537,7 +537,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   book("rate", z.object({ rating: z.number().min(1).max(5), feedback: z.string().max(400).default("") }), (id, a, b) => core.rate(id, a, b.rating, b.feedback));
 
   // ---------- gateway: what the browser needs, and Razorpay's own calls ----------
-  app.get("/worker-plans/pricing", async () => core.publicWorkerPlanPricing());
+  app.get("/worker-plans/pricing", async (_req, reply) => { reply.header("cache-control", "no-store"); return core.publicWorkerPlanPricing(); });
   app.get("/config", async () => ({
     payments: { mode: core.gateway.mode, keyId: core.gateway.keyId },
     push: { publicKey: config.push.publicKey },
@@ -563,11 +563,13 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
 
   // ---------- admin ----------
-  app.get("/admin/worker-plan-pricing", async (req) => {
+  app.get("/admin/worker-plan-pricing", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     admin(req, "admin");
     return core.adminWorkerPlanPricing();
   });
-  app.put("/admin/worker-plan-pricing", async (req) => {
+  app.put("/admin/worker-plan-pricing", async (req, reply) => {
+    reply.header("cache-control", "no-store");
     const a = admin(req, "admin");
     const b = parse(z.object({
       planId: z.enum(["mistri", "karigar", "ustaad"]),
