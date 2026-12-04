@@ -15,8 +15,8 @@ function makeFaqs(page: SeoLandingPage) {
 
   return [
     {
-      question: `How can I join SaaraKaam as a ${page.service.joinAsLabel} in ${areaName}?`,
-      answer: `Choose “Join as a ${serviceName} in ${areaName}” to open the existing workman registration flow. Sign in, complete your work profile and submit it for review. You can add your skills, service area and starting prices there.`,
+      question: `How can I join SaaraKaam as ${page.service.joinAsPhrase} in ${areaName}?`,
+      answer: `Choose “Join as ${page.service.joinAsPhrase} in ${areaName}” to open the existing workman registration flow. Sign in, complete your work profile and submit it for review. You can add your skills, service area and starting prices there.`,
     },
     {
       question: `Are ${serviceName} bookings live in ${areaName}?`,
@@ -93,7 +93,7 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
       action={
         <Button asChild>
           <Link to="/worker/setup">
-            <UserPlus size={16} /> Join as a {page.service.joinAsLabel} in {page.location.displayName}
+            <UserPlus size={16} /> Join as {page.service.joinAsPhrase} in {page.location.displayName}
             <ArrowRight size={16} />
           </Link>
         </Button>

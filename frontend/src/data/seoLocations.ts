@@ -1,10 +1,10 @@
 export const SEO_SERVICES = [
-  { key: "plumber", tradeKey: "plumber", label: "Plumber", joinAsLabel: "plumber", pluralLabel: "plumbers" },
-  { key: "electrician", tradeKey: "electrician", label: "Electrician", joinAsLabel: "electrician", pluralLabel: "electricians" },
-  { key: "carpenter", tradeKey: "carpenter", label: "Carpenter", joinAsLabel: "carpenter", pluralLabel: "carpenters" },
-  { key: "painter", tradeKey: "painter", label: "Painter", joinAsLabel: "painter", pluralLabel: "painters" },
-  { key: "ac-repair", tradeKey: "ac-repair", label: "AC repair", joinAsLabel: "AC repair professional", pluralLabel: "AC repair professionals" },
-  { key: "cleaning", tradeKey: "cleaner", label: "Home cleaning", joinAsLabel: "home cleaner", pluralLabel: "home cleaners" },
+  { key: "plumber", tradeKey: "plumber", label: "Plumber", joinAsPhrase: "a plumber", pluralLabel: "plumbers" },
+  { key: "electrician", tradeKey: "electrician", label: "Electrician", joinAsPhrase: "an electrician", pluralLabel: "electricians" },
+  { key: "carpenter", tradeKey: "carpenter", label: "Carpenter", joinAsPhrase: "a carpenter", pluralLabel: "carpenters" },
+  { key: "painter", tradeKey: "painter", label: "Painter", joinAsPhrase: "a painter", pluralLabel: "painters" },
+  { key: "ac-repair", tradeKey: "ac-repair", label: "AC repair", joinAsPhrase: "an AC repair professional", pluralLabel: "AC repair professionals" },
+  { key: "cleaning", tradeKey: "cleaner", label: "Home cleaning", joinAsPhrase: "a home cleaner", pluralLabel: "home cleaners" },
 ] as const;
 
 export const SEO_LOCATIONS = [
