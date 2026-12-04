@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_WORKER_PLAN_PRICING } from "../src/shared/payments.js";
+import { signToken } from "../src/security.js";
+import { config } from "../src/config.js";
+import { setup } from "./helpers.js";
+
+const worker = () => ({
+  name: "Ravi Plumber", trade: "plumber", headline: "Fixes taps", bio: "Ten years of plumbing work in Nagpur.",
+  city: "Nagpur", area: "Dharampeth", experienceYears: 5, price: 300, languages: ["Hindi"],
+  contact: { phone: "9876543210", whatsapp: "", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
+});
+
+async function workerAccount() {
+  const s = await setup("memory");
+  const user = await s.login("workerpricing");
+  const profile = await s.call("PUT", "/me/worker", user.token, worker());
+  expect(profile.status).toBe(200);
+  return { s, user };
+}
+
+describe("admin-editable worker plan pricing", () => {
+  it("publishes the default customer prices with no offer", async () => {
+    const { s } = await workerAccount();
+    expect(await s.core.publicWorkerPlanPricing()).toEqual({
+      plans: [
+        { id: "mistri", name: "Mistri", price: 129, offerActive: false },
+        { id: "karigar", name: "Karigar", price: 199, offerActive: false },
+        { id: "ustaad", name: "Ustaad", price: 499, offerActive: false },
+      ],
+    });
+  });
+
+  it("uses an active offer only until its server-side expiry", async () => {
+    const { s } = await workerAccount();
+    await s.store.set("meta", {
+      id: "worker_plan_pricing",
+      value: {
+        ...DEFAULT_WORKER_PLAN_PRICING,
+        mistri: { actualPrice: 180, offerPrice: 149, offerActive: true, offerEndsAt: "2026-10-27T10:01:00.000Z" },
+      },
+      updatedAt: s.core.clock(),
+    } as never);
+    expect((await s.core.publicWorkerPlanPricing()).plans[0]).toMatchObject({ price: 149, offerActive: true, actualPrice: 180 });
+    s.clock.t += 60_000;
+    expect((await s.core.publicWorkerPlanPricing()).plans[0]).toMatchObject({ price: 180, offerActive: false });
+  });
+
+  it("falls back to actual defaults and never uses an offer when the pricing read fails", async () => {
+    const { s } = await workerAccount();
+    const original = s.store.get.bind(s.store);
+    (s.store as unknown as { get: (...args: any[]) => Promise<unknown> }).get = async (collection: string, id: string) => {
+      if (collection === "meta" && id === "worker_plan_pricing") throw new Error("temporary store failure");
+      return original(collection as never, id);
+    };
+    try {
+      expect((await s.core.publicWorkerPlanPricing()).plans.map((p) => p.price)).toEqual([129, 199, 499]);
+      expect((await s.core.publicWorkerPlanPricing()).plans.every((p) => !p.offerActive)).toBe(true);
+    } finally {
+      (s.store as unknown as { get: (...args: any[]) => Promise<unknown> }).get = original as never;
+    }
+  });
+
+  it("charges the exact entered rupee price for all plans and ignores a client-supplied amount", async () => {
+    const { s, user } = await workerAccount();
+    const requested: number[] = [];
+    let n = 0;
+    s.core.gateway = {
+      mode: "razorpay", keyId: "rzp_test_worker_plans",
+      createOrder: async ({ amountRupees }: { amountRupees: number }) => {
+        requested.push(amountRupees);
+        n += 1;
+        return { orderId: `order_worker_plan_${n}`, amountPaise: amountRupees * 100, currency: "INR" };
+      },
+    } as never;
+    for (const [planId, expected] of [["mistri", 129], ["karigar", 199], ["ustaad", 499]] as const) {
+      const result = await s.call("POST", "/payments/order", user.token, { kind: "worker-plan", planId, amount: 1 });
+      expect(result.status).toBe(200);
+      expect(result.body.amount).toBe(expected);
+      const order = await s.store.get("meta", `order_${String(result.body.orderId)}`) as { value?: { amount?: number } } | undefined;
+      expect(order?.value?.amount).toBe(expected);
+    }
+    expect(requested).toEqual([129, 199, 499]);
+    expect(requested.map((rupees) => rupees * 100)).toEqual([12900, 19900, 49900]);
+  });
+
+  it("keeps an old order amount and accepts its captured webhook after pricing changes", async () => {
+    const { s, user } = await workerAccount();
+    let orderId = "";
+    s.core.gateway = {
+      mode: "razorpay", keyId: "rzp_test_worker_plans",
+      createOrder: async ({ amountRupees }: { amountRupees: number }) => {
+        orderId = "order_before_price_change";
+        return { orderId, amountPaise: amountRupees * 100, currency: "INR" };
+      },
+      verifyWebhook: () => true,
+    } as never;
+    const order = await s.core.createPurchaseOrder(user.id, "worker-plan", { planId: "mistri" });
+    expect(order.amount).toBe(129);
+    await s.core.updateWorkerPlanPricing("mistri", {
+      actualPrice: 250, offerPrice: null, offerActive: false, offerEndsAt: null,
+    }, "Updated price after launch", "owner@test.in", "Owner <owner@test.in>");
+    const raw = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_old_order", order_id: orderId, amount: 12900, method: "upi", status: "captured" } } },
+    });
+    const webhook = await s.core.handleWebhook(raw, "valid-test-signature", "event_old_order");
+    expect(webhook).toEqual({ ok: true, note: "worker purchase fulfilled" });
+    const payment = await s.store.get("payments", `purchase_${orderId}`) as { amount: number; gst: number } | undefined;
+    expect(payment?.amount).toBe(129);
+    expect(payment?.gst).toBe(19.68);
+  });
+
+  it("records structured pricing audit data and rejects invalid prices", async () => {
+    const { s } = await workerAccount();
+    await s.core.updateWorkerPlanPricing("karigar", {
+      actualPrice: 250, offerPrice: 199, offerActive: true, offerEndsAt: "2026-10-28T10:00:00.000Z",
+    }, "Seasonal offer setup", "admin@test.in", "Admin <admin@test.in>");
+    const rows = await s.store.query("audit", { limit: 10 });
+    expect(rows.some((row) => row.action === "Worker plan pricing updated: karigar" && row.adminId === "admin@test.in")).toBe(true);
+    await expect(s.core.updateWorkerPlanPricing("mistri", {
+      actualPrice: 100, offerPrice: 100, offerActive: true, offerEndsAt: null,
+    }, "Invalid offer reason", "admin@test.in", "Admin")).rejects.toThrow();
+  });
+
+  it("denies the pricing admin endpoint to Reviewers but permits Admins", async () => {
+    const { s } = await workerAccount();
+    const addAdmin = async (email: string, role: "reviewer" | "admin") => {
+      await s.store.set("admins", { id: email, email, name: role, role, active: true, addedBy: "test", addedAt: s.core.clock(), lastLoginAt: "" } as never);
+      await s.core.loadAdmins();
+      return signToken({ sub: `admin-${role}`, role: "admin", email }, config.jwtSecret, 3600);
+    };
+    const reviewer = await addAdmin("reviewer@test.in", "reviewer");
+    expect((await s.call("GET", "/admin/worker-plan-pricing", reviewer)).status).toBe(403);
+    const admin = await addAdmin("admin@test.in", "admin");
+    expect((await s.call("GET", "/admin/worker-plan-pricing", admin)).status).toBe(200);
+  });
+});
