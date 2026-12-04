@@ -157,23 +157,17 @@ export type WorkerPlanId = "mistri" | "karigar" | "ustaad";
 export type WorkerPlan = {
   id: WorkerPlanId;
   name: string;
-  /** Price before GST. With GST it comes to exactly the price people see. */
-  price: number;
-  /** List price shown struck through. Display only. */
-  mrp: number;
   /** Customers the plan brings. Its perks last until these are used. */
   customers: number;
   tagline: string;
   features: string[];
   highlight: boolean;
 };
-/** Mistri Rs 129, Karigar Rs 199, Ustaad Rs 499, each with GST included. */
+/** Worker plan benefits and display metadata. All customer prices come from DEFAULT_WORKER_PLAN_PRICING. */
 export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "mistri",
     name: "Mistri",
-    price: 109,
-    mrp: 199,
     customers: 3,
     tagline: "Start getting bookings.",
     features: ["3 customers", "5 work photos on your profile", "Chat support", "No commission on your work price"],
@@ -182,8 +176,6 @@ export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "karigar",
     name: "Karigar",
-    price: 169,
-    mrp: 299,
     customers: 5,
     tagline: "Show your full work and get noticed.",
     features: [
@@ -198,8 +190,6 @@ export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "ustaad",
     name: "Ustaad",
-    price: 423,
-    mrp: 599,
     customers: 10,
     tagline: "Be seen first. Get booked first.",
     features: [
