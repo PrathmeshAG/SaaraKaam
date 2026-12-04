@@ -1210,13 +1210,14 @@ export class Core {
       await this.fulfilWorkerPurchaseOrder(real.orderId, real.paymentId, real.method);
       return;
     }
+    const customerPrice = await this.purchaseAmount(userId, "worker-plan", { planId: plan!.id });
     const running = planTier(w) > 0;
     await this.patchWorker(w, {
       leadCredits: w.leadCredits + plan!.customers,
       plan: plan!.id,
       planLeft: (running ? (w.planLeft ?? 0) : 0) + plan!.customers,
     });
-    await this.recordPayment(userId, "worker-plan", w.id, `${plan!.name} plan · ${plan!.customers} customers`, plan!.price, method, undefined, real);
+    await this.recordPayment(userId, "worker-plan", w.id, `${plan!.name} plan · ${plan!.customers} customers`, customerPrice, method, undefined, real);
     await this.notify(userId, { userId, kind: "worker", title: `${plan!.name} plan is on`, text: `${plan!.customers} more customers can now book you.`, to: "/worker" });
     await this.bump([userId]);
   }
@@ -1286,9 +1287,10 @@ export class Core {
   /** Records a purchase. With a real payment it keeps the real amount, method and Razorpay ids; otherwise it is a demo. */
   async recordPayment(userId: string, kind: PaymentDoc["kind"], ref: string, label: string, price: number, method: PaymentDoc["method"], tx?: Tx, real?: { orderId: string; paymentId: string; amount: number; method: PaymentDoc["method"] } | null) {
     const amount = real ? real.amount : price;
-    const gst = Math.round((amount - amount / 1.18) * 100) / 100;
+    const split = kind === "worker-plan" ? gstIncludedBreakdown(amount) : null;
+    const gst = split?.gst ?? Math.round((amount - amount / 1.18) * 100) / 100;
     const doc: PaymentDoc = {
-      id: newId("p"), userId, kind, ref, label, amount, gst,
+      id: newId("p"), userId, kind, ref, label, amount, ...(split ? { baseAmount: split.base } : {}), gst,
       method: real ? real.method : method, status: "Paid", at: this.clock(),
       orderId: real ? real.orderId : `demo_order_${newId("o")}`, paymentId: real ? real.paymentId : `demo_pay_${newId("x")}`,
       note: real ? "Paid through Razorpay." : "Demo payment. No money moved.",
