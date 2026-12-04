@@ -268,7 +268,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     // This server is an API, not a website: search engines have no reason to crawl it.
     void reply.header("x-content-type-options", "nosniff").header("referrer-policy", "no-referrer").header("cross-origin-resource-policy", "same-site").header("x-robots-tag", "noindex, nofollow");
     const path = req.url.split("?")[0] ?? "";
-    if (/^\/(auth|admin|sync|me|bookings|notifications|applications|conversations|reports|tickets)/.test(path)) void reply.header("cache-control", "no-store");
+    if (/^\/(auth|admin|sync|me|bookings|notifications|applications|conversations|reports|tickets|worker-plans)/.test(path)) void reply.header("cache-control", "no-store");
   });
 
   // ---------- uptime checks ----------
