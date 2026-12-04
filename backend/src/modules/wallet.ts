@@ -1,5 +1,5 @@
 // The worker's wallet: visit charges released by the visit code land here, and the worker takes them out.
-// A withdrawal needs at least `minWithdrawal` rupees, costs a small fee plus GST on that fee, and is paid by staff
+// A withdrawal needs at least `minWithdrawal` rupees and has one configurable payout fee. It is paid by staff
 // (or, once RazorpayX is connected, automatically). The wallet drops the moment a request is made, so the same
 // money can never be asked for twice; a rejected request puts it back.
 import { z } from "zod";
@@ -15,11 +15,10 @@ import type { Module } from "./index.js";
 const UPI = /^[A-Za-z0-9._-]{2,40}@[A-Za-z][A-Za-z0-9]{1,20}$/;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** What a withdrawal costs: the fee, the GST on the fee, and what the worker receives. */
-export function payoutQuote(amount: number, s: Pick<AdminSettings, "payoutFee" | "payoutGstPct">) {
+/** Snapshot the one payout fee and the exact amount the worker will receive. */
+export function payoutQuote(amount: number, s: Pick<AdminSettings, "payoutFee">) {
   const fee = round2(s.payoutFee);
-  const gst = round2((fee * s.payoutGstPct) / 100);
-  return { amount, fee, gst, net: round2(amount - fee - gst) };
+  return { amount, fee, net: round2(amount - fee) };
 }
 export const maskUpi = (upi: string) => (upi ? upi.replace(/^(.{2}).*(@.*)$/, "$1•••$2") : "");
 
@@ -75,7 +74,7 @@ export const walletModule: Module = {
       const s = await core.settings();
       if (b.amount < s.minWithdrawal) bad(`The smallest withdrawal is ₹${s.minWithdrawal}.`);
       const q = payoutQuote(b.amount, s);
-      if (q.net < 1) bad("This amount is too small after the transfer fee.");
+      if (q.net < 1) bad("This amount is too small after the payout fee.");
       const at = core.clock();
       await core.store.tx(async (tx) => {
         const dup = await tx.get<PayoutDoc>("payouts", b.id);
@@ -167,8 +166,7 @@ export const walletModule: Module = {
       auto: coreRef.gateway.payouts && s.autoPayoutMax > 0,
       autoMax: s.autoPayoutMax,
       fee: q.fee,
-      gst: q.gst,
-      payouts: rows.map((p) => ({ id: p.id, amount: p.amount, fee: p.fee, gst: p.gst, net: p.net, upi: maskUpi(p.upi), status: p.status, at: p.requestedAt, note: p.note })),
+      payouts: rows.map((p) => ({ id: p.id, amount: p.amount, fee: round2(p.fee + (p.gst ?? 0)), net: p.net, upi: maskUpi(p.upi), status: p.status, at: p.requestedAt, note: p.note })),
     };
   },
   async adminSnapshot() {

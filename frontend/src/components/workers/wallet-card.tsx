@@ -49,7 +49,7 @@ export function WalletCard() {
   }, [balance, min, touched]);
   if (!w) return null;
   const n = Math.floor(Number(amount) || 0);
-  const net = Math.max(0, n - w.fee - w.gst);
+  const net = Math.max(0, n - w.fee);
   const problem =
     n && n < w.minWithdrawal
       ? `Smallest withdrawal is ${formatINR(w.minWithdrawal)}.`
@@ -159,7 +159,7 @@ export function WalletCard() {
         </label>
         {n > 0 && !problem && (
           <small className="wallet-note">
-            Transfer fee {formatINR(w.fee + w.gst)}. You receive about{" "}
+            Payout fee: <strong>{formatINR(w.fee)}</strong>. You receive:{" "}
             <strong>{formatINR(net)}</strong>.
           </small>
         )}

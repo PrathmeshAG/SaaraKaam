@@ -178,10 +178,13 @@ export type PayoutDoc = {
   id: string;
   userId: string;
   workerName: string;
-  /** Taken out of the wallet, in rupees. The worker receives amount − fee − gst. */
+  /** Requested amount taken out of the wallet, in rupees. */
   amount: number;
+  /** New records store the complete payout fee here. Older records may also have a legacy gst field. */
   fee: number;
-  gst: number;
+  /** Legacy fee component on historical records; new records omit it. */
+  gst?: number;
+  /** Exact amount to pay. Existing withdrawals must continue using this stored snapshot. */
   net: number;
   upi: string;
   status: "Requested" | "Processing" | "Paid" | "Rejected";

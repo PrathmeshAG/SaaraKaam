@@ -605,10 +605,8 @@ export type AdminSettings = {
   grievancePhone: string;
   /** Smallest amount a worker can take out of the wallet, in rupees. */
   minWithdrawal: number;
-  /** What a withdrawal costs the worker (bank / UPI transfer), in rupees before GST. */
+  /** One payout fee deducted from each withdrawal, in rupees. */
   payoutFee: number;
-  /** GST charged on that fee, in %. */
-  payoutGstPct: number;
   /**
    * Withdrawals up to this many rupees are sent to the worker's UPI by themselves (through RazorpayX), when the worker has been
    * paid on that same UPI ID before. A new UPI ID, a bigger amount, or RazorpayX being off means staff look at it first. 0 = always staff.
@@ -662,9 +660,8 @@ export const defaultAdminSettings = (): AdminSettings => ({
   grievanceEmail: "grievance@saarakaam.example",
   grievancePhone: "[Phone]",
   minWithdrawal: 300,
-  payoutFee: 10,
+  payoutFee: 11.8,
   autoPayoutMax: 2000,
-  payoutGstPct: 18,
   zones: [],
   openByDefault: true,
 });

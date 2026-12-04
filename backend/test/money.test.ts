@@ -409,7 +409,7 @@ describe("worker wallet", () => {
 });
 
 describe("withdrawals", () => {
-  it("min amount, fee + GST, balance check, one debit per request id, admin pays or rejects", async () => {
+  it("min amount, single payout fee, balance check, one debit per request id, admin pays or rejects", async () => {
     const { s, w, c, book } = await world();
     s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
     (await import("../src/config.js")).config.adminPasscode = "correct-horse-battery";
@@ -426,7 +426,7 @@ describe("withdrawals", () => {
       await s.call("POST", `/bookings/${id}/done`, w.token, { finalAmount: 300, receivedAmount: 0, note: "done", photoCount: 1 });
       await s.call("POST", `/bookings/${id}/confirm`, c.token, {});
     }
-    const wallet = async () => (await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number; minWithdrawal: number; fee: number; gst: number; payouts: { status: string }[] };
+    const wallet = async () => (await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number; minWithdrawal: number; fee: number; payouts: { status: string }[] };
     expect((await wallet()).balance).toBe(400);
     expect((await wallet()).minWithdrawal).toBe(300);
     const ask = (amount: number, id: string, upi = "worker@okbank") => s.call("POST", "/me/payouts", w.token, { id, amount, upi });
@@ -434,7 +434,8 @@ describe("withdrawals", () => {
     expect((await ask(500, "po_too_much")).status).toBe(400); // more than the wallet
     expect((await ask(300, "po_bad_upi", "not a upi")).status).toBe(400);
     const first = await ask(300, "po_first_1");
-    expect(first.body).toMatchObject({ amount: 300, fee: 10, gst: 1.8, net: 288.2 });
+    expect(first.body).toMatchObject({ amount: 300, fee: 11.8, net: 288.2 });
+    expect(first.body).not.toHaveProperty("gst");
     expect((await wallet()).balance).toBe(100);
     // the same request id again takes nothing more
     expect((await ask(300, "po_first_1")).status).toBe(200);
@@ -442,10 +443,12 @@ describe("withdrawals", () => {
     // reject → money returns; paying twice is refused
     expect((await s.call("POST", "/admin/payouts/po_first_1/decide", adm, { decision: "reject", note: "" })).status).toBe(400);
     expect((await s.call("POST", "/admin/payouts/po_first_1/decide", adm, { decision: "reject", note: "UPI id was wrong" })).status).toBe(200);
-    expect((await wallet()).balance).toBe(400);
+    expect((await wallet()).balance).toBe(400); // rejection restores the full ₹300 requested amount
     expect((await s.call("POST", "/admin/payouts/po_first_1/decide", adm, { decision: "paid", note: "UTR123456" })).status).toBe(400);
-    // pay one for real
-    await ask(300, "po_second_1");
+    // Setting the admin-editable fee to zero sends the full requested amount.
+    await s.core.saveSettings({ payoutFee: 0 }, "test");
+    const freeFee = await ask(300, "po_second_1");
+    expect(freeFee.body).toMatchObject({ amount: 300, fee: 0, net: 300 });
     expect((await s.call("POST", "/admin/payouts/po_second_1/decide", adm, { decision: "paid", note: "UTR987654" })).status).toBe(200);
     const w2 = await wallet();
     expect(w2.balance).toBe(100);
@@ -775,6 +778,27 @@ describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
     expect((await mine()).payouts[0]!.status).toBe("Paid");
     const notes = (await s.call("GET", "/sync?since=0", (await s.login("9500000001")).token)).body["notifications"] as { title: string }[];
     expect(notes.some((n) => n.title.includes("sent to your UPI"))).toBe(true);
+  });
+
+  it("pays legacy pending withdrawals using their stored net even when the current fee changes", async () => {
+    const { s, w, x, adm } = await ready();
+    await s.core.saveSettings({ payoutFee: 0 }, "test");
+    const legacy = {
+      id: "po_legacy_0001", userId: w.id, workerName: "Legacy Worker", amount: 300,
+      fee: 10, gst: 1.8, net: 288.2, upi: "worker@okbank", status: "Requested" as const,
+      requestedAt: "2026-01-01T00:00:00.000Z", decidedAt: "", decidedBy: "", note: "",
+    };
+    await s.core.store.set("payouts", legacy);
+    const mine = (await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as {
+      payouts: { id: string; fee: number; net: number }[];
+    };
+    expect(mine.payouts[0]).toMatchObject({ id: legacy.id, fee: 11.8, net: 288.2 });
+    const sent = await s.call("POST", "/admin/payouts/po_legacy_0001/send", adm, {});
+    expect(sent.status).toBe(200);
+    const payout = x.calls.find((c) => c.path === "/payouts")!;
+    expect(payout.body).toMatchObject({ amount: 28820, reference_id: legacy.id });
+    const stored = await s.core.store.get<typeof legacy>("payouts", legacy.id);
+    expect(stored).toMatchObject({ fee: 10, gst: 1.8, net: 288.2 });
   });
 
   it("puts a failed send back for another try, and the wallet stays deducted until staff decide", async () => {

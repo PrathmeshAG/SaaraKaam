@@ -28,8 +28,7 @@ type NumKey =
   | "firstListingOffPct"
   | "minWithdrawal"
   | "payoutFee"
-  | "autoPayoutMax"
-  | "payoutGstPct";
+  | "autoPayoutMax";
 const NUM_FIELDS: {
   key: NumKey;
   label: string;
@@ -144,13 +143,12 @@ const NUM_FIELDS: {
   },
   {
     key: "payoutFee",
-    label: "Withdrawal transfer fee",
-    hint: "Taken from each withdrawal, before GST",
+    label: "Payout fee",
+    hint: "Deducted once from each withdrawal. Set to 0 to pay the full requested amount.",
     min: 0,
     max: 200,
     suffix: "₹",
   },
-  { key: "payoutGstPct", label: "GST on that fee", hint: "Percent", min: 0, max: 28, suffix: "%" },
   {
     key: "autoPayoutMax",
     label: "Automatic withdrawal limit",
@@ -244,7 +242,7 @@ export function AdminSettingsPage() {
     const bad =
       NUM_FIELDS.some(
         (f) =>
-          !/^\d+$/.test(nums[f.key].trim()) ||
+          !(f.key === "payoutFee" ? /^\d+(\.\d{1,2})?$/.test(nums[f.key].trim()) : /^\d+$/.test(nums[f.key].trim())) ||
           Number(nums[f.key]) < f.min ||
           Number(nums[f.key]) > f.max,
       ) ||
@@ -255,7 +253,7 @@ export function AdminSettingsPage() {
           Number(prices[p.id]) > 100000,
       );
     if (bad)
-      found.money = "Check the pricing numbers: whole numbers only, inside the allowed range.";
+      found.money = "Check the pricing numbers and make sure they are inside the allowed range.";
     setErrors(found);
     if (Object.keys(found).length) return;
     dispatch({
@@ -332,7 +330,7 @@ export function AdminSettingsPage() {
           <span className="fee-input">
             <Input
               aria-label={f.label}
-              inputMode="numeric"
+              inputMode={f.key === "payoutFee" ? "decimal" : "numeric"}
               value={nums[f.key]}
               onChange={(e) => setNums({ ...nums, [f.key]: e.target.value })}
             />
