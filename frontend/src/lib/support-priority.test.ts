@@ -11,7 +11,8 @@ import {
 } from "./support-priority";
 
 const ticket = (id: string, supportPlan: Ticket["supportPlan"], at: string, status: Ticket["status"] = "Received"): Ticket => ({
-  id, subject: id, message: "Help", at, status, supportPlan,
+  id, subject: id, message: "Help", at, status,
+  ...(supportPlan ? { supportPlan } : {}),
 });
 
 describe("support priority queue", () => {
