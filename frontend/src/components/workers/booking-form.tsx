@@ -111,6 +111,7 @@ export function BookingForm({
     const candidateName = candidate.name.toLocaleLowerCase();
     return addressParts.some((part) =>
       part === candidateName ||
+      part.endsWith(" " + candidateName) ||
       (part.startsWith(candidateName + " ") && part.includes(candidate.state.toLocaleLowerCase())),
     );
   });
