@@ -71,6 +71,8 @@ export type TicketDoc = {
   status: "Received" | "Answered"; answer: string; answeredAt: string;
   /** Paid support entitlement at the time the ticket was created. */
   priority?: "Standard" | "Priority" | "Urgent";
+  /** Worker plan entitlement captured when this support request was created. */
+  supportPlan?: "ustaad" | "karigar" | "mistri" | "free";
 };
 export type ReviewDoc = { id: string; shopId: string; userId: string; name: string; rating: number; text: string; at: string };
 export type CategoryDoc = { id: string; name: string; enabled: boolean; source: "core" | "community" };
