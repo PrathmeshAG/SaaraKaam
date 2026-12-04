@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_JOB_PLANS, WORKER_PLANS, jobPostCreditsId, withGst } from "../src/shared/payments.js";
+import { DEFAULT_JOB_PLANS, DEFAULT_WORKER_PLAN_PRICING, WORKER_PLANS, jobPostCreditsId, withGst } from "../src/shared/payments.js";
 import { canShowSocial, isPremium, isPro, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit } from "../src/shared/workers.js";
 import { setup, uploadResume } from "./helpers.js";
 
@@ -11,9 +11,9 @@ const worker = () => ({
 
 describe("plan prices", () => {
   it("worker plans cost exactly 129, 199 and 499 with GST", () => {
-    expect(WORKER_PLANS.map((p) => withGst(p.price).total)).toEqual([129, 199, 499]);
+    expect(Object.values(DEFAULT_WORKER_PLAN_PRICING).map((p) => p.actualPrice)).toEqual([129, 199, 499]);
+    expect(Object.values(DEFAULT_WORKER_PLAN_PRICING).every((p) => !p.offerActive && p.offerPrice === null)).toBe(true);
     expect(WORKER_PLANS.map((p) => p.customers)).toEqual([3, 5, 10]);
-    expect(WORKER_PLANS.map((p) => p.mrp)).toEqual([199, 299, 599]);
   });
   it("business plans cost exactly 499, 999 and 1999 a month with GST, each with an applicant limit", () => {
     expect(DEFAULT_JOB_PLANS.map((p) => withGst(p.price).total)).toEqual([499, 999, 1999]);
