@@ -351,7 +351,16 @@ export const socialModule: Module = {
         };
       }),
       reports: reports.map(({ reporterId: _r, ...r }) => r),
-      tickets: tickets.map(({ supportPlan: _supportPlan, ...ticket }) => ticket),
+      tickets: tickets.map(({ supportPlan, ...ticket }) => ({
+        ...ticket,
+        ...(supportPlan === "ustaad"
+          ? { supportLabel: "Special support" }
+          : supportPlan === "karigar"
+            ? { supportLabel: "Priority support" }
+            : ticket.priority === "Urgent"
+              ? { supportLabel: "Priority help" }
+              : {}),
+      })),
     };
   },
 
