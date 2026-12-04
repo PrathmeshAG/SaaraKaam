@@ -1,6 +1,31 @@
 import { useEffect, useState } from "react";
 import { api, apiEnabled } from "./api";
 
+const IST_TIME_ZONE = "Asia/Kolkata";
+
+/** datetime-local values are interpreted as wall-clock time in India, independent of the browser timezone. */
+export function istDateTimeInputToIso(value: string): string {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  if (!match) throw new Error("Enter a valid offer end date and time in IST.");
+  const [, y, mo, d, h, mi] = match;
+  return new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h) - 5, Number(mi) - 30)).toISOString();
+}
+
+export function isoToIstDateTimeInput(value: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: IST_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(value));
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return part("year") + "-" + part("month") + "-" + part("day") + "T" + part("hour") + ":" + part("minute");
+}
+
+export function formatWorkerPlanOfferEnd(value: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: IST_TIME_ZONE, dateStyle: "medium", timeStyle: "short",
+  }).format(new Date(value)) + " IST";
+}
+
 export type WorkerPlanPrice = {
   id: "mistri" | "karigar" | "ustaad";
   name: string;
