@@ -1148,7 +1148,7 @@ export class Core {
 
       const payment: PaymentDoc = {
         id: `purchase_${orderId}`.slice(0, 240), userId: meta.userId, kind, ref: worker.id, label,
-        amount: meta.amount, gst: gstIncludedBreakdown(meta.amount).gst,
+        amount: meta.amount, baseAmount: gstIncludedBreakdown(meta.amount).base, gst: gstIncludedBreakdown(meta.amount).gst,
         method, status: "Paid", at, orderId, paymentId, note: "Paid through Razorpay (fulfilled by webhook or retry).",
       };
       await tx.set("workers", next);
