@@ -188,6 +188,16 @@ function ReceiptSheet({ p }: { p: Payment }) {
               <td className="py-2.5 pr-3">{p.label}</td>
               <td className="py-2.5 text-right">{formatINR(p.amount)}</td>
             </tr>
+            {!refund && p.kind === "worker-plan" && p.gst > 0 && <>
+              <tr className="text-slate-600">
+                <td className="py-1">Taxable value</td>
+                <td className="py-1 text-right">{formatINR(p.baseAmount ?? Math.round((p.amount - p.gst) * 100) / 100)}</td>
+              </tr>
+              <tr className="text-slate-600">
+                <td className="py-1">GST included (18%)</td>
+                <td className="py-1 text-right">{formatINR(p.gst)}</td>
+              </tr>
+            </>}
             <tr>
               <td className="pt-3 font-bold">{refund ? "Total refunded" : "Total paid"}</td>
               <td className="pt-3 text-right text-base font-bold">{formatINR(p.amount)}</td>
