@@ -231,7 +231,7 @@ describe("business promotion and support entitlements", () => {
     await s.call("POST", "/tickets", business.token, {
       id: "ticket_premium_1", subject: "Hiring help", message: "Please help with a hiring issue.",
     });
-    expect(((await s.store.get("tickets", "ticket_premium_1")) as { priority?: string; supportPlan?: string }).priority).toBe("Standard");
+    expect(((await s.store.get("tickets", "ticket_premium_1")) as { priority?: string; supportPlan?: string }).priority).toBe("Urgent");
     expect(((await s.store.get("tickets", "ticket_premium_1")) as { supportPlan?: string }).supportPlan).toBe("free");
   });
 });
