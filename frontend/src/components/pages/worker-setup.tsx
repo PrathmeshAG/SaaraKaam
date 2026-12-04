@@ -697,7 +697,7 @@ export function WorkerSetupPage() {
                   {MODES.map((m) => (
                     <label
                       key={m.key}
-                      className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${form.travel.mode === m.key ? "border-primary bg-muted/60" : "border-border"}`}
+                      className={`worker-setup-radio-row ${form.travel.mode === m.key ? "is-selected" : ""}`}
                     >
                       <input
                         type="radio"
@@ -722,7 +722,7 @@ export function WorkerSetupPage() {
                 </div>
               </fieldset>
               {form.travel.mode !== "local" && (
-                <div className="grid gap-3 rounded-lg bg-muted/40 p-3">
+                <div className="worker-setup-inline-group">
                   {form.travel.mode === "nearby" && (
                     <label className="grid gap-1 text-sm font-medium">
                       Farthest city (straight-line distance)
@@ -1323,7 +1323,7 @@ export function WorkerSetupPage() {
                   aria-valuemax={100}
                 >
                   <div
-                    className="h-full bg-emerald-600 transition-all"
+                    className="h-full bg-primary transition-all"
                     style={{ width: `${completeness}%` }}
                   />
                 </div>
