@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { DEFAULT_JOB_PLANS, WORKER_PLANS, withGst } from "@/lib/payments";
 import { formatINR } from "@/lib/sabkaam";
 import { supportReplyTargetLongLabel } from "@/lib/support-priority";
-import { useWorkerPlanPricing } from "@/lib/worker-plan-pricing";
+import { formatWorkerPlanOfferEnd, useWorkerPlanPricing } from "@/lib/worker-plan-pricing";
 
 const STEPS = [
   {
@@ -153,7 +153,7 @@ export function AboutPage() {
                   {price.offerActive && <><small className="plan-launch-offer">Launch offer</small> <s>{formatINR(price.actualPrice ?? price.price)}</s>{" "}</>}
                   <strong>{formatINR(price.price)}</strong>
                 </p>
-                {price.offerActive && price.offerEndsAt && <p className="about-note">Offer ends {new Date(price.offerEndsAt).toLocaleDateString("en-IN")}</p>}
+                {price.offerActive && price.offerEndsAt && <p className="about-note">Offer ends {formatWorkerPlanOfferEnd(price.offerEndsAt)}</p>}
                 <p className="about-note">{p.customers} customers</p>
                 <ul>
                   {p.features.slice(1).map((f) => (
