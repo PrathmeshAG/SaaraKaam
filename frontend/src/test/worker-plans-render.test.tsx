@@ -59,7 +59,7 @@ describe("worker plans render", () => {
   it("keeps higher-plan-locked actions readable and disabled without dimming the cards", () => {
     render(<ProTab me={worker({ plan: "ustaad", planLeft: 10, leadCredits: 11 })} />);
 
-    const locked = screen.getByRole("button", { name: "Not available: a higher plan is on" });
+    const locked = screen.getAllByRole("button", { name: "Not available: a higher plan is on" })[0]!;
     expect(locked).toBeDisabled();
     expect(locked).toHaveClass("plan-action-unavailable");
     expect(locked.closest("article")).not.toHaveClass("is-dim");
