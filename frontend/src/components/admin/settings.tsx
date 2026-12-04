@@ -242,7 +242,7 @@ export function AdminSettingsPage() {
     const bad =
       NUM_FIELDS.some(
         (f) =>
-          !/^\d+$/.test(nums[f.key].trim()) ||
+          !(f.key === "payoutFee" ? /^\d+(\.\d{1,2})?$/.test(nums[f.key].trim()) : /^\d+$/.test(nums[f.key].trim())) ||
           Number(nums[f.key]) < f.min ||
           Number(nums[f.key]) > f.max,
       ) ||
@@ -253,7 +253,7 @@ export function AdminSettingsPage() {
           Number(prices[p.id]) > 100000,
       );
     if (bad)
-      found.money = "Check the pricing numbers: whole numbers only, inside the allowed range.";
+      found.money = "Check the pricing numbers and make sure they are inside the allowed range.";
     setErrors(found);
     if (Object.keys(found).length) return;
     dispatch({
