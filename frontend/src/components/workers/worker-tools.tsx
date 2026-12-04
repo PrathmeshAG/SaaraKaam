@@ -409,17 +409,16 @@ export function ProTab({ me }: { me: Worker }) {
           return (
             <article
               key={plan.id}
-              className={`plan-card ${plan.id === "ustaad" ? "is-premium" : ""} ${current ? "is-active" : ""} ${lower ? "is-dim" : ""}`}
+              className={`plan-card ${plan.id === "ustaad" ? "is-premium" : ""} ${current ? "is-active" : ""}`}
               aria-current={current ? "true" : undefined}
             >
               {plan.id === "ustaad" ? (
-                <span className="plan-flag is-gold">
-                  ★ Premium Ustaad{current ? " · Current plan" : ""}
-                </span>
+                <span className="plan-flag is-gold">★ Premium Ustaad</span>
               ) : current ? (
                 <span className="plan-flag is-free">Current plan</span>
               ) : null}
               <h3>{plan.name}</h3>
+              {current && plan.id === "ustaad" && <span className="plan-current-label">Current plan</span>}
               <p className="plan-tag">{plan.tagline}</p>
               <p className="plan-price">
                 <small className="plan-launch-offer">Launch offer</small> <strong>{formatINR(total)}</strong>
