@@ -139,7 +139,13 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
   const freeVisit = isFreeVisit(worker, state.adminSettings.newWorkerVisits);
   const from = startFrom(worker);
   return (
-    <Link to="/workers/$workerId" params={{ workerId: worker.id }} search={{ city: ctx.city }} data-reveal className={`wc ${isPremium(worker) ? "is-ustaad" : ""}`}>
+    <Link
+      to="/workers/$workerId"
+      params={{ workerId: worker.id }}
+      search={{ city: ctx.city }}
+      data-reveal
+      className={`wc ${isPremium(worker) ? "is-ustaad" : ""}`}
+    >
       <div className="wc-top">
         <WorkerAvatar worker={worker} size={64} />
         <div className="wc-id">
