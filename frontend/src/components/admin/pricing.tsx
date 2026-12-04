@@ -64,7 +64,9 @@ export function AdminWorkerPlanPricingPage() {
     if (draft.reason.trim().length < 10) { setError("Reason must contain at least 10 characters."); return; }
     const next = { actualPrice: Number(draft.actualPrice), offerPrice: draft.offerPrice ? Number(draft.offerPrice) : null,
       offerActive: draft.offerActive, offerEndsAt: draft.offerEndsAt ? new Date(draft.offerEndsAt).toISOString() : null };
-    const oldPrice = current ? (current.offerActive && current.offerPrice !== null ? current.offerPrice : current.actualPrice) : 0;
+    const oldOfferLive = Boolean(current?.offerActive && current.offerPrice !== null &&
+      (!current.offerEndsAt || Date.parse(current.offerEndsAt) > Date.now()));
+    const oldPrice = current ? (oldOfferLive ? current.offerPrice! : current.actualPrice) : 0;
     const newPrice = next.offerActive && next.offerPrice !== null ? next.offerPrice : next.actualPrice;
     if (!window.confirm(`Confirm ${plan.name} pricing change?\nCurrent customer charge: ${formatINR(oldPrice)}\nNew customer charge: ${formatINR(newPrice)}\nActual: ${formatINR(next.actualPrice)}\nOffer: ${next.offerPrice === null ? "Off" : formatINR(next.offerPrice)}`)) return;
     setSaving(true); setError("");
