@@ -140,6 +140,15 @@ describe("enterprise admin UI", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Analytics could not be loaded"));
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
+  it("renders Overview metrics in a responsive full-width grid", () => {
+    render(<AdminOverview />);
+    const grid = document.querySelector(".admin-overview-grid");
+    expect(grid).toBeInTheDocument();
+    expect(grid).toHaveAttribute("aria-label", "Overview metrics");
+    expect(grid?.children).toHaveLength(4);
+    expect(grid).toHaveClass("admin-stat-grid");
+  });
+
   it("renders dashboard metrics from the current state and shows the operational queues", () => {
     render(<AdminOverview />);
     expect(screen.getByText("People")).toBeInTheDocument();
