@@ -159,7 +159,7 @@ export type WorkerPlan = {
   name: string;
   /** Price before GST. With GST it comes to exactly the price people see. */
   price: number;
-  /** List price shown struck through. Display only. */
+  /** Display-only reference amount; not verified as a previous selling price. */
   mrp: number;
   /** Customers the plan brings. Its perks last until these are used. */
   customers: number;
@@ -176,7 +176,7 @@ export const WORKER_PLANS: WorkerPlan[] = [
     mrp: 199,
     customers: 3,
     tagline: "Start getting bookings.",
-    features: ["3 customers", "5 work photos on your profile", "Chat support", "No commission on your work price"],
+    features: ["3 customers", "5 work photos on your profile", "No commission on your work price"],
     highlight: false,
   },
   {
@@ -191,7 +191,7 @@ export const WORKER_PLANS: WorkerPlan[] = [
       "Instagram and Facebook on your profile",
       "10 work photos",
       "Karigar badge",
-      "Priority support: we reply first",
+      "Priority support when you send a request from the Support page",
     ],
     highlight: true,
   },
@@ -204,10 +204,10 @@ export const WORKER_PLANS: WorkerPlan[] = [
     tagline: "Be seen first. Get booked first.",
     features: [
       "10 customers",
-      "Premium Ustaad tag, shown in the top 3 workers",
+      "Premium Ustaad tag, with priority placement at the top of the list",
       "Priority for booking requests",
       "Instagram and Facebook, 10 work photos",
-      "Special support: our team helps you directly",
+      "Priority support: we reply within the target time when you send a request from the Support page",
       "Perks last until your 10 customers are done",
     ],
     highlight: false,

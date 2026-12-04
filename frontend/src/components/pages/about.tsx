@@ -15,6 +15,7 @@ import { useDemoState } from "@/lib/demo-state";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_JOB_PLANS, WORKER_PLANS, withGst } from "@/lib/payments";
 import { formatINR } from "@/lib/sabkaam";
+import { supportReplyTargetLongLabel } from "@/lib/support-priority";
 
 const STEPS = [
   {
@@ -143,12 +144,16 @@ export function AboutPage() {
               <article key={p.id}>
                 <h3>{p.name}</h3>
                 <p className="about-price">
-                  <s>{formatINR(p.mrp)}</s> <strong>{formatINR(withGst(p.price).total)}</strong>
+                  <small className="plan-launch-offer">Launch offer</small> <strong>{formatINR(withGst(p.price).total)}</strong>
                 </p>
                 <p className="about-note">{p.customers} customers</p>
                 <ul>
                   {p.features.slice(1).map((f) => (
-                    <li key={f}>{f}</li>
+                    <li key={f}>
+                      {p.id === "ustaad" && f.startsWith("Priority support:")
+                        ? `Priority support: we reply within ${supportReplyTargetLongLabel()} when you send a request from the Support page`
+                        : f}
+                    </li>
                   ))}
                 </ul>
               </article>

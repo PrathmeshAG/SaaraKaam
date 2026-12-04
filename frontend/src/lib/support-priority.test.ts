@@ -3,6 +3,7 @@ import type { Ticket } from "@/lib/store";
 import {
   SUPPORT_REPLY_TARGET_MS,
   supportReplyTargetLabel,
+  supportReplyTargetLongLabel,
   formatSupportWait,
   isPrioritySupportTicket,
   isSupportTicketOverdue,
@@ -46,5 +47,6 @@ describe("support priority queue", () => {
     expect(isSupportTicketOverdue(ticket("done", "ustaad", at, "Answered"), now)).toBe(false);
     expect(formatSupportWait(at, now)).toBe("2h");
     expect(supportReplyTargetLabel()).toBe("2h");
+    expect(supportReplyTargetLongLabel()).toBe("2 hours");
   });
 });

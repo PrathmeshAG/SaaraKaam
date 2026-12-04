@@ -10,6 +10,18 @@ export function supportReplyTargetLabel(): string {
   return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
 }
 
+/** Long-form copy for plan descriptions, derived from the shared support SLA constant. */
+export function supportReplyTargetLongLabel(): string {
+  const totalMinutes = SUPPORT_REPLY_TARGET_MS / 60_000;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const parts = [
+    hours ? hours + " hour" + (hours === 1 ? "" : "s") : "",
+    minutes ? minutes + " minute" + (minutes === 1 ? "" : "s") : "",
+  ].filter(Boolean);
+  return parts.join(" ");
+}
+
 export type SupportPlanTier = "ustaad" | "karigar" | "mistri" | "free";
 type TicketLike = Pick<Ticket, "at" | "status" | "supportPlan">;
 
