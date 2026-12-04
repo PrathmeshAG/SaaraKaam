@@ -218,6 +218,7 @@ describe("business promotion and support entitlements", () => {
     const normalSync = await s.call("GET", "/sync?since=0", normalUser.token);
     const ownTickets = (normalSync.body["x"] as Record<string, any>)?.["social"]?.["tickets"] as Record<string, unknown>[];
     expect(ownTickets?.[0]?.["supportPlan"]).toBeUndefined();
+    expect(ownTickets?.[0]?.["supportLabel"]).toBeUndefined();
     expect(ownTickets?.[0]?.["sender"]).toBeUndefined();
     expect((await s.call("GET", "/admin/data", normalUser.token)).status).toBe(401);
 
