@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Ticket } from "@/lib/store";
 import {
   SUPPORT_REPLY_TARGET_MS,
+  supportReplyTargetLabel,
   formatSupportWait,
   isPrioritySupportTicket,
   isSupportTicketOverdue,
@@ -43,5 +44,6 @@ describe("support priority queue", () => {
     expect(isSupportTicketOverdue(ticket("late", "ustaad", at), now)).toBe(true);
     expect(isSupportTicketOverdue(ticket("done", "ustaad", at, "Answered"), now)).toBe(false);
     expect(formatSupportWait(at, now)).toBe("2h");
+    expect(supportReplyTargetLabel()).toBe("2h");
   });
 });
