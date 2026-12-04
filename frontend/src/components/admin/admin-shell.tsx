@@ -147,7 +147,7 @@ export function AdminLayout() {
                 {searchResults.length ? searchResults.map((item) => <Link key={item.key} to={item.to} role="option" onClick={() => setSearch("")}><span>{item.title}<small>{item.detail}</small></span><em>{item.kind}</em></Link>) : <p>{state.adminLive ? "No loaded workers or bookings match." : "Live admin data is not available in demo mode."}</p>}
               </div>}
             </div>
-            </div>
+          </div>
           <div className="admin-topbar-actions">
             <SyncButton/>
             <div className="admin-profile-menu">
