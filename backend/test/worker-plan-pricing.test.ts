@@ -38,7 +38,7 @@ describe("admin-editable worker plan pricing", () => {
       id: "worker_plan_pricing",
       value: {
         ...DEFAULT_WORKER_PLAN_PRICING,
-        mistri: { actualPrice: 180, offerPrice: 149, offerActive: true, offerEndsAt: "2026-10-27T10:01:00.000Z" },
+        mistri: { actualPrice: 180, offerPrice: 149, offerActive: true, offerEndsAt: "2026-10-27T04:31:00.000Z" },
       },
       updatedAt: s.core.clock(),
     } as never);
