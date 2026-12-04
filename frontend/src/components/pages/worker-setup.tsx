@@ -1122,7 +1122,7 @@ export function WorkerSetupPage() {
                     ? "Customers can open these before booking to see your work."
                     : "Get Karigar or Ustaad to show your Instagram and Facebook on your profile."}
                 </p>
-              </div>
+              </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("social")}>+ Add Instagram or Facebook <span className="worker-setup-optional-tag">Optional</span></button>}
 </div></section>            </>
           )}
 
