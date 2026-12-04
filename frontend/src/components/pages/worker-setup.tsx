@@ -146,8 +146,10 @@ export function WorkerSetupPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
-  const [moreOptionsOpen, setMoreOptionsOpen] = useState<Record<string, boolean>>({});
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: Boolean(me?.travel.outstationNote) });
+  const toggleOptional = (key: string) => setOptionalOpen((current) => ({ ...current, [key]: !current[key] }));
+  const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
   // A new worker gives a government ID here. Once it is on file it is locked (support can change it).
   const [idType, setIdType] = useState<IdType>("Aadhaar");
@@ -204,7 +206,7 @@ export function WorkerSetupPage() {
       target?.focus?.({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [step, errors]);
+  }, [step, errors, optionalOpen]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -421,6 +423,7 @@ export function WorkerSetupPage() {
     }
   };
 
+  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
   const err = (k: string) =>
     errors[k] ? (
       <p className="form-error" role="alert">
@@ -464,10 +467,10 @@ export function WorkerSetupPage() {
         })}
       </ol>
 
-      <div className="worker-setup-preview-toggle lg:hidden"><Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen((open) => !open)} aria-expanded={previewOpen}>{previewOpen ? "Hide profile preview" : "Preview your profile"}</Button></div>
+      <div className="worker-setup-preview-toggle lg:hidden"><Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen((open) => !open)} aria-expanded={previewOpen}>{previewOpen ? "Hide preview" : "Preview"}</Button></div>
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <form
-          className="worker-setup-form grid content-start gap-4 rounded-xl border border-border bg-card p-5"
+          className="worker-setup-form grid content-start gap-5"
           onSubmit={(e) => {
             e.preventDefault();
             if (step === STEPS.length - 1) submit();
@@ -475,9 +478,11 @@ export function WorkerSetupPage() {
           }}
           noValidate
         >
+          <div className="worker-setup-progress" aria-label={`Step ${step + 1} of 6`}><div className="worker-setup-progress-copy"><span>STEP {step + 1} OF 6</span><span>{Math.round(((step + 1) / STEPS.length) * 100)}%</span></div><div className="worker-setup-progress-track" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={6}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div></div>
+          <header className="worker-setup-step-heading"><h2>{["About you", "Where you work", "Your rates & availability", "Contact details", "Your photos", "Review your profile"][step]}</h2><p>{["Tell customers who you are, what you do and the skills you bring.", "Set your service location and how far you are comfortable travelling.", "Share your starting price, working hours and booking preferences.", "Choose how customers can reach you after booking.", "Add a profile photo and examples of your work.", "Review your details and confirm your profile before submitting."][step]}</p></header>
           {step === 0 && (
             <>
-              <label className="grid gap-1 text-sm font-medium">
+              <section className="worker-setup-section"><h3>About you</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
                 Date of birth
                 <Input
                   type="date"
@@ -541,7 +546,7 @@ export function WorkerSetupPage() {
                   here. To change it, <Link to="/support" className="underline">contact support</Link>.
                 </p>
               )}
-              <label className="grid gap-1 text-sm font-medium">
+</div></section>              <section className="worker-setup-section"><h3>Your work</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
                 Your work
                 <select
                   className="full-select"
@@ -598,7 +603,7 @@ export function WorkerSetupPage() {
                   onChange={(e) => patch({ experienceYears: Number(e.target.value) })}
                 />
               </label>
-              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
+</div></section>              <section className="worker-setup-section"><h3>Skills & languages</h3><div className="worker-setup-section-body">              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
                 <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
                 <div className="flex flex-wrap gap-1.5">
                   {[...new Set([...(trade?.problems ?? []), ...form.skills])].map((s) => (
@@ -613,8 +618,6 @@ export function WorkerSetupPage() {
                     </button>
                   ))}
                 </div>
-                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.customSkill)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, customSkill: open })); }}>
-                  <summary>More options (optional)</summary>
                 <Input
                   className="mt-2"
                   placeholder="Add your own skill and press Enter"
@@ -628,7 +631,6 @@ export function WorkerSetupPage() {
                     e.currentTarget.value = "";
                   }}
                 />
-                </details>
                 {err("skills")}
               </fieldset>
               <fieldset tabIndex={-1} aria-invalid={Boolean(errors["languages"])}>
@@ -648,12 +650,12 @@ export function WorkerSetupPage() {
                 </div>
                 {err("languages")}
               </fieldset>
-            </>
+</div></section>            </>
           )}
 
           {step === 1 && (
             <>
-              <div className="grid grid-cols-2 gap-3">
+              <section className="worker-setup-section"><h3>Your service area</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium" data-worker-field="city">
                   City
                   <CityCombobox
@@ -664,10 +666,8 @@ export function WorkerSetupPage() {
                   />
                   {err("city")}
                 </label>
-                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.area)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, area: open })); }}>
-                  <summary>More options (optional)</summary>
                 <label className="grid gap-1 text-sm font-medium">
-                  Your area
+                  Your area <span className="worker-setup-optional-tag">Optional</span>
                   <input
                     className="full-select"
                     value={form.area}
@@ -676,9 +676,8 @@ export function WorkerSetupPage() {
                     autoComplete="off"
                   />
                 </label>
-                </details>
               </div>
-              <label className="grid gap-1 text-sm font-medium">
+</div></section>              <section className="worker-setup-section"><h3>Travel preferences</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
                 How far do you go inside {form.city}? {form.travel.localRadiusKm} km
                 <input
                   type="range"
@@ -756,9 +755,7 @@ export function WorkerSetupPage() {
                     </span>
                     {err("minOrder")}
                   </label>
-                  <details className="worker-setup-more" open={Boolean(moreOptionsOpen.travelNote)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, travelNote: open })); }}>
-                    <summary>More options (optional)</summary>
-                  <label className="grid gap-1 text-sm font-medium">
+                  {optionalIsOpen("travelNote", form.travel.outstationNote) ? <label className="grid gap-1 text-sm font-medium" data-worker-field="travelNote">
                     Travel and stay note{" "}
                     <span className="font-normal text-muted-foreground">optional</span>
                     <Input
@@ -769,16 +766,15 @@ export function WorkerSetupPage() {
                       }
                       placeholder="e.g. Travel and stay paid by customer"
                     />
-                  </label>
-                  </details>
+                  </label> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("travelNote")}>+ Add travel and stay note</button>}
                 </div>
               )}
-            </>
+</div></section>            </>
           )}
 
           {step === 2 && (
             <>
-              <div className="grid grid-cols-2 gap-3">
+              <section className="worker-setup-section"><h3>Pricing</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
                   Starting price (₹){" "}
                   <span className="font-normal text-muted-foreground">{trade?.unit}</span>
@@ -790,11 +786,8 @@ export function WorkerSetupPage() {
                   />
                   {err("price")}
                 </label>
-                <details className="worker-setup-more" open={Boolean(moreOptionsOpen.dayRate || errors["dayRate"])} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, dayRate: open })); }}>
-                  <summary>More options (optional)</summary>
-                <label className="grid gap-1 text-sm font-medium">
-                  Full-day rate (₹){" "}
-                  <span className="font-normal text-muted-foreground">optional</span>
+                {optionalIsOpen("dayRate", form.dayRate) ? <label className="grid gap-1 text-sm font-medium" data-worker-field="dayRate">
+                  Full-day rate (₹) <span className="worker-setup-optional-tag">Optional</span>
                   <Input
                     inputMode="numeric"
                     value={form.dayRate}
@@ -802,14 +795,11 @@ export function WorkerSetupPage() {
                     aria-invalid={Boolean(errors["dayRate"])}
                   />
                   {err("dayRate")}
-                </label>
-                </details>
+                </label> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("dayRate")}>+ Add full-day rate</button>}
               </div>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.otherPrices)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, otherPrices: open })); }}>
-                <summary>More options (optional)</summary>
-              <div className="grid gap-2">
+              {optionalIsOpen("tiers", form.tiers.length) ? <div className="grid gap-2" data-worker-field="tiers">
                 <p className="text-sm font-medium">
-                  Other prices <span className="font-normal text-muted-foreground">optional</span>
+                  Other prices <span className="worker-setup-optional-tag">Optional</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
                   For example “20 to 50 people” from ₹10,000, “50 to 100 people” from ₹3,000. The
@@ -865,12 +855,10 @@ export function WorkerSetupPage() {
                     Add a price
                   </Button>
                 )}
-              </div>
+              </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("tiers")}>+ Add another price</button>}
               <label className="grid gap-1 text-sm font-medium">
                 Visit charge (₹){" "}
-                <span className="font-normal text-muted-foreground">
-                  automatic, you do not need to enter anything
-                </span>
+                <span className="worker-setup-optional-tag">Optional · automatic calculation available</span>
                 <Input
                   inputMode="numeric"
                   placeholder="Leave empty: worked out for you"
@@ -885,7 +873,6 @@ export function WorkerSetupPage() {
                   exceed that maximum. The first 3 visits are free for customers.
                 </small>
               </label>
-              </details>
               <p className="text-xs text-muted-foreground">
                 Customers see “Start from{" "}
                 {formatINR(
@@ -900,7 +887,7 @@ export function WorkerSetupPage() {
                 ”. New workmen do the first visits free. The work price is agreed and paid directly
                 with the customer. No commission.
               </p>
-              <div className="grid grid-cols-2 gap-3">
+</div></section>              <section className="worker-setup-section"><h3>Working hours</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
                   Working days
                   <select
@@ -926,9 +913,7 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
               </div>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.advancedPreferences)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, advancedPreferences: open })); }}>
-                <summary>More options (optional)</summary>
-              <div>
+</div></section>              <section className="worker-setup-section"><h3>Service preferences</h3><div className="worker-setup-section-body">              <div>
                 <span className="text-sm font-medium">Mohallas you go to in {form.city}</span>
                 <p className="text-xs text-muted-foreground">
                   Choose none to go anywhere in the city.
@@ -975,8 +960,8 @@ export function WorkerSetupPage() {
                   }}
                 />
               </label>
-              <div>
-                <span className="text-sm font-medium">Voice introduction</span>
+              <div>{optionalIsOpen("voiceIntro", form.voiceIntro) ? <div data-worker-field="voiceIntro">
+                <span className="text-sm font-medium">Voice introduction <span className="worker-setup-optional-tag">Optional</span></span>
                 <VoiceRecorder
                   value={form.voiceIntro}
                   onChange={(v) =>
@@ -989,8 +974,8 @@ export function WorkerSetupPage() {
                       )
                   }
                 />
-              </div>
-              <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+              </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("voiceIntro")}>+ Add voice intro</button>}</div>
+              <label className="worker-setup-toggle-row">
                 <span>
                   <strong className="block">Take “Abhi chahiye” (urgent) jobs</strong>
                   <small className="text-muted-foreground">Only while you are on duty.</small>
@@ -1027,13 +1012,12 @@ export function WorkerSetupPage() {
                   aria-label="Free today"
                 />
               </label>
-              </details>
-            </>
+</div></section>            </>
           )}
 
           {step === 3 && (
             <>
-              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+              <section className="worker-setup-section"><h3>Your numbers</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
                 <label className="grid gap-1 text-sm font-medium">
                   Mobile number
                   <div className="phone-input">
@@ -1051,7 +1035,7 @@ export function WorkerSetupPage() {
                   {err("phone")}
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  WhatsApp number
+                  WhatsApp number <span className="worker-setup-optional-tag">Optional</span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
@@ -1068,21 +1052,18 @@ export function WorkerSetupPage() {
                   {err("whatsapp")}
                 </label>
               </div>
-              <fieldset className="grid gap-2">
+</div></section>              <section className="worker-setup-section"><h3>Contact preferences</h3><div className="worker-setup-section-body">              <fieldset className="grid gap-2">
                 <legend className="mb-1 text-sm font-medium">
                   How customers can reach you after they pay (the in-app chat is always on)
                 </legend>
                 {(
                   [
-                    ["allowCall", "Phone call"],
-                    ["allowWhatsapp", "WhatsApp"],
+                    ["allowCall", "Phone call", "Customers can call after a booking."],
+                    ["allowWhatsapp", "WhatsApp", "Customers can message you after a booking."],
                   ] as const
-                ).map(([k, label]) => (
-                  <label
-                    key={k}
-                    className="flex items-center justify-between rounded-lg border border-border p-2.5 text-sm"
-                  >
-                    {label}
+                ).map(([k, label, description]) => (
+                  <label key={k} className="worker-setup-toggle-row">
+                    <span><strong>{label}</strong><small>{description}</small></span>
                     <Switch
                       checked={form.contact[k]}
                       onCheckedChange={(v) => patch({ contact: { ...form.contact, [k]: v } })}
@@ -1094,9 +1075,7 @@ export function WorkerSetupPage() {
                   Your number stays hidden until you accept a booking.
                 </p>
               </fieldset>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.social || errors["instagram"] || errors["facebook"])} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, social: open })); }}>
-                <summary>More options (optional)</summary>
-              <div className={`social-lock ${pro ? "" : "is-locked"}`}>
+</div></section>              <section className="worker-setup-section"><h3>Social profiles</h3><div className="worker-setup-section-body">              {optionalIsOpen("social", form.contact.instagram || form.contact.facebook) ? <div data-worker-field="instagram" className={`social-lock ${pro ? "" : "is-locked"}`}>
                 <div className="social-lock-head">
                   <strong>Instagram and Facebook</strong>
                   {pro ? (
@@ -1108,7 +1087,7 @@ export function WorkerSetupPage() {
                   )}
                 </div>
                 <label className="grid gap-1 text-sm font-medium">
-                  Instagram{" "}
+                  Instagram <span className="worker-setup-optional-tag">Optional</span>{" "}
                   <span className="font-normal text-muted-foreground">username or link</span>
                   <Input
                     value={pro ? form.contact.instagram : ""}
@@ -1123,7 +1102,7 @@ export function WorkerSetupPage() {
                   {err("instagram")}
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  Facebook{" "}
+                  Facebook <span className="worker-setup-optional-tag">Optional</span>{" "}
                   <span className="font-normal text-muted-foreground">page name or link</span>
                   <Input
                     value={pro ? form.contact.facebook : ""}
@@ -1143,13 +1122,12 @@ export function WorkerSetupPage() {
                     : "Get Karigar or Ustaad to show your Instagram and Facebook on your profile."}
                 </p>
               </div>
-              </details>
-            </>
+</div></section>            </>
           )}
 
           {step === 4 && (
             <>
-              <div data-worker-field="photo">
+              <section className="worker-setup-section"><h3>Profile photo</h3><div className="worker-setup-section-body">              <div data-worker-field="photo">
                 <p className="mb-2 text-sm font-medium">
                   Your photo{" "}
                   <span className="font-normal text-muted-foreground">
@@ -1206,11 +1184,9 @@ export function WorkerSetupPage() {
                 )}
                 {err("photo")}
               </div>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.portfolio)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, portfolio: open })); }}>
-                <summary>More options (optional)</summary>
-              <div>
+</div></section>              <section className="worker-setup-section"><h3>Work portfolio <span className="worker-setup-optional-tag">Optional</span></h3><div className="worker-setup-section-body">              <div>
                 <p className="mb-2 text-sm font-medium">
-                  Photos of your work{" "}
+                  Photos of your work <span className="worker-setup-optional-tag">Optional</span>{" "}
                   <span className="font-normal text-muted-foreground">
                     {form.portfolio.length} of {photoLimit}
                     {pro ? " (Premium)" : ""}
@@ -1265,8 +1241,7 @@ export function WorkerSetupPage() {
                     ` Pro workmen can show ${workPhotoLimit({ proUntil: "2999-01-01" })} photos.`}
                 </p>
               </div>
-              </details>
-            </>
+</div></section>            </>
           )}
 
           {step === 5 && (
@@ -1287,7 +1262,7 @@ export function WorkerSetupPage() {
                     <div><strong>{form.portfolio.length + (form.photo ? 1 : 0)}</strong><span>Photos added</span></div>
                     <div><strong>{form.skills.length}</strong><span>Skills listed</span></div>
                   </div>
-                </div>
+                </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("social")}>+ Add Instagram or Facebook <span className="worker-setup-optional-tag">Optional</span></button>}
               </section>
               <div className="worker-review-summary">
                 <div className="worker-review-summary-title">Profile snapshot</div>
@@ -1303,9 +1278,7 @@ export function WorkerSetupPage() {
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>
               </div>
-              <details className="worker-setup-more" open={Boolean(moreOptionsOpen.notifications)} onToggle={(event) => { const open = event.currentTarget.open; setMoreOptionsOpen((current) => ({ ...current, notifications: open })); }}>
-                <summary>More options (optional)</summary>
-              <div className="worker-review-notify">
+              <section className="worker-setup-section"><h3>Booking notifications <span className="worker-setup-optional-tag">Optional</span></h3><div className="worker-setup-section-body">              <div className="worker-review-notify">
               <div>
                 <p className="mb-2 text-sm font-medium">
                   How should we tell you about a new booking?
@@ -1337,8 +1310,7 @@ export function WorkerSetupPage() {
                 ))}
               </div>
               </div>
-              </details>
-              <div className="worker-review-checklist">
+</div></section>              <section className="worker-setup-section"><h3>Final checks</h3><div className="worker-setup-section-body">              <div className="worker-review-checklist">
                 <div className="worker-review-checklist-heading"><strong>Profile quality check</strong><span>{profileChecks(preview).filter(c=>c.done).length}/{profileChecks(preview).length} complete</span></div>
                 <div>
                 <p className="mb-1.5 text-sm font-medium">Profile strength: {completeness}%</p>
@@ -1365,7 +1337,7 @@ export function WorkerSetupPage() {
                 </ul>
                 </div>
               </div>
-              <label className="flex items-start gap-2 text-sm">
+</div></section>              <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -1389,9 +1361,9 @@ export function WorkerSetupPage() {
               disabled={step === 0}
               onClick={() => setStep((s) => Math.max(0, s - 1))}
             >
-              <ArrowLeft size={14} /> Back
+              Back
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy} className="worker-setup-next">
               {step === STEPS.length - 1 ? (me ? "Save profile" : "Submit for review") : "Next"}{" "}
               <ArrowRight size={14} />
             </Button>
