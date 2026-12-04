@@ -152,7 +152,9 @@ export function AdminLegalCareers() {
           Starting texts are drafts. Fill Company details in Settings, then have a lawyer review
           each page.
         </p>
-        {data.pages.map((p) => (
+        {data.pages.length === 0 ? (
+          <EmptyState title="No legal pages returned." text="Check the admin data sync and retry to load the current policy pages." />
+        ) : data.pages.map((p) => (
           <PageEditor key={`${p.id}-${p.version}`} p={p} />
         ))}
       </section>

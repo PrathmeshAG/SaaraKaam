@@ -1,3 +1,4 @@
+import { AdminDataTable } from "@/components/admin/data-table";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Time } from "@/components/pages/shared";
@@ -38,7 +39,7 @@ export function AdminTeam() {
           Everyone signs in with their own Google account, and every action they take is written to
           the activity log with their name.
         </p>
-        <div className="table-scroll">
+        <AdminDataTable label="Team members">
           <table className="data-table">
             <thead>
               <tr>
@@ -80,7 +81,7 @@ export function AdminTeam() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminDataTable>
       </section>
       {isOwner ? (
         <section className="admin-card">

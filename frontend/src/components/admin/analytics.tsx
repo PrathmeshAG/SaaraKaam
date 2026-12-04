@@ -42,19 +42,22 @@ export function AdminAnalytics() {
   const live = state.adminLive && apiEnabled && getAdminToken() !== "";
   const [real, setReal] = useState<Live | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!live) return;
+    if (!live) { setLoading(false); return; }
     let stop = false;
+    setLoading(true);
     const load = () =>
       api<Live & { days: number }>(`/admin/analytics?days=${range}`, { admin: true })
-        .then((d) => !stop && (setReal(d), setFailed(false)))
-        .catch(() => !stop && setFailed(true));
+        .then((d) => { if (!stop) { setReal(d); setFailed(false); setLoading(false); } })
+        .catch(() => { if (!stop) { setFailed(true); setLoading(false); } });
     // Loaded when the page opens or the range changes. No automatic refresh.
     void load();
     return () => {
       stop = true;
     };
-  }, [live, range]);
+  }, [live, range, retry]);
   const series: Row[] = live ? (real?.series ?? []) : [];
   const current = series.slice(-range);
   const previous = series.slice(-range * 2, -range);
@@ -103,6 +106,21 @@ export function AdminAnalytics() {
   );
   const label = (iso: string) =>
     new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+  if (live && loading && !real) return (
+    <section className="admin-loading-state" aria-label="Loading analytics" aria-busy="true">
+      <div className="admin-skeleton-grid">{[1,2,3,4].map((n) => <span key={n} className="admin-skeleton-card"><i/><i/><i/></span>)}</div>
+      <div className="admin-skeleton-panel"><i/><i/><i/><i/><i/></div>
+    </section>
+  );
+  if (live && real && real.series.length === 0) return <section className="admin-card"><h2>Analytics</h2><p className="muted-text">No analytics data is available for this period yet.</p></section>;
+  if (live && failed && !real) return (
+    <section className="admin-fetch-error" role="alert">
+      <strong>Analytics could not be loaded</strong>
+      <p>The analytics service did not return data. Your other admin data is unchanged.</p>
+      <button type="button" onClick={() => setRetry((n) => n + 1)}>Try again</button>
+    </section>
+  );
 
   return (
     <>
