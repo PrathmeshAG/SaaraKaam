@@ -10,7 +10,7 @@ import { nowIso, useDemoState } from "@/lib/demo-state";
 import { type Action, leadsLeft } from "@/lib/store";
 import { areasOf } from "@/lib/geo";
 import { WORKER_PLANS, type WorkerPlan } from "@/lib/payments";
-import { useWorkerPlanPricing } from "@/lib/worker-plan-pricing";
+import { formatWorkerPlanOfferEnd, useWorkerPlanPricing } from "@/lib/worker-plan-pricing";
 import { formatINR } from "@/lib/sabkaam";
 import { supportReplyTargetLongLabel } from "@/lib/support-priority";
 import { availabilityText, formatDay, isoDate, isReachableNow, parseIsoDate } from "@/lib/schedule";
@@ -430,7 +430,7 @@ export function ProTab({ me }: { me: Worker }) {
               <p className="plan-price">
                 {price.offerActive && <><small className="plan-launch-offer">Launch offer</small> <s>{formatINR(price.actualPrice ?? total)}</s>{" "}</>}
                 <strong>{formatINR(total)}</strong>
-                {price.offerActive && price.offerEndsAt && <small>Offer ends {new Date(price.offerEndsAt).toLocaleDateString("en-IN")}</small>}
+                {price.offerActive && price.offerEndsAt && <small>Offer ends {formatWorkerPlanOfferEnd(price.offerEndsAt)}</small>}
               </p>
               <p className="plan-customers">{plan.customers} customers</p>
               <ul>
