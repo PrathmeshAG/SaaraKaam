@@ -938,14 +938,24 @@ export class Core {
       const w = await this.ownWorker(userId);
       if (kind === "worker-pro" && w.status !== "Live") bad("Your profile must be live to take a top spot.");
     }
+    let description: string | undefined;
+    let notes: Record<string, string> | undefined;
+    // Resolve payer/order notes first so the worker-plan offer is checked immediately before the gateway order is created.
+    if (this.gateway.mode === "razorpay" && kind === "worker-plan") {
+      description = await this.purchaseDescription(kind, o);
+      notes = await this.orderNotes(userId, { description, purchase: kind, ...(o.planId ? { plan: o.planId } : {}) });
+    }
     const amount = await this.purchaseAmount(userId, kind, o);
     if (this.gateway.mode === "demo" || amount <= 0) return { mode: this.gateway.mode, keyId: "", orderId: "", amount, free: amount <= 0 };
-    const description = await this.purchaseDescription(kind, o);
+    description ??= await this.purchaseDescription(kind, o);
+    notes ??= await this.orderNotes(userId, { description, purchase: kind, ...(o.planId ? { plan: o.planId } : {}) });
     const order = await this.placeOrder({
       amountRupees: amount,
       receipt: newId("pur"),
-      notes: await this.orderNotes(userId, { description, purchase: kind, ...(o.planId ? { plan: o.planId } : {}) }),
+      notes,
     });
+    if (kind === "worker-plan" && order.amountPaise !== toPaise(amount))
+      throw new HttpError(502, "The payment gateway returned an order for a different amount.");
     const meta: OrderMeta = { userId, kind, amount, paymentId: "", used: false, ...(o.days ? { days: o.days } : {}), ...(o.planId ? { planId: o.planId } : {}) };
     await this.store.set<MetaDoc<OrderMeta>>("meta", { id: `order_${order.orderId}`, value: meta, updatedAt: this.clock() });
     return { mode: "razorpay" as const, keyId: this.gateway.keyId, orderId: order.orderId, amount, free: false, description };
