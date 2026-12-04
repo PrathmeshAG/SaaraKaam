@@ -52,6 +52,7 @@ const STEPS = [
   "Review",
 ] as const;
 const TRIPS = [50, 100, 150, 250, 400];
+const MAX_PRICE_TIERS_UI = 3;
 const MODES: { key: TravelMode; title: string; text: string }[] = [
   { key: "local", title: "Only in my city", text: "I do not go to other cities." },
   {
@@ -845,7 +846,7 @@ export function WorkerSetupPage() {
                     </Button>
                   </div>
                 ))}
-                {form.tiers.length < 6 && (
+                {form.tiers.length < MAX_PRICE_TIERS_UI ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -853,8 +854,10 @@ export function WorkerSetupPage() {
                     className="justify-self-start"
                     onClick={() => patch({ tiers: [...form.tiers, { label: "", from: "" }] })}
                   >
-                    Add a price
+                    + Add another price
                   </Button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">You can add up to 3 prices</p>
                 )}
               </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("tiers")}>+ Add another price</button>}
               <label className="grid gap-1 text-sm font-medium">
