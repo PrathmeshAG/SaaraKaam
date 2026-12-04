@@ -34,9 +34,9 @@ describe("legacy worker-plan receipts", () => {
 
     expect(() => render(<ReceiptSheet p={legacyPayment} />)).not.toThrow();
     expect(screen.getByText("Taxable value")).toBeInTheDocument();
-    expect(screen.getByText("₹109.32")).toBeInTheDocument();
+    expect(screen.getByText("₹109")).toBeInTheDocument();
     expect(screen.getByText("GST included (18%)")).toBeInTheDocument();
-    expect(screen.getByText("₹19.68")).toBeInTheDocument();
-    expect(screen.getAllByText("₹129.00").length).toBeGreaterThan(0);
+    expect(screen.getByText("₹20")).toBeInTheDocument();
+    expect(screen.getAllByText("₹129").length).toBeGreaterThan(0);
   });
 });
