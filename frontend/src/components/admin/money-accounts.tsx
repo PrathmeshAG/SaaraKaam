@@ -82,7 +82,7 @@ export function AdminMoney() {
                     {p.workerName} · {formatINR(p.amount)} → pay {formatINR(p.net)} to {p.upi}
                   </strong>
                   <small>
-                    Fee {formatINR(p.fee)} + GST {formatINR(p.gst)} · {p.status} ·{" "}
+                    Payout fee {formatINR(p.fee + (p.gst ?? 0))} · {p.status} ·{" "}
                     <Time iso={p.requestedAt} mode="date" />
                     {p.note ? ` · ${p.note}` : ""}
                   </small>
