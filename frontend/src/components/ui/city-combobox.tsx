@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { Check, ChevronDown, MapPin } from "lucide-react";
 import { CITIES, normalizeCityName } from "@/lib/geo";
 
+const SUPPORTED_CITY_NAMES = CITIES.map((city) => city.name);
+
 type CityComboboxProps = {
   value: string;
   onChange: (value: string) => void;
@@ -21,13 +23,12 @@ export function CityCombobox({
 }: CityComboboxProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const cityNames = CITIES.map((city) => city.name);
   const options = useMemo(() => {
     const query = normalizeCityName(value).toLocaleLowerCase();
-    if (!query) return cityNames;
-    return cityNames.filter((city) => city.toLocaleLowerCase().includes(query));
-  }, [value, cityNames]);
-  const exact = cityNames.some((city) => city.toLocaleLowerCase() === normalizeCityName(value).toLocaleLowerCase());
+    if (!query) return SUPPORTED_CITY_NAMES;
+    return SUPPORTED_CITY_NAMES.filter((city) => city.toLocaleLowerCase().includes(query));
+  }, [value]);
+  const exact = SUPPORTED_CITY_NAMES.some((city) => city.toLocaleLowerCase() === normalizeCityName(value).toLocaleLowerCase());
   const requestCityUrl = import.meta.env.VITE_WORKER_CITY_REQUEST_URL?.trim() ?? "";
   const choose = (city: string) => {
     onChange(city);
