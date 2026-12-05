@@ -846,9 +846,11 @@ describe.each<Kind>(["memory", "firestore"])("booking address labels on the %s s
     const wid = (await s.call("PUT", "/me/worker", worker.token, profile({ acceptsUrgent: true }))).body["worker"].id as string;
     const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
     const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
-    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+    const availableTimes = slotsFor(wk, date, new Date(s.clock.t));
 
     for (const [index, addressLabel] of (["home", "office"] as const).entries()) {
+      const time = availableTimes[index];
+      expect(time).toBeTruthy();
       const made = await s.call("POST", "/bookings", customer.token, {
         workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur",
         lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "fixed", addressLabel,
