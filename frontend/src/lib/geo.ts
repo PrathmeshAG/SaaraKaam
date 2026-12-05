@@ -35,6 +35,13 @@ export const CITIES: readonly City[] = [
     areas: ["Civil Lines", "Station Road", "Ramnagar", "Sawangi"],
   },
   {
+    name: "Hinganghat",
+    state: "Maharashtra",
+    lat: 20.5484,
+    lng: 78.8411,
+    areas: [],
+  },
+  {
     name: "Amravati",
     state: "Maharashtra",
     lat: 20.9374,
