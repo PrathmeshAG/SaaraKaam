@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cleanText } from "@/lib/contact";
-import { locate, placeFromPosition, reverseGeocode } from "@/lib/place";
+import { locate, placeFromPosition } from "@/lib/place";
 import { SocialLinks } from "@/components/social-links";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
@@ -45,7 +45,8 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
-import { areasOf, CITIES, CITY_NAMES } from "@/lib/geo";
+import { CITIES, CITY_NAMES, findCity } from "@/lib/geo";
+import { gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -88,21 +89,18 @@ function PlaceActions({ onDone }: { onDone: () => void }) {
     try {
       const pos = await locate();
       const p = placeFromPosition(pos, state.profile);
-      const named = await reverseGeocode(pos);
-      // Outside the cities we serve, show the person's real city instead of pretending, so they see "coming soon" there.
-      const city = p.known ? p.city : named?.city || p.city;
-      dispatch({
-        type: "updateProfile",
-        patch: {
-          city,
-          locality: named?.area || (p.known ? p.locality : ""),
-          lat: p.lat,
-          lng: p.lng,
-          placeSet: true,
-        },
-      });
-      if (city) toast.success(`Location set to ${city}`);
-      else toast.success("Location updated. Enter your city in your profile if needed.");
+      const detectedCity = gpsBrowseCity(p.city, p.known);
+      if (!detectedCity) {
+        toast.error("Is shehar mein SaaraKaam abhi available nahi hai");
+        return;
+      }
+      if (!writeBrowseCity(detectedCity)) {
+        toast.error("Could not save your browse city. Please choose it again.");
+        return;
+      }
+      // One-time profile bootstrap only: never overwrite a non-empty profile city or its locality/pin.
+      if (!state.profile.city.trim()) dispatch({ type: "updateProfile", patch: { city: detectedCity } });
+      toast.success(`Browse city set to ${detectedCity}`);
       onDone();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not get your location.");
@@ -155,39 +153,44 @@ export function openHeaderLocationPicker() {
 }
 
 function LocalityPicker() {
-  const { state, dispatch } = useDemoState();
+  const { state } = useDemoState();
   const [open, setOpen] = useState(false);
-  const { locality, city } = state.profile;
-  const [selectedCity, setSelectedCity] = useState(city);
-  const [selectedArea, setSelectedArea] = useState(locality);
+  const [browseCity, setBrowseCity] = useState(() => readBrowseCity(state.profile.city));
+  const [selectedCity, setSelectedCity] = useState(browseCity);
+
+  useEffect(() => {
+    const sync = () => {
+      const next = readBrowseCity(state.profile.city);
+      setBrowseCity(next);
+      setSelectedCity(next);
+    };
+    window.addEventListener("saarakaam:browse-city-change", sync);
+    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
+  }, [state.profile.city]);
 
   useEffect(() => {
     const openPicker = () => {
-      setSelectedCity(state.profile.city);
-      setSelectedArea(state.profile.locality);
+      const current = readBrowseCity(state.profile.city);
+      setBrowseCity(current);
+      setSelectedCity(current);
       setOpen(true);
     };
     window.addEventListener("saarakaam:open-location-picker", openPicker);
     return () => window.removeEventListener("saarakaam:open-location-picker", openPicker);
-  }, [state.profile.city, state.profile.locality]);
+  }, [state.profile.city]);
 
   const saveLocation = () => {
-    const nextCity = selectedCity.trim().replace(/\s+/g, " ");
-    if (nextCity.length < 2) {
-      toast.error("Choose or enter your city first.");
+    const supported = findCity(selectedCity);
+    if (!supported) {
+      toast.error("Is shehar mein SaaraKaam abhi available nahi hai");
       return;
     }
-    dispatch({
-      type: "updateProfile",
-      patch: {
-        city: nextCity,
-        locality: selectedArea.trim().slice(0, 80),
-        lat: undefined,
-        lng: undefined,
-        placeSet: true,
-      },
-    });
-    toast.success(`Location set to ${nextCity}`);
+    if (!writeBrowseCity(supported.name)) {
+      toast.error("Could not save your browse city. Please try again.");
+      return;
+    }
+    setBrowseCity(supported.name);
+    toast.success(`Browse city set to ${supported.name}`);
     setOpen(false);
   };
 
@@ -197,8 +200,9 @@ function LocalityPicker() {
       onOpenChange={(next) => {
         setOpen(next);
         if (next) {
-          setSelectedCity(city);
-          setSelectedArea(locality);
+          const current = readBrowseCity(state.profile.city);
+          setSelectedCity(current);
+          setBrowseCity(current);
         }
       }}
     >
@@ -206,52 +210,37 @@ function LocalityPicker() {
         <button
           type="button"
           className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5"
-          aria-label={localityAccessibleName(locality, city)}
+          aria-label={localityAccessibleName("", browseCity)}
         >
           <span className="location-dot" />
           <span className="location-text">
-            <strong>{city || "Choose city"}</strong>
-            <small>{locality || "Set your location"}</small>
+            <strong>{browseCity || "Choose city"}</strong>
+            <small>Browse city</small>
           </span>
           <ChevronDown size={14} />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="locality-popover">
-        <p className="popover-title">Your location</p>
+        <p className="popover-title">Browse city</p>
         <p className="px-1 pb-2 text-xs text-muted-foreground">
-          Choose where you need workers. This location is used across search and booking.
+          Choose one of the 10 cities currently supported. Your profile location stays unchanged.
         </p>
-        <datalist id="header-location-area-list">{areasOf(selectedCity).map((name) => <option key={name} value={name} />)}</datalist>
+        <datalist id="header-browse-city-list">{CITIES.map((item) => <option key={item.name} value={item.name} />)}</datalist>
         <div className="grid gap-2 px-1">
           <label className="grid gap-1 text-xs font-medium" htmlFor="header-location-city">
             City
             <Input
               id="header-location-city"
               value={selectedCity}
-              onChange={(e) => {
-                setSelectedCity(e.target.value);
-                setSelectedArea("");
-              }}
-              list="sk-city-list"
-              placeholder="Choose your city"
-              autoComplete="off"
-              maxLength={80}
-            />
-          </label>
-          <label className="grid gap-1 text-xs font-medium" htmlFor="header-location-area">
-            Area
-            <Input
-              id="header-location-area"
-              value={selectedArea}
-              onChange={(e) => setSelectedArea(e.target.value)}
-              list="header-location-area-list"
-              placeholder="Enter your area"
+              onChange={(e) => setSelectedCity(e.target.value)}
+              list="header-browse-city-list"
+              placeholder="Choose a supported city"
               autoComplete="off"
               maxLength={80}
             />
           </label>
           <Button type="button" size="lg" className="w-full" onClick={saveLocation}>
-            Save location
+            Save browse city
           </Button>
         </div>
         <div className="my-2 border-t border-border" />

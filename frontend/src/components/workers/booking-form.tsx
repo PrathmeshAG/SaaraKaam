@@ -9,7 +9,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { zoneDecision, zoneMessage } from "@/lib/zones";
 import { CITIES } from "@/lib/geo";
-import { pinLink, validPin } from "@/lib/place";
+import { locate, pinLink, reverseGeocode, validPin } from "@/lib/place";
+import { readBrowseCity } from "@/lib/browse-location";
+import { addressLabelFields, addressLabelProblem, type AddressLabel } from "@/lib/booking-location";
 import { nearestCity } from "@/lib/ranking";
 import { visitQuote } from "@/lib/payments";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
@@ -66,8 +68,8 @@ export function BookingForm({
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
 
-  const [city, setCity] = useState(previous?.city ?? state.profile.city);
-  const [area, setArea] = useState(previous?.area ?? state.profile.locality);
+  const [city, setCity] = useState(previous?.city ?? readBrowseCity(state.profile.city));
+  const [area, setArea] = useState(previous?.area ?? "");
   const [sizeIdx, setSizeIdx] = useState(0);
   const urgent = urgentMode;
   const [date, setDate] = useState("");
@@ -87,16 +89,17 @@ export function BookingForm({
   const [forName, setForName] = useState(previous?.contactName ?? "");
   const [forPhone, setForPhone] = useState(previous?.contactPhone ?? "");
   const [note, setNote] = useState("");
+  const [addressLabel, setAddressLabel] = useState<AddressLabel | undefined>(undefined);
+  const [addressLabelNote, setAddressLabelNote] = useState("");
+  const pinCityPrompted = useRef(false);
+  const autoLocateStarted = useRef(false);
+  const hasInitialPin = useRef(Boolean(pin));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const size = sizes[sizeIdx];
   const visit = Boolean(size?.visit);
-  // The visit charge grows with the distance. Before the pin is placed, the person's live location is used.
-  const from =
-    pin ??
-    (state.profile.lat !== undefined && state.profile.lng !== undefined
-      ? { lat: state.profile.lat, lng: state.profile.lng }
-      : null);
+  // Only the booking pin is used for distance; it never writes to browse or profile location.
+  const from = pin;
   const km = from ? workerDistanceKm(worker, { city, area, lat: from.lat, lng: from.lng }) : null;
   // Customer-facing work estimates come only from SaaraKaam's service-and-size price catalog.
   // A worker's personal starting price must never change the platform estimate.
@@ -124,6 +127,24 @@ export function BookingForm({
     const h = parseHours(worker.hours);
     return h.start === 0 && h.end === 24 ? "any time of day" : worker.hours;
   })();
+
+  // Start the map at the live location for Me bookings. This only sets the booking pin.
+  useEffect(() => {
+    if (forOther || previous?.id || hasInitialPin.current || autoLocateStarted.current) return;
+    autoLocateStarted.current = true;
+    let cancelled = false;
+    void locate().then(async (position) => {
+      if (cancelled) return;
+      setPin(position);
+      const reversed = await reverseGeocode(position);
+      if (cancelled) return;
+      setArea(reversed?.area ?? "");
+      if (reversed?.line) setAddress((current) => current || reversed.line);
+    }).catch(() => {
+      // GPS is optional; the customer can search or move the map manually.
+    });
+    return () => { cancelled = true; };
+  }, [forOther, previous?.id]);
 
   // Pick the first free day once the chips exist.
   useEffect(() => {
@@ -181,6 +202,8 @@ export function BookingForm({
       if (!normalizeIndianMobile(forPhone))
         next["forPhone"] = "Enter their 10-digit mobile number.";
     }
+    const labelProblem = addressLabelProblem(addressLabel, addressLabelNote);
+    if (labelProblem) next["addressLabelNote"] = labelProblem;
     // An urgent request goes to every suitable worker, so one worker's service area must not block it.
     if (!anonymous && (!fit.ok || fit.needsBudget)) next["travel"] = fit.message;
     if (!urgent) {
@@ -219,6 +242,7 @@ export function BookingForm({
       sizeLabel: size ? `${size.label} (${size.hint})` : "",
       problem: size ? size.label : "",
       note: note.trim().slice(0, 300),
+      ...addressLabelFields(addressLabel, addressLabelNote),
     });
     if (id) {
       setSubmitting(true);
@@ -261,52 +285,31 @@ export function BookingForm({
       )}
       <div className="grid gap-2 rounded-xl border border-border bg-card p-3">
         <div className="grid gap-1">
-          <span className="field-label">Job kahan karwana hai? <span className="optional">required</span></span>
-          <p className="text-base font-semibold" aria-live="polite">{city || "Choose a city"}</p>
-          {(forOther || pinCityUnknown || !city) && (
-            <label className="grid gap-1 text-sm font-medium" htmlFor="bk-city">
-              Booking city
-              <input
-                id="bk-city"
-                className="full-select !mt-0"
-                aria-label="Job city"
-                aria-required="true"
-                aria-invalid={Boolean(errors["city"])}
-                required
-                value={city}
-                onChange={(e) => {
-                  setCity(e.target.value);
-                  setArea("");
-                  setSuggestedCity(null);
-                }}
-                list="sk-city-list"
-                autoComplete="off"
-              />
-            </label>
-          )}
+          <span className="field-label">Booking city</span>
+          <p className="text-sm font-semibold" aria-live="polite">{city || "Choose a supported browse city"}</p>
           {err("city")}
         </div>
         <div className="grid gap-1">
-          <span className="field-label">Booking for:</span>
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Booking for">
-            <Button type="button" variant={!forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); setArea(state.profile.locality); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
-            <Button type="button" variant={forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setArea(""); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
+          <span className="field-label">Booking for</span>
+          <div className="inline-flex w-fit max-w-full rounded-lg border border-border bg-muted/40 p-1" role="radiogroup" aria-label="Booking for">
+            <Button type="button" variant={!forOther ? "default" : "ghost"} size="sm" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
+            <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setArea(""); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
           </div>
-          {!forOther && <p className="text-xs text-muted-foreground">Booking for {state.profile.name || "you"} · Your contact number is prefilled from your profile.</p>}
+          {!forOther && <p className="text-xs text-muted-foreground">Booking for {state.profile.name || "you"} · Your number is prefilled.</p>}
         </div>
       </div>
       {suggestedCity && (
         <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950" role="status">
-          <p>Ye pin {suggestedCity} ke paas hai. City {suggestedCity} kar dein?</p>
+          <p>Ye pin {suggestedCity} ke paas hai. City badal dein?</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => { setCity(suggestedCity); setArea(""); setSuggestedCity(null); }}>City {suggestedCity} kar dein</Button>
+            <Button type="button" size="sm" onClick={() => { setCity(suggestedCity); setSuggestedCity(null); }}>City {suggestedCity} kar dein</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => setSuggestedCity(null)}>Nahi, rehne do</Button>
           </div>
         </div>
       )}
       {pinCityUnknown && pin && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950" role="status">
-          Ye pin kisi known city ke paas nahi hai. Booking city manually chunein. Travel availability selected city ke basis par check hogi.
+          Ye pin supported city ke paas nahi hai. Booking city {city} hi rahegi.
         </p>
       )}
       <ol className="wizard-steps" aria-label="Booking steps">
@@ -371,16 +374,6 @@ export function BookingForm({
       </div>
       <div className="wizard-pane" hidden={step !== 1}>
         <h3 className="text-base font-semibold">Confirm service address</h3>
-        <label className="field-label" htmlFor="bk-area">Area <span className="optional">optional</span></label>
-        <input
-          id="bk-area"
-          className="full-select"
-          aria-label="Area"
-          value={area}
-          onChange={(e) => setArea(e.target.value)}
-          list="sk-area-list"
-          autoComplete="off"
-        />
         <p
           className={`rounded-md px-2.5 py-2 text-xs ${fit.ok || anonymous ? "bg-sky-50 text-sky-900" : "bg-destructive/10 text-destructive"}`}
           role="status"
@@ -388,13 +381,13 @@ export function BookingForm({
           {anonymous
             ? `We ask workers who come to ${area || city}.`
             : fit.ok
-              ? `✓ ${fit.kind === "local" ? `${first} comes to ${area}.` : fit.message}`
+              ? `✓ ${fit.kind === "local" ? `${first} can come to ${city}.` : fit.message}`
               : fit.message}
           {!fit.ok && !anonymous && (
             <>
               {" "}
               <Link to="/workers" search={{ trade: worker.trade }} className="underline">
-                See who comes to {area}
+                See who comes to {city}
               </Link>
             </>
           )}
@@ -476,6 +469,27 @@ export function BookingForm({
             {err("forPhone")}
           </>
         )}
+        <p className="field-label">Pin the exact spot</p>
+        <p className="text-xs text-muted-foreground">
+          {First} is sent to this pin. Search the address or move the map to place the pin at the door or gate.
+        </p>
+        <LocationPinPicker
+          value={pin}
+          city={city}
+          showCurrentLocation={!forOther}
+          onPick={(p, suggestedAddress, reversedArea) => {
+            setPin(p);
+            setArea(reversedArea ?? "");
+            if (suggestedAddress) setAddress((current) => current || suggestedAddress);
+            if (!pinCityPrompted.current) {
+              pinCityPrompted.current = true;
+              const closest = nearestCity(p, CITIES, 35);
+              setSuggestedCity(closest && closest.name.toLocaleLowerCase() !== city.trim().toLocaleLowerCase() ? closest.name : null);
+              setPinCityUnknown(!closest);
+            }
+          }}
+        />
+        {err("pin")}
         <label className="field-label" htmlFor="bk-address">
           Full address{forOther ? " of that place" : ""}
         </label>
@@ -489,23 +503,22 @@ export function BookingForm({
           aria-invalid={Boolean(errors["address"])}
         />
         {err("address")}
-        <p className="field-label">Pin the exact spot</p>
-        <p className="text-xs text-muted-foreground">
-          {First} is sent to this pin, so place it on the exact door or gate
-          {forOther ? " of the other person's address" : ""}. Search the address or move the map to place the pin.
-        </p>
-        <LocationPinPicker
-          value={pin}
-          city={city}
-          showCurrentLocation={!forOther}
-          onPick={(p) => {
-            setPin(p);
-            const closest = nearestCity(p, CITIES, 35);
-            setSuggestedCity(closest && closest.name.toLocaleLowerCase() !== city.trim().toLocaleLowerCase() ? closest.name : null);
-            setPinCityUnknown(!closest);
-          }}
-        />
-        {err("pin")}
+        <div className="grid gap-2">
+          <span className="field-label">Save as <span className="optional">optional</span></span>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Save booking address as">
+            {(["home", "office", "other"] as const).map((label) => (
+              <Button key={label} type="button" size="sm" variant={addressLabel === label ? "default" : "outline"} aria-pressed={addressLabel === label} onClick={() => { setAddressLabel(label); if (label !== "other") { setAddressLabelNote(""); setErrors((current) => ({ ...current, addressLabelNote: "" })); } }}>
+                {label === "home" ? "Home" : label === "office" ? "Office" : "Other"}
+              </Button>
+            ))}
+          </div>
+          {addressLabel === "other" && (
+            <>
+              <Input aria-label="Custom address label" placeholder="Name this address (max 30 characters)" value={addressLabelNote} maxLength={30} onChange={(e) => setAddressLabelNote(e.target.value.slice(0, 30))} aria-invalid={Boolean(errors["addressLabelNote"])} />
+              {err("addressLabelNote")}
+            </>
+          )}
+        </div>
         <label className="field-label" htmlFor="bk-phone">
           Your mobile number
         </label>

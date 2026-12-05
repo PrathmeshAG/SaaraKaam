@@ -880,6 +880,8 @@ export type WorkRequest = {
   city: string;
   area: string;
   address: string;
+  addressLabel?: "home" | "office" | "other";
+  addressLabelNote?: string;
   /** Google Maps link to the customer's location. */
   mapsUrl: string;
   /** The exact pinned spot (after payment). */

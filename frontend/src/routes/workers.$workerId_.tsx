@@ -15,7 +15,7 @@ export const Route = createFileRoute("/workers/$workerId_")({
       "Worker profile | SaaraKaam",
       "See a worker's profile, prices and reviews, then book.",
     ),
-  // Legacy ?city= links remain valid; city is intentionally ignored in favour of the shared profile location.
+  // Browse and booking cities are resolved locally; no city query is handed off.
   validateSearch: validateWorkerProfileSearch,
   component: WorkerDetailRoute,
 });

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Filter, Search, UserPlus, Zap } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Art } from "@/components/art";
 import { DemoNotice, openHeaderLocationPicker, PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget } from "@/lib/sabkaam";
+import { readBrowseCity } from "@/lib/browse-location";
 import {
   SORTS,
   TRADES,
@@ -48,8 +49,13 @@ export function WorkersPage({
   const lang = state.settings.language;
   const trade = tradeParam && isTradeKey(tradeParam) ? tradeOf(tradeParam) : undefined;
   const [query, setQuery] = useState(qParam ?? "");
-  const city = state.profile.city;
-  const area = state.profile.locality;
+  const [city, setCity] = useState(() => readBrowseCity(state.profile.city));
+  useEffect(() => {
+    const sync = () => setCity(readBrowseCity(state.profile.city));
+    window.addEventListener("saarakaam:browse-city-change", sync);
+    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
+  }, [state.profile.city]);
+  const area = "";
   const hasLocation = Boolean(city.trim());
   const cityHasWorkers = workers.some((w) => w.city.toLowerCase() === city.trim().toLowerCase());
   const [budgetText, setBudgetText] = useState("");
@@ -62,7 +68,7 @@ export function WorkersPage({
 
   const budgetOk = isValidBudget(budgetText);
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
-  const ctx = { city, area, budget, lat: state.profile.lat, lng: state.profile.lng };
+  const ctx = { city, area, budget };
 
   const searchTrade = !trade ? tradeFromText(query) : undefined;
   const activeTrade = trade ?? searchTrade;
@@ -131,9 +137,9 @@ export function WorkersPage({
 
   if (!hasLocation) {
     return (
-      <PageFrame title="Pehle apni location chunein" description="Workers dikhane ke liye header se apna city aur area set karein.">
+      <PageFrame title="Pehle apni location chunein" description="Workers dekhne ke liye header se browse city choose karein.">
         <div className="rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Aapki location set nahi hai. Header mein location picker kholkar city aur area choose karein.</p>
+          <p className="text-sm text-muted-foreground">Browse city set nahi hai. Header picker se supported city choose karein.</p>
           <Button size="lg" className="mt-3" onClick={openHeaderLocationPicker}>Choose location</Button>
         </div>
       </PageFrame>
@@ -142,7 +148,7 @@ export function WorkersPage({
 
   const locationLine = (
     <p className="mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-      Showing workers in <strong className="font-semibold text-foreground">{city}{area ? ` · ${area}` : ""}</strong>
+      Showing workers in <strong className="font-semibold text-foreground">{city}</strong>
       {" — "}
       <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={openHeaderLocationPicker}>Change</button>
     </p>
