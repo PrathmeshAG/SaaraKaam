@@ -33,6 +33,8 @@ const bookingInput = z.object({
   city: z.string().min(1).max(40),
   area: z.string().max(60).default(""),
   address: z.string().max(300),
+  addressLabel: z.enum(["home", "office", "other"]).optional(),
+  addressLabelNote: z.string().trim().max(30).optional(),
   /** The pinned spot (compulsory). The Google Maps link is made by the server from these two numbers. */
   lat: z.number().min(6).max(38),
   lng: z.number().min(68).max(98),
@@ -48,6 +50,14 @@ const bookingInput = z.object({
   sizeLabel: z.string().max(60).default(""),
   problem: z.string().max(400).default(""),
   note: z.string().max(300).default(""),
+}).superRefine((value, ctx) => {
+  if (value.addressLabel === "other") {
+    if (!value.addressLabelNote) {
+      ctx.addIssue({ code: "custom", path: ["addressLabelNote"], message: "Enter a name for this address." });
+    }
+  } else if (value.addressLabelNote !== undefined) {
+    ctx.addIssue({ code: "custom", path: ["addressLabelNote"], message: "A custom address name is allowed only with the Other label." });
+  }
 });
 
 // A photo or voice intro is a link to a file this person uploaded. Inline data or other links become "" (the server ignores them).
