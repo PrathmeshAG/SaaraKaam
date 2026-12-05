@@ -1,9 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Filter, MapPin, Search, UserPlus, Zap } from "lucide-react";
+import { Filter, Search, UserPlus, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Art } from "@/components/art";
-import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
+import { DemoNotice, openHeaderLocationPicker, PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WorkerCard } from "@/components/workers/worker-ui";
@@ -11,7 +11,6 @@ import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
-import { areasOf } from "@/lib/geo";
 import { isValidBudget } from "@/lib/sabkaam";
 import {
   SORTS,
@@ -50,14 +49,14 @@ export function WorkersPage({
   const lang = state.settings.language;
   const trade = tradeParam && isTradeKey(tradeParam) ? tradeOf(tradeParam) : undefined;
   const [query, setQuery] = useState(qParam ?? "");
-  const [city, setCity] = useState(state.profile.city);
+  const city = state.profile.city;
+  const area = state.profile.locality;
+  const hasLocation = Boolean(city.trim());
   const cityHasWorkers = workers.some((w) => w.city.toLowerCase() === city.trim().toLowerCase());
-  const [area, setArea] = useState(state.profile.locality);
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [todayOnly, setTodayOnly] = useState(false);
-  const [areaOnly, setAreaOnly] = useState(false);
   const nowMs = useNow(60000);
   const clock = nowMs > 0 ? new Date(nowMs) : null;
   const [showFar, setShowFar] = useState(false);
@@ -65,7 +64,7 @@ export function WorkersPage({
   const budgetOk = isValidBudget(budgetText);
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
   const mine = city === state.profile.city ? state.profile : null;
-  const ctx = { city, area, budget, lat: mine?.lat, lng: mine?.lng };
+  const ctx = { city, area, budget, lat: state.profile.lat, lng: state.profile.lng };
 
   const searchTrade = !trade ? tradeFromText(query) : undefined;
   const activeTrade = trade ?? searchTrade;
@@ -80,7 +79,6 @@ export function WorkersPage({
           (!verifiedOnly || w.verified) &&
           (!todayOnly ||
             (w.availableToday && w.accepting && (!clock || isReachableNow(w, clock)))) &&
-          (!areaOnly || servesArea(w, area) || w.serviceAreas.length === 0),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -91,8 +89,6 @@ export function WorkersPage({
       searchTrade,
       verifiedOnly,
       todayOnly,
-      areaOnly,
-      area,
       nowMs,
     ],
   );
@@ -135,6 +131,25 @@ export function WorkersPage({
     navigate({ to: "/workers/$workerId", params: { workerId: worker.id }, search: { urgent: true } });
   };
 
+  if (!hasLocation) {
+    return (
+      <PageFrame title="Pehle apni location chunein" description="Workers dikhane ke liye header se apna city aur area set karein.">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">Aapki location set nahi hai. Header mein location picker kholkar city aur area choose karein.</p>
+          <Button className="mt-3" onClick={openHeaderLocationPicker}>Choose location</Button>
+        </div>
+      </PageFrame>
+    );
+  }
+
+  const locationLine = (
+    <p className="mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+      Showing workers in <strong className="font-semibold text-foreground">{city}{area ? ` · ${area}` : ""}</strong>
+      {" — "}
+      <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={openHeaderLocationPicker}>Change</button>
+    </p>
+  );
+
   // ----- Category hub -----
   if (!activeTrade)
     return (
@@ -150,6 +165,7 @@ export function WorkersPage({
           </Button>
         }
       >
+        {locationLine}
         <form className="services-search-row" role="search" onSubmit={(e) => e.preventDefault()}>
           <label className="search-field">
             <Search size={18} />
@@ -160,16 +176,7 @@ export function WorkersPage({
               placeholder="Try “nal leak”, “bijli”, “wedding photographer”…"
             />
           </label>
-          <label className="select-control">
-            <MapPin size={16} />
-            <input
-              aria-label="Your city"
-              value={city}
-              onChange={(e) => (setCity(e.target.value), setArea(areasOf(e.target.value)[0] ?? ""))}
-              list="sk-city-list"
-              autoComplete="off"
-            />
-          </label>
+
         </form>
         {query.trim() && !searchTrade ? (
           base.length ? (
@@ -223,7 +230,6 @@ export function WorkersPage({
     );
 
   // ----- Results for one trade -----
-  const areas = areasOf(city);
   const total = here.length + travelling.length;
   return (
     <PageFrame
@@ -241,32 +247,8 @@ export function WorkersPage({
         </div>
       }
     >
+      {locationLine}
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3">
-        <label className="grid gap-1 text-xs font-medium">
-          City
-          <input
-            className="full-select !mt-0"
-            value={city}
-            onChange={(e) => {
-              setCity(e.target.value);
-              setArea(areasOf(e.target.value)[0] ?? "");
-            }}
-            list="sk-city-list"
-            autoComplete="off"
-          />
-        </label>
-        <label className="grid gap-1 text-xs font-medium">
-          Area
-          <select
-            className="full-select !mt-0"
-            value={area}
-            onChange={(e) => setArea(e.target.value)}
-          >
-            {areas.map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
-        </label>
         <label className="grid gap-1 text-xs font-medium">
           Job size (₹, optional)
           <Input
@@ -307,14 +289,6 @@ export function WorkersPage({
             />{" "}
             Available now
           </label>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={areaOnly}
-              onChange={(e) => setAreaOnly(e.target.checked)}
-            />{" "}
-            Comes to {area}
-          </label>
         </div>
       </div>
       {!budgetOk && <p className="form-error">Enter the job size as a number, like 15000.</p>}
@@ -337,8 +311,7 @@ export function WorkersPage({
                 variant="outline"
                 onClick={() => (
                   setVerifiedOnly(false),
-                  setTodayOnly(false),
-                  setAreaOnly(false)
+                  setTodayOnly(false)
                 )}
               >
                 Clear filters
