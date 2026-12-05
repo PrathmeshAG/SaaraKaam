@@ -134,7 +134,7 @@ export function WorkersPage({
       <PageFrame title="Pehle apni location chunein" description="Workers dikhane ke liye header se apna city aur area set karein.">
         <div className="rounded-xl border border-border bg-card p-4">
           <p className="text-sm text-muted-foreground">Aapki location set nahi hai. Header mein location picker kholkar city aur area choose karein.</p>
-          <Button className="mt-3" onClick={openHeaderLocationPicker}>Choose location</Button>
+          <Button size="lg" className="mt-3" onClick={openHeaderLocationPicker}>Choose location</Button>
         </div>
       </PageFrame>
     );
