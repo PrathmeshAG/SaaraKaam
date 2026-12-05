@@ -172,7 +172,7 @@ function LocalityPicker() {
   }, [state.profile.city, state.profile.locality]);
 
   const saveLocation = () => {
-    const nextCity = selectedCity.trim().replace(/\\s+/g, " ");
+    const nextCity = selectedCity.trim().replace(/\s+/g, " ");
     if (nextCity.length < 2) {
       toast.error("Choose or enter your city first.");
       return;
