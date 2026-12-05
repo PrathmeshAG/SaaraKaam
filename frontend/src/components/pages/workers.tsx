@@ -25,7 +25,6 @@ import {
   matchScore,
   matchesWorker,
   pickForMe,
-  servesArea,
   serveability,
   sortWorkers,
   tradeFromText,
@@ -63,7 +62,6 @@ export function WorkersPage({
 
   const budgetOk = isValidBudget(budgetText);
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
-  const mine = city === state.profile.city ? state.profile : null;
   const ctx = { city, area, budget, lat: state.profile.lat, lng: state.profile.lng };
 
   const searchTrade = !trade ? tradeFromText(query) : undefined;
@@ -181,7 +179,7 @@ export function WorkersPage({
         {query.trim() && !searchTrade ? (
           base.length ? (
             <div className="mt-5 grid gap-3 md:grid-cols-2">
-              {sortWorkers(base, "Best match", ctx).map((w) => (
+              {sortWorkers(base.filter((w) => serveability(w, city, budget, area).ok), "Best match", ctx).map((w) => (
                 <WorkerCard key={w.id} worker={w} ctx={ctx} />
               ))}
             </div>
