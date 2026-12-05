@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routeTree } from "@/routeTree.gen";
 import { validateWorkerProfileSearch } from "@/routes/workers.$workerId_";
 import { CITIES } from "@/lib/geo";
+import { getSeoLandingPage } from "@/data/seoLocations";
 import { nearestCity } from "@/lib/ranking";
 import { DemoStateProvider, useDemoState } from "@/lib/demo-state";
 
@@ -82,9 +83,10 @@ describe("single location flow", () => {
     expect(nearestCity({ lat: 20.9374, lng: 77.7796 }, CITIES, 35)?.name).toBe("Amravati");
     expect(nearestCity({ lat: 20.7453, lng: 78.6022 }, CITIES, 35)?.name).toBe("Wardha");
     expect(validateWorkerProfileSearch({ city: "Nagpur", urgent: "true" })).toEqual({ urgent: true });
+    expect(getSeoLandingPage("plumber-in-wardha")?.location.city).toBe("Wardha");
   });
 
-  it.each(["/", "/services", "/explore", "/worker", "/welcome", "/workers", "/plumber-in-wardha"])(
+  it.each(["/", "/services", "/explore", "/worker", "/welcome", "/workers"])(
     "keeps the shared shell routes available on %s",
     (path) => {
       const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
