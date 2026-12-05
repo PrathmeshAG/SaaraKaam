@@ -839,18 +839,17 @@ describe.each<Kind>(["memory", "firestore"])("booking address labels on the %s s
   });
 
   it("shows Home and Office labels to workers before and after payment, and to customers throughout", async () => {
-    const s = await setup(kind);
-    await s.core.saveSettings({ requireWorkerReview: false }, "test");
-    const worker = await s.login("9830000001");
-    const customer = await s.login("9830000002");
-    const wid = (await s.call("PUT", "/me/worker", worker.token, profile({ acceptsUrgent: true }))).body["worker"].id as string;
-    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
-    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
-    const availableTimes = slotsFor(wk, date, new Date(s.clock.t));
-
     for (const [index, addressLabel] of (["home", "office"] as const).entries()) {
-      const time = availableTimes[index];
-      expect(time).toBeTruthy();
+      // Isolate each label in its own store so the worker has only one active booking.
+      const s = await setup(kind);
+      await s.core.saveSettings({ requireWorkerReview: false }, "test");
+      const worker = await s.login(`984000000${index + 1}`);
+      const customer = await s.login(`985000000${index + 1}`);
+      const wid = (await s.call("PUT", "/me/worker", worker.token, profile({ acceptsUrgent: true }))).body["worker"].id as string;
+      const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+      const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+      const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+
       const made = await s.call("POST", "/bookings", customer.token, {
         workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur",
         lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "fixed", addressLabel,
@@ -870,7 +869,8 @@ describe.each<Kind>(["memory", "firestore"])("booking address labels on the %s s
       expect(workerBefore).toMatchObject({ addressLabel });
       expect(workerBefore).not.toHaveProperty("addressLabelNote");
 
-      await s.call("POST", `/bookings/${id}/accept`, worker.token, {});
+      const accepted = await s.call("POST", `/bookings/${id}/accept`, worker.token, {});
+      expect(accepted.status).toBe(200);
       const paid = await s.call("POST", `/bookings/${id}/pay`, customer.token, { method: "UPI" });
       expect(paid.status).toBe(200);
 
@@ -886,5 +886,4 @@ describe.each<Kind>(["memory", "firestore"])("booking address labels on the %s s
       expect(workerAfter).toMatchObject({ addressLabel });
       expect(workerAfter).not.toHaveProperty("addressLabelNote");
     }
-  });
-});
+  });});
