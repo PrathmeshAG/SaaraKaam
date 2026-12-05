@@ -76,7 +76,7 @@ export function WorkersPage({
           (!query.trim() || trade || matchesWorker(w, query) || searchTrade?.key === w.trade) &&
           (!verifiedOnly || w.verified) &&
           (!todayOnly ||
-            (w.availableToday && w.accepting && (!clock || isReachableNow(w, clock)))) &&
+            (w.availableToday && w.accepting && (!clock || isReachableNow(w, clock)))),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -177,7 +177,7 @@ export function WorkersPage({
 
         </form>
         {query.trim() && !searchTrade ? (
-          base.length ? (
+          base.some((w) => serveability(w, city, budget, area).ok) ? (
             <div className="mt-5 grid gap-3 md:grid-cols-2">
               {sortWorkers(base.filter((w) => serveability(w, city, budget, area).ok), "Best match", ctx).map((w) => (
                 <WorkerCard key={w.id} worker={w} ctx={ctx} />
