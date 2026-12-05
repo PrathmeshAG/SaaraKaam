@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Filter, Search, UserPlus, Zap } from "lucide-react";
+import { Search, UserPlus, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Art } from "@/components/art";
 import { DemoNotice, openHeaderLocationPicker, PageFrame } from "@/components/sabkaam-shell";
@@ -57,14 +57,12 @@ export function WorkersPage({
   }, [state.profile.city]);
   const area = "";
   const hasLocation = Boolean(city.trim());
-  const cityHasWorkers = workers.some((w) => w.city.toLowerCase() === city.trim().toLowerCase());
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [todayOnly, setTodayOnly] = useState(false);
   const nowMs = useNow(60000);
   const clock = nowMs > 0 ? new Date(nowMs) : null;
-  const [showFar, setShowFar] = useState(false);
 
   const budgetOk = isValidBudget(budgetText);
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
@@ -96,20 +94,17 @@ export function WorkersPage({
       nowMs,
     ],
   );
-  const { here, travelling, far } = useMemo(() => {
+  const { here, travelling } = useMemo(() => {
     const here: Worker[] = [];
     const travelling: Worker[] = [];
-    const far: Worker[] = [];
     for (const w of base) {
       const s = serveability(w, city, budget, area);
       if (s.kind === "local") here.push(w);
       else if (s.ok) travelling.push(w);
-      else far.push(w);
     }
     return {
       here: sortWorkers(here, sort, ctx),
       travelling: sortWorkers(travelling, sort, ctx),
-      far: sortWorkers(far, sort, ctx),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, city, area, budget, sort]);
@@ -299,16 +294,8 @@ export function WorkersPage({
 
       {total === 0 && (
         <EmptyState
-          title={
-            cityHasWorkers
-              ? "Currently no worker is available at this time."
-              : "No workmen listed in this city yet. Workers can join from anywhere in India."
-          }
-          text={
-            cityHasWorkers
-              ? `No ${activeTrade.label.toLowerCase()} can come to ${city} right now. Try another area or time.`
-              : "We have no workers in your city yet. We will open here soon."
-          }
+          title={`${city} mein abhi koi worker available nahi hai`}
+          text={`No ${activeTrade.label.toLowerCase()} can come to ${city} right now. Try another area or time.`}
           action={
             <div className="empty-actions">
               <Button
@@ -374,26 +361,7 @@ export function WorkersPage({
           </div>
         </section>
       )}
-      {far.length > 0 && (
-        <div className="mt-6">
-          <button
-            type="button"
-            className="text-link text-sm"
-            onClick={() => setShowFar((v) => !v)}
-            aria-expanded={showFar}
-          >
-            <Filter size={13} /> {showFar ? "Hide" : "Show"} {far.length} who will not come to{" "}
-            {city}
-          </button>
-          {showFar && (
-            <div className="mt-3 grid gap-3 opacity-80 md:grid-cols-2">
-              {far.map((w) => (
-                <WorkerCard key={w.id} worker={w} ctx={ctx} />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+
     </PageFrame>
   );
 }
