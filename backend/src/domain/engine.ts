@@ -176,6 +176,8 @@ export type CreateInput = {
   city: string;
   area: string;
   address: string;
+  addressLabel?: "home" | "office" | "other" | undefined;
+  addressLabelNote?: string | undefined;
   /** The exact pinned spot. A booking cannot be made without it. */
   lat: number;
   lng: number;
@@ -298,6 +300,8 @@ export function buildBooking(
     city: input.city,
     area: input.area,
     address: input.address.trim(),
+    ...(input.addressLabel ? { addressLabel: input.addressLabel } : {}),
+    ...(input.addressLabelNote ? { addressLabelNote: input.addressLabelNote } : {}),
     mapsUrl: mapsLink(input.lat, input.lng),
     lat: input.lat,
     lng: input.lng,
