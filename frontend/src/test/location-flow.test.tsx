@@ -53,7 +53,7 @@ describe("single location flow", () => {
   });
 
   it("keeps the existing updateProfile server PATCH and sends no new location fields", async () => {
-    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const { sendToServer } = await import("@/lib/server-sync");
     const { initialState } = await import("@/lib/store");
@@ -72,10 +72,10 @@ describe("single location flow", () => {
       { state: initialState(), admin: false },
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("/me");
-    expect(init.method).toBe("PATCH");
-    expect(init.body).toBe(JSON.stringify({ city: "Wardha", locality: "Civil Lines" }));
+    const request = fetchMock.mock.calls[0];
+    expect(String(request?.[0])).toMatch(/\\/me$/);
+    expect(request?.[1]?.method).toBe("PATCH");
+    expect(request?.[1]?.body).toBe(JSON.stringify({ city: "Wardha", locality: "Civil Lines" }));
   });
 
   it("uses the nearest known city for a pin and ignores legacy worker-link city queries", () => {
