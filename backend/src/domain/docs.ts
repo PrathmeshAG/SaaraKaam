@@ -93,6 +93,10 @@ export type BookingDoc = Flow & {
   city: string;
   area: string;
   address: string;
+  /** Optional customer-selected label for this booking address. */
+  addressLabel?: "home" | "office" | "other";
+  /** Custom label, present only when addressLabel is "other". */
+  addressLabelNote?: string;
   mapsUrl: string;
   /** The exact spot the customer pinned on the map. The worker sees it only after payment. */
   lat?: number;
