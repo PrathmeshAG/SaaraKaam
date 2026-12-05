@@ -73,7 +73,7 @@ describe("single location flow", () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const request = fetchMock.mock.calls[0];
-    expect(String(request?.[0])).toMatch(/\\/me$/);
+    expect(String(request?.[0]).endsWith("/me")).toBe(true);
     expect(request?.[1]?.method).toBe("PATCH");
     expect(request?.[1]?.body).toBe(JSON.stringify({ city: "Wardha", locality: "Civil Lines" }));
   });
