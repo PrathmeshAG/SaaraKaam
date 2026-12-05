@@ -276,6 +276,7 @@ export function BookingForm({
                 value={city}
                 onChange={(e) => {
                   setCity(e.target.value);
+                  setArea("");
                   setSuggestedCity(null);
                 }}
                 list="sk-city-list"
@@ -288,8 +289,8 @@ export function BookingForm({
         <div className="grid gap-1">
           <span className="field-label">Booking for:</span>
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Booking for">
-            <Button type="button" variant={!forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
-            <Button type="button" variant={forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
+            <Button type="button" variant={!forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); setArea(state.profile.locality); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
+            <Button type="button" variant={forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setArea(""); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
           </div>
           {!forOther && <p className="text-xs text-muted-foreground">Booking for {state.profile.name || "you"} · Your contact number is prefilled from your profile.</p>}
         </div>
@@ -298,7 +299,7 @@ export function BookingForm({
         <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950" role="status">
           <p>Ye pin {suggestedCity} ke paas hai. City {suggestedCity} kar dein?</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => { setCity(suggestedCity); setSuggestedCity(null); }}>City {suggestedCity} kar dein</Button>
+            <Button type="button" size="sm" onClick={() => { setCity(suggestedCity); setArea(""); setSuggestedCity(null); }}>City {suggestedCity} kar dein</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => setSuggestedCity(null)}>Nahi, rehne do</Button>
           </div>
         </div>
