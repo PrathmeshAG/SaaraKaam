@@ -487,12 +487,15 @@ function RequestCard({ r }: { r: WorkRequest }) {
           )}
         </div>
       </div>
-      <p className="mt-2 flex items-start gap-1.5 text-sm">
+      <p className="mt-2 flex flex-wrap items-start gap-1.5 text-sm">
         <MapPin size={14} className="mt-0.5 shrink-0" />{" "}
-        {paid || r.status === "Completed"
-          ? r.address
-          : `${r.area}, ${r.city} (full address after the customer pays)`}
-      </p>
+        <>
+          {paid || r.status === "Completed"
+            ? r.address
+            : `${r.area}, ${r.city} (full address after the customer pays)`}
+          {r.addressLabel && <span className="ml-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{r.addressLabel === "home" ? "Home" : r.addressLabel === "office" ? "Office" : "Other"}</span>}
+          {(paid || r.status === "Completed") && r.addressLabel === "other" && r.addressLabelNote && <span className="ml-2 text-muted-foreground">{r.addressLabelNote}</span>}
+        </>
       {r.note && <p className="mt-1 rounded-md bg-muted/60 p-2 text-sm">“{r.note}”</p>}
       <dl className="mt-3 grid grid-cols-1 gap-2 text-center text-xs">
         <div className="rounded-lg bg-muted/50 p-2">

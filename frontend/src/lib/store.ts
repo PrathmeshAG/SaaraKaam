@@ -270,6 +270,8 @@ export type Booking = {
   area: string;
   /** Where the worker should come. */
   address: string;
+  addressLabel?: "home" | "office" | "other";
+  addressLabelNote?: string;
   /** Google Maps link to the pinned spot. */
   mapsUrl: string;
   /** The exact spot the customer pinned on the map (the worker sees it after payment). */
@@ -614,6 +616,8 @@ export type Action =
       /** Booking for someone else: who the worker meets at this address. */
       forName?: string;
       forPhone?: string;
+      addressLabel?: "home" | "office" | "other";
+      addressLabelNote?: string;
       date: string;
       time: string;
       /** What the customer expects the whole job to cost, in rupees. For a "visit" job this is ignored. */
@@ -1508,6 +1512,8 @@ export function reducer(state: AppState, action: Action): AppState {
           city: action.city,
           area: action.area,
           address: action.address.trim(),
+          ...(action.addressLabel ? { addressLabel: action.addressLabel } : {}),
+          ...(action.addressLabel === "other" && action.addressLabelNote ? { addressLabelNote: action.addressLabelNote.trim().slice(0, 30) } : {}),
           mapsUrl: action.mapsUrl,
           lat: action.lat,
           lng: action.lng,

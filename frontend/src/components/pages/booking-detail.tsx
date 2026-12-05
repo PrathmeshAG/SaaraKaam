@@ -684,9 +684,11 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             {booking.sizeLabel && (
               <p className="text-sm text-muted-foreground">{booking.sizeLabel}</p>
             )}
-            <p>
+            <p className="flex flex-wrap items-center gap-2">
               {booking.address}, {booking.area}, {booking.city}
+              {booking.addressLabel && <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{booking.addressLabel === "home" ? "Home" : booking.addressLabel === "office" ? "Office" : "Other"}</span>}
             </p>
+            {booking.addressLabel === "other" && booking.addressLabelNote && <p className="mt-1 text-sm text-muted-foreground">{booking.addressLabelNote}</p>
             <div className="mt-2">
               {booking.contactName && (
                 <p className="mb-2 text-sm">

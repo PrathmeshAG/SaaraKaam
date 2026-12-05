@@ -70,7 +70,7 @@ export function LocationPinPicker({
 }: {
   value: Pin | null;
   city: string;
-  onPick: (p: Pin, suggestedAddress?: string) => void;
+  onPick: (p: Pin, suggestedAddress?: string, area?: string) => void;
   showCurrentLocation?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -82,7 +82,6 @@ export function LocationPinPicker({
   const [hits, setHits] = useState<PlaceHit[]>([]);
   const [busy, setBusy] = useState<"" | "gps" | "search">("");
   const [named, setNamed] = useState("");
-  const [areaSuggestion, setAreaSuggestion] = useState("");
   const [gpsError, setGpsError] = useState("");
   const searchSeq = useRef(0);
 
@@ -100,8 +99,7 @@ export function LocationPinPicker({
     }
     const r = await reverseGeocode(p);
     setNamed(r?.line ?? "");
-    setAreaSuggestion(r?.area ?? "");
-    pickRef.current(p, r?.line);
+    pickRef.current(p, r?.line, r?.area ?? "");
   };
 
   useEffect(() => {
