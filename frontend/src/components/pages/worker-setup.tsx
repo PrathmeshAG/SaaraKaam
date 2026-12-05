@@ -13,7 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
-import { areasOf, isValidCityName, normalizeCityName, suggestCityName } from "@/lib/geo";
+import { areasOf, findCity, normalizeCityName } from "@/lib/geo";
+import { canSaveWorkerCity } from "@/lib/worker-city";
 import { compressImage, imageProblem } from "@/lib/image";
 import { mediaEnabled, storeMedia } from "@/lib/upload";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
@@ -258,7 +259,7 @@ export function WorkerSetupPage() {
       if (form.languages.length < 1) e["languages"] = "Pick at least one language.";
     }
     if (i === 1) {
-      if (!isValidCityName(form.city)) e["city"] = "Enter a valid city or town name (letters only).";
+      if (!canSaveWorkerCity(form.city, me?.city)) e["city"] = "Aapka shehar abhi live nahi hai";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
       if (form.travel.mode === "nearby" && form.travel.maxTripKm < 20)
@@ -393,14 +394,6 @@ export function WorkerSetupPage() {
   });
 
   const submit = async () => {
-    const city = normalizeCityName(form.city);
-    const suggestion = suggestCityName(city);
-    if (suggestion && window.confirm(`Did you mean "${suggestion}" instead of "${city}"? Choose Cancel to keep your entered city.`)) {
-      patch({ city: suggestion });
-      toast.info(`City changed to ${suggestion}. Review and submit again.`);
-      setStep(1);
-      return;
-    }
     for (let i = 0; i <= 5; i += 1) {
       if (!validate(i)) {
         setStep(i);
@@ -663,10 +656,14 @@ export function WorkerSetupPage() {
                   City
                   <CityCombobox
                     value={form.city}
-                    placeholder="Search city or enter town"
+                    placeholder="Search supported cities"
                     onChange={(city) => patch({ city, area: areasOf(city)[0] ?? "" })}
                     required
                   />
+                  {me?.city && !findCity(me.city) &&
+                    normalizeCityName(form.city).toLocaleLowerCase() === normalizeCityName(me.city).toLocaleLowerCase() && (
+                      <p className="text-xs text-muted-foreground">Aapka shehar abhi live nahi hai</p>
+                    )}
                   {err("city")}
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
