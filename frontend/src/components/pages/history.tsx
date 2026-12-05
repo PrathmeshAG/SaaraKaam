@@ -100,7 +100,7 @@ export function HistoryPage() {
                   <MapPin size={15} className="shrink-0" />
                   <span className="min-w-0 truncate">{b.area}, {b.city}</span>
                   {b.addressLabel && <span className="inline-flex shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{b.addressLabel === "home" ? "Home" : b.addressLabel === "office" ? "Office" : "Other"}</span>}
-                  {b.addressLabel === "other" && b.addressLabelNote && <span className="text-xs text-muted-foreground">{b.addressLabelNote}</span>
+                  {b.addressLabel === "other" && b.addressLabelNote && <span className="text-xs text-muted-foreground">{b.addressLabelNote}</span>}
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <ReceiptText size={14} className="shrink-0" />

@@ -496,6 +496,7 @@ function RequestCard({ r }: { r: WorkRequest }) {
           {r.addressLabel && <span className="ml-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{r.addressLabel === "home" ? "Home" : r.addressLabel === "office" ? "Office" : "Other"}</span>}
           {(paid || r.status === "Completed") && r.addressLabel === "other" && r.addressLabelNote && <span className="ml-2 text-muted-foreground">{r.addressLabelNote}</span>}
         </>
+      </p>
       {r.note && <p className="mt-1 rounded-md bg-muted/60 p-2 text-sm">“{r.note}”</p>}
       <dl className="mt-3 grid grid-cols-1 gap-2 text-center text-xs">
         <div className="rounded-lg bg-muted/50 p-2">
