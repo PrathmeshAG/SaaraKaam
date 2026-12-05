@@ -248,7 +248,6 @@ export function LocationPinPicker({
       </div>
       {gpsError && showCurrentLocation && <p className="text-xs text-destructive" role="alert">{gpsError} Manual address and pin selection are still available.</p>}
       {named && value && <p className="text-xs text-muted-foreground">Pin is near: {named}</p>}
-      {areaSuggestion && value && <p className="text-xs text-muted-foreground">Area suggestion: {areaSuggestion}. Confirm and enter it manually in the Area field if correct.</p>}
     </div>
   );
 }
