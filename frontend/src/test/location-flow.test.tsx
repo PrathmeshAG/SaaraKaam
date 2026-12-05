@@ -1,0 +1,96 @@
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { createRouter, rootRouteId } from "@tanstack/react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { routeTree } from "@/routeTree.gen";
+import { validateWorkerProfileSearch } from "@/routes/workers.$workerId_";
+import { CITIES } from "@/lib/geo";
+import { getSeoLandingPage } from "@/data/seoLocations";
+import { nearestCity } from "@/lib/ranking";
+import { DemoStateProvider, useDemoState } from "@/lib/demo-state";
+
+const STORAGE_KEY = "sab-kaam-prototype-v3";
+
+function LocationProbe() {
+  const { state, dispatch } = useDemoState();
+  return (
+    <div>
+      <output data-testid="city">{state.profile.city}</output>
+      <button
+        type="button"
+        onClick={() => dispatch({
+          type: "updateProfile",
+          patch: { city: "Wardha", locality: "Civil Lines", placeSet: true },
+        })}
+      >
+        Set Wardha
+      </button>
+    </div>
+  );
+}
+
+describe("single location flow", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("persists a guest's header location in localStorage for the next visit", async () => {
+    const { getByRole } = render(
+      <DemoStateProvider>
+        <LocationProbe />
+      </DemoStateProvider>,
+    );
+    fireEvent.click(getByRole("button", { name: "Set Wardha" }));
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as {
+        profile?: { city?: string; locality?: string };
+      };
+      expect(saved.profile?.city).toBe("Wardha");
+      expect(saved.profile?.locality).toBe("Civil Lines");
+    });
+  });
+
+  it("keeps the existing updateProfile server PATCH and sends no new location fields", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { sendToServer } = await import("@/lib/server-sync");
+    const { initialState } = await import("@/lib/store");
+    await sendToServer(
+      {
+        type: "updateProfile",
+        patch: {
+          city: "Wardha",
+          locality: "Civil Lines",
+          lat: 20.7453,
+          lng: 78.6022,
+          placeSet: true,
+        },
+      },
+      undefined,
+      { state: initialState(), admin: false },
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const request = fetchMock.mock.calls[0];
+    expect(String(request?.[0]).endsWith("/me")).toBe(true);
+    expect(request?.[1]?.method).toBe("PATCH");
+    expect(request?.[1]?.body).toBe(JSON.stringify({ city: "Wardha", locality: "Civil Lines" }));
+  });
+
+  it("uses the nearest known city for a pin and ignores legacy worker-link city queries", () => {
+    expect(nearestCity({ lat: 20.9374, lng: 77.7796 }, CITIES, 35)?.name).toBe("Amravati");
+    expect(nearestCity({ lat: 20.7453, lng: 78.6022 }, CITIES, 35)?.name).toBe("Wardha");
+    expect(validateWorkerProfileSearch({ city: "Nagpur", urgent: "true" })).toEqual({ urgent: true });
+    expect(getSeoLandingPage("plumber-in-wardha")?.location.city).toBe("Wardha");
+  });
+
+  it.each(["/", "/services", "/explore", "/worker", "/welcome", "/workers"])(
+    "keeps the shared shell routes available on %s",
+    (path) => {
+      const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+      expect(router.matchRoutes(path).at(-1)?.routeId).not.toBe(rootRouteId);
+    },
+  );
+});

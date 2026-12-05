@@ -53,12 +53,10 @@ export function WorkerDetailPage({
   workerId,
   again,
   urgent = false,
-  searchCity,
 }: {
   workerId: string;
   again?: string | undefined;
   urgent?: boolean;
-  searchCity?: string | undefined;
 }) {
   const { state, workers, openConversation } = useDemoState();
   const navigate = useNavigate();
@@ -164,7 +162,6 @@ export function WorkerDetailPage({
               again={again}
               urgentMode
               anonymous
-              initialCity={searchCity}
             />
           </div>
         )}
@@ -456,7 +453,6 @@ export function WorkerDetailPage({
               worker={worker}
               again={again}
               urgentMode={urgent}
-              initialCity={searchCity}
             />
           )}
           {unlocked && (

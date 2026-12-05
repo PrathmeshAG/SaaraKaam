@@ -1,11 +1,11 @@
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 // A stand-in for Google Maps, so the test needs no network or key.
 const made = vi.hoisted(() => ({
-  maps: [] as { draggable?: boolean }[],
+  maps: [] as { listeners: Record<string, () => void> }[],
   markers: [] as { draggable?: boolean }[],
 }));
 vi.mock("@/lib/google-maps", () => ({
@@ -14,9 +14,15 @@ vi.mock("@/lib/google-maps", () => ({
     Map: class {
       constructor(el: HTMLElement) {
         el.setAttribute("data-fake-map", "1");
-        made.maps.push({});
+        made.maps.push({ listeners: {} });
       }
-      addListener() {}
+      addListener(event: string, callback: () => void) {
+        const map = made.maps.at(-1);
+        if (map) map.listeners[event] = callback;
+      }
+      getCenter() {
+        return { lat: () => 21.1458, lng: () => 79.0882 };
+      }
       setCenter() {}
       setZoom() {}
     },
@@ -48,14 +54,35 @@ describe("map pin", () => {
     unmount();
   });
 
-  it("draws the picker with a fixed centre pin while the map moves, and search is disabled until there is something to search", async () => {
+  it("commits a single pin update when the customer releases the map", async () => {
+    const { LocationPinPicker } = await import("@/components/location-pin-picker");
+    const picked = vi.fn();
+    const { container } = render(
+      <LocationPinPicker value={null} city="Nagpur" onPick={picked} />,
+    );
+    await waitFor(() => expect(container.querySelector("[data-fake-map]")).toBeTruthy());
+    const map = made.maps.at(-1);
+    expect(map?.listeners["idle"]).toBeUndefined();
+    act(() => map?.listeners["dragend"]?.());
+    await waitFor(() => expect(picked).toHaveBeenCalledTimes(1));
+  });
+
+  it("hides the current-location control when the booking is for someone else", async () => {
+    const { LocationPinPicker } = await import("@/components/location-pin-picker");
+    const { container, queryByRole } = render(
+      <LocationPinPicker value={null} city="Nagpur" showCurrentLocation={false} onPick={vi.fn()} />,
+    );
+    await waitFor(() => expect(container.querySelector("[data-fake-map]")).toBeTruthy());
+    expect(queryByRole("button", { name: /use my current location/i })).toBeNull();
+  });
+
+  it("draws the picker with a fixed centre pin and disables search until there is something to search", async () => {
     const { LocationPinPicker } = await import("@/components/location-pin-picker");
     const picked = vi.fn();
     const { container, getByRole } = render(
       <LocationPinPicker value={null} city="Nagpur" onPick={picked} />,
     );
     await waitFor(() => expect(container.querySelector("[data-fake-map]")).toBeTruthy());
-    // The picker uses a fixed visual centre pin; it must not create a draggable Google marker.\n    expect(made.markers).toHaveLength(1);
     expect(getByRole("button", { name: /search/i })).toHaveProperty("disabled", true);
     expect(getByRole("button", { name: /use my current location/i })).toBeTruthy();
     expect(picked).not.toHaveBeenCalled();
