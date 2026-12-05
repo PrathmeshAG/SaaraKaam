@@ -722,3 +722,93 @@ describe.each<Kind>(["memory", "firestore"])("local job-post bundles on the %s s
     expect(balance?.value).toMatchObject({ total: 5, remaining: 3 });
   });
 });
+
+
+describe.each<Kind>(["memory", "firestore"])("booking address labels on the %s store", (kind) => {
+  it("stores labels, returns them to customers, and reveals custom notes to workers only with the address", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const worker = await s.login("9810000001");
+    const customer = await s.login("9810000002");
+    const saved = await s.call("PUT", "/me/worker", worker.token, profile({ acceptsUrgent: true }));
+    const wid = saved.body["worker"].id as string;
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+
+    const invalid = [
+      { addressLabel: "other" },
+      { addressLabel: "other", addressLabelNote: "   " },
+      { addressLabel: "other", addressLabelNote: "A".repeat(31) },
+      { addressLabel: "home", addressLabelNote: "Mummy ka ghar" },
+      { addressLabelNote: "Mummy ka ghar" },
+    ];
+    for (const label of invalid) {
+      const response = await s.call("POST", "/bookings", customer.token, {
+        workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur",
+        lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "fixed", ...label,
+      });
+      expect(response.status).toBe(400);
+    }
+
+    const made = await s.call("POST", "/bookings", customer.token, {
+      id: "booking-label-custom",
+      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur",
+      lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "fixed",
+      addressLabel: "other", addressLabelNote: "  Mummy ka ghar  ",
+    });
+    expect(made.status).toBe(200);
+    const id = made.body["bookings"][0].id as string;
+    expect(made.body["bookings"][0]).toMatchObject({
+      address: "12 Ring Road, Nagpur",
+      addressLabel: "other",
+      addressLabelNote: "Mummy ka ghar",
+    });
+
+    const stored = await s.store.get<BookingDoc>("bookings", id);
+    expect(stored).toMatchObject({ addressLabel: "other", addressLabelNote: "Mummy ka ghar" });
+
+    const beforePayment = (await s.call("GET", "/sync?since=0", worker.token)).body["bookings"].find(
+      (b: any) => b.id === id && b.role === "worker",
+    );
+    expect(beforePayment.addressLabel).toBe("other");
+    expect(beforePayment.addressLabelNote).toBeUndefined();
+    expect(beforePayment.address).toBe("");
+
+    await s.call("POST", `/bookings/${id}/accept`, worker.token, {});
+    const paid = await s.call("POST", `/bookings/${id}/pay`, customer.token, { method: "UPI" });
+    expect(paid.status).toBe(200);
+
+    const workerView = (await s.call("GET", "/sync?since=0", worker.token)).body["bookings"].find(
+      (b: any) => b.id === id && b.role === "worker",
+    );
+    expect(workerView).toMatchObject({
+      address: "12 Ring Road, Nagpur",
+      addressLabel: "other",
+      addressLabelNote: "Mummy ka ghar",
+    });
+
+    const customerView = (await s.call("GET", "/sync?since=0", customer.token)).body["bookings"].find(
+      (b: any) => b.id === id,
+    );
+    expect(customerView).toMatchObject({ addressLabel: "other", addressLabelNote: "Mummy ka ghar" });
+  });
+
+  it("accepts the old booking payload without either optional label field", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const worker = await s.login("9820000001");
+    const customer = await s.login("9820000002");
+    const wid = (await s.call("PUT", "/me/worker", worker.token, profile())).body["worker"].id as string;
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const made = await s.call("POST", "/bookings", customer.token, {
+      workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "12 Ring Road, Nagpur",
+      lat: 21.1458, lng: 79.0882, date, time: slotsFor(wk, date, new Date(s.clock.t))[0],
+      estimate: 300, kind: "fixed",
+    });
+    expect(made.status).toBe(200);
+    expect(made.body["bookings"][0].addressLabel).toBeUndefined();
+    expect(made.body["bookings"][0].addressLabelNote).toBeUndefined();
+  });
+});
