@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { zoneDecision, zoneMessage } from "@/lib/zones";
-import { areasOf, CITIES, CITY_NAMES, haversineKm } from "@/lib/geo";
+import { CITIES } from "@/lib/geo";
 import { pinLink, validPin } from "@/lib/place";
 import { nearestCity } from "@/lib/ranking";
 import { visitQuote } from "@/lib/payments";
@@ -103,7 +103,6 @@ export function BookingForm({
   const platformWorkEstimate = size ? sizeEstimate(size) : 0;
   const estimate = visit ? visitCharge(worker, km) : platformWorkEstimate;
   const fit = serveability(worker, city, Math.max(estimate, worker.price), area);
-  const nearestPinnedCity = pin ? nearestCity(pin, CITIES, 35) : null;
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
     state.adminSettings.openByDefault ?? true,
@@ -289,8 +288,8 @@ export function BookingForm({
         <div className="grid gap-1">
           <span className="field-label">Booking for:</span>
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Booking for">
-            <Button type="button" variant={!forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={!forOther} onClick={() => setForOther(false)}>Me</Button>
-            <Button type="button" variant={forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={forOther} onClick={() => setForOther(true)}>Someone else</Button>
+            <Button type="button" variant={!forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
+            <Button type="button" variant={forOther ? "default" : "outline"} size="lg" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
           </div>
           {!forOther && <p className="text-xs text-muted-foreground">Booking for {state.profile.name || "you"} · Your contact number is prefilled from your profile.</p>}
         </div>
