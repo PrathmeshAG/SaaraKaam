@@ -29,12 +29,16 @@ async function draw(
     clickableIcons: false,
   });
   if (onMove) {
-    // Uber-style picker: the pin is fixed in the viewport while the map moves underneath it.
-    let firstIdle = true;
-    map.addListener("idle", () => {
-      if (firstIdle) { firstIdle = false; return; }
+    // Commit once when the customer releases the map, not on every intermediate movement.
+    map.addListener("dragend", () => {
       const center = map.getCenter();
       if (center) onMove({ lat: center.lat(), lng: center.lng() });
+    });
+    map.addListener("click", (event: google.maps.MapMouseEvent) => {
+      if (!event.latLng) return;
+      const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
+      map.setCenter(point);
+      onMove(point);
     });
     return { map };
   }
@@ -43,12 +47,12 @@ async function draw(
 }
 
 /** Shown when no Google Maps key is set, or the map cannot load: the address box still works. */
-function MapUnavailable({ small = false }: { small?: boolean }) {
+function MapUnavailable({ small = false, showCurrentLocation = true }: { small?: boolean; showCurrentLocation?: boolean }) {
   return (
     <div className={`pin-map ${small ? "pin-map--small" : ""} pin-map--off`} role="note">
       <span>
-        The map is not available right now. You can still type the full address and use your current
-        location.
+        The map is not available right now. You can still type the full address and choose a spot manually.
+        {showCurrentLocation ? " You can also try your current location." : ""}
       </span>
     </div>
   );
@@ -62,10 +66,12 @@ export function LocationPinPicker({
   value,
   city,
   onPick,
+  showCurrentLocation = true,
 }: {
   value: Pin | null;
   city: string;
   onPick: (p: Pin, suggestedAddress?: string) => void;
+  showCurrentLocation?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const handles = useRef<Handles | null>(null);
@@ -76,6 +82,8 @@ export function LocationPinPicker({
   const [hits, setHits] = useState<PlaceHit[]>([]);
   const [busy, setBusy] = useState<"" | "gps" | "search">("");
   const [named, setNamed] = useState("");
+  const [areaSuggestion, setAreaSuggestion] = useState("");
+  const [gpsError, setGpsError] = useState("");
   const searchSeq = useRef(0);
 
   const settle = async (p: Pin, center = true) => {
@@ -92,6 +100,7 @@ export function LocationPinPicker({
     }
     const r = await reverseGeocode(p);
     setNamed(r?.line ?? "");
+    setAreaSuggestion(r?.area ?? "");
     pickRef.current(p, r?.line);
   };
 
@@ -126,11 +135,14 @@ export function LocationPinPicker({
     try {
       const pos = await locate();
       await settle(pos);
+      setGpsError("");
       toast.success("Pinned to your current location", {
         description: "Move the pin if the work is somewhere else.",
       });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not get your location.");
+      const message = e instanceof Error ? e.message : "Could not get your location. Type the address or move the map manually.";
+      setGpsError(message);
+      toast.error(message);
     } finally {
       setBusy("");
     }
@@ -200,7 +212,7 @@ export function LocationPinPicker({
         </ul>
       )}
       {mapFailed ? (
-        <MapUnavailable />
+        <MapUnavailable showCurrentLocation={showCurrentLocation} />
       ) : (
         <div className="pin-wrap">
           <div ref={box} className="pin-map" role="application" aria-label="Map: move the map to place the fixed pin at the exact spot" />
@@ -208,7 +220,7 @@ export function LocationPinPicker({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={useGps} disabled={busy !== ""}>
+        {showCurrentLocation && <Button type="button" variant="outline" size="sm" onClick={useGps} disabled={busy !== ""}>
           {busy === "gps" ? (
             <span className="spinner" />
           ) : value ? (
@@ -217,14 +229,16 @@ export function LocationPinPicker({
             <LocateFixed size={14} />
           )}{" "}
           Use my current location
-        </Button>
+        </Button>}
         <span className="text-xs text-muted-foreground">
           {value
             ? "Pin is fixed in the centre. Move the map to adjust the spot."
             : "Move the map until the exact spot sits under the centre pin."}
         </span>
       </div>
+      {gpsError && showCurrentLocation && <p className="text-xs text-destructive" role="alert">{gpsError} Manual address and pin selection are still available.</p>}
       {named && value && <p className="text-xs text-muted-foreground">Pin is near: {named}</p>}
+      {areaSuggestion && value && <p className="text-xs text-muted-foreground">Area suggestion: {areaSuggestion}. Confirm and enter it manually in the Area field if correct.</p>}
     </div>
   );
 }
