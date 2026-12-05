@@ -165,6 +165,18 @@ export function LocationPinPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
+  // Keep the map aligned when booking mode changes from Me to Someone else (or back).
+  useEffect(() => {
+    if (!handles.current) return;
+    const c = findCity(city);
+    const target = value && validPin(value)
+      ? value
+      : c
+        ? { lat: c.lat, lng: c.lng }
+        : null;
+    if (target) handles.current.map.setCenter(target);
+  }, [value?.lat, value?.lng, city]);
+
   return (
     <div className="grid gap-2">
       <div className="flex gap-2">
