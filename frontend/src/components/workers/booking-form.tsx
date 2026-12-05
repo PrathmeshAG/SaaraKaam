@@ -283,21 +283,7 @@ export function BookingForm({
           Booking {first} again. Your address is filled in from last time.
         </p>
       )}
-      <div className="grid gap-2 rounded-xl border border-border bg-card p-3">
-        <div className="grid gap-1">
-          <span className="field-label">Booking city</span>
-          <p className="text-sm font-semibold" aria-live="polite">{city || "Choose a supported browse city"}</p>
-          {err("city")}
-        </div>
-        <div className="grid gap-1">
-          <span className="field-label">Booking for</span>
-          <div className="inline-flex w-fit max-w-full rounded-lg border border-border bg-muted/40 p-1" role="radiogroup" aria-label="Booking for">
-            <Button type="button" variant={!forOther ? "default" : "ghost"} size="sm" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
-            <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setArea(""); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
-          </div>
-          {!forOther && <p className="text-xs text-muted-foreground">Booking for {state.profile.name || "you"} · Your number is prefilled.</p>}
-        </div>
-      </div>
+
       {suggestedCity && (
         <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950" role="status">
           <p>Ye pin {suggestedCity} ke paas hai. City badal dein?</p>
@@ -473,6 +459,31 @@ export function BookingForm({
         <p className="text-xs text-muted-foreground">
           {First} is sent to this pin. Search the address or move the map to place the pin at the door or gate.
         </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-2.5 py-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold">Booking for:</span>
+            <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5" role="radiogroup" aria-label="Booking for">
+              <Button type="button" variant={!forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
+              <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setArea(""); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-xs font-semibold">Save as:</span>
+            {(["home", "office", "other"] as const).map((label) => (
+              <Button key={label} type="button" size="sm" className="h-7 px-2 text-xs" variant={addressLabel === label ? "default" : "outline"} aria-pressed={addressLabel === label} onClick={() => { setAddressLabel(label); if (label !== "other") { setAddressLabelNote(""); setErrors((current) => ({ ...current, addressLabelNote: "" })); } }}>
+                {label === "home" ? "Home" : label === "office" ? "Office" : "Other"}
+              </Button>
+            ))}
+          </div>
+          <span className="text-xs text-muted-foreground" aria-live="polite">City: {city || "Not selected"}</span>
+          {addressLabel === "other" && (
+            <div className="w-full">
+              <Input aria-label="Custom address label" placeholder="Name this address (max 30 characters)" value={addressLabelNote} maxLength={30} onChange={(e) => setAddressLabelNote(e.target.value.slice(0, 30))} aria-invalid={Boolean(errors["addressLabelNote"])} />
+              {err("addressLabelNote")}
+            </div>
+          )}
+          {err("city")}
+        </div>
         <LocationPinPicker
           value={pin}
           city={city}
@@ -503,22 +514,7 @@ export function BookingForm({
           aria-invalid={Boolean(errors["address"])}
         />
         {err("address")}
-        <div className="grid gap-2">
-          <span className="field-label">Save as <span className="optional">optional</span></span>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Save booking address as">
-            {(["home", "office", "other"] as const).map((label) => (
-              <Button key={label} type="button" size="sm" variant={addressLabel === label ? "default" : "outline"} aria-pressed={addressLabel === label} onClick={() => { setAddressLabel(label); if (label !== "other") { setAddressLabelNote(""); setErrors((current) => ({ ...current, addressLabelNote: "" })); } }}>
-                {label === "home" ? "Home" : label === "office" ? "Office" : "Other"}
-              </Button>
-            ))}
-          </div>
-          {addressLabel === "other" && (
-            <>
-              <Input aria-label="Custom address label" placeholder="Name this address (max 30 characters)" value={addressLabelNote} maxLength={30} onChange={(e) => setAddressLabelNote(e.target.value.slice(0, 30))} aria-invalid={Boolean(errors["addressLabelNote"])} />
-              {err("addressLabelNote")}
-            </>
-          )}
-        </div>
+
         <label className="field-label" htmlFor="bk-phone">
           Your mobile number
         </label>
@@ -533,6 +529,7 @@ export function BookingForm({
           aria-invalid={Boolean(errors["phone"])}
         />
         {err("phone")}
+        {!forOther && <p className="text-xs text-muted-foreground">Your number is prefilled.</p>}
         <p className="text-xs text-muted-foreground">
           {forOther
             ? `Only ${first} sees the other person's number, and only after you pay. Your own number is not shown to ${first}.`
