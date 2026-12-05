@@ -221,6 +221,7 @@ function LocalityPicker() {
         <p className="px-1 pb-2 text-xs text-muted-foreground">
           Choose where you need workers. This location is used across search and booking.
         </p>
+        <datalist id="header-location-area-list">{areasOf(selectedCity).map((name) => <option key={name} value={name} />)}</datalist>
         <div className="grid gap-2 px-1">
           <label className="grid gap-1 text-xs font-medium" htmlFor="header-location-city">
             City
@@ -229,7 +230,7 @@ function LocalityPicker() {
               value={selectedCity}
               onChange={(e) => {
                 setSelectedCity(e.target.value);
-                setSelectedArea(areasOf(e.target.value)[0] ?? "");
+                setSelectedArea("");
               }}
               list="sk-city-list"
               placeholder="Choose your city"
@@ -243,7 +244,7 @@ function LocalityPicker() {
               id="header-location-area"
               value={selectedArea}
               onChange={(e) => setSelectedArea(e.target.value)}
-              list="sk-area-list"
+              list="header-location-area-list"
               placeholder="Enter your area"
               autoComplete="off"
               maxLength={80}
