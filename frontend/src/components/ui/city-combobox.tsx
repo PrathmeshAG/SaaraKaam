@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, MapPin } from "lucide-react";
-import { CITY_NAMES, normalizeCityName } from "@/lib/geo";
+import { CITIES, normalizeCityName } from "@/lib/geo";
 
 type CityComboboxProps = {
   value: string;
@@ -21,12 +21,14 @@ export function CityCombobox({
 }: CityComboboxProps) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const cityNames = CITIES.map((city) => city.name);
   const options = useMemo(() => {
     const query = normalizeCityName(value).toLocaleLowerCase();
-    if (!query) return CITY_NAMES.slice(0, 12);
-    return CITY_NAMES.filter((city) => city.toLocaleLowerCase().includes(query)).slice(0, 12);
-  }, [value]);
-  const exact = CITY_NAMES.some((city) => city.toLocaleLowerCase() === normalizeCityName(value).toLocaleLowerCase());
+    if (!query) return cityNames;
+    return cityNames.filter((city) => city.toLocaleLowerCase().includes(query));
+  }, [value, cityNames]);
+  const exact = cityNames.some((city) => city.toLocaleLowerCase() === normalizeCityName(value).toLocaleLowerCase());
+  const requestCityUrl = import.meta.env.VITE_WORKER_CITY_REQUEST_URL?.trim() ?? "";
   const choose = (city: string) => {
     onChange(city);
     setOpen(false);
@@ -64,7 +66,6 @@ export function CityCombobox({
             } else if (event.key === "Enter" && open) {
               event.preventDefault();
               if (active < options.length) choose(options[active]);
-              else if (normalizeCityName(value)) setOpen(false);
             } else if (event.key === "Escape") {
               setOpen(false);
             }
@@ -91,16 +92,20 @@ export function CityCombobox({
             </button>
           ))}
           {!exact && normalizeCityName(value).length >= 2 && (
-            <button
-              type="button"
-              role="option"
-              aria-selected={active === options.length}
-              className={`w-full rounded-sm px-3 py-2 text-left text-sm text-primary hover:bg-accent ${active === options.length ? "bg-accent" : ""}`}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(normalizeCityName(value))}
-            >
-              Use “{normalizeCityName(value)}” as entered
-            </button>
+            <div className="grid gap-2 px-3 py-2 text-sm" role="status">
+              <p className="text-muted-foreground">Aapka shehar abhi live nahi hai</p>
+              {requestCityUrl && (
+                <a
+                  href={requestCityUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-fit font-medium text-primary underline underline-offset-4"
+                  onMouseDown={(event) => event.preventDefault()}
+                >
+                  Meri city add karo
+                </a>
+              )}
+            </div>
           )}
           {options.length === 0 && normalizeCityName(value).length < 2 && (
             <p className="px-3 py-2 text-sm text-muted-foreground">Type at least 2 letters to search.</p>
