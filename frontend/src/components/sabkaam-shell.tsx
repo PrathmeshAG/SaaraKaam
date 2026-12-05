@@ -250,7 +250,7 @@ function LocalityPicker() {
               maxLength={80}
             />
           </label>
-          <Button type="button" className="w-full" onClick={saveLocation}>
+          <Button type="button" size="lg" className="w-full" onClick={saveLocation}>
             Save location
           </Button>
         </div>
