@@ -45,7 +45,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
-import { CITIES, CITY_NAMES } from "@/lib/geo";
+import { areasOf, CITIES, CITY_NAMES } from "@/lib/geo";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -150,12 +150,58 @@ function LocationPrompt() {
   );
 }
 
+export function openHeaderLocationPicker() {
+  window.dispatchEvent(new Event("saarakaam:open-location-picker"));
+}
+
 function LocalityPicker() {
   const { state, dispatch } = useDemoState();
   const [open, setOpen] = useState(false);
   const { locality, city } = state.profile;
+  const [selectedCity, setSelectedCity] = useState(city);
+  const [selectedArea, setSelectedArea] = useState(locality);
+
+  useEffect(() => {
+    const openPicker = () => {
+      setSelectedCity(state.profile.city);
+      setSelectedArea(state.profile.locality);
+      setOpen(true);
+    };
+    window.addEventListener("saarakaam:open-location-picker", openPicker);
+    return () => window.removeEventListener("saarakaam:open-location-picker", openPicker);
+  }, [state.profile.city, state.profile.locality]);
+
+  const saveLocation = () => {
+    const nextCity = selectedCity.trim().replace(/\\s+/g, " ");
+    if (nextCity.length < 2) {
+      toast.error("Choose or enter your city first.");
+      return;
+    }
+    dispatch({
+      type: "updateProfile",
+      patch: {
+        city: nextCity,
+        locality: selectedArea.trim().slice(0, 80),
+        lat: undefined,
+        lng: undefined,
+        placeSet: true,
+      },
+    });
+    toast.success(`Location set to ${nextCity}`);
+    setOpen(false);
+  };
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setSelectedCity(city);
+          setSelectedArea(locality);
+        }
+      }}
+    >
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -173,10 +219,42 @@ function LocalityPicker() {
       <PopoverContent align="start" className="locality-popover">
         <p className="popover-title">Your location</p>
         <p className="px-1 pb-2 text-xs text-muted-foreground">
-          {locality ? `${locality}, ${city}` : city || "No city selected"}. Use live location or enter your city manually.
+          Choose where you need workers. This location is used across search and booking.
         </p>
+        <div className="grid gap-2 px-1">
+          <label className="grid gap-1 text-xs font-medium" htmlFor="header-location-city">
+            City
+            <Input
+              id="header-location-city"
+              value={selectedCity}
+              onChange={(e) => {
+                setSelectedCity(e.target.value);
+                setSelectedArea(areasOf(e.target.value)[0] ?? "");
+              }}
+              list="sk-city-list"
+              placeholder="Choose your city"
+              autoComplete="off"
+              maxLength={80}
+            />
+          </label>
+          <label className="grid gap-1 text-xs font-medium" htmlFor="header-location-area">
+            Area
+            <Input
+              id="header-location-area"
+              value={selectedArea}
+              onChange={(e) => setSelectedArea(e.target.value)}
+              list="sk-area-list"
+              placeholder="Enter your area"
+              autoComplete="off"
+              maxLength={80}
+            />
+          </label>
+          <Button type="button" className="w-full" onClick={saveLocation}>
+            Save location
+          </Button>
+        </div>
+        <div className="my-2 border-t border-border" />
         <PlaceActions onDone={() => setOpen(false)} />
-        <Link to="/profile" className="block px-1 py-2 text-sm font-medium text-primary">Enter city manually</Link>
       </PopoverContent>
     </Popover>
   );
