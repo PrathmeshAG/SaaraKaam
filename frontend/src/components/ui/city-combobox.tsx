@@ -16,7 +16,7 @@ type CityComboboxProps = {
 export function CityCombobox({
   value,
   onChange,
-  placeholder = "Search city or enter town",
+  placeholder = "Search supported cities",
   required,
   className = "full-select",
   id,
@@ -60,7 +60,7 @@ export function CityCombobox({
             if (event.key === "ArrowDown") {
               event.preventDefault();
               setOpen(true);
-              setActive((current) => Math.min(current + 1, options.length));
+              setActive((current) => Math.min(current + 1, Math.max(0, options.length - 1)));
             } else if (event.key === "ArrowUp") {
               event.preventDefault();
               setActive((current) => Math.max(0, current - 1));
@@ -76,7 +76,7 @@ export function CityCombobox({
         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       </div>
       {open && (
-        <div className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg" id="sk-city-options" role="listbox" aria-label="Indian cities">
+        <div className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg" id="sk-city-options" role="listbox" aria-label="Supported cities">
           {options.map((city, index) => (
             <button
               key={city}
