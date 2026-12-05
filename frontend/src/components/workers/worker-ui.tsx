@@ -142,7 +142,6 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
     <Link
       to="/workers/$workerId"
       params={{ workerId: worker.id }}
-      search={{ city: ctx.city }}
       data-reveal
       className={`wc ${isPremium(worker) ? "is-ustaad" : ""}`}
     >
