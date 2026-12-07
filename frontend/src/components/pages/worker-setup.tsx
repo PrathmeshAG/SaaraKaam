@@ -317,7 +317,7 @@ export function WorkerSetupPage() {
           toast(
             pro
               ? `You can add up to ${photoLimit} work photos`
-              : `You can add up to ${photoLimit} work photos. Karigar and Ustaad plans can add 10.`,
+              : `You can add up to ${photoLimit} work photos. Pro and Premium plans can add 10.`,
           );
       }
     } catch (err) {
@@ -1120,7 +1120,7 @@ export function WorkerSetupPage() {
                 <p className="text-xs text-muted-foreground">
                   {pro
                     ? "Customers can open these before booking to see your work."
-                    : "Get Karigar or Ustaad to show your Instagram and Facebook on your profile."}
+                    : "Get Pro or Premium to show your Instagram and Facebook on your profile."}
                 </p>
               </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("social")}>+ Add Instagram or Facebook <span className="worker-setup-optional-tag">Optional</span></button>}
 </div></section>            </>

@@ -131,7 +131,7 @@ export function AdminOverview() {
               <span className="queue-icon"><LifeBuoy size={17} /></span>
               <span>
                 <strong>Priority support waiting</strong>
-                <small>Unanswered Ustaad and Karigar requests</small>
+                <small>Unanswered Premium and Pro requests</small>
               </span>
               <span className={`queue-count ${ticketRows.filter((t) => t.status === "Received" && isPrioritySupportTicket(t)).length ? "has-items" : ""}`}>
                 {ticketRows.filter((t) => t.status === "Received" && isPrioritySupportTicket(t)).length}

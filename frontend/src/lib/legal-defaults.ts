@@ -46,7 +46,7 @@ The platform charge is not refunded, except in the cases in the Refund & Cancell
 ## 5. Workers
 - **Profile.** A clear profile photo is compulsory. The green "ID verified" tick means our team saw an original ID. Do not use someone else's photo or identity.
 - **First customer is free.** After that you need a plan to take more customers. A customer is used when you enter the customer's visit code.
-- **Plans.** Mistri ₹129: 3 customers, 5 work photos. Karigar ₹199: 5 customers, Instagram and Facebook on your profile, 10 work photos, Karigar badge, a lift in the list, priority support. Ustaad ₹499: 10 customers, premium Ustaad tag, a place among the first 3 workers shown, priority for booking requests, special support, Instagram and Facebook, 10 work photos. The perks of a plan last until its customers are used. A higher plan can be added or upgraded; a lower plan cannot be bought while a higher one is running, and the plan that is running is shown as your current plan. You can still receive urgent requests with no customers left; the count never goes below zero. A plan cannot be refunded once any of its customers has been used.
+- **Plans.** Basic ₹129: 3 customers, 5 work photos. Pro ₹199: 5 customers, Instagram and Facebook on your profile, 10 work photos, Pro badge, a lift in the list, priority support. Premium ₹499: 10 customers, Premium tag, a place among the first 3 workers shown, priority for booking requests, special support, Instagram and Facebook, 10 work photos. The perks of a plan last until its customers are used. A higher plan can be added or upgraded; a lower plan cannot be bought while a higher one is running, and the plan that is running is shown as your current plan. You can still receive urgent requests with no customers left; the count never goes below zero. A plan cannot be refunded once any of its customers has been used.
 - **Wallet.** The visit charge of a finished job is added to your wallet after the customer confirms it, or automatically 3 hours after you mark the work done if no problem is reported. You can withdraw when the balance reaches the minimum shown. The payout fee is shown before you confirm and deducted once from the withdrawal amount; the remaining amount is sent to your own UPI ID. Money is sent to the UPI ID you enter, which must be your own. Small withdrawals to a UPI ID we have already paid you on are sent automatically; a new UPI ID or a larger amount is checked by our team first. We may check, delay or refuse a payout if something looks wrong.
 - **Arrive on time.** If you have not entered the visit code within one hour after the booked time (for urgent bookings: within two hours after the customer pays), the booking is cancelled automatically, the customer gets a full refund including the platform charge, you lose one customer, and a missed booking is added to your record. Three missed bookings pause your profile for review. If you report that nobody was at home and the team finds the customer was home, it counts as a missed booking too. Message the customer in chat if you will be late.
 
@@ -100,7 +100,7 @@ To run bookings, show nearby workers, take payments and refunds, send alerts, ke
 
 ## 4. Who sees what
 - A worker sees the customer's phone and exact address only after accepting and (where the app says so) after payment. A customer sees a worker's phone only as the worker allows after a booking.
-- Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Karigar and Ustaad plans.
+- Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Pro and Premium plans.
 - Your account and verification details are used only as described in this policy and are not shown to other customers or workers.
 - The ID number and photo are seen only by our verification staff, never by customers or other workers.
 - We do not sell your personal data.
@@ -164,7 +164,7 @@ Raise an issue from the booking page or report the worker. Our team looks at bot
 Refunds go back to the **same payment method** (UPI or card) used to pay, automatically, usually within 2 to 24 hours. Some banks take up to 5 working days. We cannot send a refund to a different account. If a refund fails we try again.
 
 ## 9. Plans and purchases
-- **Worker plans** (Mistri, Karigar, Ustaad) are not refundable once any customer from the plan has been used.
+- **Worker plans** (Basic, Pro, Premium) are not refundable once any customer from the plan has been used.
 - A double charge or a payment that went through but did not give you what you bought is refunded in full.
 - Worker withdrawals: the transfer fee shown at withdrawal is not refunded.
 
@@ -216,7 +216,7 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 - The visit charge is separate compensation for your travel/arrival and initial assessment. Do not present it as part of, include it in, or deduct it from your final work/service price. Clearly agree the final service price separately with the customer.
 - Reach the customer on time. One hour after the booked time without the visit code, the booking is cancelled and fully refunded, you lose 1 customer and a missed booking is recorded. Three missed bookings pause your profile.
 - Give your own government ID when you register. It cannot be changed afterwards; for a correction contact support.
-- Keep your profile photo clear and real. Work photos must be your own work (5 photos; 10 with Karigar or Ustaad).
+- Keep your profile photo clear and real. Work photos must be your own work (5 photos; 10 with Pro or Premium).
 - Do not take extra money, ask for advance payment off the app, or take the customer away from SaaraKaam.
 
 ## What happens if rules are broken

@@ -31,6 +31,9 @@ describe("support priority queue", () => {
       "ustaad-old", "ustaad-new", "karigar", "mistri-new", "legacy", "free", "answered",
     ]);
     expect(supportPlanLabel(undefined)).toBe("Standard");
+    expect(supportPlanLabel("mistri")).toBe("Basic");
+    expect(supportPlanLabel("karigar")).toBe("Pro");
+    expect(supportPlanLabel("ustaad")).toBe("Premium");
   });
 
   it("marks only Ustaad and Karigar as priority support", () => {

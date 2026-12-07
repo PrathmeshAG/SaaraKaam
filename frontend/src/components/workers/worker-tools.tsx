@@ -420,7 +420,7 @@ export function ProTab({ me }: { me: Worker }) {
               aria-current={current ? "true" : undefined}
             >
               {plan.id === "ustaad" ? (
-                <span className="plan-flag is-gold">★ Premium Ustaad</span>
+                <span className="plan-flag is-gold">★ Premium</span>
               ) : current ? (
                 <span className="plan-flag is-free">Current plan</span>
               ) : null}

@@ -586,10 +586,10 @@ describe("paying for a recharge, Pro and a job post with Razorpay", () => {
     const { s, rz, w } = await world();
     const order = await s.call("POST", "/payments/order", w.token, { kind: "worker-plan", planId: "karigar" });
     expect(order.status).toBe(200);
-    expect(order.body["description"]).toMatch(/Karigar plan/i);
+    expect(order.body["description"]).toMatch(/Pro plan/i);
     const sent = rz.orderBodies[rz.orderBodies.length - 1]!;
     expect(sent.receipt.length).toBeLessThanOrEqual(40);
-    expect(sent.notes["description"]).toMatch(/Karigar plan/i);
+    expect(sent.notes["description"]).toMatch(/Pro plan/i);
     expect(sent.notes["customer_email"]).toMatch(/@/);
     expect(sent.notes["user_id"]).toBeTruthy();
     expect(Object.keys(sent.notes).length).toBeLessThanOrEqual(15);

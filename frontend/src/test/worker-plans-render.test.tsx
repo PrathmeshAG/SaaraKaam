@@ -21,9 +21,9 @@ vi.mock("@/lib/worker-plan-pricing", () => ({
   useWorkerPlanPricing: () => ({
     loading: false, error: "", reload: vi.fn(),
     plans: [
-      { id: "mistri", name: "Mistri", price: 129, offerActive: false },
-      { id: "karigar", name: "Karigar", price: 199, offerActive: false },
-      { id: "ustaad", name: "Ustaad", price: 499, offerActive: false },
+      { id: "mistri", name: "Basic", price: 129, offerActive: false },
+      { id: "karigar", name: "Pro", price: 199, offerActive: false },
+      { id: "ustaad", name: "Premium", price: 499, offerActive: false },
     ],
   }),
 }));
@@ -56,13 +56,13 @@ describe("worker plans render", () => {
     mocks.dispatch.mockClear();
   });
 
-  it("renders server-provided prices, shared SLA copy and Premium Ustaad tag", () => {
+  it("renders server-provided prices, shared SLA copy and Premium tag", () => {
     render(<ProTab me={worker()} />);
 
     expect(screen.getByText("6 customers left")).toBeInTheDocument();
     expect(screen.getByText("Priority support: we reply within 2 hours when you send a request from the Support page")).toBeInTheDocument();
     expect(screen.getByText("Priority support when you send a request from the Support page")).toBeInTheDocument();
-    expect(screen.getByText("★ Premium Ustaad")).toBeInTheDocument();
+    expect(screen.getByText("★ Premium")).toBeInTheDocument();
     expect(screen.queryByText("Launch offer")).not.toBeInTheDocument();
     expect(screen.getByText("₹129")).toBeInTheDocument();
     expect(screen.getByText("₹199")).toBeInTheDocument();
@@ -78,14 +78,14 @@ describe("worker plans render", () => {
     expect(locked.closest("article")).not.toHaveClass("is-dim");
   });
 
-  it("shows the current-plan state separately from the Premium Ustaad tag", () => {
+  it("shows the current-plan state separately from the Premium tag", () => {
     render(<ProTab me={worker({ plan: "ustaad", planLeft: 10, leadCredits: 11 })} />);
 
-    expect(screen.getByText("★ Premium Ustaad")).toBeInTheDocument();
+    expect(screen.getByText("★ Premium")).toBeInTheDocument();
     expect(screen.getByText("Current plan")).toBeInTheDocument();
   });
 
-  it("does not advertise Mistri chat support because the plan has no support-team live chat", () => {
+  it("does not advertise Basic chat support because the plan has no support-team live chat", () => {
     const mistri = WORKER_PLANS.find((plan) => plan.id === "mistri");
     expect(mistri?.features.join(" ").toLowerCase()).not.toContain("chat support");
     render(<ProTab me={worker({ plan: "mistri", planLeft: 3, leadCredits: 4 })} />);

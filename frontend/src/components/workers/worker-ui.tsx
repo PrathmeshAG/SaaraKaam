@@ -85,8 +85,8 @@ export function WorkerAvatar({ worker, size = 56 }: { worker: Worker; size?: num
 
 /** Only an active Ustaad plan receives the premium badge. */
 export function PlanBadge({ worker }: { worker: Pick<Worker, "plan" | "planLeft" | "proUntil"> }) {
-  if (isPremium(worker)) return <span className="plan-badge is-ustaad">★ Ustaad</span>;
-  return worker.plan === "karigar" && worker.planLeft > 0 ? <span className="plan-badge is-karigar">Karigar</span> : null;
+  if (isPremium(worker)) return <span className="plan-badge is-ustaad">★ Premium</span>;
+  return worker.plan === "karigar" && worker.planLeft > 0 ? <span className="plan-badge is-karigar">Pro</span> : null;
 }
 
 export function RatingBadge({ worker }: { worker: Pick<Worker, "rating" | "reviews"> }) {
