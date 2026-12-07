@@ -76,7 +76,6 @@ self.addEventListener("push", (event) => {
         tag: tag || "sabkaam-cancel",
         renotify: false,
         silent: true,
-        vibrate: [],
         data: { bookingId },
       });
       const transient = await self.registration.getNotifications({ tag: tag || "sabkaam-cancel" });
@@ -176,7 +175,6 @@ self.addEventListener("notificationclick", (event) => {
             tag: n.tag,
             requireInteraction: true,
             silent: true,
-            vibrate: [],
             data: { url },
           }),
         ),
