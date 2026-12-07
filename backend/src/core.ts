@@ -1568,16 +1568,29 @@ export class Core {
       }
       // First to accept wins. The other workers' requests simply close (no notification: their list updates by itself).
       const refundDocs = await this.persist(tx, out.booking, out.effects, worker as WorkerDoc, customer as UserDoc, siblings, at, touched);
+      const cancelRequests: { userId: string; bookingId: string }[] = [];
+      // A worker who answered their own request already closes that notification locally.
+      // Other transitions out of Requested need a cancellation push to the affected worker.
+      if (b.status === "Requested" && out.booking.status !== "Requested" && !(who === "worker" && isWorker)) {
+        cancelRequests.push({ userId: b.workerOwnerId, bookingId: b.id });
+      }
+      // Accepting or cancelling a grouped request closes its still-pending sibling requests.
+      if (out.booking.status === "Awaiting payment" || out.booking.status === "Cancelled") {
+        for (const sibling of siblings) {
+          if (sibling.status === "Requested") cancelRequests.push({ userId: sibling.workerOwnerId, bookingId: sibling.id });
+        }
+      }
       // The visit charge moves into (or, after a refund, out of) the worker's wallet in the same transaction.
       const delta = Math.round((out.booking.released - b.released) * 100) / 100;
       if (delta !== 0 && workerUser) {
         await tx.update("users", workerUser.id, { wallet: Math.round(((workerUser.wallet ?? 0) + delta) * 100) / 100 });
         touched.add(workerUser.id);
       }
-      return { booking: out.booking, worker: worker as WorkerDoc, effects: out.effects, refundDocs };
+      return { booking: out.booking, worker: worker as WorkerDoc, effects: out.effects, refundDocs, cancelRequests };
     });
     this.userCache.drop(result.booking.workerOwnerId);
     for (const n of result.effects.notices) this.channels.deliver(n);
+    for (const request of result.cancelRequests) this.channels.cancelRequest(request.userId, request.bookingId);
     await this.sendRefunds(result.booking, result.refundDocs);
     touched.add(result.booking.customerId);
     touched.add(result.booking.workerOwnerId);

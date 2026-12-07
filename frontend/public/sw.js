@@ -64,6 +64,25 @@ self.addEventListener("push", (event) => {
     data = { title: "SaaraKaam", body: event.data ? event.data.text() : "" };
   }
   const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/";
+  if (data.type === "cancel_request") {
+    event.waitUntil((async () => {
+      const bookingId = typeof data.bookingId === "string" ? data.bookingId : "";
+      const tag = typeof data.tag === "string" ? data.tag : (bookingId ? `req-${bookingId}` : "");
+      await closeBookingNotification(bookingId, tag);
+      // Chrome expects a visible notification for a push event. This silent, immediately-closed
+      // notification suppresses the generic background-update alert without requesting sound or vibration.
+      await self.registration.showNotification(" ", {
+        body: " ",
+        tag: tag || "sabkaam-cancel",
+        renotify: false,
+        silent: true,
+        data: { bookingId },
+      });
+      const transient = await self.registration.getNotifications({ tag: tag || "sabkaam-cancel" });
+      for (const notification of transient) notification.close();
+    })());
+    return;
+  }
   const actions = Array.isArray(data.actions)
     ? data.actions.slice(0, 2).map((a) => ({ action: String(a.action), title: String(a.title) }))
     : [];
@@ -87,7 +106,9 @@ self.addEventListener("push", (event) => {
       // If the app is open on this phone, let it ring too (it plays the ring sound until the request is answered).
       if (data.ring) {
         const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-        for (const c of list) c.postMessage({ type: "ring", bookingId: data.bookingId || "" });
+        for (const c of list) {
+          if (c.visibilityState === "visible") c.postMessage({ type: "ring", bookingId: data.bookingId || "" });
+        }
       }
     })(),
   );
@@ -110,29 +131,50 @@ async function answer(token, action) {
   return body;
 }
 
+async function closeBookingNotification(bookingId, tag) {
+  const notifications = await self.registration.getNotifications(tag ? { tag } : {});
+  for (const notification of notifications) {
+    const id = notification.data && notification.data.bookingId;
+    if (id && (!bookingId || id === bookingId || notification.tag === tag)) notification.close();
+  }
+  const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of clients) client.postMessage({ type: "stop", bookingId });
+}
+
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "stop") {
+    const bookingId = typeof data.bookingId === "string" ? data.bookingId : "";
+    event.waitUntil(closeBookingNotification(bookingId, bookingId ? `req-${bookingId}` : ""));
+  }
+});
+
+self.addEventListener("notificationclose", (event) => {
+  const data = event.notification.data || {};
+  if (!data.bookingId) return;
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) client.postMessage({ type: "stop", bookingId: data.bookingId });
+  })());
+});
+
 self.addEventListener("notificationclick", (event) => {
   const n = event.notification;
   const d = n.data || {};
   const url = d.url || "/";
   n.close();
   if ((event.action === "accept" || event.action === "decline") && d.token) {
+    event.waitUntil(closeBookingNotification(d.bookingId || "", n.tag));
     const accepted = event.action === "accept";
     event.waitUntil(
       answer(d.token, event.action)
-        .then(() =>
-          self.registration.showNotification(accepted ? "Booking accepted" : "Booking rejected", {
-            body: accepted ? "The customer has been told and can pay now. Tap to open it." : "The customer has been told.",
-            icon: "/icon-192.png",
-            tag: n.tag,
-            data: { url },
-          }),
-        )
         .catch((e) =>
           self.registration.showNotification("Could not answer", {
             body: (e && e.message) || "Open SaaraKaam to answer.",
             icon: "/icon-192.png",
             tag: n.tag,
             requireInteraction: true,
+            silent: true,
             data: { url },
           }),
         ),
