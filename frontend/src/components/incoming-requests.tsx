@@ -109,7 +109,10 @@ export function IncomingRequests() {
         </p>
       )}
       {needsTap && !muted && (
-        <button type="button" className="text-left text-xs underline" onClick={() => setNeedsTap(!startRing())}>
+        <button type="button" className="text-left text-xs underline" onClick={() => {
+            unlockSound();
+            setNeedsTap(!startRing());
+          }}>
           Tap here to turn the ring sound on
         </button>
       )}
