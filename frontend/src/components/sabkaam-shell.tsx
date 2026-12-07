@@ -255,7 +255,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const { state, blocked, unreadNotifications, unreadMessages, businessFlowAccess } = useDemoState();
+  const { state, blocked, unreadNotifications, unreadMessages, businessFlowAccess, me } = useDemoState();
   const t = useT();
   useEffect(() => startReveal(), [pathname]);
   const firstName = state.profile.name.split(" ")[0] || "You";
@@ -390,7 +390,19 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
               <Popover>
                 <PopoverTrigger asChild>
                   <button type="button" className="v2-profile" aria-label="Your account menu">
-                    <span className="profile-avatar">{firstName.charAt(0)}</span>
+                    <span className="profile-avatar profile-avatar-with-photo">
+                      {me?.photo && (
+                        <img
+                          className="header-profile-avatar-photo"
+                          src={me.photo}
+                          alt=""
+                          onError={(event) => {
+                            event.currentTarget.hidden = true;
+                          }}
+                        />
+                      )}
+                      <span>{firstName.charAt(0)}</span>
+                    </span>
                     <span className="v2-hide-sm">{firstName}</span>
                     <ChevronDown size={14} className="v2-hide-sm" />
                   </button>
