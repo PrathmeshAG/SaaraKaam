@@ -2,7 +2,7 @@ import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   AlertTriangle, BarChart3, Building2, CalendarCheck, ChevronDown, ChevronRight,
   ClipboardCheck, FileText, Flag, History, LayoutDashboard, MapPinned, Menu,
-  RefreshCw, Search, Settings, ShieldCheck, Tags, Users, Wallet, Wrench, X,
+  RefreshCw, Search, Settings, ShieldCheck, Tags, Trash2, Users, Wallet, Wrench, X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDemoState } from "@/lib/demo-state";
@@ -26,6 +26,7 @@ const GROUPS = [
   ]},
   { title: "People", items: [
     { to: "/admin/users", label: "People", icon: Users },
+    { to: "/admin/deleted-accounts", label: "Deleted accounts", icon: Trash2 },
     { to: "/admin/workers", label: "Workers", icon: Wrench },
   ]},
   { title: "Finance", items: [
