@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { nowIso, useDemoState } from "@/lib/demo-state";
-import { isRinging, ringMuted, setRingMuted, startRing, stopBookingAlert, stopRing, unlockSound } from "@/lib/ring";
+import { isRinging, ringMuted, setRingMuted, startRing, stopBookingAlert, unlockSound } from "@/lib/ring";
 import { leadsLeft } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
 import { formatINR } from "@/lib/sabkaam";
@@ -19,6 +19,8 @@ export function IncomingRequests() {
   const [muted, setMuted] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
   const previousIds = useRef<string[]>([]);
+  const keyRef = useRef(key);
+  keyRef.current = key;
   const waiting = me
     ? state.workRequests.filter((r) => r.workerId === me.id && r.status === "New" && now > 0 && Date.parse(r.expiresAt) > now)
     : [];

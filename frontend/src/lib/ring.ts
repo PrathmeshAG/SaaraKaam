@@ -105,7 +105,7 @@ export function stopBookingAlert(bookingId?: string): void {
         const id = (notification.data as { bookingId?: string } | null)?.bookingId;
         if (!bookingId || id === bookingId || notification.tag === tag) notification.close();
       }
-      (registration.active ?? navigator.serviceWorker.controller)?.postMessage({ type: "stop", bookingId: bookingId ?? "" });
+      /* The page can close its own notifications directly; do not echo a stop message back to the worker. */
     })
     .catch(() => undefined);
 }
