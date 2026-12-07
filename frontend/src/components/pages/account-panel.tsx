@@ -3,13 +3,18 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { BellRing, ChevronRight, Download, FileText, MessageSquare, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ApiError, api, getToken, setToken } from "@/lib/api";
+import { ApiError, api, getToken } from "@/lib/api";
 import { enablePush } from "@/lib/push";
 import { useDemoState } from "@/lib/demo-state";
 import { ConfirmDialog } from "./shared";
 
 type Check = {
   blockers: string[];
+  warnings: string[];
+  requiresConfirmation: boolean;
+  pendingDeletion: boolean;
+  deletedAt: string;
+  purgeAt: string;
   canRequest: boolean;
   needsReview: boolean;
   pending: boolean;
@@ -29,6 +34,7 @@ export function AccountPanel() {
   const [sms, setSms] = useState(false);
   const [wa, setWa] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingDeletion, setPendingDeletion] = useState(false);
 
   useEffect(() => {
     if (!state.serverLive) return;
@@ -36,7 +42,10 @@ export function AccountPanel() {
       .then(setCfg)
       .catch(() => undefined);
     void api<Check>("/me/delete-check")
-      .then(setCheck)
+      .then((value) => { setCheck(value); setPendingDeletion(value.pendingDeletion); })
+      .catch(() => undefined);
+    void api<{ deletionStatus: string | null }>("/me")
+      .then((value) => setPendingDeletion(value.deletionStatus === "pending deletion"))
       .catch(() => undefined);
   }, [state.serverLive]);
   if (!state.serverLive) return null;
@@ -69,16 +78,26 @@ export function AccountPanel() {
       toast.error(e instanceof ApiError ? e.message : "Could not save");
     }
   };
+  const restore = async () => {
+    setBusy(true);
+    try {
+      await api("/me/restore", { body: {} });
+      setPendingDeletion(false);
+      toast.success("Your account has been restored.");
+      void navigate({ to: "/" });
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Could not restore your account.");
+    } finally { setBusy(false); }
+  };
   const remove = async () => {
     setBusy(true);
     try {
       const r = await api<{ deleted: boolean; pending?: boolean }>("/me/delete", {
-        body: { confirm: "DELETE" },
+        body: { confirm: "DELETE", acknowledgeLoss: Boolean(check?.warnings?.length) },
       });
       if (r.deleted) {
-        setToken("");
-        toast.success("Your account is deleted");
-        void navigate({ to: "/welcome" });
+        setPendingDeletion(true);
+        toast.success("Your account is now pending deletion. You can restore it within 60 days.");
       } else {
         toast.success(
           "Request sent. Staff will check your profile and reply within 2 working days.",
@@ -167,7 +186,13 @@ export function AccountPanel() {
         </span>
         <ChevronRight size={18} />
       </button>
-      <button type="button" onClick={() => setDialog(true)} disabled={check?.pending}>
+      {pendingDeletion ? (
+        <section role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
+          <strong>Account pending deletion</strong>
+          <p>Your account is hidden and access is paused. Sign in and choose Restore to reactivate it before the 60-day window ends.</p>
+          <button type="button" onClick={() => void restore()} disabled={busy}> {busy ? "Please wait…" : "Restore account"} </button>
+        </section>
+      ) : <button type="button" onClick={() => setDialog(true)} disabled={check?.pending}>
         <span className="settings-icon">
           <Trash2 size={18} />
         </span>
@@ -180,7 +205,7 @@ export function AccountPanel() {
           </small>
         </span>
         <ChevronRight size={18} />
-      </button>
+      </button>}
       <ConfirmDialog
         open={dialog}
         onOpenChange={(o) => !o && setDialog(false)}
@@ -188,11 +213,13 @@ export function AccountPanel() {
         description={
           check && check.blockers.length
             ? `Not yet. ${check.blockers.join(" ")}`
+            : check?.warnings?.length
+              ? `${check.warnings.join(" ")} Confirming means you accept that these remaining benefits will be lost without a refund. Your data will not be deleted now; your account stays restorable for 60 days.`
             : check?.needsReview
               ? "Staff will check your worker profile for open work or complaints first. Until then you will not get new bookings. This cannot be undone once approved."
-              : "Your profile, messages and saved items are erased. Payment records stay without your name, as tax law requires. This cannot be undone."
+              : "Your account will be hidden immediately and can be restored for 60 days. No profile, message, booking or payment data is deleted during this period."
         }
-        confirmLabel={busy ? "Please wait…" : check && !check.canRequest ? "OK" : "Yes, delete"}
+        confirmLabel={busy ? "Please wait…" : check && !check.canRequest ? "OK" : "Start 60-day deletion"}
         destructive
         onConfirm={() => {
           if (check && !check.canRequest) return setDialog(false);

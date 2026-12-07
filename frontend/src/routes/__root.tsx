@@ -9,16 +9,20 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { DemoStateProvider } from "@/lib/demo-state";
+import { DemoStateProvider, useDemoState } from "@/lib/demo-state";
 import { SaaraKaamShell } from "@/components/sabkaam-shell";
 import { AlertsPrompt } from "@/components/alerts-prompt";
 import { NotificationPopups } from "@/components/notification-popups";
 import { Toaster } from "@/components/ui/sonner";
 import { registerWorker } from "@/lib/push";
+import { Button } from "@/components/ui/button";
 
 function NotFoundComponent() {
   return (
@@ -166,6 +170,39 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function PendingDeletionGate({ children }: { children: ReactNode }) {
+  const { state, dispatch } = useDemoState();
+  const navigate = useNavigate();
+  const [pending, setPending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!state.serverLive) { setPending(false); return; }
+    void api<{ deletionStatus: string | null }>("/me")
+      .then((result) => setPending(result.deletionStatus === "pending deletion"))
+      .catch(() => setPending(false));
+  }, [state.serverLive]);
+  const restore = async () => {
+    setBusy(true);
+    try {
+      await api("/me/restore", { body: {} });
+      setPending(false);
+      toast.success("Your account has been restored.");
+      void navigate({ to: "/" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not restore your account.");
+    } finally { setBusy(false); }
+  };
+  if (!pending) return <>{children}</>;
+  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 p-5">
+    <section className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl">
+      <h1 className="text-xl font-bold">Your account is pending deletion</h1>
+      <p className="mt-3 text-sm text-muted-foreground">Your account is hidden and access is paused. You can restore it within 60 days. Nothing is automatically restored.</p>
+      <Button className="mt-5 w-full" disabled={busy} onClick={() => void restore()}>{busy ? "Restoring…" : "Restore my account"}</Button>
+      <button className="mt-3 w-full text-sm text-muted-foreground underline" type="button" onClick={() => { dispatch({ type: "signOut" }); void navigate({ to: "/welcome" }); }}>Sign out</button>
+    </section>
+  </div>;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
@@ -178,7 +215,7 @@ function RootComponent() {
         <SaaraKaamShell>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <PlaceLists />
-          <Outlet />
+          <PendingDeletionGate><Outlet /></PendingDeletionGate>
         </SaaraKaamShell>
         <NotificationPopups />
         <AlertsPrompt />
