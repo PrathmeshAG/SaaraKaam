@@ -19,13 +19,13 @@ export function IncomingRequests() {
   const [muted, setMuted] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
   const previousIds = useRef<string[]>([]);
-  const keyRef = useRef(key);
-  keyRef.current = key;
   const waiting = me
     ? state.workRequests.filter((r) => r.workerId === me.id && r.status === "New" && now > 0 && Date.parse(r.expiresAt) > now)
     : [];
   const first = waiting[0];
   const key = waiting.map((r) => r.id).join(",");
+  const keyRef = useRef(key);
+  keyRef.current = key;
 
   useEffect(() => setMuted(ringMuted()), []);
   // Ring while something waits. A browser that wants a tap first gets one from the bar below.
@@ -57,14 +57,14 @@ export function IncomingRequests() {
   useEffect(() => {
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") stopBookingAlert();
-      else if (key && !ringMuted()) setNeedsTap(!startRing());
+      else if (keyRef.current && !ringMuted()) setNeedsTap(!startRing());
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       stopBookingAlert();
     };
-  }, [key]);
+  }, []);
 
   if (!me || !first) return null;
   const credits = leadsLeft(state, me);
