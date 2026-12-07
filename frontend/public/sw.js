@@ -136,7 +136,7 @@ async function closeBookingNotification(bookingId, tag) {
   const notifications = await self.registration.getNotifications(tag ? { tag } : {});
   for (const notification of notifications) {
     const id = notification.data && notification.data.bookingId;
-    if (!bookingId || id === bookingId || notification.tag === tag) notification.close();
+    if (id && (!bookingId || id === bookingId || notification.tag === tag)) notification.close();
   }
   const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   for (const client of clients) client.postMessage({ type: "stop", bookingId });
@@ -169,20 +169,14 @@ self.addEventListener("notificationclick", (event) => {
     const accepted = event.action === "accept";
     event.waitUntil(
       answer(d.token, event.action)
-        .then(() =>
-          self.registration.showNotification(accepted ? "Booking accepted" : "Booking rejected", {
-            body: accepted ? "The customer has been told and can pay now. Tap to open it." : "The customer has been told.",
-            icon: "/icon-192.png",
-            tag: n.tag,
-            data: { url },
-          }),
-        )
         .catch((e) =>
           self.registration.showNotification("Could not answer", {
             body: (e && e.message) || "Open SaaraKaam to answer.",
             icon: "/icon-192.png",
             tag: n.tag,
             requireInteraction: true,
+            silent: true,
+            vibrate: [],
             data: { url },
           }),
         ),

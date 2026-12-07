@@ -87,7 +87,7 @@ export function stopRing(): void {
   }
   activeOscillators.clear();
   try {
-    navigator.vibrate?.(0);
+    if (typeof navigator !== "undefined") navigator.vibrate?.(0);
   } catch {
     /* not every phone can vibrate */
   }
@@ -103,7 +103,7 @@ export function stopBookingAlert(bookingId?: string): void {
       const notifications = await registration.getNotifications(tag ? { tag } : {});
       for (const notification of notifications) {
         const id = (notification.data as { bookingId?: string } | null)?.bookingId;
-        if (!bookingId || id === bookingId || notification.tag === tag) notification.close();
+        if (id && (!bookingId || id === bookingId || notification.tag === tag)) notification.close();
       }
       /* The page can close its own notifications directly; do not echo a stop message back to the worker. */
     })
