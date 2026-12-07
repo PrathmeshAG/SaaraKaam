@@ -16,7 +16,15 @@ export type DeletionDoc = {
   id: string; // the person's id
   name: string;
   email: string;
-  status: "Pending review" | "Rejected" | "Done";
+  phone?: string;
+  /** Pending review is the legacy worker-approval queue; deletion lifecycle values are separate. */
+  status: "Pending review" | "Rejected" | "Done" | "pending deletion" | "restored" | "purged";
+  role?: "customer" | "worker";
+  deletedAt?: string;
+  purgeAt?: string;
+  purgedAt?: string;
+  workerStatusBefore?: string | undefined;
+  workerAcceptingBefore?: boolean | undefined;
   requestedAt: string;
   decidedAt: string;
   decidedBy: string;
@@ -24,7 +32,31 @@ export type DeletionDoc = {
 };
 const OPEN = ["Awaiting payment", "Requested", "Confirmed", "Quote sent", "In progress", "Awaiting confirmation", "Disputed"];
 const GONE = "Deleted user";
+const DELETION_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
 let coreRef: Core;
+
+/** Starts the reversible 60-day window without removing or anonymizing any account data. */
+async function beginPendingDeletion(core: Core, u: UserDoc, role: "customer" | "worker", decidedBy = "self"): Promise<DeletionDoc> {
+  const now = core.clock();
+  const purgeAt = new Date(new Date(now).getTime() + DELETION_WINDOW_MS).toISOString();
+  const worker = u.workerId ? await core.store.get<WorkerDoc>("workers", u.workerId) : undefined;
+  const previous = await core.store.get<DeletionDoc>("deletions", u.id);
+  const deletion: DeletionDoc = {
+    id: u.id, name: u.name, email: u.email, phone: u.phone, role, status: "pending deletion",
+    requestedAt: now, deletedAt: now, purgeAt, decidedAt: now, decidedBy, note: "",
+    workerStatusBefore: previous?.workerStatusBefore ?? worker?.status, workerAcceptingBefore: previous?.workerAcceptingBefore ?? worker?.accepting,
+  };
+  await core.store.set<UserDoc>("users", { ...u, deletionStatus: "pending deletion", deletedAt: now, purgeAt, pushSubs: [], updatedAt: now, rev: u.rev + 1 });
+  await core.store.set<DeletionDoc>("deletions", deletion);
+  if (worker) {
+    const hidden = { ...worker, status: "Suspended" as const, accepting: false, updatedAt: now };
+    await core.store.set("workers", hidden);
+    core.workers.upsert(hidden);
+  }
+  core.dropUser(u.id);
+  core.touch([u.id]);
+  return deletion;
+}
 
 /** Everything that stops this person from leaving right now, in plain words. */
 export async function blockersFor(core: Core, u: UserDoc, forAdmin = false): Promise<string[]> {
@@ -111,23 +143,32 @@ export const accountModule: Module = {
       const u = await core.mustUser(a.userId);
       const blockers = await blockersFor(core, u);
       const pending = await store.get<DeletionDoc>("deletions", u.id);
-      return { blockers, canRequest: blockers.length === 0, needsReview: Boolean(u.workerId), pending: pending?.status === "Pending review", rejectedNote: pending?.status === "Rejected" ? pending.note : "" };
+      const worker = u.workerId ? await store.get<WorkerDoc>("workers", u.workerId) : undefined;
+      const warnings = [
+        ...(u.workerId && (worker?.planLeft ?? 0) > 0 ? [`Your active worker plan has ${worker?.planLeft} customer uses remaining. They will be lost after deletion and will not be refunded.`] : []),
+        ...(u.referralCredit > 0 ? [`You have ₹${u.referralCredit} referral credits. They will be lost after deletion and will not be refunded.`] : []),
+      ];
+      return { blockers, warnings, requiresConfirmation: warnings.length > 0, canRequest: blockers.length === 0, needsReview: Boolean(u.workerId), pending: pending?.status === "Pending review", pendingDeletion: u.deletionStatus === "pending deletion", deletedAt: u.deletedAt ?? "", purgeAt: u.purgeAt ?? "", rejectedNote: pending?.status === "Rejected" ? pending.note : "" };
     });
     app.post("/me/delete", async (req) => {
       const a = await h.user(req);
-      h.parse(z.object({ confirm: z.literal("DELETE") }), req.body);
+      const body = h.parse(z.object({ confirm: z.literal("DELETE"), acknowledgeLoss: z.boolean().optional().default(false) }), req.body);
       const u = await core.mustUser(a.userId);
       const blockers = await blockersFor(core, u);
       if (blockers.length) return bad(`You cannot delete your account yet. ${blockers.join(" ")}`, 409);
+      const worker = u.workerId ? await store.get<WorkerDoc>("workers", u.workerId) : undefined;
+      const hasLoss = Boolean((worker?.planLeft ?? 0) > 0 || u.referralCredit > 0);
+      if (hasLoss && !body.acknowledgeLoss) return bad("Confirm that your remaining worker-plan uses and referral credits will be lost without a refund.", 400);
       if (!u.workerId) {
-        await performDelete(core, u);
-        return { deleted: true };
+        await beginPendingDeletion(core, u, "customer");
+        return { deleted: true, pendingDeletion: true };
       }
       const prev = await store.get<DeletionDoc>("deletions", u.id);
       if (prev?.status === "Pending review") return { deleted: false, pending: true };
-      await store.set<DeletionDoc>("deletions", { id: u.id, name: u.name, email: u.email, status: "Pending review", requestedAt: core.clock(), decidedAt: "", decidedBy: "", note: "" });
-      // Stop new customers while staff check.
+      // Capture the original listing state before pausing new requests for staff review.
       const w = await store.get<WorkerDoc>("workers", u.workerId);
+      await store.set<DeletionDoc>("deletions", { id: u.id, name: u.name, email: u.email, phone: u.phone, role: "worker", status: "Pending review", requestedAt: core.clock(), decidedAt: "", decidedBy: "", note: "", workerStatusBefore: w?.status, workerAcceptingBefore: w?.accepting });
+      // Stop new customers while staff check.
       if (w) {
         const next = { ...w, accepting: false, updatedAt: core.clock() };
         await store.set("workers", next);
@@ -136,6 +177,55 @@ export const accountModule: Module = {
       await core.notify(u.id, { userId: u.id, kind: "admin", title: "Deletion request received", text: "Staff will check your profile for open work and reply within 2 working days.", to: "/settings" });
       await core.touch([u.id]);
       return { deleted: false, pending: true };
+    });
+
+    app.post("/me/restore", async (req) => {
+      const a = await h.user(req);
+      const u = await core.mustUser(a.userId);
+      if (u.deletionStatus !== "pending deletion") return bad("This account has no pending deletion.", 409);
+      if (!u.purgeAt || new Date(u.purgeAt).getTime() <= new Date(core.clock()).getTime()) return bad("The restore window has expired.", 410);
+      const d = await store.get<DeletionDoc>("deletions", u.id);
+      const { deletionStatus: _ds, deletedAt: _da, purgeAt: _pa, ...activeUser } = u;
+      const restored: UserDoc = { ...activeUser, updatedAt: core.clock(), rev: u.rev + 1 };
+      await store.set<UserDoc>("users", restored);
+      if (u.workerId) {
+        const w = await store.get<WorkerDoc>("workers", u.workerId);
+        if (w) {
+          const next = { ...w, status: (d?.workerStatusBefore as WorkerDoc["status"] | undefined) ?? "Live", accepting: d?.workerAcceptingBefore ?? true, updatedAt: core.clock() };
+          await store.set("workers", next);
+          core.workers.upsert(next);
+        }
+      }
+      if (d) await store.set<DeletionDoc>("deletions", { ...d, status: "restored", decidedAt: core.clock(), decidedBy: "account owner" });
+      core.dropUser(u.id);
+      core.touch([u.id]);
+      return { restored: true };
+    });
+
+    app.get("/admin/deleted-accounts", async (req) => {
+      h.admin(req, "admin");
+      const rows = await store.query<DeletionDoc>("deletions", { orderBy: ["requestedAt", "desc"], limit: 500 });
+      return { accounts: rows.map((d) => ({ ...d, daysRemaining: Math.max(0, Math.ceil((new Date(d.purgeAt ?? 0).getTime() - new Date(core.clock()).getTime()) / 86_400_000)) })) };
+    });
+
+    app.post("/admin/deleted-accounts/:id/restore", async (req) => {
+      const adm = h.admin(req, "admin");
+      const d = await store.get<DeletionDoc>("deletions", h.idParam(req));
+      if (!d || d.status !== "pending deletion") return bad("Pending deleted account not found.", 404);
+      if (!d.purgeAt || new Date(d.purgeAt).getTime() <= new Date(core.clock()).getTime()) return bad("The restore window has expired.", 410);
+      const u = await store.get<UserDoc>("users", d.id);
+      if (!u || u.deletionStatus !== "pending deletion") return bad("Account is not pending deletion.", 409);
+      const { deletionStatus: _ds, deletedAt: _da, purgeAt: _pa, ...activeUser } = u;
+      const restored: UserDoc = { ...activeUser, updatedAt: core.clock(), rev: u.rev + 1 };
+      await store.set<UserDoc>("users", restored);
+      if (u.workerId) {
+        const w = await store.get<WorkerDoc>("workers", u.workerId);
+        if (w) { const next = { ...w, status: (d.workerStatusBefore as WorkerDoc["status"] | undefined) ?? "Live", accepting: d.workerAcceptingBefore ?? true, updatedAt: core.clock() }; await store.set("workers", next); core.workers.upsert(next); }
+      }
+      await store.set<DeletionDoc>("deletions", { ...d, status: "restored", decidedAt: core.clock(), decidedBy: adm.label ?? "admin" });
+      core.dropUser(u.id);
+      core.touch([u.id]);
+      return { restored: true };
     });
 
     app.post("/admin/deletions/:id/decide", async (req) => {
@@ -148,8 +238,9 @@ export const accountModule: Module = {
       if (b.decision === "approve") {
         const blockers = await blockersFor(core, u, true);
         if (blockers.length) return bad(`Cannot approve yet: ${blockers.join(" ")}`, 409);
-        await performDelete(core, u);
-        await store.set<DeletionDoc>("deletions", { ...d, name: GONE, email: "", status: "Done", decidedAt: core.clock(), decidedBy: adm.label ?? "admin", note: b.note });
+        await beginPendingDeletion(core, u, "worker", adm.label ?? "admin");
+        const current = await store.get<DeletionDoc>("deletions", d.id);
+        await store.set<DeletionDoc>("deletions", { ...d, ...current, status: "pending deletion", role: "worker", decidedAt: core.clock(), decidedBy: adm.label ?? "admin", note: b.note });
         await core.audit(adm.label ?? "admin", `Approved account deletion of ${d.name}`);
       } else {
         if (b.note.trim().length < 3) return bad("Write the reason for the worker.");

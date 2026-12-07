@@ -2,6 +2,7 @@
 export class TtlCache<T> {
   private items = new Map<string, { value: T; until: number }>();
   private loading = new Map<string, Promise<T | undefined>>();
+  private generations = new Map<string, number>();
   hits = 0;
   loads = 0;
   constructor(
@@ -24,13 +25,18 @@ export class TtlCache<T> {
     }
     const running = this.loading.get(key);
     if (running) return running;
+    const generation = this.generations.get(key) ?? 0;
     const p = (async () => {
       this.loads += 1;
       const value = await load();
-      if (value !== undefined) this.put(key, value);
+      // A drop may happen while the load is in flight. Never repopulate with that stale result.
+      if (value !== undefined && (this.generations.get(key) ?? 0) === generation) this.put(key, value);
       return value;
-    })().finally(() => this.loading.delete(key));
+    })();
     this.loading.set(key, p);
+    void p.finally(() => {
+      if (this.loading.get(key) === p) this.loading.delete(key);
+    });
     return p;
   }
   put(key: string, value: T) {
@@ -41,9 +47,13 @@ export class TtlCache<T> {
     this.items.set(key, { value, until: this.now() + this.ttlMs });
   }
   drop(key: string) {
+    this.generations.set(key, (this.generations.get(key) ?? 0) + 1);
     this.items.delete(key);
+    this.loading.delete(key);
   }
   clear() {
+    for (const key of this.loading.keys()) this.generations.set(key, (this.generations.get(key) ?? 0) + 1);
     this.items.clear();
+    this.loading.clear();
   }
 }
