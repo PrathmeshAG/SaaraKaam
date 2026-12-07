@@ -239,7 +239,7 @@ function SupportRequests() {
         </div>
       </div>
       {tickets.length === 0 ? (
-        <EmptyState title="No priority requests waiting." text="Ustaad and Karigar support requests appear here." />
+        <EmptyState title="No priority requests waiting." text="Premium and Pro support requests appear here." />
       ) : (
         <div className="moderation-list">
           {tickets.map((t) => <TicketCard key={t.id} ticket={t} />)}
