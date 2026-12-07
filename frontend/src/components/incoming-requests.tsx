@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { BellOff, BellRing, Check, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { nowIso, useDemoState } from "@/lib/demo-state";
-import { isRinging, ringMuted, setRingMuted, startRing, stopRing, unlockSound } from "@/lib/ring";
+import { isRinging, ringMuted, setRingMuted, startRing, stopBookingAlert, stopRing, unlockSound } from "@/lib/ring";
 import { leadsLeft } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
 import { formatINR } from "@/lib/sabkaam";
@@ -18,6 +18,7 @@ export function IncomingRequests() {
   const now = useNow(1000);
   const [muted, setMuted] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
+  const previousIds = useRef<string[]>([]);
   const waiting = me
     ? state.workRequests.filter((r) => r.workerId === me.id && r.status === "New" && now > 0 && Date.parse(r.expiresAt) > now)
     : [];
@@ -27,8 +28,13 @@ export function IncomingRequests() {
   useEffect(() => setMuted(ringMuted()), []);
   // Ring while something waits. A browser that wants a tap first gets one from the bar below.
   useEffect(() => {
+    const currentIds = waiting.map((request) => request.id);
+    for (const id of previousIds.current) {
+      if (!currentIds.includes(id)) stopBookingAlert(id);
+    }
+    previousIds.current = currentIds;
     if (!key) {
-      stopRing();
+      stopBookingAlert();
       setNeedsTap(false);
       return;
     }
@@ -39,18 +45,31 @@ export function IncomingRequests() {
   useEffect(() => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const onMessage = (e: MessageEvent) => {
-      if ((e.data as { type?: string } | null)?.type === "ring" && !ringMuted()) setNeedsTap(!startRing());
+      const message = e.data as { type?: string; bookingId?: string } | null;
+      if (message?.type === "stop") stopBookingAlert(message.bookingId);
+      if (message?.type === "ring" && document.visibilityState === "visible" && !ringMuted()) setNeedsTap(!startRing());
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, []);
-  useEffect(() => () => stopRing(), []);
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") stopBookingAlert();
+      else if (key && !ringMuted()) setNeedsTap(!startRing());
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      stopBookingAlert();
+    };
+  }, [key]);
 
   if (!me || !first) return null;
   const credits = leadsLeft(state, me);
   const left = Date.parse(first.expiresAt) - now;
   const answer = (response: "accept" | "decline") => {
     unlockSound();
+    stopBookingAlert(first.id);
     dispatch({ type: "respondRequest", id: first.id, response, at: nowIso() });
     toast(response === "accept" ? `Accepted. The customer has ${state.adminSettings.payWindowMins} minutes to pay.` : "Rejected.");
   };

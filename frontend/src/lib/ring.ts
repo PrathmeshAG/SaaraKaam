@@ -5,6 +5,7 @@ const OFF_KEY = "sabkaam:ring-off";
 const EVERY_MS = 2600;
 let ctx: AudioContext | null = null;
 let timer: number | undefined;
+const activeOscillators = new Set<OscillatorNode>();
 
 export function ringMuted(): boolean {
   try {
@@ -48,6 +49,8 @@ function burst(c: AudioContext) {
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
       osc.connect(gain).connect(c.destination);
       osc.start(start);
+      activeOscillators.add(osc);
+      osc.onended = () => activeOscillators.delete(osc);
       osc.stop(start + 0.5);
     }
   }
@@ -75,6 +78,36 @@ export function startRing(): boolean {
 export function stopRing(): void {
   if (timer !== undefined) window.clearInterval(timer);
   timer = undefined;
+  for (const oscillator of activeOscillators) {
+    try {
+      oscillator.stop();
+    } catch {
+      /* it may already have stopped */
+    }
+  }
+  activeOscillators.clear();
+  try {
+    navigator.vibrate?.(0);
+  } catch {
+    /* not every phone can vibrate */
+  }
+}
+
+/** One stop entry point for the in-page ring and this booking's phone notification. */
+export function stopBookingAlert(bookingId?: string): void {
+  stopRing();
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.ready
+    .then(async (registration) => {
+      const tag = bookingId ? `req-${bookingId}` : undefined;
+      const notifications = await registration.getNotifications(tag ? { tag } : {});
+      for (const notification of notifications) {
+        const id = (notification.data as { bookingId?: string } | null)?.bookingId;
+        if (!bookingId || id === bookingId || notification.tag === tag) notification.close();
+      }
+      (registration.active ?? navigator.serviceWorker.controller)?.postMessage({ type: "stop", bookingId: bookingId ?? "" });
+    })
+    .catch(() => undefined);
 }
 /** Call from a tap: lets the browser play sound from now on. */
 export function unlockSound(): void {
