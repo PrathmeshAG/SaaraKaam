@@ -34,7 +34,7 @@ const PLAN_RANK: Record<SupportPlanTier, number> = {
 
 export function supportPlanLabel(plan?: SupportPlanTier): string {
   if (!plan) return "Standard";
-  return plan === "ustaad" ? "Ustaad" : plan === "karigar" ? "Karigar" : plan === "mistri" ? "Mistri" : "Free";
+  return plan === "ustaad" ? "Premium" : plan === "karigar" ? "Pro" : plan === "mistri" ? "Basic" : "Free";
 }
 
 export function supportPlanBadgeClass(plan?: SupportPlanTier): string {
