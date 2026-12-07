@@ -17,6 +17,10 @@ export type UserDoc = {
   city: string;
   locality: string;
   status: "Active" | "Suspended" | "Deleted";
+  /** Separate reversible account-deletion lifecycle; does not change the meaning of status. */
+  deletionStatus?: "pending deletion";
+  deletedAt?: string;
+  purgeAt?: string;
   /** Money the person can withdraw (a worker's released visit charges, less withdrawals), in rupees. */
   wallet?: number;
   /** Browser push subscriptions (JSON), newest last, at most 5. */

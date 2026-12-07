@@ -16,7 +16,11 @@ export type DeletionDoc = {
   id: string; // the person's id
   name: string;
   email: string;
-  status: "Pending review" | "Rejected" | "Done";
+  status: "Pending review" | "Rejected" | "Done" | "pending deletion" | "restored" | "purged";
+  role?: "customer" | "worker";
+  deletedAt?: string;
+  purgeAt?: string;
+  purgedAt?: string;
   requestedAt: string;
   decidedAt: string;
   decidedBy: string;
