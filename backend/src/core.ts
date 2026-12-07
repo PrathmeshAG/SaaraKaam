@@ -637,6 +637,8 @@ export class Core {
     return { id: newId("n"), at, read: false, ...n };
   }
   async notify(userId: string, n: Notice) {
+    const account = await this.user(userId);
+    if (account?.deletionStatus === "pending deletion") return;
     await this.store.set("notifications", this.notice({ ...n, userId }, this.clock()));
     this.channels.deliver({ ...n, userId });
   }

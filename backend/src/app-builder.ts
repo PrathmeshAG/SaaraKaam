@@ -255,6 +255,18 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const minimum: AdminRole = reviewerOnlyRoutes.some((route) => route.test(signature)) ? "reviewer" : "admin";
     admin(req, minimum);
   });
+  // Pending-deletion sessions are restricted centrally, before any module route runs.
+  // Only the account snapshot and explicit restore endpoint remain available.
+  app.addHook("preHandler", async (req) => {
+    const path = (req.url.split("?")[0] ?? "").replace(/\/$/, "") || "/";
+    if (path === "/me" || path === "/me/restore" || path === "/health" || path === "/ready") return;
+    const c = claims(req);
+    if (c?.role !== "user" || typeof c.sub !== "string") return;
+    const u = await core.user(c.sub);
+    if (u?.deletionStatus === "pending deletion")
+      throw new HttpError(403, "Your account is pending deletion. Restore it to continue.");
+  });
+
   const parse = <T extends z.ZodTypeAny>(s: T, v: unknown): z.infer<T> => s.parse(v);
   const idParam = (req: FastifyRequest, name = "id") => (req.params as Record<string, string>)[name] ?? "";
 
@@ -321,7 +333,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     if (!who.emailVerified)
       return reply.code(403).send({ error: "Verify your email first. We sent you a link." });
     const u = await core.loginIdentity(who);
-    if (u.status !== "Active") return reply.code(403).send({ error: "Your account is paused. Contact support." });
+    if (u.status !== "Active" && u.deletionStatus !== "pending deletion") return reply.code(403).send({ error: "Your account is paused. Contact support." });
     const token = signToken({ sub: u.id, role: "user" }, config.jwtSecret, config.sessionDays * 86400);
     return { token, user: publicUser(u) };
   });
@@ -401,7 +413,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   app.get("/me", async (req) => {
     const a = await user(req);
     const u = await core.mustUser(a.userId);
-    return { user: publicUser(u), rev: u.rev, businessFlowAccess: canAccessBusinessFlow(u) };
+    return { user: publicUser(u), rev: u.rev, businessFlowAccess: canAccessBusinessFlow(u), deletionStatus: u.deletionStatus ?? null, deletedAt: u.deletedAt ?? null, purgeAt: u.purgeAt ?? null };
   });
   app.patch("/me", async (req) => {
     const a = await user(req);
