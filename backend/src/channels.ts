@@ -61,6 +61,29 @@ export class Channels {
       webpush.setVapidDetails(opts.push.subject, opts.push.publicKey, opts.push.privateKey);
   }
 
+  /** Fire and forget a booking-request cancellation to the worker's registered push subscriptions. */
+  cancelRequest(userId: string, bookingId: string) {
+    inBackground(this.sendCancelPush(userId, bookingId).catch((e) => reportError(e, { where: "booking-cancel-push", bookingId })));
+  }
+
+  /** Sends only the cancellation control message; it never invokes SMS or WhatsApp. */
+  async sendCancelPush(userId: string, bookingId: string): Promise<void> {
+    if (!this.pushOn) return;
+    const u = await this.lookup(userId);
+    if (!u || u.status !== "Active" || !u.pushSubs?.length) return;
+    const payload = JSON.stringify({ type: "cancel_request", bookingId, tag: `req-${bookingId}` });
+    for (const sub of u.pushSubs) {
+      try {
+        if (this.opts.pushSender) await this.opts.pushSender(sub, payload);
+        else await webpush.sendNotification(JSON.parse(sub) as webpush.PushSubscription, payload, { TTL: 60, urgency: "high" });
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await this.dropSub(u.id, sub).catch(() => undefined);
+        else reportError(e, { where: "booking-cancel-push", bookingId });
+      }
+    }
+  }
+
   /** Fire and forget. */
   deliver(a: Alert) {
     inBackground(this.run(a).catch((e) => reportError(e, { where: "channels" })));

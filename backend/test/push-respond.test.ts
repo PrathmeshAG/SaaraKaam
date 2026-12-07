@@ -54,6 +54,23 @@ describe("phone alert for a booking request", () => {
     expect(plain.token).toBeUndefined();
   });
 
+  it("sends a separate cancel_request push with the original booking notification tag", async () => {
+    const sent: { subscription: string; payload: string }[] = [];
+    const ch = new Channels(
+      async (id) => ({ id, status: "Active", phone: "", pushSubs: ["original-sub"] }) as never,
+      async () => undefined,
+      { push: { publicKey: "k", privateKey: "p", subject: "mailto:a@b.in" }, sms: config.sms, whatsapp: config.whatsapp, http: (async () => ({ ok: true, status: 200 })) as never, pushSender: async (subscription, payload) => { sent.push({ subscription, payload }); } },
+    );
+    await ch.sendCancelPush("worker-1", "booking-1");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.subscription).toBe("original-sub");
+    expect(JSON.parse(sent[0]!.payload)).toEqual({
+      type: "cancel_request",
+      bookingId: "booking-1",
+      tag: "req-booking-1",
+    });
+  });
+
   it("the Accept button answers the booking without a login; wrong, stale or reused buttons do not", async () => {
     const { s, worker, customer, id } = await bookOne();
     expect((await s.call("POST", "/push/respond", null, { token: "x".repeat(40), action: "accept" })).status).toBe(401);
