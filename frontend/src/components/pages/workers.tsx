@@ -315,7 +315,7 @@ export function WorkersPage({
       {featured.length > 0 && (
         <section aria-label="Featured workmen">
           <h2 className="mb-2 mt-5 flex items-center gap-2 text-base font-semibold">
-            Featured <span className="plan-badge is-ustaad">★ Ustaad</span>
+            Featured <span className="plan-badge is-ustaad">★ Premium</span>
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
             {featured.map((w) => (
