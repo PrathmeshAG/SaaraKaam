@@ -27,7 +27,7 @@ export const profileCompletion = (p: Profile) =>
   );
 
 export function ProfilePage() {
-  const { state, dispatch, businessFlowAccess } = useDemoState();
+  const { state, dispatch, businessFlowAccess, me } = useDemoState();
   const [form, setForm] = useState<Profile>(state.profile);
   const [skill, setSkill] = useState("");
   const [errors, setErrors] = useState<{ name?: string; about?: string; phone?: string }>({});
@@ -72,7 +72,7 @@ export function ProfilePage() {
       <form className="profile-page" onSubmit={save} noValidate>
         <section className="profile-header profile-surface">
           <div className="profile-header-identity">
-            <span className="profile-avatar-ring"><span className="profile-avatar-initial">{form.name.charAt(0) || "A"}</span></span>
+            <span className="profile-avatar-ring">{me?.photo ? <img className="profile-avatar-photo" src={me.photo} alt={`${state.profile.name || "Your"} profile`} /> : <span className="profile-avatar-initial">{form.name.charAt(0) || "A"}</span>}</span>
             <div className="profile-header-copy">
               <span className="profile-eyebrow">{apiEnabled ? "YOUR PROFILE" : "DEMO PROFILE"}</span>
               <h2>{state.profile.name}</h2>
@@ -108,25 +108,7 @@ export function ProfilePage() {
           </div>
         </section>
         <section className="profile-section-card profile-surface">
-          <div className="profile-section-heading"><div><span className="profile-section-kicker">02 / INTRODUCTION</span><h3>About you</h3></div><p>A short introduction helps people know you better</p></div>
-          <label className="profile-field">
-            <Textarea className="profile-control profile-about-control" rows={3} value={form.about} onChange={(event) => set("about", event.target.value)} placeholder="A little about your experience and what you’re looking for." aria-invalid={Boolean(errors.about)} />
-            <small className="profile-character-count">{form.about.length}/300 characters</small>
-            {errors.about && <em className="profile-field-error" role="alert">{errors.about}</em>}
-          </label>
-        </section>
-        <section className="profile-section-card profile-surface">
-          <div className="profile-section-heading"><div><span className="profile-section-kicker">03 / EXPERTISE</span><h3>Skills you enjoy using</h3></div><p>Add the skills that best describe you</p></div>
-          <div className="profile-skill-chips">
-            {form.skills.map((s) => <button type="button" key={s} className="profile-skill-chip" onClick={() => set("skills", form.skills.filter((item) => item !== s))} aria-label={"Remove " + s}>{s}<span aria-hidden="true">×</span></button>)}
-          </div>
-          <div className="profile-skill-entry">
-            <Input className="profile-control" aria-label="Add a skill" value={skill} placeholder="Add a skill, then press Enter" maxLength={30} onChange={(event) => setSkill(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addSkill(); } }} />
-            <Button className="profile-add-skill-button" type="button" variant="outline" onClick={addSkill}>Add skill</Button>
-          </div>
-        </section>
-        <section className="profile-section-card profile-surface">
-          <div className="profile-section-heading"><div><span className="profile-section-kicker">04 / TRUST</span><h3>Profile signals</h3></div><p>Illustrative only. No real verification has taken place.</p></div>
+          <div className="profile-section-heading"><div><span className="profile-section-kicker">02 / TRUST</span><h3>Profile signals</h3></div><p>Illustrative only. No real verification has taken place.</p></div>
           <div className="profile-signals-grid">
             <div className="profile-signal"><span className={"profile-signal-icon" + (state.profile.phone ? " profile-signal-active" : "")}><Check size={15} /></span><span><strong>Phone number</strong><small>{state.profile.phone ? "Added" : "Not added"}</small></span></div>
             <div className="profile-signal"><span className="profile-signal-icon profile-signal-muted"><ShieldCheck size={16} /></span><span><strong>Identity</strong><small>Not verified</small></span></div>
