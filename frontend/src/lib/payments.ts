@@ -175,7 +175,7 @@ export type WorkerPlan = {
 export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "mistri",
-    name: "Mistri",
+    name: "Basic",
     customers: 3,
     tagline: "Start getting bookings.",
     features: ["3 customers", "5 work photos on your profile", "No commission on your work price"],
@@ -183,26 +183,26 @@ export const WORKER_PLANS: WorkerPlan[] = [
   },
   {
     id: "karigar",
-    name: "Karigar",
+    name: "Pro",
     customers: 5,
     tagline: "Show your full work and get noticed.",
     features: [
       "5 customers",
       "Instagram and Facebook on your profile",
       "10 work photos",
-      "Karigar badge",
+      "Pro badge",
       "Priority support when you send a request from the Support page",
     ],
     highlight: true,
   },
   {
     id: "ustaad",
-    name: "Ustaad",
+    name: "Premium",
     customers: 10,
     tagline: "Be seen first. Get booked first.",
     features: [
       "10 customers",
-      "Premium Ustaad tag, with priority placement at the top of the list",
+      "Premium tag, with priority placement at the top of the list",
       "Priority for booking requests",
       "Instagram and Facebook, 10 work photos",
       "Priority support: we reply within the target time when you send a request from the Support page",
