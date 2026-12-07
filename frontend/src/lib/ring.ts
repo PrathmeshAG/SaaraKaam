@@ -2,7 +2,10 @@
 // Sound starts after the existing user-gesture unlock and keeps looping until the request is closed.
 const OFF_KEY = "sabkaam:ring-off";
 const EVERY_MS = 2600;
-const RINGTONE_SRC = "/bookind_Ring.mpeg";
+const RINGTONE_SOURCES = [
+  { src: "/booking-ring.mp3", type: "audio/mpeg" },
+  { src: "/bookind_Ring.mpeg", type: "audio/mpeg" },
+] as const;
 let ctx: AudioContext | null = null;
 let timer: number | undefined;
 let ringing = false;
@@ -39,11 +42,23 @@ function audioContext(): AudioContext | null {
 
 function ringtoneAudio(): HTMLAudioElement | null {
   if (typeof window === "undefined") return null;
-  ringtone ??= new Audio(RINGTONE_SRC);
-  ringtone.preload = "auto";
-  ringtone.loop = true;
-  ringtone.volume = 0.9;
-  ringtone.onerror = () => startOscillatorFallback();
+  if (!ringtone) {
+    const player = new Audio();
+    const supportedSources = RINGTONE_SOURCES.filter((source) => player.canPlayType(source.type) !== "");
+    if (supportedSources.length === 0) return null;
+    for (const source of supportedSources) {
+      const element = document.createElement("source");
+      element.src = source.src;
+      element.type = source.type;
+      player.appendChild(element);
+    }
+    player.preload = "auto";
+    player.loop = true;
+    player.volume = 0.9;
+    player.onerror = () => startOscillatorFallback();
+    player.load();
+    ringtone = player;
+  }
   return ringtone;
 }
 
