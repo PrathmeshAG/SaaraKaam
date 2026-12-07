@@ -24,9 +24,9 @@ describe("admin-editable worker plan pricing", () => {
     const { s } = await workerAccount();
     const expected = {
       plans: [
-        { id: "mistri", name: "Mistri", price: 129, offerActive: false },
-        { id: "karigar", name: "Karigar", price: 199, offerActive: false },
-        { id: "ustaad", name: "Ustaad", price: 499, offerActive: false },
+        { id: "mistri", name: "Basic", price: 129, offerActive: false },
+        { id: "karigar", name: "Pro", price: 199, offerActive: false },
+        { id: "ustaad", name: "Premium", price: 499, offerActive: false },
       ],
     };
     expect(await s.core.publicWorkerPlanPricing()).toEqual(expected);
