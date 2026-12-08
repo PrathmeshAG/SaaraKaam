@@ -10730,3 +10730,55 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .worker-dash-mobile-nav > button.is-active,
   .worker-dash-mobile-nav > a[aria-current="page"] { background: rgb(1 197 165 / 12%); color: #01345e; }
 }
+
+
+/* Worker dashboard home polish — additive, scoped rules only. */
+.worker-dash-home-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.worker-dash-home-main,
+.worker-dash-home-side {
+  min-width: 0;
+  align-content: start;
+}
+.worker-dash-check-summary {
+  color: hsl(var(--muted-foreground));
+  font-size: .8rem;
+  font-weight: 700;
+}
+.worker-dash-checklist-polish li {
+  align-items: center;
+}
+.worker-dash-checklist-polish .worker-dash-check-icon {
+  color: hsl(var(--muted-foreground));
+}
+.worker-dash-checklist-polish li.is-done .worker-dash-check-icon {
+  color: white;
+}
+.worker-dash-check-empty {
+  display: block;
+  width: .42rem;
+  height: .42rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.worker-dash-plan-heading {
+  align-items: center;
+}
+.worker-dash-plan-heading > div {
+  min-width: 0;
+}
+.worker-dash-plan-badge-polish {
+  box-sizing: border-box;
+  min-height: 2rem;
+  flex: 0 0 auto;
+  padding: .45rem .85rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  .worker-dash-home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
