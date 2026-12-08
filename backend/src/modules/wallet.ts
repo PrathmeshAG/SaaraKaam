@@ -170,7 +170,15 @@ export const walletModule: Module = {
     };
   },
   async adminSnapshot() {
-    return { payouts: await coreRef.store.query<PayoutDoc>("payouts", { orderBy: ["requestedAt", "desc"], limit: 100 }), payoutsAuto: coreRef.gateway.payouts };
+    const [payouts, settings] = await Promise.all([
+      coreRef.store.query<PayoutDoc>("payouts", { orderBy: ["requestedAt", "desc"], limit: 100 }),
+      coreRef.settings(),
+    ]);
+    const payoutSetupWarning =
+      settings.autoPayoutMax > 0 && coreRef.gateway.mode === "razorpay" && !coreRef.gateway.payouts
+        ? "Automatic payouts are enabled in settings but RazorpayX is not ready. Set RAZORPAYX_ACCOUNT_NUMBER; automatic payouts are disabled until it is configured."
+        : "";
+    return { payouts, payoutsAuto: coreRef.gateway.payouts, payoutSetupWarning };
   },
   adminCollections: ["payouts"],
 };
