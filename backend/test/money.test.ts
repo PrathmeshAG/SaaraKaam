@@ -13,9 +13,10 @@ const HOOK = "whsec_123";
 function fakeRazorpay() {
   const calls: string[] = [];
   const payments = new Map<string, { order_id: string; amount: number; status: string }>();
-  const refunds: { id: string; payment: string; ref: string; key: string }[] = [];
+  const refunds: { id: string; payment: string; ref: string; key: string; status: string }[] = [];
   const refundKeys = new Map<string, { id: string; status: string }>();
   let failRefunds = 0;
+  let nextRefundStatus = "processed";
   let orders = 0;
   const orderBodies: { amount: number; receipt: string; notes: Record<string, string> }[] = [];
   const http = async (url: string, init: { method: string; body?: string; headers?: Record<string, string> }) => {
@@ -39,18 +40,19 @@ function fakeRazorpay() {
         const prior = refundKeys.get(key);
         if (prior) return ok(prior);
         const notes = (JSON.parse(init.body ?? "{}") as { notes?: { ref?: string } }).notes ?? {};
-        const response = { id: `rfnd_${refunds.length + 1}`, status: "processed" };
-        refunds.push({ id: response.id, payment: id, ref: notes.ref ?? "", key });
+        const response = { id: `rfnd_${refunds.length + 1}`, status: nextRefundStatus };
+        nextRefundStatus = "processed";
+        refunds.push({ id: response.id, payment: id, ref: notes.ref ?? "", key, status: response.status });
         if (key) refundKeys.set(key, response);
         return ok(response);
       }
-      if (pm[2] === "/refunds") return ok({ items: refunds.filter((r) => r.payment === id).map((r) => ({ id: r.id, status: "processed", notes: { ref: r.ref } })) });
+      if (pm[2] === "/refunds") return ok({ items: refunds.filter((r) => r.payment === id).map((r) => ({ id: r.id, status: r.status, notes: { ref: r.ref } })) });
       const p = payments.get(id);
       return p ? ok({ id, ...p, method: "upi" }) : { ok: false, status: 404, json: async () => ({ error: { description: "not found" } }) };
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
-  return { http, calls, payments, refunds, orderBodies, failNextRefunds: (n: number) => (failRefunds = n) };
+  return { http, calls, payments, refunds, orderBodies, failNextRefunds: (n: number) => (failRefunds = n), setNextRefundStatus: (status: string) => (nextRefundStatus = status) };
 }
 
 async function world() {
@@ -181,6 +183,72 @@ describe("Razorpay payment", () => {
     expect(rz.refunds).toHaveLength(1);
     await s.core.sweep();
     expect(rz.refunds).toHaveLength(1); // never twice
+  });
+
+
+  it("keeps a pending provider refund pending until refund.processed, and ignores duplicate webhook delivery", async () => {
+    const { s, rz, c, book } = await world();
+    const id = await book();
+    const total = (await s.call("POST", "/bookings/" + id + "/order", c.token, {})).body["amount"] as number;
+    rz.payments.set("pay_refund_pending", { order_id: "order_1", amount: total * 100, status: "captured" });
+    await s.call("POST", "/bookings/" + id + "/pay", c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_refund_pending", razorpay_signature: signPayment(SECRET, "order_1", "pay_refund_pending") });
+    rz.setNextRefundStatus("pending");
+    await s.call("POST", "/bookings/" + id + "/cancel", c.token, {});
+    const refundOf = async () => (await s.call("GET", "/sync?since=0", c.token)).body["payments"].find((p: { kind: string }) => p.kind === "refund");
+    const pending = await refundOf();
+    expect(pending.status).toBe("Refund pending");
+    expect(pending.gatewayRefundId).toBe("rfnd_1");
+    const refundPosts = () => rz.calls.filter((call) => call.startsWith("POST /payments/") && call.endsWith("/refund"));
+    expect(refundPosts()).toHaveLength(1);
+    await s.core.sweep();
+    expect(refundPosts()).toHaveLength(1);
+    const raw = JSON.stringify({ event: "refund.processed", payload: { refund: { entity: { id: "rfnd_1", payment_id: "pay_refund_pending", status: "processed", notes: { ref: pending.id } } } } });
+    const send = (eventId: string) => s.app.inject({ method: "POST", url: "/webhooks/razorpay", payload: raw, headers: { "content-type": "application/json", "x-razorpay-signature": signWebhook(HOOK, raw), "x-razorpay-event-id": eventId } });
+    expect((await send("evt_refund_pending_done")).statusCode).toBe(200);
+    expect((await send("evt_refund_pending_done")).statusCode).toBe(200);
+    expect((await send("evt_refund_pending_duplicate")).statusCode).toBe(200);
+    expect((await refundOf()).status).toBe("Refunded");
+    expect(refundPosts()).toHaveLength(1);
+  });
+
+  it("polls Razorpay refund status during sweep and finalizes without a webhook", async () => {
+    const { s, rz, c, book } = await world();
+    const id = await book();
+    const total = (await s.call("POST", "/bookings/" + id + "/order", c.token, {})).body["amount"] as number;
+    rz.payments.set("pay_refund_poll", { order_id: "order_1", amount: total * 100, status: "captured" });
+    await s.call("POST", "/bookings/" + id + "/pay", c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_refund_poll", razorpay_signature: signPayment(SECRET, "order_1", "pay_refund_poll") });
+    rz.setNextRefundStatus("pending");
+    await s.call("POST", "/bookings/" + id + "/cancel", c.token, {});
+    const refundOf = async () => (await s.call("GET", "/sync?since=0", c.token)).body["payments"].find((p: { kind: string }) => p.kind === "refund");
+    expect((await refundOf()).status).toBe("Refund pending");
+    expect(rz.refunds).toHaveLength(1);
+
+    // Provider status changes after the original request; deliberately do not deliver refund.processed.
+    rz.refunds[0]!.status = "processed";
+    await s.core.sweep();
+
+    expect((await refundOf()).status).toBe("Refunded");
+    expect((await refundOf()).gatewayRefundId).toBe("rfnd_1");
+    expect(rz.refunds).toHaveLength(1); // polling must not submit a second refund
+  });
+  it("retries a failed provider refund with a fresh idempotency key and marks only the successful retry refunded", async () => {
+    const { s, rz, c, book } = await world();
+    const id = await book();
+    const total = (await s.call("POST", "/bookings/" + id + "/order", c.token, {})).body["amount"] as number;
+    rz.payments.set("pay_refund_failed", { order_id: "order_1", amount: total * 100, status: "captured" });
+    await s.call("POST", "/bookings/" + id + "/pay", c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_refund_failed", razorpay_signature: signPayment(SECRET, "order_1", "pay_refund_failed") });
+    rz.setNextRefundStatus("failed");
+    await s.call("POST", "/bookings/" + id + "/cancel", c.token, {});
+    const refundOf = async () => (await s.call("GET", "/sync?since=0", c.token)).body["payments"].find((p: { kind: string }) => p.kind === "refund");
+    const failed = await refundOf();
+    expect(failed.status).toBe("Refund pending");
+    expect(failed.gatewayRefundId).toBe("rfnd_1");
+    const raw = JSON.stringify({ event: "refund.failed", payload: { refund: { entity: { id: "rfnd_1", payment_id: "pay_refund_failed", status: "failed", notes: { ref: failed.id } } } } });
+    expect((await s.app.inject({ method: "POST", url: "/webhooks/razorpay", payload: raw, headers: { "content-type": "application/json", "x-razorpay-signature": signWebhook(HOOK, raw), "x-razorpay-event-id": "evt_refund_failed" } })).statusCode).toBe(200);
+    await s.core.sweep();
+    expect((await refundOf()).status).toBe("Refunded");
+    expect(rz.refunds).toHaveLength(2);
+    expect(rz.refunds[0]!.key).not.toBe(rz.refunds[1]!.key);
   });
 
   it("cancels a paid booking an hour after the booked time if the worker never came, refunds everything and penalises the worker", async () => {
