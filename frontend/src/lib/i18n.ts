@@ -1,4 +1,5 @@
 import { useDemoState } from "@/lib/demo-state";
+import { GTRANSLATE_ENABLED } from "@/lib/gtranslate";
 
 // A deliberately small dictionary: navigation and the home screen switch language.
 // Everything else stays in English, and Settings says so.
@@ -69,12 +70,14 @@ const mr: Record<string, string> = {
   "What are you looking for?": "तुम्हाला काय हवे आहे?",
 };
 export type Lang = "English" | "हिन्दी" | "मराठी";
-export const translate = (lang: Lang, text: string) =>
-  lang === "हिन्दी"
+export const translate = (lang: Lang, text: string) => {
+  if (GTRANSLATE_ENABLED) return text;
+  return lang === "हिन्दी"
     ? (hiExtra[text] ?? hi[text] ?? text)
     : lang === "मराठी"
       ? (mr[text] ?? text)
       : text;
+};
 export function useT() {
   const { state } = useDemoState();
   return (text: string) => translate(state.settings.language, text);
