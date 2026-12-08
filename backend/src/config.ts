@@ -111,7 +111,7 @@ if (config.production) {
   const rz = config.razorpay;
   if (!rz.keyId && !config.allowDemoPayments)
     throw new Error("Set RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET, or ALLOW_DEMO_PAYMENTS=1 to run with pretend payments.");
-  if (rz.keyId && (!rz.keySecret || !rz.webhookSecret))
+  if (rz.keyId && !razorpayTestKeysInProduction && (!rz.keySecret || !rz.webhookSecret))
     throw new Error("Razorpay needs RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET as well.");
   if (config.adminEmails.length === 0)
     throw new Error("Set ADMIN_EMAILS to the Google email(s) of the first owner(s).");
