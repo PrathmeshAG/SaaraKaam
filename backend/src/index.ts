@@ -1,5 +1,5 @@
 import { buildApp } from "./app-builder.js";
-import { config } from "./config.js";
+import { config, razorpayTestKeysInProduction } from "./config.js";
 import { Core } from "./core.js";
 import { flushMonitoring, initMonitoring, reportError } from "./monitoring.js";
 import { MemoryStore } from "./store/memory.js";
@@ -14,6 +14,7 @@ async function openStore(): Promise<Store> {
   return new MemoryStore();
 }
 
+if (razorpayTestKeysInProduction) console.warn("Payments are disabled: production is configured with Razorpay test credentials. Configure live credentials to accept payments.");
 await initMonitoring();
 process.on("unhandledRejection", (e) => reportError(e, { where: "unhandledRejection" }));
 process.on("uncaughtException", (e) => {
