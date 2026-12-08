@@ -37,6 +37,21 @@ const safeEqual = (a: string, b: string) => {
 };
 const hmac = (secret: string, data: string) => createHmac("sha256", secret).update(data).digest("hex");
 
+export class DisabledGateway implements Gateway {
+  readonly mode = "razorpay" as const;
+  readonly keyId = "";
+  readonly payouts = false;
+  constructor(private readonly reason: string) {}
+  async createOrder(_input: { amountRupees: number; receipt: string; notes: Record<string, string> }): Promise<GatewayOrder> { throw new Error(this.reason); }
+  verifySignature(_orderId: string, _paymentId: string, _signature: string): boolean { return false; }
+  async fetchPayment(_paymentId: string): Promise<GatewayPayment> { throw new Error(this.reason); }
+  async refund(_paymentId: string, _amountRupees: number, _notes: Record<string, string>, _idempotencyKey?: string): Promise<GatewayRefund> { throw new Error(this.reason); }
+  async refundsOf(_paymentId: string): Promise<(GatewayRefund & { note: string })[]> { return []; }
+  verifyWebhook(_rawBody: string, _signature: string): boolean { return false; }
+  async payoutUpi(_input: { amountRupees: number; vpa: string; name: string; reference: string }): Promise<GatewayPayout> { throw new Error(this.reason); }
+  async fetchPayout(_id: string): Promise<GatewayPayout & { reference: string }> { throw new Error(this.reason); }
+}
+
 export class DemoGateway implements Gateway {
   readonly mode = "demo" as const;
   readonly keyId = "";
