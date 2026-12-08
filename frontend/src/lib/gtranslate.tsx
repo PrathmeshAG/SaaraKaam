@@ -71,7 +71,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
 
       // Settings is a lazy route: when it remounts, GTranslate's old script is still
       // present but its generated select belonged to the previous, now-removed wrapper.
-      if (wrapper === activeWrapper && wrapper.querySelector("select.gt_selector")) return;
+      if (wrapper === activeWrapper) return;
       activeWrapper = wrapper;
 
       const existing = document.querySelector<HTMLScriptElement>('script[data-saara-gtranslate="true"]');
