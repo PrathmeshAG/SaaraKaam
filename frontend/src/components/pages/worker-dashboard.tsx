@@ -4,15 +4,20 @@ import {
   ArrowRight,
   BadgeCheck,
   BellRing,
+  BriefcaseBusiness,
   CalendarDays,
   Check,
   Download,
+  Home,
   MapPin,
+  MessageCircle,
   MessageSquareText,
+  MoreHorizontal,
   Phone,
   Send,
   Share2,
   Smartphone,
+  Star,
   Wallet,
   X,
 } from "lucide-react";
@@ -39,40 +44,79 @@ import {
 } from "@/lib/push";
 import { WalletCard } from "@/components/workers/wallet-card";
 import { formatINR, isDemoPhone } from "@/lib/sabkaam";
-import { leadsLeft, uid, workerEarnings } from "@/lib/store";
+import { leadsLeft, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
-import { type WorkRequest, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
+import { type WorkRequest, type Worker, planTier, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
 import { PickAnother } from "@/components/workers/pick-another";
 import { WorkerRulesTab } from "@/components/workers/worker-rules";
+import { WORKER_PLANS } from "@/lib/payments";
+import { type WalletInfo, useExtra } from "@/lib/sync-extras";
 import { ConfirmDialog, EmptyState, StatusChip, Time } from "./shared";
 
 export const WORKER_TABS = [
-  "requests",
-  "completed",
+  "home",
+  "jobs",
   "time",
   "pro",
-  "alerts",
+  "settings",
   "profile",
-  "rules",
   "earnings",
 ] as const;
 export type WorkerTab = (typeof WORKER_TABS)[number];
-/** Bookings that are finished one way or another. They live on the Completed page, not in Requests. */
+
+const LEGACY_WORKER_TAB_REDIRECTS: Record<string, WorkerTab> = {
+  requests: "home",
+  completed: "jobs",
+  alerts: "settings",
+  rules: "settings",
+};
+
+export function normalizeWorkerTab(value: unknown): WorkerTab | undefined {
+  if (typeof value !== "string") return undefined;
+  if (WORKER_TABS.includes(value as WorkerTab)) return value as WorkerTab;
+  return LEGACY_WORKER_TAB_REDIRECTS[value];
+}
+
+/** Bookings that are finished one way or another. */
 const DONE_STATUSES: string[] = ["Completed", "Declined", "Expired", "Cancelled"];
+const UPCOMING_STATUSES: string[] = [
+  "Accepted",
+  "Quote sent",
+  "In progress",
+  "Awaiting confirmation",
+];
 const TAB_LABEL: Record<WorkerTab, string> = {
-  requests: "Requests",
-  completed: "Completed",
+  home: "Home",
+  jobs: "Jobs",
   time: "My time & area",
   pro: "Plans",
-  alerts: "How you get alerts",
+  settings: "Settings",
   profile: "My profile",
-  rules: "Rules & payments",
   earnings: "Earnings",
 };
+
+function ProfileChecklist({ me }: { me: Worker }) {
+  return (
+    <>
+      <div className="worker-dash-progress" role="progressbar" aria-valuenow={profilePercent(me)} aria-valuemin={0} aria-valuemax={100}>
+        <span style={{ width: `${profilePercent(me)}%` }} />
+      </div>
+      <ul className="worker-dash-checklist">
+        {profileChecks(me).map((item) => (
+          <li key={item.key} className={item.done ? "is-done" : ""}>
+            <span className="worker-dash-check-icon">{item.done && <Check size={13} />}</span>
+            <span><strong>{item.label}</strong>{!item.done && <small>{item.hint}</small>}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   const { state, me, dispatch } = useDemoState();
   const navigate = useNavigate();
+  const wallet = useExtra<WalletInfo>("wallet");
   const setTab = (tab: WorkerTab) => navigate({ to: "/worker", search: { tab }, replace: true });
 
   if (!me)
@@ -99,8 +143,16 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
 
   const trade = tradeOf(me.trade);
   const requests = state.workRequests.filter((r) => r.workerId === me.id);
-  const fresh = requests.filter((r) => r.status === "New").length;
+  const freshRequests = requests.filter((r) => r.status === "New");
+  const activeRequests = requests.filter((r) => !DONE_STATUSES.includes(r.status));
+  const upcomingJobs = requests.filter((r) => UPCOMING_STATUSES.includes(r.status));
+  const finishedJobs = requests.filter((r) => DONE_STATUSES.includes(r.status));
   const earnings = workerEarnings(state);
+  const credits = leadsLeft(state, me);
+  const activePlan = planTier(me) > 0 ? WORKER_PLANS.find((p) => p.id === me.plan) : undefined;
+  const heldVisitCharges = requests
+    .filter((r) => r.visitedAt !== "" && ["Accepted", "Quote sent", "In progress", "Awaiting confirmation", "Disputed"].includes(r.status))
+    .reduce((sum, r) => sum + (r.advancePaid || 0), 0);
 
   return (
     <PageFrame
@@ -110,9 +162,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
       action={
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
-            <Link to="/workers/$workerId" params={{ workerId: me.id }}>
-              View public profile
-            </Link>
+            <Link to="/workers/$workerId" params={{ workerId: me.id }}>View public profile</Link>
           </Button>
           <Button asChild variant="outline">
             <Link to="/worker/setup">Edit profile</Link>
@@ -120,293 +170,210 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         </div>
       }
     >
-      {me.status !== "Live" && (
-        <div className="inline-alert" role="status">
-          Your profile is <StatusChip status={me.status} />.{" "}
-          {me.status === "Pending review"
-            ? "The team checks new profiles within a day. Customers cannot see it yet."
-            : me.reason || "Edit your profile and submit again."}
-        </div>
-      )}
-      {(me.noShows ?? 0) > 0 && (
-        <div
-          className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-          role="alert"
-        >
-          <strong className="block">
-            You have missed {me.noShows} booked visit{me.noShows === 1 ? "" : "s"}.
-          </strong>
-          If you do not reach the customer within one hour of the booked time, the booking is
-          cancelled, the customer gets a full refund, and you lose 1 customer. Three missed bookings
-          pause your profile until Support reviews it. Only an admin can reactivate your profile. Message the customer in chat if you will be late.
-        </div>
-      )}
-      {/* Only an older profile that never gave an ID sees this on top. Everyone else registered with an ID, so the
-          status lives in the Profile tab. Wait for the first sync: before it, "no ID on file" is not known yet. */}
-      {me.status === "Live" && !me.verified && state.serverLive && !state.verification && (
-        <div className="mb-4">
-          <IdCheckCard verified={false} name={me.name} />
-        </div>
-      )}
-      {leadsLeft(state, me) < 1 && (
-        <div
-          role="alert"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900"
-        >
-          <span>
-            <strong className="block">
-              You have 0 customers left. You are hidden from customers.
-            </strong>
-            <small>
-              Every day without a plan, new customers book someone else. Get a plan now to be listed
-              again.
-            </small>
-          </span>
-          <Button asChild size="sm" variant="destructive">
-            <Link to="/worker" search={{ tab: "pro" }}>
-              Get a plan
-            </Link>
-          </Button>
-        </div>
-      )}
-      <div className="worker-dashboard-profilebar mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
-        <div className="flex items-center gap-3">
-          <WorkerAvatar worker={me} size={48} />
-          <div>
-            <strong className="flex items-center gap-1">
-              {me.name} {me.verified && <BadgeCheck size={15} className="text-emerald-600" />}
-            </strong>
-            <small className="text-muted-foreground">
-              {me.reviews ? `${me.rating.toFixed(1)} ★ (${me.reviews})` : "New workman"} ·{" "}
-              {me.jobsDone} jobs
-            </small>
+      <div className="worker-dash-page">
+        {me.status !== "Live" && (
+          <div className="inline-alert" role="status">
+            Your profile is <StatusChip status={me.status} />.{" "}
+            {me.status === "Pending review"
+              ? "The team checks new profiles within a day. Customers cannot see it yet."
+              : me.reason || "Edit your profile and submit again."}
           </div>
-        </div>
-        <Link
-          to="/worker"
-          search={{ tab: "pro" }}
-          className={`text-sm font-medium underline ${leadsLeft(state, me) < 1 ? "text-destructive" : ""}`}
-        >
-          {leadsLeft(state, me)} customer{leadsLeft(state, me) === 1 ? "" : "s"} left
-        </Link>
-        <label className="flex items-center gap-2 text-sm font-medium">
-          Taking bookings
-          <Switch
-            checked={me.accepting}
-            onCheckedChange={(v) => {
-              dispatch({ type: "setWorkerAccepting", id: me.id, accepting: v });
-              toast(v ? "You are listed again" : "You are hidden from search", {
-                description: v ? "Customers can book you." : "Existing bookings are not affected.",
-              });
-            }}
-            aria-label="Taking bookings"
-          />
-        </label>
-      </div>
-
-      <div className="activity-stats worker-dashboard-stats">
-        <span>
-          <strong>{fresh}</strong>
-          <small>New requests</small>
-        </span>
-        <span>
-          <strong>
-            {
-              requests.filter((r) =>
-                ["Accepted", "Quote sent", "In progress", "Awaiting confirmation"].includes(
-                  r.status,
-                ),
-              ).length
-            }
-          </strong>
-          <small>Upcoming jobs</small>
-        </span>
-        <span>
-          <strong>{formatINR(earnings.total)}</strong>
-          <small>Visit charges</small>
-        </span>
-        <span>
-          <strong>{profilePercent(me)}%</strong>
-          <small>Profile strength</small>
-        </span>
-      </div>
-
-      <div className="filter-tabs worker-dashboard-tabs" role="tablist" aria-label="Worker sections">
-        {WORKER_TABS.map((t) => (
-          <Button
-            key={t}
-            role="tab"
-            aria-selected={tabParam === t}
-            variant={tabParam === t ? "default" : "outline"}
-            size="sm"
-            onClick={() => setTab(t)}
-          >
-            {TAB_LABEL[t]}{" "}
-            {t === "requests" && fresh > 0 && <span className="tab-count">{fresh}</span>}
-          </Button>
-        ))}
-      </div>
-
-      {tabParam === "requests" && (
-        <section>
-          <SectionHeading title="Booking requests" />
-          <PickAnother requests={requests} />
-          {requests.filter((r) => !DONE_STATUSES.includes(r.status)).length === 0 ? (
-            <EmptyState
-              title="No requests yet."
-              text={
-                me.status === "Live"
-                  ? "When someone books you, it appears here and you get an alert on your phone."
-                  : "Requests start once your profile is approved."
-              }
-            />
-          ) : (
-            <div className="grid gap-3">
-              {requests
-                .filter((r) => !DONE_STATUSES.includes(r.status))
-                .map((r) => (
-                  <RequestCard key={r.id} r={r} />
-                ))}
-            </div>
-          )}
-        </section>
-      )}
-      {tabParam === "completed" && (
-        <section>
-          <SectionHeading title="Finished bookings" />
-          {requests.filter((r) => DONE_STATUSES.includes(r.status)).length === 0 ? (
-            <EmptyState
-              title="Nothing finished yet."
-              text="Completed, declined and expired bookings are kept here."
-            />
-          ) : (
-            <div className="grid gap-3">
-              {requests
-                .filter((r) => DONE_STATUSES.includes(r.status))
-                .map((r) => (
-                  <RequestCard key={r.id} r={r} />
-                ))}
-            </div>
-          )}
-        </section>
-      )}
-      {tabParam === "time" && <ScheduleTab me={me} />}
-      {tabParam === "pro" && <ProTab me={me} />}
-      {tabParam === "alerts" && <AlertsTab />}
-      {tabParam === "rules" && <WorkerRulesTab />}
-      {tabParam === "profile" && (
-        <section className="grid gap-3">
-          <SectionHeading title="Make your profile stronger" />
-          <div
-            className="h-2 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-valuenow={profilePercent(me)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div className="h-full bg-emerald-600" style={{ width: `${profilePercent(me)}%` }} />
+        )}
+        {(me.noShows ?? 0) > 0 && (
+          <div className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="alert">
+            <strong className="block">You have missed {me.noShows} booked visit{me.noShows === 1 ? "" : "s"}.</strong>
+            If you do not reach the customer within one hour of the booked time, the booking is cancelled, the customer gets a full refund, and you lose 1 customer. Three missed bookings pause your profile until Support reviews it. Only an admin can reactivate your profile. Message the customer in chat if you will be late.
           </div>
-          <ul className="grid gap-2">
-            {profileChecks(me).map((c) => (
-              <li
-                key={c.key}
-                className="flex items-start gap-2 rounded-lg border border-border bg-card p-3 text-sm"
-              >
-                <span
-                  className={`mt-0.5 grid h-5 w-5 place-items-center rounded-full ${c.done ? "bg-emerald-600 text-white" : "border border-border"}`}
-                >
-                  {c.done && <Check size={12} />}
-                </span>
-                <span>
-                  <strong className="block">{c.label}</strong>
-                  {!c.done && <small className="text-muted-foreground">{c.hint}</small>}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <Link to="/worker/setup">Edit profile</Link>
-            </Button>
-            <Button
-              variant="outline"
-              onClick={async () => {
+        )}
+        {me.status === "Live" && !me.verified && state.serverLive && !state.verification && (
+          <div className="mb-4"><IdCheckCard verified={false} name={me.name} /></div>
+        )}
+        {credits < 1 && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900">
+            <span><strong className="block">You have 0 customers left. You are hidden from customers.</strong><small>Every day without a plan, new customers book someone else. Get a plan now to be listed again.</small></span>
+            <Button size="sm" variant="destructive" onClick={() => setTab("pro")}>Get a plan</Button>
+          </div>
+        )}
+
+        <section className="worker-dash-header">
+          <div className="worker-dash-identity">
+            <WorkerAvatar worker={me} size={68} />
+            <div className="worker-dash-person">
+              <h2>{me.name} {me.verified && <BadgeCheck size={17} className="text-emerald-600" />}</h2>
+              <p>{trade?.label} · {me.area}, {me.city}</p>
+              <span className="worker-dash-rating">
+                <Star size={14} fill="currentColor" />
+                {me.reviews ? `${me.rating.toFixed(1)} (${me.reviews} reviews)` : "New workman"}
+              </span>
+            </div>
+          </div>
+          <div className="worker-dash-status">
+            <div>
+              <strong>{me.accepting ? "Online: you're receiving bookings" : "Offline"}</strong>
+              <small>{me.accepting ? "Customers can find and book you." : "Switch online when you are ready for new bookings."}</small>
+            </div>
+            <Switch
+              checked={me.accepting}
+              onCheckedChange={(v) => {
+                dispatch({ type: "setWorkerAccepting", id: me.id, accepting: v });
+                toast(v ? "You are listed again" : "You are hidden from search", {
+                  description: v ? "Customers can book you." : "Existing bookings are not affected.",
+                });
+              }}
+              aria-label="Online and offline"
+            />
+          </div>
+          <div className="worker-dash-plan-strip">
+            <span className="worker-dash-plan-badge">{activePlan?.name ?? "Free"}</span>
+            <span><strong>{credits}</strong> customer{credits === 1 ? "" : "s"} left</span>
+            <Button size="sm" onClick={() => setTab("pro")}>Upgrade <ArrowRight size={14} /></Button>
+          </div>
+        </section>
+
+        <section className="worker-dash-stats" aria-label="Worker overview">
+          <button type="button" onClick={() => setTab("home")}>
+            <strong>{freshRequests.length}</strong><span>New requests</span>
+          </button>
+          <button type="button" onClick={() => setTab("jobs")}>
+            <strong>{upcomingJobs.length}</strong><span>Upcoming jobs</span>
+          </button>
+          <button type="button" onClick={() => setTab("earnings")}>
+            <strong>{formatINR(earnings.total)}</strong><span>Visit charges</span>
+          </button>
+          <button type="button" onClick={() => setTab("profile")}>
+            <strong>{profilePercent(me)}%</strong><span>Profile strength</span>
+          </button>
+        </section>
+
+        <nav className="worker-dash-tabs" aria-label="Worker sections">
+          {WORKER_TABS.map((t) => (
+            <button key={t} type="button" aria-current={tabParam === t ? "page" : undefined} className={tabParam === t ? "is-active" : ""} onClick={() => setTab(t)}>
+              {TAB_LABEL[t]}{t === "home" && freshRequests.length > 0 && <span>{freshRequests.length}</span>}
+            </button>
+          ))}
+        </nav>
+
+        {tabParam === "home" && (
+          <div className="worker-dash-columns">
+            <div className="worker-dash-main-column">
+              <section className="worker-dash-card">
+                <div className="worker-dash-section-heading"><div><h2>Booking requests</h2><p>New requests waiting for your response</p></div><span>{freshRequests.length}</span></div>
+                {freshRequests.length ? <div className="grid gap-3"><PickAnother requests={requests} />{freshRequests.map((r) => <RequestCard key={r.id} r={r} />)}</div> : (
+                  <div className="worker-dash-empty">
+                    <h3>No new booking requests yet</h3>
+                    <p>Switch online and complete your profile to help customers find you.</p>
+                    <Button size="sm" onClick={() => setTab("profile")}>Complete your profile <ArrowRight size={14} /></Button>
+                  </div>
+                )}
+              </section>
+              <section className="worker-dash-card">
+                <div className="worker-dash-section-heading"><div><h2>Upcoming jobs</h2><p>Your accepted and in-progress bookings</p></div><button type="button" onClick={() => setTab("jobs")}>View all <ArrowRight size={14} /></button></div>
+                {upcomingJobs.length ? <div className="grid gap-3">{upcomingJobs.map((r) => <RequestCard key={r.id} r={r} />)}</div> : <p className="worker-dash-muted">Your accepted jobs will appear here.</p>}
+              </section>
+            </div>
+            <aside className="worker-dash-side-column">
+              <section className="worker-dash-card" id="worker-profile-checklist">
+                <div className="worker-dash-section-heading"><div><h2>Profile strength</h2><p>{profilePercent(me)}% complete</p></div><button type="button" onClick={() => setTab("profile")}>View profile <ArrowRight size={14} /></button></div>
+                <ProfileChecklist me={me} />
+                <Button size="sm" variant="outline" onClick={() => navigate({ to: "/worker/setup" })}>Complete profile</Button>
+              </section>
+              <section className="worker-dash-card">
+                <div className="worker-dash-section-heading"><div><h2>Your plan</h2><p>{activePlan?.name ?? "Free plan"}</p></div><span className="worker-dash-plan-badge">{activePlan?.name ?? "Free"}</span></div>
+                <strong className="worker-dash-credit-count">{credits} customers left</strong>
+                <p className="worker-dash-muted">{activePlan ? "Your plan is active. Keep your profile updated to get more bookings." : "Your first customer is free. Choose a plan when you need more customers."}</p>
+                <Button size="sm" onClick={() => setTab("pro")}>{activePlan ? "Manage plan" : "Explore plans"} <ArrowRight size={14} /></Button>
+              </section>
+              <section className="worker-dash-card">
+                <div className="worker-dash-section-heading"><div><h2>Wallet</h2><p>Visit charges in your wallet</p></div><Wallet size={19} /></div>
+                {wallet ? <>
+                  <strong className="worker-dash-wallet-balance">{formatINR(wallet.balance)}</strong>
+                  <div className="worker-dash-wallet-held"><span>Held visit charges</span><strong>{formatINR(heldVisitCharges)}</strong></div>
+                </> : <p className="worker-dash-muted">Wallet details will appear here when available.</p>}
+                <button type="button" className="worker-dash-text-link" onClick={() => setTab("earnings")}>Go to Earnings <ArrowRight size={14} /></button>
+              </section>
+            </aside>
+          </div>
+        )}
+
+        {tabParam === "jobs" && (
+          <div className="worker-dash-jobs">
+            <section className="worker-dash-card">
+              <div className="worker-dash-section-heading"><div><h2>Active bookings</h2><p>New requests and jobs in progress</p></div><span>{activeRequests.length}</span></div>
+              {activeRequests.length ? <div className="grid gap-3">{activeRequests.map((r) => <RequestCard key={r.id} r={r} />)}</div> : <div className="worker-dash-empty"><h3>No active bookings</h3><p>New requests will appear here when customers book you.</p><Button size="sm" onClick={() => setTab("home")}>Go to Home</Button></div>}
+            </section>
+            <section className="worker-dash-card">
+              <div className="worker-dash-section-heading"><div><h2>Finished bookings</h2><p>Completed, declined, expired and cancelled requests</p></div><span>{finishedJobs.length}</span></div>
+              {finishedJobs.length ? <div className="grid gap-3">{finishedJobs.map((r) => <RequestCard key={r.id} r={r} />)}</div> : <p className="worker-dash-muted">Nothing finished yet.</p>}
+            </section>
+          </div>
+        )}
+
+        {tabParam === "time" && <ScheduleTab me={me} />}
+        {tabParam === "pro" && <ProTab me={me} />}
+        {tabParam === "settings" && (
+          <div className="worker-dash-settings">
+            <section className="worker-dash-card"><AlertsTab /></section>
+            <section className="worker-dash-card"><WorkerRulesTab /></section>
+          </div>
+        )}
+        {tabParam === "profile" && (
+          <section className="worker-dash-card grid gap-3">
+            <SectionHeading title="Make your profile stronger" />
+            <ProfileChecklist me={me} />
+            <div className="flex flex-wrap gap-2">
+              <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
+              <Button variant="outline" onClick={async () => {
                 const url = `${window.location.origin}/workers/${me.id}`;
                 try {
-                  if (navigator.share)
-                    await navigator.share({ title: `${me.name} on SaaraKaam`, url });
-                  else {
-                    await navigator.clipboard.writeText(url);
-                    toast.success("Profile link copied", {
-                      description: "Share it on WhatsApp or Instagram to get bookings.",
-                    });
-                  }
-                } catch {
-                  /* share sheet closed */
-                }
-              }}
-            >
-              <Share2 size={14} /> Share my profile
-            </Button>
-          </div>
-          <IdCheckCard verified={me.verified} name={me.name} />
-        </section>
-      )}
-      {tabParam === "earnings" && (
-        <section>
-          <SectionHeading title="Earnings" />
-          <WalletCard />
-          <div className="activity-stats">
-            <span>
-              <strong>{formatINR(earnings.total)}</strong>
-              <small>Visit charges received</small>
-            </span>
-            <span>
-              <strong>{formatINR(earnings.pending)}</strong>
-              <small>Visit charges on the way</small>
-            </span>
-            <span>
-              <strong>{earnings.jobs}</strong>
-              <small>Jobs completed</small>
-            </span>
-          </div>
-          <p className="mb-3 text-xs text-muted-foreground">
-            Only visit charges paid through SaaraKaam are listed here. You collect the work price from the
-            customer directly (cash or UPI), so it is not shown. SaaraKaam takes no commission on it. A
-            visit charge reaches your wallet when the customer confirms the job, or 3 hours after you mark it done if no problem is reported.
-          </p>
-          {requests.filter((r) => r.status === "Completed").length === 0 ? (
-            <EmptyState
-              title="No completed jobs yet."
-              text="Accept a request and mark it done to see your earnings here."
-            />
-          ) : (
-            <div className="activity-list">
-              {requests
-                .filter((r) => r.status === "Completed")
-                .map((r) => (
-                  <article key={r.id} className="earn-row">
-                    <span className="activity-entry-icon activity-booking">
-                      <Wallet size={17} />
-                    </span>
-                    <span className="earn-main">
-                      <strong>{r.customer}</strong>
-                      <small>
-                        {r.area} · <Time iso={r.createdAt} mode="date" />
-                      </small>
-                    </span>
-                    <strong className="earn-amount" title="Visit charge">
-                      {formatINR(r.payout)}
-                    </strong>
-                    {r.feedback && (
-                      <small className="earn-feedback">Customer feedback: “{r.feedback}”</small>
-                    )}
-                  </article>
-                ))}
+                  if (navigator.share) await navigator.share({ title: `${me.name} on SaaraKaam`, url });
+                  else { await navigator.clipboard.writeText(url); toast.success("Profile link copied", { description: "Share it on WhatsApp or Instagram to get bookings." }); }
+                } catch { /* share sheet closed */ }
+              }}><Share2 size={14} /> Share my profile</Button>
             </div>
-          )}
-        </section>
-      )}
+            <IdCheckCard verified={me.verified} name={me.name} />
+          </section>
+        )}
+        {tabParam === "earnings" && (
+          <section className="worker-dash-card">
+            <SectionHeading title="Earnings" />
+            <WalletCard />
+            <div className="activity-stats">
+              <span><strong>{formatINR(earnings.total)}</strong><small>Visit charges received</small></span>
+              <span><strong>{formatINR(earnings.pending)}</strong><small>Visit charges on the way</small></span>
+              <span><strong>{earnings.jobs}</strong><small>Jobs completed</small></span>
+            </div>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Only visit charges paid through SaaraKaam are listed here. You collect the work price from the customer directly (cash or UPI), so it is not shown. SaaraKaam takes no commission on it. A visit charge reaches your wallet when the customer confirms the job, or 3 hours after you mark it done if no problem is reported.
+            </p>
+            {requests.filter((r) => r.status === "Completed").length === 0 ? <EmptyState title="No completed jobs yet." text="Accept a request and mark it done to see your earnings here." /> : (
+              <div className="activity-list">{requests.filter((r) => r.status === "Completed").map((r) => (
+                <article key={r.id} className="earn-row">
+                  <span className="activity-entry-icon activity-booking"><Wallet size={17} /></span>
+                  <span className="earn-main"><strong>{r.customer}</strong><small>{r.area} · <Time iso={r.createdAt} mode="date" /></small></span>
+                  <strong className="earn-amount" title="Visit charge">{formatINR(r.payout)}</strong>
+                  {r.feedback && <small className="earn-feedback">Customer feedback: “{r.feedback}”</small>}
+                </article>
+              ))}</div>
+            )}
+          </section>
+        )}
+      </div>
+
+      <nav className="worker-dash-mobile-nav" aria-label="Worker quick navigation">
+        <button type="button" className={tabParam === "home" ? "is-active" : ""} onClick={() => setTab("home")}><Home size={19} /><span>Home</span></button>
+        <button type="button" className={tabParam === "jobs" ? "is-active" : ""} onClick={() => setTab("jobs")}><BriefcaseBusiness size={19} /><span>Jobs</span></button>
+        <button type="button" className={tabParam === "earnings" ? "is-active" : ""} onClick={() => setTab("earnings")}><Wallet size={19} /><span>Earnings</span></button>
+        <Link to="/messages"><MessageCircle size={19} /><span>Chat</span></Link>
+        <details className="worker-dash-more">
+          <summary><MoreHorizontal size={19} /><span>More</span></summary>
+          <div className="worker-dash-more-menu">
+            <button type="button" onClick={() => setTab("time")}>My time & area</button>
+            <button type="button" onClick={() => setTab("pro")}>Plans</button>
+            <button type="button" onClick={() => setTab("settings")}>Settings</button>
+            <button type="button" onClick={() => setTab("profile")}>My profile</button>
+          </div>
+        </details>
+      </nav>
     </PageFrame>
   );
 }
