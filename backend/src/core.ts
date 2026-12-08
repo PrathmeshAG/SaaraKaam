@@ -1942,6 +1942,18 @@ export class Core {
       await this.notify(out.userId, { userId: out.userId, kind: "payment", title: `₹${out.net} sent to your UPI`, text: `Reference: ${out.note}`, to: "/worker?tab=earnings" });
     } else {
       await this.audit(by, `Withdrawal ₹${out.amount} by ${out.workerName} could not be sent: ${out.note}`);
+      await this.notify(out.userId, {
+        userId: out.userId,
+        kind: "payment",
+        title: "Your payout needs attention",
+        text: "Your payout failed, the team is checking it. Your money is safe.",
+        to: "/worker?tab=earnings",
+      });
+      await this.tellStaff(
+        "RazorpayX payout failed",
+        `${out.workerName} · ₹${out.amount} · ${out.note}`,
+        "/admin/money",
+      ).catch((e) => reportError(e, { where: "payoutFailureAlert", payout: out.id }));
     }
     await this.touch([out.userId]);
   }
