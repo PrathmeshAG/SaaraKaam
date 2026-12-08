@@ -285,13 +285,14 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             </div>
             <aside className="worker-dash-side-column worker-dash-home-side">
               <section className="worker-dash-card" id="worker-profile-checklist">
-                <div className="worker-dash-section-heading"><div><h2>Profile strength</h2></div><button type="button" onClick={() => setTab("profile")}>My profile <ArrowRight size={14} /></button></div>
+                <div className="worker-dash-section-heading"><div><h2>Profile strength</h2></div></div>
                 <ProfileChecklist me={me} pendingOnly />
+                <Button size="sm" variant="outline" onClick={() => navigate({ to: "/worker/setup" })}>Complete profile</Button>
               </section>
               <section className="worker-dash-card">
                 <div className="worker-dash-section-heading worker-dash-plan-heading"><div><h2>Your plan</h2><p>{activePlan ? "Your plan is active" : "You are on the free plan"}</p></div><span className="worker-dash-plan-badge worker-dash-plan-badge-polish">{activePlan?.name ?? "Free"}</span></div>
                 <strong className="worker-dash-credit-count">{credits} customers left</strong>
-                <p className="worker-dash-muted">{activePlan ? "Your plan is active. Keep your profile updated to get more bookings." : "Your first customer is free. Choose a plan when you need more customers."}</p>
+                <p className="worker-dash-muted">{activePlan ? "Keep your profile updated to get more bookings." : "Your first customer is free. Choose a plan when you need more customers."}</p>
                 <Button size="sm" onClick={() => setTab("pro")}>{activePlan ? "Manage plan" : "Explore plans"} <ArrowRight size={14} /></Button>
               </section>
             </aside>
