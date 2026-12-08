@@ -87,6 +87,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   if (!booking && isBusy("createBooking", bookingId)) return <BookingProcessing />;
   if (!booking)
     return (
+      <div className="notranslate" translate="no">
       <PageFrame title="Booking not found">
         <EmptyState
           title="We couldn’t find that booking."
@@ -98,6 +99,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           }
         />
       </PageFrame>
+      </div>
     );
 
   const first = booking.provider.split(" ")[0];
@@ -187,6 +189,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const send = (action: Parameters<typeof dispatch>[0]) => dispatch(action);
 
   return (
+    <div className="notranslate" translate="no">
     <PageFrame
       eyebrow="Your booking"
       title={finding ? `${booking.service}: urgent request` : `${booking.service} with ${booking.provider}`}
@@ -1111,6 +1114,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         }}
       />
     </PageFrame>
+    </div>
   );
 }
 

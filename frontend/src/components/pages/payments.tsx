@@ -25,6 +25,7 @@ export function PaymentsPage() {
   const refunding = sum("Refund pending");
 
   return (
+    <div className="notranslate" translate="no">
     <PageFrame
       eyebrow="Your space"
       title="Payments"
@@ -100,7 +101,7 @@ export function PaymentsPage() {
         </div>
       )}
       <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg notranslate" translate="no">
           <DialogHeader className="sr-only">
             <DialogTitle>{open?.kind === "refund" ? "Refund receipt" : "Payment receipt"}</DialogTitle>
             <DialogDescription>Receipt for payment {open?.paymentId}</DialogDescription>
@@ -109,6 +110,7 @@ export function PaymentsPage() {
         </DialogContent>
       </Dialog>
     </PageFrame>
+    </div>
   );
 }
 
@@ -135,7 +137,7 @@ export function ReceiptSheet({ p }: { p: Payment }) {
     ...(p.ref ? ([[refund ? "Refund for" : "Reference", p.ref]] as [string, string][]) : []),
   ];
   return (
-    <div className="invoice-print grid gap-5 bg-white text-sm text-slate-900">
+    <div className="invoice-print grid gap-5 bg-white text-sm text-slate-900 notranslate" translate="no">
       <header className="flex items-start justify-between gap-3 border-b border-slate-300 pb-4">
         <div>
           <span className="inline-flex items-center gap-2 text-lg font-bold tracking-tight">

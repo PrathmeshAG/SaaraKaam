@@ -73,6 +73,7 @@ export function NotificationsPage() {
   };
 
   return (
+    <div className="notranslate" translate="no">
     <PageFrame
       eyebrow="Stay in the loop"
       title="Notifications"
@@ -185,5 +186,6 @@ export function NotificationsPage() {
         />
       )}
     </PageFrame>
+    </div>
   );
 }

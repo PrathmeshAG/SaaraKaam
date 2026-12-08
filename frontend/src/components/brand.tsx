@@ -14,7 +14,7 @@ export function BrandSymbol({ size = 36 }: { size?: number; animate?: boolean })
 
 export function BrandLogo({ size = 36 }: { size?: number }) {
   return (
-    <span className="brand-lockup">
+    <span className="brand-lockup notranslate" translate="no">
       <BrandSymbol size={size} />
       <span className="brand-word">
         Saara<span>Kaam</span>

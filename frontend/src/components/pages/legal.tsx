@@ -80,6 +80,7 @@ export function LegalPage({ slug }: { slug: string }) {
       .catch(() => setStatus("stale"));
   }, [slug, tries]);
   return (
+    <div className="notranslate" translate="no">
     <PageFrame
       eyebrow="Legal"
       title={page?.title ?? "Not found"}
@@ -126,6 +127,7 @@ export function LegalPage({ slug }: { slug: string }) {
       <SocialLinks />
       </section>
     </PageFrame>
+    </div>
   );
 }
 
@@ -174,6 +176,7 @@ export function CareersPage() {
     </select>
   );
   return (
+    <div className="notranslate" translate="no">
     <PageFrame
       eyebrow="Work with us"
       title="Careers at SaaraKaam"
@@ -208,5 +211,6 @@ export function CareersPage() {
         ))}
       </div>
     </PageFrame>
+    </div>
   );
 }
