@@ -7,7 +7,6 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   Check,
-  ChevronDown,
   Download,
   Home,
   MapPin,
@@ -20,7 +19,6 @@ import {
   Share2,
   Smartphone,
   Star,
-  UserRound,
   Wallet,
   X,
 } from "lucide-react";
@@ -47,9 +45,9 @@ import {
 } from "@/lib/push";
 import { WalletCard } from "@/components/workers/wallet-card";
 import { formatINR, isDemoPhone } from "@/lib/sabkaam";
-import { leadsLeft, uid, workerEarnings } from "@/lib/store";
+import { leadsLeft, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
-import { type WorkRequest, planTier, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
+import { type WorkRequest, type Worker, planTier, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
 import { PickAnother } from "@/components/workers/pick-another";
 import { WorkerRulesTab } from "@/components/workers/worker-rules";
 import { WORKER_PLANS } from "@/lib/payments";
@@ -98,7 +96,7 @@ const TAB_LABEL: Record<WorkerTab, string> = {
   earnings: "Earnings",
 };
 
-function ProfileChecklist({ me }: { me: NonNullable<ReturnType<typeof useDemoState>["me"]> }) {
+function ProfileChecklist({ me }: { me: Worker }) {
   return (
     <>
       <div className="worker-dash-progress" role="progressbar" aria-valuenow={profilePercent(me)} aria-valuemin={0} aria-valuemax={100}>
