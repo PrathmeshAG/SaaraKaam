@@ -10924,3 +10924,27 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   padding: 1rem 1.2rem;
   border: 1px solid hsl(var(--border));
 }
+
+
+/* Keep the wallet panels stacked below desktop widths and compact the artwork on phones. */
+@media (max-width: 900px) {
+  .worker-earn-wallet .worker-earn-wallet-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .worker-earn-wallet .worker-earn-wallet-summary {
+    align-items: flex-start;
+  }
+  .worker-earn-wallet .worker-earn-wallet-visual {
+    flex-basis: 3.5rem;
+    max-width: 3.5rem;
+  }
+  .worker-earn-wallet .wallet-art {
+    max-width: 3.5rem;
+    max-height: 3.5rem;
+  }
+  .worker-earn-wallet .wallet-balance {
+    font-size: clamp(1.25rem, 6vw, 1.8rem);
+  }
+}
