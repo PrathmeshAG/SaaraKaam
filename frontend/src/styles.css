@@ -10782,3 +10782,8 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.worker-dash-home-main,
+.worker-dash-home-side {
+  align-content: space-between;
+}
