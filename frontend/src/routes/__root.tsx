@@ -17,6 +17,7 @@ import { api } from "@/lib/api";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { DemoStateProvider, useDemoState } from "@/lib/demo-state";
+import { GTranslateProvider } from "@/lib/gtranslate";
 import { SaaraKaamShell } from "@/components/sabkaam-shell";
 import { AlertsPrompt } from "@/components/alerts-prompt";
 import { NotificationPopups } from "@/components/notification-popups";
@@ -212,7 +213,8 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <DemoStateProvider>
-        <SaaraKaamShell>
+        <GTranslateProvider>
+          <SaaraKaamShell>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <PlaceLists />
           <PendingDeletionGate><Outlet /></PendingDeletionGate>
@@ -220,6 +222,7 @@ function RootComponent() {
         <NotificationPopups />
         <AlertsPrompt />
         <Toaster position="top-center" richColors closeButton />
+        </GTranslateProvider>
       </DemoStateProvider>
     </QueryClientProvider>
   );
