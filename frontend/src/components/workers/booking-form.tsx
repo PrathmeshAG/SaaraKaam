@@ -273,7 +273,8 @@ export function BookingForm({
         book();
       }}
       noValidate
-      className="booking-form-shell grid gap-1"
+      className="booking-form-shell grid gap-1 notranslate"
+      translate="no"
       ref={formRef}
     >
       <div className="booking-divider" />

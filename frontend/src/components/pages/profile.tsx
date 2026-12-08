@@ -61,6 +61,7 @@ export function ProfilePage() {
   };
 
   return (
+    <div className="notranslate" translate="no">
     <PageFrame
       eyebrow="Your profile"
       title="A little about you."
@@ -125,6 +126,7 @@ export function ProfilePage() {
         </div>
       </form>
     </PageFrame>
+    </div>
   );
 }
 

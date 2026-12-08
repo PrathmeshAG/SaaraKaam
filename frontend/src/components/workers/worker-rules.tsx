@@ -65,7 +65,7 @@ const groups = [
 
 export function WorkerRulesTab() {
   return (
-    <section className="grid gap-4">
+    <section className="grid gap-4 notranslate" translate="no">
       <div>
         <SectionHeading title="Workman rules & visit payments" />
         <p className="mt-1 text-sm text-muted-foreground">

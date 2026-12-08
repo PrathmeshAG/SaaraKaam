@@ -31,7 +31,7 @@ export function AdminPayments() {
     URL.revokeObjectURL(url);
   };
   return (
-    <section className="admin-card">
+    <section className="admin-card notranslate" translate="no">
       <div className="admin-stat-grid compact-stats">
         <span>
           <small>Collected</small>

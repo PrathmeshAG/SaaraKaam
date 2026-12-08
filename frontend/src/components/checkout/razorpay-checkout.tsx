@@ -197,7 +197,8 @@ export function CheckoutSheet({
   return (
     <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
       <DialogContent
-        className="max-w-[560px] gap-0 overflow-hidden p-0"
+        className="max-w-[560px] gap-0 overflow-hidden p-0 notranslate"
+        translate="no"
         aria-describedby={`${uid}-d`}
       >
         <div className="flex items-start justify-between bg-primary py-4 pl-5 pr-12 text-primary-foreground">

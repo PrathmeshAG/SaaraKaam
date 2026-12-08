@@ -405,12 +405,12 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                       )}
                       <span>{firstName.charAt(0)}</span>
                     </span>
-                    <span className="v2-hide-sm">{firstName}</span>
+                    <span className="v2-hide-sm notranslate" translate="no">{firstName}</span>
                     <ChevronDown size={14} className="v2-hide-sm" />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="v2-menu">
-                  <p className="v2-menu-name">{state.profile.name}</p>
+                  <p className="v2-menu-name notranslate" translate="no">{state.profile.name}</p>
                   <Link to="/profile" className="v2-menu-link is-strong-top">
                     <UserRound size={16} /> My profile
                   </Link>

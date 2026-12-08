@@ -60,6 +60,7 @@ export function MessagesPage({ initialConversation = "" }: { initialConversation
   const locked = Boolean(current?.withUserId) && current?.open !== true;
 
   return (
+    <div className="notranslate" translate="no">
     <PageFrame
       eyebrow="Chat"
       title="Messages"
@@ -245,5 +246,6 @@ export function MessagesPage({ initialConversation = "" }: { initialConversation
         )}
       </div>
     </PageFrame>
+    </div>
   );
 }

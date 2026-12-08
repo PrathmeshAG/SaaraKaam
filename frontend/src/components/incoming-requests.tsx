@@ -83,7 +83,8 @@ export function IncomingRequests() {
   };
   return (
     <section
-      className="fixed inset-x-2 bottom-2 z-50 mx-auto grid max-w-lg gap-2 rounded-xl border border-primary bg-card p-3 shadow-xl sm:bottom-4"
+      className="fixed inset-x-2 bottom-2 z-50 mx-auto grid max-w-lg gap-2 rounded-xl border border-primary bg-card p-3 shadow-xl sm:bottom-4 notranslate"
+      translate="no"
       role="alertdialog"
       aria-live="assertive"
       aria-label="New booking request"
