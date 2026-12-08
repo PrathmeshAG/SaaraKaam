@@ -45,6 +45,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
+import { TranslationNotice } from "@/lib/gtranslate";
 import { CITIES, CITY_NAMES, findCity } from "@/lib/geo";
 import { gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
 
@@ -291,6 +292,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
       <IncomingRequests />
+      <TranslationNotice pathname={pathname} />
       {bannerEnabled && (
         <div className="status-banner banner-info" role="status">
           <span>{bannerText}</span>
