@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { config } from "../src/config.js";
-import { RazorpayGateway, signPayment, signWebhook } from "../src/gateway.js";
+import { config, razorpayProductionKeyPolicy } from "../src/config.js";
+import { DisabledGateway, RazorpayGateway, signPayment, signWebhook } from "../src/gateway.js";
 import { slotsFor } from "../src/shared/schedule.js";
 import { setup } from "./helpers.js";
 import type { BookingDoc, PaymentDoc, WorkerDoc } from "../src/domain/docs.js";
@@ -54,6 +54,32 @@ function fakeRazorpay() {
   };
   return { http, calls, payments, refunds, orderBodies, failNextRefunds: (n: number) => (failRefunds = n), setNextRefundStatus: (status: string) => (nextRefundStatus = status) };
 }
+
+describe("production Razorpay test-key policy", () => {
+  it("blocks test keys by default when the production guard is on", () => {
+    expect(razorpayProductionKeyPolicy(true, "rzp_test_", false)).toBe("blocked");
+  });
+
+  it("allows test keys only when the explicit temporary bypass is enabled", () => {
+    expect(razorpayProductionKeyPolicy(true, "rzp_test_", true)).toBe("test");
+  });
+
+  it("does not block live keys", () => {
+    expect(razorpayProductionKeyPolicy(true, "rzp_live_", false)).toBe("normal");
+  });
+});
+
+describe("blocked production payment gateway", () => {
+  it("fails closed instead of falling back to demo/free payment behaviour", async () => {
+    const gateway = new DisabledGateway("Payments are disabled in production.");
+    expect(gateway.mode).toBe("razorpay");
+    expect(gateway.keyId).toBe("");
+    expect(gateway.payouts).toBe(false);
+    expect(gateway.verifySignature("order", "payment", "signature")).toBe(false);
+    await expect(gateway.createOrder({ amountRupees: 100, receipt: "receipt", notes: {} })).rejects.toThrow("Payments are disabled");
+    await expect(gateway.fetchPayment("payment")).rejects.toThrow("Payments are disabled");
+  });
+});
 
 async function world() {
   const s = await setup("memory");

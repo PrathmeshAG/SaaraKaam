@@ -7,7 +7,7 @@ export const Route = createFileRoute("/checkout")({
     booking:
       typeof search["booking"] === "string" && search["booking"] ? search["booking"] : undefined,
   }),
-  head: () => pageHead("Checkout | SaaraKaam", "Review a demo booking. No real payment is taken."),
+  head: () => pageHead("Checkout | SaaraKaam", "Review your booking and complete payment securely."),
   component: CheckoutRoute,
 });
 function CheckoutRoute() {
