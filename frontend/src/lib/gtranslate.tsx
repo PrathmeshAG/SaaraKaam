@@ -61,35 +61,57 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
       native_language_names: true,
     };
 
-    const existing = document.querySelector<HTMLScriptElement>('script[data-saara-gtranslate="true"]');
-    if (existing) {
-      if (existing.dataset.loaded === "true") setLoaded(true);
-      else if (existing.dataset.failed === "true") setFailed(true);
-      return;
+    let disposed = false;
+    let observer: MutationObserver | undefined;
+
+    const loadWidget = () => {
+      if (disposed || !document.querySelector(".saara-gtranslate-wrapper")) return false;
+
+      const existing = document.querySelector<HTMLScriptElement>('script[data-saara-gtranslate="true"]');
+      if (existing) {
+        if (existing.dataset.loaded === "true") setLoaded(true);
+        else if (existing.dataset.failed === "true") setFailed(true);
+        return true;
+      }
+
+      const script = document.createElement("script");
+      script.src = "https://cdn.gtranslate.net/widgets/latest/dropdown.js";
+      script.defer = true;
+      script.dataset.saaraGtranslate = "true";
+      script.addEventListener(
+        "load",
+        () => {
+          script.dataset.loaded = "true";
+          setLoaded(true);
+        },
+        { once: true },
+      );
+      script.addEventListener(
+        "error",
+        () => {
+          script.dataset.failed = "true";
+          setFailed(true);
+          script.remove();
+        },
+        { once: true },
+      );
+      document.body.appendChild(script);
+      return true;
+    };
+
+    // Settings is a lazy route. Wait until its selector exists before loading GTranslate;
+    // otherwise the widget initializes against an empty page and never creates the dropdown.
+    if (!loadWidget()) {
+      observer = new MutationObserver(() => {
+        if (loadWidget()) observer?.disconnect();
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
     }
 
-    const script = document.createElement("script");
-    script.src = "https://cdn.gtranslate.net/widgets/latest/dropdown.js";
-    script.defer = true;
-    script.dataset.saaraGtranslate = "true";
-    script.addEventListener(
-      "load",
-      () => {
-        script.dataset.loaded = "true";
-        setLoaded(true);
-      },
-      { once: true },
-    );
-    script.addEventListener(
-      "error",
-      () => {
-        script.dataset.failed = "true";
-        setFailed(true);
-        script.remove();
-      },
-      { once: true },
-    );
-    document.body.appendChild(script);
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+    };
   }, []);
 
   return (
