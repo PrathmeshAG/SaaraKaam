@@ -1702,8 +1702,9 @@ export class Core {
       // A failed provider refund is terminal, so a retry gets a fresh idempotency key. A timeout on that retry
       // still reuses its key, while an earlier failed refund cannot block a new attempt forever.
       const failed = prior.filter((r) => r.status === "failed");
-      const baseKey = `saara_refund_${d.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
-      const idempotencyKey = (failed.length ? `${baseKey}_${failed.length}_${failed[failed.length - 1]!.id}` : baseKey).slice(0, 64);
+      const baseKey = `saara_refund_${d.id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 36)}`;
+      const retryKey = failed.length ? `_${failed.length}_${failed[failed.length - 1]!.id.slice(-12)}` : "";
+      const idempotencyKey = `${baseKey}${retryKey}`.slice(0, 64);
       const r = await this.gateway.refund(d.paymentId, d.amount, { ref: d.id, booking: d.ref }, idempotencyKey);
       if (r.status === "processed") {
         await this.store.update("payments", d.id, { status: "Refunded", gatewayRefundId: r.id });
