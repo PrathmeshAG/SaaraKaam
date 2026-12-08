@@ -3,8 +3,7 @@
 const OFF_KEY = "sabkaam:ring-off";
 const EVERY_MS = 2600;
 const RINGTONE_SOURCES = [
-  { src: "/booking-ring.mp3", type: "audio/mpeg" },
-  { src: "/bookind_Ring.mpeg", type: "audio/mpeg" },
+  { src: "/booking_ring.mp3", type: "audio/mpeg" },
 ] as const;
 let ctx: AudioContext | null = null;
 let timer: number | undefined;
@@ -62,7 +61,7 @@ function ringtoneAudio(): HTMLAudioElement | null {
   return ringtone;
 }
 
-/** Original oscillator ringtone retained as a fallback if the MPEG cannot load or play. */
+/** Original oscillator ringtone retained as a fallback if the MP3 cannot load or play. */
 function burst(c: AudioContext) {
   const t0 = c.currentTime + 0.02;
   for (const offset of [0, 0.55]) {
