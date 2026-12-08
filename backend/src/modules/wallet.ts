@@ -178,7 +178,10 @@ export const walletModule: Module = {
       settings.autoPayoutMax > 0 && coreRef.gateway.mode === "razorpay" && !coreRef.gateway.payouts
         ? "Automatic payouts are enabled in settings but RazorpayX is not ready. Set RAZORPAYX_ACCOUNT_NUMBER; automatic payouts are disabled until it is configured."
         : "";
-    return { payouts, payoutsAuto: coreRef.gateway.payouts, payoutSetupWarning };
+    const testModeWarning = coreRef.paymentsHealth().testModeInProduction
+      ? "Test mode in production: Razorpay test credentials are enabled by ALLOW_TEST_KEYS=1. Payments are running in test mode only; remove ALLOW_TEST_KEYS before switching to live keys."
+      : "";
+    return { payouts, payoutsAuto: coreRef.gateway.payouts, payoutSetupWarning, testModeWarning };
   },
   adminCollections: ["payouts"],
 };

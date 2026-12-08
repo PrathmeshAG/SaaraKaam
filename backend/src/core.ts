@@ -10,7 +10,7 @@ import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT
 import { deleteMedia, isOwnMedia, mediaEnabled, pruneMedia } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
-import { config, razorpayTestKeysInProduction } from "./config.js";
+import { config, razorpayTestKeysBlockedInProduction, razorpayTestModeInProduction } from "./config.js";
 import { DisabledGateway, type Gateway, makeGateway, toPaise } from "./gateway.js";
 import { ADMIN_RANK, type AdminDoc, type AdminRole, type PayoutDoc } from "./domain/docs.js";
 import type {
@@ -209,7 +209,9 @@ export class Core {
   readonly store: Store;
   private readonly versions = new Versions();
   /** Payments. Demo unless Razorpay keys are set; tests swap it. */
-  gateway: Gateway = razorpayTestKeysInProduction ? new DisabledGateway("Payments are disabled: production is configured with Razorpay test credentials. Configure live credentials to accept payments.") : makeGateway(config.razorpay);
+  gateway: Gateway = razorpayTestKeysBlockedInProduction
+    ? new DisabledGateway("Payments are disabled: production is configured with Razorpay test credentials. Configure live credentials or explicitly enable temporary test mode.")
+    : makeGateway(config.razorpay);
   /** Push, SMS and WhatsApp. */
   channels: Channels;
 
@@ -998,7 +1000,8 @@ export class Core {
       keys: !id ? "none" : id.startsWith("rzp_live_") ? "live" : id.startsWith("rzp_test_") ? "test" : "unknown",
       webhook: Boolean(config.razorpay.webhookSecret),
       payouts: this.gateway.payouts,
-      blockedReason: razorpayTestKeysInProduction ? "Payments are disabled: production is configured with Razorpay test credentials. Configure live credentials to accept payments." : "",
+      testModeInProduction: razorpayTestModeInProduction,
+      blockedReason: razorpayTestKeysBlockedInProduction ? "Payments are disabled: production is configured with Razorpay test credentials. Set ALLOW_TEST_KEYS=1 only for the temporary test phase." : "",
       ...this.payHealth,
     };
   }
@@ -1681,16 +1684,42 @@ export class Core {
   }
   private async tryRefund(d: PaymentDoc, label: string): Promise<boolean> {
     try {
-      // A refund that was sent but not recorded (a crash, a timeout) must not be sent twice.
-      const done = (await this.gateway.refundsOf(d.paymentId)).find((r) => r.note === d.id);
-      // The stable key is reused for every retry of this exact refund operation. Razorpay
-      // guarantees that concurrent requests with this key cannot create multiple refunds.
-      const idempotencyKey = `saara_refund_${d.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`.slice(0, 64);
-      const r = done ?? (await this.gateway.refund(d.paymentId, d.amount, { ref: d.id, booking: d.ref }, idempotencyKey));
-      await this.store.update("payments", d.id, { status: "Refunded", gatewayRefundId: r.id });
+      const prior = (await this.gateway.refundsOf(d.paymentId)).filter((r) => r.note === d.id);
+      const processed = prior.find((r) => r.status === "processed");
+      if (processed) {
+        if (d.status !== "Refunded" || d.gatewayRefundId !== processed.id) {
+          await this.store.update("payments", d.id, { status: "Refunded", gatewayRefundId: processed.id });
+          this.invalidateAdmin("payments");
+          if (d.status !== "Refunded") await this.bump([d.userId]);
+        }
+        return true;
+      }
+      // A pending provider refund is already in flight. Only refund.processed/refund.failed can move it on.
+      const pending = prior.find((r) => r.status === "pending");
+      if (pending) {
+        if (d.status !== "Refund pending" || d.gatewayRefundId !== pending.id) {
+          await this.store.update("payments", d.id, { status: "Refund pending", gatewayRefundId: pending.id });
+          this.invalidateAdmin("payments");
+        }
+        return false;
+      }
+      // A failed provider refund is terminal, so a retry gets a fresh idempotency key. A timeout on that retry
+      // still reuses its key, while an earlier failed refund cannot block a new attempt forever.
+      const failed = prior.filter((r) => r.status === "failed");
+      const baseKey = `saara_refund_${d.id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 36)}`;
+      const retryKey = failed.length ? `_${failed.length}_${failed[failed.length - 1]!.id.slice(-12)}` : "";
+      const idempotencyKey = `${baseKey}${retryKey}`.slice(0, 64);
+      const r = await this.gateway.refund(d.paymentId, d.amount, { ref: d.id, booking: d.ref }, idempotencyKey);
+      if (r.status === "processed") {
+        await this.store.update("payments", d.id, { status: "Refunded", gatewayRefundId: r.id });
+        this.invalidateAdmin("payments");
+        if (d.status !== "Refunded") await this.bump([d.userId]);
+        return true;
+      }
+      await this.store.update("payments", d.id, { status: "Refund pending", gatewayRefundId: r.id });
       this.invalidateAdmin("payments");
-      await this.bump([d.userId]);
-      return true;
+      if (r.status === "failed") await this.audit("system", `REFUND FAILED ₹${d.amount} for ${label} (${d.ref}): will retry`).catch(() => undefined);
+      return false;
     } catch (e) {
       reportError(e, { where: "refund", payment: d.id });
       await this.audit("system", `REFUND FAILED ₹${d.amount} for ${label} (${d.ref}): will retry`).catch(() => undefined);
@@ -1888,11 +1917,16 @@ export class Core {
     const rf = ev.payload?.refund?.entity;
     if ((ev.event === "refund.processed" || ev.event === "refund.failed") && rf?.notes?.ref) {
       const d = await this.store.get<PaymentDoc>("payments", rf.notes.ref);
-      if (d) {
-        await this.store.update("payments", d.id, ev.event === "refund.processed" ? { status: "Refunded", gatewayRefundId: rf.id } : { status: "Refund pending" });
-        if (ev.event === "refund.failed") await this.audit("system", `Razorpay refund FAILED for ${d.ref}: check the dashboard`);
-        this.invalidateAdmin("payments");
-        await this.bump([d.userId]);
+      if (d && d.status !== "Refunded") {
+        const next = ev.event === "refund.processed"
+          ? { status: "Refunded" as const, gatewayRefundId: rf.id }
+          : { status: "Refund pending" as const, gatewayRefundId: rf.id };
+        if (d.status !== next.status || d.gatewayRefundId !== next.gatewayRefundId) {
+          await this.store.update("payments", d.id, next);
+          if (ev.event === "refund.failed") await this.audit("system", `Razorpay refund FAILED for ${d.ref}: check the dashboard`);
+          this.invalidateAdmin("payments");
+          await this.bump([d.userId]);
+        }
       }
       return complete(ev.event ?? "refund event");
     }
@@ -1943,6 +1977,18 @@ export class Core {
       await this.notify(out.userId, { userId: out.userId, kind: "payment", title: `₹${out.net} sent to your UPI`, text: `Reference: ${out.note}`, to: "/worker?tab=earnings" });
     } else {
       await this.audit(by, `Withdrawal ₹${out.amount} by ${out.workerName} could not be sent: ${out.note}`);
+      await this.notify(out.userId, {
+        userId: out.userId,
+        kind: "payment",
+        title: "Your payout needs attention",
+        text: "Your payout failed, the team is checking it. Your money is safe.",
+        to: "/worker?tab=earnings",
+      });
+      await this.tellStaff(
+        "RazorpayX payout failed",
+        `${out.workerName} · ₹${out.amount} · ${out.note}`,
+        "/admin/money",
+      ).catch((e) => reportError(e, { where: "payoutFailureAlert", payout: out.id }));
     }
     await this.touch([out.userId]);
   }

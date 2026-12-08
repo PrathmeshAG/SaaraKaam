@@ -19,7 +19,7 @@ const run = async (job: () => Promise<unknown>, ok: string) => {
 };
 
 export function AdminMoney() {
-  const wallet = useExtra<{ payouts: AdminPayout[]; payoutsAuto?: boolean; payoutSetupWarning?: string }>("admin:wallet");
+  const wallet = useExtra<{ payouts: AdminPayout[]; payoutsAuto?: boolean; payoutSetupWarning?: string; testModeWarning?: string }>("admin:wallet");
   const payouts = wallet?.payouts ?? [];
   const auto = wallet?.payoutsAuto === true;
   const deletions = useExtra<{ deletions: DeletionRow[] }>("admin:account")?.deletions ?? [];
@@ -70,6 +70,11 @@ export function AdminMoney() {
         )}
       </section>
       <section className="admin-card">
+        {wallet?.testModeWarning && (
+          <p className="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+            {wallet.testModeWarning}
+          </p>
+        )}
         {wallet?.payoutSetupWarning && (
           <p className="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
             {wallet.payoutSetupWarning}
@@ -89,7 +94,7 @@ export function AdminMoney() {
                   <small>
                     Payout fee {formatINR(p.fee + (p.gst ?? 0))} · {p.status} ·{" "}
                     <Time iso={p.requestedAt} mode="date" />
-                    {p.note ? ` · ${p.note}` : ""}
+                    {p.note ? ` · ${p.status === "Requested" ? `Latest note / failure reason: ${p.note}` : p.note}` : ""}
                   </small>
                 </span>
                 {auto &&

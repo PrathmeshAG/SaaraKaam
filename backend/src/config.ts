@@ -41,6 +41,8 @@ export const config = {
   requireWorkerId: env["REQUIRE_WORKER_ID"] === "1" || (env["REQUIRE_WORKER_ID"] === undefined && env["NODE_ENV"] !== "test"),
   /** Set to 1 only to run a production server with pretend payments (never with real customers). */
   allowDemoPayments: env["ALLOW_DEMO_PAYMENTS"] === "1",
+  /** Temporary production test-mode override. Remove before switching to live Razorpay keys. */
+  allowTestKeys: env["ALLOW_TEST_KEYS"] === "1",
   /** Alerts. Each channel switches on when its keys are present. */
   push: {
     publicKey: env["VAPID_PUBLIC_KEY"] ?? "",
@@ -93,12 +95,17 @@ export const config = {
   autoHideReports: Number(env["AUTO_HIDE_REPORTS"] ?? 3),
 };
 
-/** Test credentials must never be used for real production checkout. Disable payments rather than crashing the server. */
-export const razorpayTestKeysInProduction = config.production && config.razorpay.keyId.startsWith("rzp_test_");
-
-if (config.production && config.razorpay.keyId && !config.razorpay.accountNumber && !razorpayTestKeysInProduction) {
-  console.warn("RazorpayX payouts are unavailable: set RAZORPAYX_ACCOUNT_NUMBER. Automatic payouts will remain disabled.");
+export type RazorpayProductionKeyPolicy = "blocked" | "test" | "normal";
+export function razorpayProductionKeyPolicy(production: boolean, keyId: string, allowTestKeys: boolean): RazorpayProductionKeyPolicy {
+  if (!production || !keyId.startsWith("rzp_test_")) return "normal";
+  return allowTestKeys ? "test" : "blocked";
 }
+
+export const razorpayTestKeysInProduction = config.production && config.razorpay.keyId.startsWith("rzp_test_");
+export const razorpayTestKeysBlockedInProduction =
+  razorpayProductionKeyPolicy(config.production, config.razorpay.keyId, config.allowTestKeys) === "blocked";
+export const razorpayTestModeInProduction =
+  razorpayProductionKeyPolicy(config.production, config.razorpay.keyId, config.allowTestKeys) === "test";
 
 if (config.production) {
   if (config.jwtSecret.length < 32 || config.jwtSecret.startsWith("dev-only"))
@@ -111,7 +118,7 @@ if (config.production) {
   const rz = config.razorpay;
   if (!rz.keyId && !config.allowDemoPayments)
     throw new Error("Set RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET, or ALLOW_DEMO_PAYMENTS=1 to run with pretend payments.");
-  if (rz.keyId && !razorpayTestKeysInProduction && (!rz.keySecret || !rz.webhookSecret))
+  if (rz.keyId && !razorpayTestKeysBlockedInProduction && (!rz.keySecret || !rz.webhookSecret))
     throw new Error("Razorpay needs RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET as well.");
   if (config.adminEmails.length === 0)
     throw new Error("Set ADMIN_EMAILS to the Google email(s) of the first owner(s).");
