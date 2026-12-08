@@ -84,7 +84,7 @@ export function AdminMoney() {
                   <small>
                     Payout fee {formatINR(p.fee + (p.gst ?? 0))} · {p.status} ·{" "}
                     <Time iso={p.requestedAt} mode="date" />
-                    {p.note ? ` · ${p.note}` : ""}
+                    {p.note ? ` · ${p.status === "Requested" ? `Latest note / failure reason: ${p.note}` : p.note}` : ""}
                   </small>
                 </span>
                 {auto &&

@@ -870,7 +870,7 @@ describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
   });
 
   it("puts a failed send back for another try, and the wallet stays deducted until staff decide", async () => {
-    const { s, x, adm, ask, mine, hook } = await ready();
+    const { s, w, x, adm, ask, mine, hook } = await ready();
     await ask("po_x_000002");
     const before = (await mine()).balance;
     x.state.failNext = true;
@@ -882,8 +882,17 @@ describe("sending a withdrawal to the worker's UPI through RazorpayX", () => {
     expect((await mine()).balance).toBe(before);
     // try again: RazorpayX accepts, the bank later bounces it
     expect((await s.call("POST", "/admin/payouts/po_x_000002/send", adm, {})).status).toBe(200);
+    const adminPerson = await s.login("9500000003");
+    const adminEmail = "u9500000003@test.in";
+    config.adminEmails.push(adminEmail);
     await hook("payout.reversed", "po_x_000002", "reversed", "evt_p3", { failure_reason: "Beneficiary bank down" });
     expect((await mine()).payouts[0]!.status).toBe("Requested");
+    expect((await mine()).balance).toBe(before);
+    const workerNotices = await s.store.query<{ id: string; title: string; text: string }>("notifications", { where: [["userId", "==", w.id]], limit: 50 });
+    expect(workerNotices.some((n) => n.text === "Your payout failed, the team is checking it. Your money is safe.")).toBe(true);
+    const adminNotices = await s.store.query<{ id: string; title: string; text: string }>("notifications", { where: [["userId", "==", adminPerson.id]], limit: 50 });
+    expect(adminNotices.some((n) => n.title === "RazorpayX payout failed" && n.text.includes("Beneficiary bank down"))).toBe(true);
+    config.adminEmails.splice(config.adminEmails.indexOf(adminEmail), 1);
     // staff can still pay it by hand
     expect((await s.call("POST", "/admin/payouts/po_x_000002/decide", adm, { decision: "paid", note: "UTR999111" })).status).toBe(200);
     expect((await mine()).payouts[0]!.status).toBe("Paid");
