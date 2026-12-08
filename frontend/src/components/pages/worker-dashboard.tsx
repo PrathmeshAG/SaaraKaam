@@ -15,7 +15,6 @@ import {
   MoreHorizontal,
   Phone,
   Send,
-  Settings,
   Share2,
   Smartphone,
   Star,
@@ -241,9 +240,9 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           <button type="button" onClick={() => setTab("earnings")}>
             <strong>{formatINR(earnings.total)}</strong><span>Visit charges</span>
           </button>
-          <a href="#worker-profile-checklist">
+          <button type="button" onClick={() => setTab("profile")}>
             <strong>{profilePercent(me)}%</strong><span>Profile strength</span>
-          </a>
+          </button>
         </section>
 
         <nav className="worker-dash-tabs" aria-label="Worker sections">
