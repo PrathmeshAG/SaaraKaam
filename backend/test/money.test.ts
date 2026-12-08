@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
-import { RazorpayGateway, signPayment, signWebhook } from "../src/gateway.js";
+import { DisabledGateway, RazorpayGateway, signPayment, signWebhook } from "../src/gateway.js";
 import { slotsFor } from "../src/shared/schedule.js";
 import { setup } from "./helpers.js";
 import type { BookingDoc, PaymentDoc, WorkerDoc } from "../src/domain/docs.js";
@@ -52,6 +52,18 @@ function fakeRazorpay() {
   };
   return { http, calls, payments, refunds, orderBodies, failNextRefunds: (n: number) => (failRefunds = n) };
 }
+
+describe("blocked production payment gateway", () => {
+  it("fails closed instead of falling back to demo/free payment behaviour", async () => {
+    const gateway = new DisabledGateway("Payments are disabled in production.");
+    expect(gateway.mode).toBe("razorpay");
+    expect(gateway.keyId).toBe("");
+    expect(gateway.payouts).toBe(false);
+    expect(gateway.verifySignature("order", "payment", "signature")).toBe(false);
+    await expect(gateway.createOrder({ amountRupees: 100, receipt: "receipt", notes: {} })).rejects.toThrow("Payments are disabled");
+    await expect(gateway.fetchPayment("payment")).rejects.toThrow("Payments are disabled");
+  });
+});
 
 async function world() {
   const s = await setup("memory");
