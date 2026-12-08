@@ -10838,3 +10838,113 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .worker-earn-wallet-summary { align-items: flex-start; }
   .worker-earn-wallet-visual { flex-basis: 3.75rem; width: 3.75rem; height: 3.75rem; }
 }
+
+
+/* Worker earnings wallet layout fix — scoped overrides only; preserve legacy wallet rules. */
+.wallet-card.worker-earn-wallet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+  grid-auto-flow: row;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+}
+.worker-earn-wallet .worker-earn-wallet-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: none;
+  align-items: stretch;
+  gap: 1rem;
+  min-width: 0;
+  width: 100%;
+}
+.worker-earn-wallet .worker-earn-wallet-summary {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: auto;
+  position: static;
+  gap: .75rem;
+}
+.worker-earn-wallet .wallet-summary {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  position: static;
+  grid-column: auto;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.worker-earn-wallet .wallet-balance {
+  max-width: 100%;
+  font-size: clamp(1.35rem, 2.2vw, 2.25rem);
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.worker-earn-wallet .wallet-visual,
+.worker-earn-wallet .worker-earn-wallet-visual {
+  display: grid;
+  position: static;
+  flex: 0 1 4.25rem;
+  width: auto;
+  max-width: 4.25rem;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  place-items: center;
+}
+.worker-earn-wallet .wallet-art {
+  display: block;
+  position: static;
+  flex: 0 1 auto;
+  width: 100%;
+  max-width: 4.25rem;
+  height: auto;
+  max-height: 4.25rem;
+  margin: 0;
+  object-fit: contain;
+}
+.worker-earn-wallet .wallet-withdraw {
+  position: static;
+  grid-column: auto;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  flex: none;
+}
+.worker-earn-wallet .wallet-history {
+  position: static;
+  grid-column: auto;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1rem 1.2rem;
+  border: 1px solid hsl(var(--border));
+}
+
+
+/* Keep the wallet panels stacked below desktop widths and compact the artwork on phones. */
+@media (max-width: 900px) {
+  .worker-earn-wallet .worker-earn-wallet-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .worker-earn-wallet .worker-earn-wallet-summary {
+    align-items: flex-start;
+  }
+  .worker-earn-wallet .worker-earn-wallet-visual {
+    flex-basis: 3.5rem;
+    max-width: 3.5rem;
+  }
+  .worker-earn-wallet .wallet-art {
+    max-width: 3.5rem;
+    max-height: 3.5rem;
+  }
+  .worker-earn-wallet .wallet-balance {
+    font-size: clamp(1.25rem, 6vw, 1.8rem);
+  }
+}
