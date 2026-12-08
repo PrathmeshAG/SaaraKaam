@@ -63,17 +63,29 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
 
     let disposed = false;
     let observer: MutationObserver | undefined;
+    let activeWrapper: Element | null = null;
 
     const loadWidget = () => {
-      if (disposed || !document.querySelector(".saara-gtranslate-wrapper")) return false;
+      const wrapper = document.querySelector(".saara-gtranslate-wrapper");
+      if (disposed || !wrapper) return;
+
+      // Settings is a lazy route: when it remounts, GTranslate's old script is still
+      // present but its generated select belonged to the previous, now-removed wrapper.
+      if (wrapper === activeWrapper && wrapper.querySelector("select.gt_selector")) return;
+      activeWrapper = wrapper;
 
       const existing = document.querySelector<HTMLScriptElement>('script[data-saara-gtranslate="true"]');
       if (existing) {
-        if (existing.dataset.loaded === "true") setLoaded(true);
-        else if (existing.dataset.failed === "true") setFailed(true);
-        return true;
+        if (existing.dataset.loaded === "true" && wrapper.querySelector("select.gt_selector")) {
+          setLoaded(true);
+          return;
+        }
+        // Re-run the widget against the newly mounted Settings selector.
+        existing.remove();
       }
 
+      setLoaded(false);
+      setFailed(false);
       const script = document.createElement("script");
       script.src = "https://cdn.gtranslate.net/widgets/latest/dropdown.js";
       script.defer = true;
@@ -96,17 +108,12 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
         { once: true },
       );
       document.body.appendChild(script);
-      return true;
     };
 
-    // Settings is a lazy route. Wait until its selector exists before loading GTranslate;
-    // otherwise the widget initializes against an empty page and never creates the dropdown.
-    if (!loadWidget()) {
-      observer = new MutationObserver(() => {
-        if (loadWidget()) observer?.disconnect();
-      });
-      observer.observe(document.documentElement, { childList: true, subtree: true });
-    }
+    // Keep observing for Settings route remounts; the old script cannot populate a new wrapper.
+    observer = new MutationObserver(loadWidget);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    loadWidget();
 
     return () => {
       disposed = true;
