@@ -95,16 +95,21 @@ const TAB_LABEL: Record<WorkerTab, string> = {
   earnings: "Earnings",
 };
 
-function ProfileChecklist({ me }: { me: Worker }) {
+function ProfileChecklist({ me, pendingOnly = false }: { me: Worker; pendingOnly?: boolean }) {
+  const checks = profileChecks(me);
+  const completed = checks.filter((item) => item.done).length;
+  const visibleChecks = pendingOnly ? checks.filter((item) => !item.done) : checks;
+
   return (
     <>
+      {pendingOnly && <p className="worker-dash-check-summary">{completed} of {checks.length} done</p>}
       <div className="worker-dash-progress" role="progressbar" aria-valuenow={profilePercent(me)} aria-valuemin={0} aria-valuemax={100}>
         <span style={{ width: `${profilePercent(me)}%` }} />
       </div>
-      <ul className="worker-dash-checklist">
-        {profileChecks(me).map((item) => (
-          <li key={item.key} className={item.done ? "is-done" : ""}>
-            <span className="worker-dash-check-icon">{item.done && <Check size={13} />}</span>
+      <ul className="worker-dash-checklist worker-dash-checklist-polish">
+        {visibleChecks.map((item) => (
+          <li key={item.key} className={item.done ? "is-done" : "is-pending"}>
+            <span className="worker-dash-check-icon" aria-hidden="true">{item.done ? <Check size={13} /> : <span className="worker-dash-check-empty" />}</span>
             <span><strong>{item.label}</strong>{!item.done && <small>{item.hint}</small>}</span>
           </li>
         ))}
@@ -254,34 +259,20 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         </nav>
 
         {tabParam === "home" && (
-          <div className="worker-dash-columns">
-            <div className="worker-dash-main-column">
+          <div className="worker-dash-columns worker-dash-home-columns">
+            <div className="worker-dash-main-column worker-dash-home-main">
               <section className="worker-dash-card">
                 <div className="worker-dash-section-heading"><div><h2>Booking requests</h2><p>New requests waiting for your response</p></div><span>{freshRequests.length}</span></div>
                 {freshRequests.length ? <div className="grid gap-3"><PickAnother requests={requests} />{freshRequests.map((r) => <RequestCard key={r.id} r={r} />)}</div> : (
                   <div className="worker-dash-empty">
                     <h3>No new booking requests yet</h3>
                     <p>Switch online and complete your profile to help customers find you.</p>
-                    <Button size="sm" onClick={() => setTab("profile")}>Complete your profile <ArrowRight size={14} /></Button>
                   </div>
                 )}
               </section>
               <section className="worker-dash-card">
                 <div className="worker-dash-section-heading"><div><h2>Upcoming jobs</h2><p>Your accepted and in-progress bookings</p></div><button type="button" onClick={() => setTab("jobs")}>View all <ArrowRight size={14} /></button></div>
                 {upcomingJobs.length ? <div className="grid gap-3">{upcomingJobs.map((r) => <RequestCard key={r.id} r={r} />)}</div> : <p className="worker-dash-muted">Your accepted jobs will appear here.</p>}
-              </section>
-            </div>
-            <aside className="worker-dash-side-column">
-              <section className="worker-dash-card" id="worker-profile-checklist">
-                <div className="worker-dash-section-heading"><div><h2>Profile strength</h2><p>{profilePercent(me)}% complete</p></div><button type="button" onClick={() => setTab("profile")}>View profile <ArrowRight size={14} /></button></div>
-                <ProfileChecklist me={me} />
-                <Button size="sm" variant="outline" onClick={() => navigate({ to: "/worker/setup" })}>Complete profile</Button>
-              </section>
-              <section className="worker-dash-card">
-                <div className="worker-dash-section-heading"><div><h2>Your plan</h2><p>{activePlan?.name ?? "Free plan"}</p></div><span className="worker-dash-plan-badge">{activePlan?.name ?? "Free"}</span></div>
-                <strong className="worker-dash-credit-count">{credits} customers left</strong>
-                <p className="worker-dash-muted">{activePlan ? "Your plan is active. Keep your profile updated to get more bookings." : "Your first customer is free. Choose a plan when you need more customers."}</p>
-                <Button size="sm" onClick={() => setTab("pro")}>{activePlan ? "Manage plan" : "Explore plans"} <ArrowRight size={14} /></Button>
               </section>
               <section className="worker-dash-card">
                 <div className="worker-dash-section-heading"><div><h2>Wallet</h2><p>Visit charges in your wallet</p></div><Wallet size={19} /></div>
@@ -290,6 +281,19 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
                   <div className="worker-dash-wallet-held"><span>Held visit charges</span><strong>{formatINR(heldVisitCharges)}</strong></div>
                 </> : <p className="worker-dash-muted">Wallet details will appear here when available.</p>}
                 <button type="button" className="worker-dash-text-link" onClick={() => setTab("earnings")}>Go to Earnings <ArrowRight size={14} /></button>
+              </section>
+            </div>
+            <aside className="worker-dash-side-column worker-dash-home-side">
+              <section className="worker-dash-card" id="worker-profile-checklist">
+                <div className="worker-dash-section-heading"><div><h2>Profile strength</h2></div></div>
+                <ProfileChecklist me={me} pendingOnly />
+                <Button size="sm" variant="outline" onClick={() => navigate({ to: "/worker/setup" })}>Complete profile</Button>
+              </section>
+              <section className="worker-dash-card">
+                <div className="worker-dash-section-heading worker-dash-plan-heading"><div><h2>Your plan</h2><p>{activePlan ? "Your plan is active" : "You are on the free plan"}</p></div><span className="worker-dash-plan-badge worker-dash-plan-badge-polish">{activePlan?.name ?? "Free"}</span></div>
+                <strong className="worker-dash-credit-count">{credits} customers left</strong>
+                <p className="worker-dash-muted">{activePlan ? "Keep your profile updated to get more bookings." : "Your first customer is free. Choose a plan when you need more customers."}</p>
+                <Button size="sm" onClick={() => setTab("pro")}>{activePlan ? "Manage plan" : "Explore plans"} <ArrowRight size={14} /></Button>
               </section>
             </aside>
           </div>
