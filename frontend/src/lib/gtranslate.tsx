@@ -63,7 +63,6 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
     };
 
     let disposed = false;
-    const observer = new MutationObserver(loadWidget);
     let activeWrapper: Element | null = null;
     const stopBrokenLazyLoad = (event: Event) => event.stopImmediatePropagation();
 
@@ -151,6 +150,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
     };
 
     // Keep observing for Settings route remounts; the old script cannot populate a new wrapper.
+    const observer = new MutationObserver(loadWidget);
     observer.observe(document.documentElement, { childList: true, subtree: true });
     loadWidget();
 
