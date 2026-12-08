@@ -1,6 +1,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-export const GTRANSLATE_ENABLED = import.meta.env.VITE_GTRANSLATE_ENABLED === "true";
+// Production hosts are deliberately centralized so every entry point uses the same guard.
+const PRODUCTION_HOSTNAMES = new Set(["saarakaam.in", "www.saarakaam.in"]);
+
+export function isGTranslateAllowed(flag: string | undefined, hostname: string) {
+  return flag === "true" && !PRODUCTION_HOSTNAMES.has(hostname.toLowerCase());
+}
+
+// SSR defaults to the production host: translation must never be enabled before the
+// browser hostname is known. The client then enables it only on non-production hosts.
+export const GTRANSLATE_ENABLED = isGTranslateAllowed(
+  import.meta.env.VITE_GTRANSLATE_ENABLED,
+  typeof window === "undefined" ? "saarakaam.in" : window.location.hostname,
+);
 
 // Keep every offered language here so unsupported entries can be removed in one place.
 export const GTRANSLATE_LANGUAGES = [
