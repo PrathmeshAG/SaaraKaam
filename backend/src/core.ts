@@ -10,7 +10,7 @@ import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT
 import { deleteMedia, isOwnMedia, mediaEnabled, pruneMedia } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
-import { config } from "./config.js";
+import { config, razorpayTestKeysInProduction } from "./config.js";
 import { type Gateway, makeGateway, toPaise } from "./gateway.js";
 import { ADMIN_RANK, type AdminDoc, type AdminRole, type PayoutDoc } from "./domain/docs.js";
 import type {
@@ -209,7 +209,7 @@ export class Core {
   readonly store: Store;
   private readonly versions = new Versions();
   /** Payments. Demo unless Razorpay keys are set; tests swap it. */
-  gateway: Gateway = makeGateway(config.razorpay);
+  gateway: Gateway = razorpayTestKeysInProduction ? makeGateway({ keyId: "", keySecret: "", webhookSecret: "" }) : makeGateway(config.razorpay);
   /** Push, SMS and WhatsApp. */
   channels: Channels;
 
@@ -998,6 +998,7 @@ export class Core {
       keys: !id ? "none" : id.startsWith("rzp_live_") ? "live" : id.startsWith("rzp_test_") ? "test" : "unknown",
       webhook: Boolean(config.razorpay.webhookSecret),
       payouts: this.gateway.payouts,
+      blockedReason: razorpayTestKeysInProduction ? "Payments are disabled: production is configured with Razorpay test credentials. Configure live credentials to accept payments." : "",
       ...this.payHealth,
     };
   }
