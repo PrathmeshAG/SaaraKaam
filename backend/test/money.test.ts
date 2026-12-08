@@ -211,6 +211,26 @@ describe("Razorpay payment", () => {
     expect(refundPosts()).toHaveLength(1);
   });
 
+  it("polls Razorpay refund status during sweep and finalizes without a webhook", async () => {
+    const { s, rz, c, book } = await world();
+    const id = await book();
+    const total = (await s.call("POST", "/bookings/" + id + "/order", c.token, {})).body["amount"] as number;
+    rz.payments.set("pay_refund_poll", { order_id: "order_1", amount: total * 100, status: "captured" });
+    await s.call("POST", "/bookings/" + id + "/pay", c.token, { method: "UPI", razorpay_order_id: "order_1", razorpay_payment_id: "pay_refund_poll", razorpay_signature: signPayment(SECRET, "order_1", "pay_refund_poll") });
+    rz.setNextRefundStatus("pending");
+    await s.call("POST", "/bookings/" + id + "/cancel", c.token, {});
+    const refundOf = async () => (await s.call("GET", "/sync?since=0", c.token)).body["payments"].find((p: { kind: string }) => p.kind === "refund");
+    expect((await refundOf()).status).toBe("Refund pending");
+    expect(rz.refunds).toHaveLength(1);
+
+    // Provider status changes after the original request; deliberately do not deliver refund.processed.
+    rz.refunds[0]!.status = "processed";
+    await s.core.sweep();
+
+    expect((await refundOf()).status).toBe("Refunded");
+    expect((await refundOf()).gatewayRefundId).toBe("rfnd_1");
+    expect(rz.refunds).toHaveLength(1); // polling must not submit a second refund
+  });
   it("retries a failed provider refund with a fresh idempotency key and marks only the successful retry refunded", async () => {
     const { s, rz, c, book } = await world();
     const id = await book();
