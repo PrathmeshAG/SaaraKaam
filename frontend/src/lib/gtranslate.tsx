@@ -41,6 +41,7 @@ type GTranslateWindowSettings = {
 declare global {
   interface Window {
     gtranslateSettings?: GTranslateWindowSettings;
+    gt_translate_script?: HTMLScriptElement;
   }
 }
 
@@ -61,35 +62,104 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
       native_language_names: true,
     };
 
-    const existing = document.querySelector<HTMLScriptElement>('script[data-saara-gtranslate="true"]');
-    if (existing) {
-      if (existing.dataset.loaded === "true") setLoaded(true);
-      else if (existing.dataset.failed === "true") setFailed(true);
-      return;
-    }
+    let disposed = false;
+    let activeWrapper: Element | null = null;
+    const stopBrokenLazyLoad = (event: Event) => event.stopImmediatePropagation();
 
-    const script = document.createElement("script");
-    script.src = "https://cdn.gtranslate.net/widgets/latest/dropdown.js";
-    script.defer = true;
-    script.dataset.saaraGtranslate = "true";
-    script.addEventListener(
-      "load",
-      () => {
-        script.dataset.loaded = "true";
-        setLoaded(true);
-      },
-      { once: true },
-    );
-    script.addEventListener(
-      "error",
-      () => {
-        script.dataset.failed = "true";
-        setFailed(true);
-        script.remove();
-      },
-      { once: true },
-    );
-    document.body.appendChild(script);
+    const loadDropdown = () => {
+      if (disposed) return;
+      const existing = document.querySelector<HTMLScriptElement>('script[data-saara-gtranslate="true"]');
+      if (existing) {
+        if (existing.dataset.loaded === "true" && activeWrapper?.querySelector("select.gt_selector")) {
+          setLoaded(true);
+          return;
+        }
+        existing.remove();
+      }
+
+      setLoaded(false);
+      setFailed(false);
+      const script = document.createElement("script");
+      script.src = "https://cdn.gtranslate.net/widgets/latest/dropdown.js";
+      script.defer = true;
+      script.dataset.saaraGtranslate = "true";
+      script.addEventListener(
+        "load",
+        () => {
+          script.dataset.loaded = "true";
+          setLoaded(true);
+        },
+        { once: true },
+      );
+      script.addEventListener(
+        "error",
+        () => {
+          script.dataset.failed = "true";
+          setFailed(true);
+          script.remove();
+        },
+        { once: true },
+      );
+      document.body.appendChild(script);
+    };
+
+    const loadWidget = () => {
+      const wrapper = document.querySelector(".saara-gtranslate-wrapper");
+      if (disposed || !wrapper || wrapper === activeWrapper) return;
+      activeWrapper = wrapper;
+
+      // The current GTranslate CDN dropdown.js registers load_tlib(callback)
+      // directly as focusin/pointerenter handlers. Those browser events pass
+      // an Event object, which the CDN helper later tries to invoke as a callback.
+      // Preload lib.min.js and intercept only these broken lazy-load events.
+      wrapper.addEventListener("focusin", stopBrokenLazyLoad, true);
+      wrapper.addEventListener("pointerenter", stopBrokenLazyLoad, true);
+
+      const existingLibrary = window.gt_translate_script;
+      if (existingLibrary) {
+        if (existingLibrary.dataset.saaraLoaded === "true") {
+          loadDropdown();
+        } else {
+          existingLibrary.addEventListener("load", loadDropdown, { once: true });
+        }
+        return;
+      }
+
+      const libraryScript = document.createElement("script");
+      libraryScript.src = "https://cdn.gtranslate.net/widgets/latest/lib.min.js";
+      libraryScript.dataset.saaraGtranslateLibrary = "true";
+      window.gt_translate_script = libraryScript;
+      libraryScript.addEventListener(
+        "load",
+        () => {
+          libraryScript.dataset.saaraLoaded = "true";
+          loadDropdown();
+        },
+        { once: true },
+      );
+      libraryScript.addEventListener(
+        "error",
+        () => {
+          setFailed(true);
+          libraryScript.remove();
+          if (window.gt_translate_script === libraryScript) delete window.gt_translate_script;
+        },
+        { once: true },
+      );
+      document.body.appendChild(libraryScript);
+    };
+
+    // Keep observing for Settings route remounts; the old script cannot populate a new wrapper.
+    const observer = new MutationObserver(loadWidget);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    loadWidget();
+
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      activeWrapper?.removeEventListener("focusin", stopBrokenLazyLoad, true);
+      activeWrapper?.removeEventListener("pointerenter", stopBrokenLazyLoad, true);
+    };
   }, []);
 
   return (
