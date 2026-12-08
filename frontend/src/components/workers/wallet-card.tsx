@@ -41,6 +41,7 @@ export function WalletCard() {
   });
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [upiTouched, setUpiTouched] = useState(false);
   const balance = w?.balance ?? 0;
   const min = w?.minWithdrawal ?? 0;
   // Start with the whole balance filled in, so the button is ready to use as soon as the wallet can be withdrawn.
@@ -58,6 +59,9 @@ export function WalletCard() {
         : upi && !UPI.test(upi.trim())
           ? "UPI id looks wrong (name@bank)."
           : "";
+  const showValidationError =
+    (touched && n > 0 && (n < w.minWithdrawal || n > w.balance)) ||
+    (upiTouched && Boolean(upi) && !UPI.test(upi.trim()));
   const why = busy
     ? ""
     : problem ||
@@ -85,6 +89,7 @@ export function WalletCard() {
       }
       toast.success("Withdrawal requested. Staff pay it to your UPI soon.");
       setTouched(false);
+      setUpiTouched(false);
       setAmount("");
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "Could not request");
@@ -93,91 +98,112 @@ export function WalletCard() {
     }
   };
   return (
-    <section className="wallet-card" aria-label="Worker wallet">
-      <div className="wallet-visual">
-        <Illustration name="quick-payout" className="wallet-art" />
-      </div>
-      <div className="wallet-summary">
-        <h3>Wallet balance</h3>
-        <p className="wallet-balance">{formatINR(w.balance)}</p>
-        <small>
-          Visit charges are added here after the job is finished, or when the customer closes it
-          after the visit.
-        </small>
-        {held > 0 && (
-          <div className="wallet-held">
-            <span>On hold until the job is finished</span>
-            <strong>{formatINR(held)}</strong>
+    <section className="wallet-card worker-earn-wallet" aria-label="Worker wallet">
+      <div className="worker-earn-wallet-grid">
+        <div className="worker-earn-wallet-summary">
+          <div className="worker-earn-wallet-visual">
+            <Illustration name="quick-payout" className="wallet-art" />
           </div>
-        )}
-      </div>
-      <div className="wallet-withdraw">
-        <h3 className="wallet-panel-title">Withdraw to UPI</h3>
-        <div className="wallet-form">
-        <label className="wallet-field">
-          <span className="wallet-label">Amount to withdraw</span>
-          <span className="wallet-box">
-            <b aria-hidden="true">₹</b>
-            <input
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder={`Min ${formatINR(w.minWithdrawal).replace("₹", "")}`}
-              value={amount}
-              onChange={(e) => {
-                setTouched(true);
-                setAmount(e.target.value.replace(/\D/g, "").slice(0, 6));
-              }}
-            />
-          </span>
-        </label>
-        {w.balance >= w.minWithdrawal && (
-          <button
-            type="button"
-            className="wallet-all"
-            onClick={() => {
-              setTouched(true);
-              setAmount(String(w.balance));
-            }}
-          >
-            Withdraw all {formatINR(w.balance)}
-          </button>
-        )}
-        <label className="wallet-field">
-          <span className="wallet-label">Your UPI ID</span>
-          <span className={`wallet-box ${upi && !UPI.test(upi.trim()) ? "is-bad" : ""}`}>
-            <Landmark size={17} aria-hidden="true" />
-            <input
-              type="text"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="name@bank, e.g. 9876543210@upi"
-              value={upi}
-              onChange={(e) => setUpi(e.target.value)}
-            />
-          </span>
-        </label>
-        {n > 0 && !problem && (
-          <small className="wallet-note">
-            Payout fee: <strong>{formatINR(w.fee)}</strong>. You receive:{" "}
-            <strong>{formatINR(net)}</strong>.
-          </small>
-        )}
-        {why && (
-          <small className={`wallet-note ${n && !problem ? "is-warn" : "is-bad"}`}>{why}</small>
-        )}
-        <Button
-          loading={busy}
-          disabled={!n || !upi.trim() || Boolean(problem)}
-          onClick={() => void submit()}
-        >
-          {busy ? "Sending request…" : "Withdraw"}
-        </Button>
-        <small className="wallet-note">
-          {w.auto && (w.autoMax ?? 0) > 0
-            ? `Withdrawals up to ${formatINR(w.autoMax ?? 0)} to a UPI ID we have paid you on before are sent by themselves, usually within a few minutes. A new UPI ID or a bigger amount is checked by our team first.`
-            : "Our team sends your money to your UPI ID after checking the request."}
-        </small>
+          <div className="wallet-summary">
+            <h3>Wallet balance</h3>
+            <p className="wallet-balance">{formatINR(w.balance)}</p>
+            <small>
+              Visit charges are added here after the job is finished, or when the customer closes it
+              after the visit.
+            </small>
+            {held > 0 && (
+              <div className="wallet-held">
+                <span>On hold until the job is finished</span>
+                <strong>{formatINR(held)}</strong>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="wallet-withdraw">
+          <h3 className="wallet-panel-title">Withdraw to UPI</h3>
+          <div className="wallet-form">
+            <label className="wallet-field">
+              <span className="wallet-label">Amount to withdraw</span>
+              <span className="wallet-box">
+                <b aria-hidden="true">₹</b>
+                <input
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder={`Min ${formatINR(w.minWithdrawal).replace("₹", "")}`}
+                  value={amount}
+                  onChange={(e) => {
+                    setTouched(true);
+                    setAmount(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  }}
+                />
+              </span>
+            </label>
+            {w.balance >= w.minWithdrawal && (
+              <button
+                type="button"
+                className="wallet-all"
+                onClick={() => {
+                  setTouched(true);
+                  setAmount(String(w.balance));
+                }}
+              >
+                Withdraw all {formatINR(w.balance)}
+              </button>
+            )}
+            <label className="wallet-field">
+              <span className="wallet-label">Your UPI ID</span>
+              <span className={`wallet-box ${upiTouched && upi && !UPI.test(upi.trim()) ? "is-bad" : ""}`}>
+                <Landmark size={17} aria-hidden="true" />
+                <input
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="name@bank, e.g. 9876543210@upi"
+                  value={upi}
+                  onChange={(e) => {
+                    setUpiTouched(true);
+                    setUpi(e.target.value);
+                  }}
+                />
+              </span>
+            </label>
+            {n > 0 && !problem && (
+              <small className="wallet-note">
+                Payout fee: <strong>{formatINR(w.fee)}</strong>. You receive:{" "}
+                <strong>{formatINR(net)}</strong>.
+              </small>
+            )}
+            {why && (
+              <div className="worker-earn-withdraw-guidance">
+                <small className={`wallet-note ${showValidationError ? "is-bad" : "worker-earn-note-neutral"}`}>{why}</small>
+              </div>
+            )}
+            {w.balance < w.minWithdrawal && w.minWithdrawal > 0 && (
+              <div className="worker-earn-min-progress">
+                <span
+                  role="progressbar"
+                  aria-label="Wallet progress towards minimum withdrawal"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.min(100, (w.balance / w.minWithdrawal) * 100)}
+                  style={{ width: `${Math.min(100, (w.balance / w.minWithdrawal) * 100)}%` }}
+                />
+              </div>
+            )}
+            <Button
+              loading={busy}
+              disabled={!n || !upi.trim() || Boolean(problem)}
+              onClick={() => void submit()}
+            >
+              {busy ? "Sending request…" : "Withdraw"}
+            </Button>
+            <small className="wallet-note">
+              {w.auto && (w.autoMax ?? 0) > 0
+                ? `Withdrawals up to ${formatINR(w.autoMax ?? 0)} to a UPI ID we have paid you on before are sent by themselves, usually within a few minutes. A new UPI ID or a bigger amount is checked by our team first.`
+                : "Our team sends your money to your UPI ID after checking the request."}
+            </small>
+          </div>
         </div>
       </div>
       {w.payouts.length > 0 && (
