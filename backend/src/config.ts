@@ -93,6 +93,13 @@ export const config = {
   autoHideReports: Number(env["AUTO_HIDE_REPORTS"] ?? 3),
 };
 
+/** Test credentials must never be used for real production checkout. Disable payments rather than crashing the server. */
+export const razorpayTestKeysInProduction = config.production && config.razorpay.keyId.startsWith("rzp_test_");
+
+if (config.production && config.razorpay.keyId && !config.razorpay.accountNumber && !razorpayTestKeysInProduction) {
+  console.warn("RazorpayX payouts are unavailable: set RAZORPAYX_ACCOUNT_NUMBER. Automatic payouts will remain disabled.");
+}
+
 if (config.production) {
   if (config.jwtSecret.length < 32 || config.jwtSecret.startsWith("dev-only"))
     throw new Error("Set a long random JWT_SECRET before running in production.");
