@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { useDemoState } from "@/lib/demo-state";
 import { WorkersPage } from "@/components/pages/workers";
 import { pageHead } from "@/components/sabkaam-shell";
 import { readBrowseCity, seoPathForTrade } from "@/lib/browse-location";
@@ -30,11 +31,12 @@ export const Route = createFileRoute("/workers/")({
 function WorkersRoute() {
   const { trade, q } = Route.useSearch();
   const navigate = useNavigate();
+  const { state } = useDemoState();
   useEffect(() => {
     if (!trade) return;
-    const city = readBrowseCity("");
+    const city = readBrowseCity(state.profile.city);
     const seoPath = seoPathForTrade(trade, city);
     if (seoPath) navigate({ to: seoPath, replace: true });
-  }, [trade, navigate]);
+  }, [trade, navigate, state.profile.city]);
   return <WorkersPage key={`${trade ?? ""}|${q ?? ""}`} trade={trade} q={q} />;
 }
