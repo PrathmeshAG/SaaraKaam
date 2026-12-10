@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget } from "@/lib/sabkaam";
-import { readBrowseCity } from "@/lib/browse-location";
+import { readBrowseCity, seoPathForTrade } from "@/lib/browse-location";
 import {
   SORTS,
   TRADES,
@@ -118,8 +118,11 @@ export function WorkersPage({
   }, [base, city, area, budget, sort]);
 
   const featured = useMemo(() => here.filter((w) => isPremium(w)), [here]);
-  const choose = (key: string | null) =>
-    navigate({ to: "/workers", search: key ? { trade: key } : {} });
+  const choose = (key: string | null) => {
+    const seoPath = key ? seoPathForTrade(key, city) : undefined;
+    if (seoPath) navigate({ to: seoPath });
+    else navigate({ to: "/workers", search: key ? { trade: key } : {} });
+  };
   // Same rule the server uses for urgent requests: Live and accepting, and either takes urgent jobs or is Free Today.
   const urgentCandidates = [...here, ...travelling].filter(
     (w) =>
