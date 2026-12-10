@@ -40,12 +40,14 @@ export function WorkersPage({
   trade: tradeParam,
   q: qParam,
   cityOverride,
+  seoPage = false,
   seoContent,
   seoSupported = false,
 }: {
   trade?: string | undefined;
   q?: string | undefined;
   cityOverride?: string | undefined;
+  seoPage?: boolean;
   seoContent?: ReactNode;
   seoSupported?: boolean;
 }) {
@@ -82,7 +84,7 @@ export function WorkersPage({
   const activeTrade = trade ?? searchTrade;
   const isSeoRoute = Boolean(cityOverride?.trim());
   // Seed profiles are demo examples, not real availability for an unlisted SEO city.
-  const cityWorkers = isSeoRoute && !seoSupported ? workers.filter((w) => w.source !== "seed") : workers;
+  const cityWorkers = seoPage && !seoSupported ? workers.filter((w) => w.source !== "seed") : workers;
   const seoWorkerCount = isSeoRoute && activeTrade
     ? cityWorkers.filter((w) => w.accepting && w.trade === activeTrade.key && serveability(w, city, 0, area).ok).length
     : 0;
