@@ -1,9 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { useDemoState } from "@/lib/demo-state";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { WorkersPage } from "@/components/pages/workers";
 import { pageHead } from "@/components/sabkaam-shell";
-import { readBrowseCity, seoPathForTrade } from "@/lib/browse-location";
+import { seoPathForTrade } from "@/lib/browse-location";
 type WorkersSearch = { trade?: string | undefined; q?: string | undefined; city?: string | undefined };
 export const Route = createFileRoute("/workers/")({
   validateSearch: (search: Record<string, unknown>): WorkersSearch => ({
@@ -11,6 +10,16 @@ export const Route = createFileRoute("/workers/")({
     q: typeof search["q"] === "string" && search["q"] ? search["q"].slice(0, 80) : undefined,
     city: typeof search["city"] === "string" && search["city"] ? search["city"].slice(0, 80) : undefined,
   }),
+  beforeLoad: ({ search }) => {
+    if (!search.trade) return;
+    const cookieHeader = typeof window === "undefined" ? getRequestHeader("cookie") ?? "" : "";
+    const cookieValue = cookieHeader.split(";").map((part) => part.trim()).find((part) => part.startsWith("saarakaam:browse-city="))?.slice("saarakaam:browse-city=".length);
+    let cookieCity = "";
+    try { cookieCity = cookieValue ? decodeURIComponent(cookieValue) : ""; } catch { cookieCity = ""; }
+    const city = search.city || (typeof window === "undefined" ? cookieCity : "") || "Wardha";
+    const target = seoPathForTrade(search.trade, city);
+    if (target) throw redirect({ href: target, statusCode: 301 });
+  },
   head: ({ search }) => {
     const head = pageHead(
       "Book a worker | SaaraKaam",
@@ -30,13 +39,5 @@ export const Route = createFileRoute("/workers/")({
 });
 function WorkersRoute() {
   const { trade, q } = Route.useSearch();
-  const navigate = useNavigate();
-  const { state } = useDemoState();
-  useEffect(() => {
-    if (!trade) return;
-    const city = readBrowseCity(state.profile.city);
-    const seoPath = seoPathForTrade(trade, city);
-    if (seoPath) navigate({ to: seoPath, replace: true });
-  }, [trade, navigate, state.profile.city]);
   return <WorkersPage key={`${trade ?? ""}|${q ?? ""}`} trade={trade} q={q} />;
 }
