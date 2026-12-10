@@ -183,12 +183,12 @@ function LocalityPicker() {
   }, [state.profile.city]);
 
   const saveLocation = () => {
-    const supported = findCity(selectedCity);
-    if (!supported) {
-      toast.error("Is shehar mein SaaraKaam abhi available nahi hai");
+    const city = normalizeCityName(selectedCity);
+    if (!isValidCityName(city)) {
+      toast.error("Please enter a valid city name.");
       return;
     }
-    if (!writeBrowseCity(supported.name)) {
+    if (!writeBrowseCity(city)) {
       toast.error("Could not save your browse city. Please try again.");
       return;
     }
