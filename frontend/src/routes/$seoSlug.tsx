@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ServiceAreaPage } from "@/components/seo/ServiceAreaPage";
+import { WorkersPage } from "@/components/pages/workers";
 import { resolveSeoLandingPage } from "@/data/seoLocations";
 
 const SITE_URL = "https://saarakaam.in";
@@ -12,15 +13,8 @@ export const Route = createFileRoute("/$seoSlug")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
-    const title = loaderData.isSupported
-      ? `${loaderData.service.label} in ${loaderData.location.displayName} | Local ${loaderData.service.pluralLabel} Near You - SaaraKaam`
-      : `SaaraKaam is not available in ${loaderData.location.displayName} yet | SaaraKaam`;
-    const rawDescription = loaderData.isSupported
-      ? `Find ${loaderData.service.label.toLowerCase()} services in ${loaderData.location.displayName}, Maharashtra. Compare worker profiles, skills and prices on SaaraKaam, and check local availability before booking online.`
-      : `SaaraKaam is not available in ${loaderData.location.displayName} yet. See when local services launch and browse available services in Wardha.`;
-    const description = rawDescription.length <= 160
-      ? rawDescription
-      : rawDescription.slice(0, 160).slice(0, rawDescription.slice(0, 160).lastIndexOf(" "));
+    const title = `${loaderData.service.label} in ${loaderData.location.displayName} | SaaraKaam`;
+    const description = `Compare ${loaderData.service.label.toLowerCase()} worker profiles, skills and availability in ${loaderData.location.displayName} on SaaraKaam.`;
     const canonical = `${SITE_URL}/${loaderData.slug}`;
 
     return {
@@ -47,5 +41,13 @@ export const Route = createFileRoute("/$seoSlug")({
 
 function SeoLandingRoute() {
   const page = Route.useLoaderData();
-  return <ServiceAreaPage page={page} />;
+  return (
+    <WorkersPage
+      key={`${page.service.tradeKey}|${page.location.city}`}
+      trade={page.service.tradeKey}
+      cityOverride={page.location.city}
+      seoSupported={page.isSupported}
+      seoContent={<ServiceAreaPage page={page} />}
+    />
+  );
 }
