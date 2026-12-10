@@ -9,7 +9,10 @@ export const SEO_LANDING_PAGES = TRADES.flatMap((service) => CITIES.map((city) =
   location: { slug: slugifySeoCity(city.name), name: city.name, displayName: city.name, city: city.name, state: city.state },
   isSupported: true,
 })));
-export function getSeoLandingPage(slug: string): SeoLandingPage | undefined {\n  return SEO_LANDING_PAGES.find((page) => page.slug === slug.trim().toLocaleLowerCase());\n}\nexport function resolveSeoLandingPage(slug: string): SeoLandingPage | undefined {
+export function getSeoLandingPage(slug: string): SeoLandingPage | undefined {
+  return SEO_LANDING_PAGES.find((page) => page.slug === slug.trim().toLocaleLowerCase());
+}
+export function resolveSeoLandingPage(slug: string): SeoLandingPage | undefined {
   const normalized = slug.trim().toLocaleLowerCase();
   const service = [...TRADES].sort((a, b) => b.key.length - a.key.length).find((trade) => normalized.startsWith(`${trade.key}-in-`));
   if (!service) return undefined;
