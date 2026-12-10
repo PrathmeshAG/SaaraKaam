@@ -1,8 +1,8 @@
 import type { SeoLandingPage } from "@/data/seoLocations";
 
 export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
-  // Keep Cook & catering pages in Nagpur and Wardha free of the SEO copy, FAQ and matching schema.
-  if (page.service.key === "cook" && ["nagpur", "wardha"].includes(page.location.slug)) return null;
+  // Keep all Cook & catering city pages free of the SEO copy, FAQ and matching schema.
+  if (page.service.key === "cook") return null;
 
   const trade = page.service.label.toLowerCase();
   const city = page.location.displayName;
