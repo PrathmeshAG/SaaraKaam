@@ -61,7 +61,15 @@ export const SEO_LOCATIONS = [
 ] as const;
 
 export type SeoService = (typeof SEO_SERVICES)[number];
-export type SeoLocation = (typeof SEO_LOCATIONS)[number];
+export type SeoLocation = {
+  slug: string;
+  name: string;
+  displayName: string;
+  city: string;
+  state: string;
+  introduction: string;
+  nearby: readonly string[];
+};
 
 export type SeoLandingPage = {
   slug: string;
@@ -92,7 +100,7 @@ const cityNameFromSlug = (slug: string) =>
 
 export function slugifySeoCity(city: string): string {
   return city.trim().toLocaleLowerCase().normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
