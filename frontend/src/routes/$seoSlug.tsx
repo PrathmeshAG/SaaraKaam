@@ -1,12 +1,12 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ServiceAreaPage } from "@/components/seo/ServiceAreaPage";
-import { getSeoLandingPage } from "@/data/seoLocations";
+import { resolveSeoLandingPage } from "@/data/seoLocations";
 
 const SITE_URL = "https://saarakaam.in";
 
 export const Route = createFileRoute("/$seoSlug")({
   loader: ({ params }) => {
-    const page = getSeoLandingPage(params.seoSlug);
+    const page = resolveSeoLandingPage(params.seoSlug);
     if (!page) throw notFound();
     return page;
   },
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/$seoSlug")({
       meta: [
         { title },
         { name: "description", content: description },
-        { name: "robots", content: "index, follow, max-image-preview:large" },
+        { name: "robots", content: loaderData.isSupported ? "index, follow, max-image-preview:large" : "noindex, follow" },
         { property: "og:site_name", content: "SaaraKaam" },
         { property: "og:locale", content: "en_IN" },
         { property: "og:type", content: "website" },
