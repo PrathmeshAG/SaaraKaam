@@ -7,6 +7,48 @@ export function isGTranslateAllowed(flag: string | undefined) {
 // The exact build-time flag controls GTranslate on every hostname, including production.
 export const GTRANSLATE_ENABLED = isGTranslateAllowed(import.meta.env.VITE_GTRANSLATE_ENABLED);
 
+export const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English",
+  hi: "हिन्दी",
+  mr: "मराठी",
+  bn: "বাংলা",
+  gu: "ગુજરાતી",
+  kn: "ಕನ್ನಡ",
+  ml: "മലയാളം",
+  pa: "ਪੰਜਾਬੀ",
+  ne: "नेपाली",
+  ta: "தமிழ்",
+  te: "తెలుగు",
+  or: "ଓଡ଼ିଆ",
+  ur: "اردو",
+  as: "অসমীয়া",
+  sa: "संस्कृतम्",
+  sd: "سنڌي",
+  kok: "कोंकणी",
+  gom: "कोंकणी",
+  mai: "मैथिली",
+  doi: "डोगरी",
+  bho: "भोजपुरी",
+  "mni-Mtei": "ꯃꯩꯇꯩꯂꯣꯟ",
+  lus: "Mizo",
+  sat: "ᱥᱟᱱᱛᱟᱲᱤ",
+};
+
+export function getLanguageLabel(code: string) {
+  return LANGUAGE_NAMES[code] || code.toUpperCase();
+}
+
+function updateGTranslateOptionLabels(wrapper: ParentNode) {
+  wrapper.querySelectorAll<HTMLSelectElement>("select.gt_selector").forEach((select) => {
+    Array.from(select.options).forEach((option) => {
+      if (!option.value) return;
+      const code = option.value.split("|").filter(Boolean).pop() ?? option.value;
+      const label = getLanguageLabel(code);
+      if (option.textContent !== label) option.textContent = label;
+    });
+  });
+}
+
 // Keep every offered language here so unsupported entries can be removed in one place.
 export const GTRANSLATE_LANGUAGES = [
   { code: "as", nativeName: "অসমীয়া" },
@@ -64,6 +106,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
 
     let disposed = false;
     let activeWrapper: Element | null = null;
+    let languageOptionsObserver: MutationObserver | null = null;
     const stopBrokenLazyLoad = (event: Event) => event.stopImmediatePropagation();
 
     const loadDropdown = () => {
@@ -107,6 +150,11 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
       const wrapper = document.querySelector(".saara-gtranslate-wrapper");
       if (disposed || !wrapper || wrapper === activeWrapper) return;
       activeWrapper = wrapper;
+
+      languageOptionsObserver?.disconnect();
+      updateGTranslateOptionLabels(wrapper);
+      languageOptionsObserver = new MutationObserver(() => updateGTranslateOptionLabels(wrapper));
+      languageOptionsObserver.observe(wrapper, { childList: true, characterData: true, subtree: true });
 
       // The current GTranslate CDN dropdown.js registers load_tlib(callback)
       // directly as focusin/pointerenter handlers. Those browser events pass
@@ -157,6 +205,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
     return () => {
       disposed = true;
       observer?.disconnect();
+      languageOptionsObserver?.disconnect();
       activeWrapper?.removeEventListener("focusin", stopBrokenLazyLoad, true);
       activeWrapper?.removeEventListener("pointerenter", stopBrokenLazyLoad, true);
     };
