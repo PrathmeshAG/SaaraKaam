@@ -1,4 +1,4 @@
-import { CITIES, findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
+import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
 import { SEO_SERVICES, slugifySeoCity } from "@/data/seoLocations";
 
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
