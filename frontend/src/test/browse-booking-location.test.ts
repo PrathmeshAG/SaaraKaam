@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe("browse city isolation", () => {
-  it("stores only supported browse cities in sessionStorage and leaves guest localStorage unchanged", () => {
+  it("stores any valid browse city in sessionStorage and leaves guest localStorage unchanged", () => {
     const guest = JSON.stringify({ profile: { city: "Wardha", locality: "Civil Lines" } });
     localStorage.setItem("sab-kaam-prototype-v3", guest);
     expect(writeBrowseCity("Pune")).toBe(true);
@@ -20,10 +20,11 @@ describe("browse city isolation", () => {
     expect(localStorage.getItem("sab-kaam-prototype-v3")).toBe(guest);
   });
 
-  it("rejects Goa and retains the previous valid browse city", () => {
+  it("accepts unsupported Goa and makes it the active browse city", () => {
     expect(writeBrowseCity("Nagpur")).toBe(true);
-    expect(writeBrowseCity("Goa")).toBe(false);
-    expect(readBrowseCity("Wardha")).toBe("Nagpur");
+    expect(writeBrowseCity("Goa")).toBe(true);
+    expect(sessionStorage.getItem("saarakaam:browse-city")).toBe("Goa");
+    expect(readBrowseCity("Wardha")).toBe("Goa");
   });
 
   it("keeps an unsupported legacy profile city as fallback and rejects unsupported GPS cities", () => {

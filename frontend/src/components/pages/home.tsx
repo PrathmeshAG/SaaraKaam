@@ -95,7 +95,7 @@ export function HomePage() {
     if (trade) {
       const seoPath = seoPathForTrade(trade.key, ctx.city);
       if (seoPath) navigate({ to: seoPath });
-      else navigate({ to: "/workers", search: { trade: trade.key } });
+      else navigate({ to: "/workers", search: { q } });
     }
     else navigate({ to: "/workers", search: q ? { q } : {} });
   };
@@ -135,7 +135,7 @@ export function HomePage() {
           <div className="hp-popular">
             <span>Popular</span>
             {popular.map((t) => (
-              <Link key={t.key} to={seoPathForTrade(t.key, ctx.city) ?? "/workers"} search={seoPathForTrade(t.key, ctx.city) ? undefined : { trade: t.key }}>
+              <Link key={t.key} to={seoPathForTrade(t.key, ctx.city) ?? "/workers"}>
                 {t.label}
               </Link>
             ))}
@@ -262,7 +262,7 @@ export function HomePage() {
         />
         <div className="hp-cats" id="hp-services">
           {services.map((tr) => (
-            <Link key={tr.key} to={seoPathForTrade(tr.key, ctx.city) ?? "/workers"} search={seoPathForTrade(tr.key, ctx.city) ? undefined : { trade: tr.key }} className="hp-cat">
+            <Link key={tr.key} to={seoPathForTrade(tr.key, ctx.city) ?? "/workers"} className="hp-cat">
               <span className="hp-cat-art"><img src={`/img/trades/${tr.key}.webp`} alt={`${tr.label} service`} loading="lazy" /></span>
               <span className="hp-cat-text">
                 <strong>{tr.label}</strong>

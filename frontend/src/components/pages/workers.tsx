@@ -121,7 +121,7 @@ export function WorkersPage({
   const choose = (key: string | null) => {
     const seoPath = key ? seoPathForTrade(key, city) : undefined;
     if (seoPath) navigate({ to: seoPath });
-    else navigate({ to: "/workers", search: key ? { trade: key } : {} });
+    else navigate({ to: "/workers" });
   };
   // Same rule the server uses for urgent requests: Live and accepting, and either takes urgent jobs or is Free Today.
   const urgentCandidates = [...here, ...travelling].filter(

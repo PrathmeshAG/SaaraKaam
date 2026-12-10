@@ -1,20 +1,23 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ServiceAreaPage } from "@/components/seo/ServiceAreaPage";
-import { getSeoLandingPage } from "@/data/seoLocations";
+import { resolveSeoLandingPage } from "@/data/seoLocations";
 
 const SITE_URL = "https://saarakaam.in";
 
 export const Route = createFileRoute("/$seoSlug")({
   loader: ({ params }) => {
-    const page = getSeoLandingPage(params.seoSlug);
+    const page = resolveSeoLandingPage(params.seoSlug);
     if (!page) throw notFound();
     return page;
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
-    const title = `${loaderData.service.label} in ${loaderData.location.displayName} | Local ${loaderData.service.pluralLabel} Near You - SaaraKaam`;
-    const rawDescription =
-      `Find ${loaderData.service.label.toLowerCase()} services in ${loaderData.location.displayName}, Maharashtra. Compare worker profiles, skills and prices on SaaraKaam, and check local availability before booking online.`;
+    const title = loaderData.isSupported
+      ? `${loaderData.service.label} in ${loaderData.location.displayName} | Local ${loaderData.service.pluralLabel} Near You - SaaraKaam`
+      : `SaaraKaam is not available in ${loaderData.location.displayName} yet | SaaraKaam`;
+    const rawDescription = loaderData.isSupported
+      ? `Find ${loaderData.service.label.toLowerCase()} services in ${loaderData.location.displayName}, Maharashtra. Compare worker profiles, skills and prices on SaaraKaam, and check local availability before booking online.`
+      : `SaaraKaam is not available in ${loaderData.location.displayName} yet. See when local services launch and browse available services in Wardha.`;
     const description = rawDescription.length <= 160
       ? rawDescription
       : rawDescription.slice(0, 160).slice(0, rawDescription.slice(0, 160).lastIndexOf(" "));
@@ -24,7 +27,7 @@ export const Route = createFileRoute("/$seoSlug")({
       meta: [
         { title },
         { name: "description", content: description },
-        { name: "robots", content: "index, follow, max-image-preview:large" },
+        { name: "robots", content: loaderData.isSupported ? "index, follow, max-image-preview:large" : "noindex, follow" },
         { property: "og:site_name", content: "SaaraKaam" },
         { property: "og:locale", content: "en_IN" },
         { property: "og:type", content: "website" },

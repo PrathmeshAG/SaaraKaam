@@ -61,7 +61,7 @@ export function ExplorePage() {
             {shownTrades.map((t, index) => {
               const n = workers.filter((w) => w.trade === t.key).length;
               return (
-                <Link key={t.key} to={seoPathForTrade(t.key, readBrowseCity(state.profile.city)) ?? "/workers"} search={seoPathForTrade(t.key, readBrowseCity(state.profile.city)) ? undefined : { trade: t.key }} className="category-tile">
+                <Link key={t.key} to={seoPathForTrade(t.key, readBrowseCity(state.profile.city)) ?? "/workers"} className="category-tile">
                   <span className={`category-art category-tone-${index % 4}`}>
                     <Art name={t.art} />
                   </span>

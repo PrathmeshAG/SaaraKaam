@@ -61,12 +61,21 @@ export const SEO_LOCATIONS = [
 ] as const;
 
 export type SeoService = (typeof SEO_SERVICES)[number];
-export type SeoLocation = (typeof SEO_LOCATIONS)[number];
+export type SeoLocation = {
+  slug: string;
+  name: string;
+  displayName: string;
+  city: string;
+  state: string;
+  introduction: string;
+  nearby: readonly string[];
+};
 
 export type SeoLandingPage = {
   slug: string;
   service: SeoService;
   location: SeoLocation;
+  isSupported: boolean;
 };
 
 export const SEO_LANDING_PAGES: readonly SeoLandingPage[] = SEO_SERVICES.flatMap((service) =>
@@ -74,6 +83,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPage[] = SEO_SERVICES.flatMap
     slug: `${service.key}-in-${location.slug}`,
     service,
     location,
+    isSupported: true,
   })),
 );
 
@@ -83,4 +93,43 @@ export function getSeoLandingPage(slug: string): SeoLandingPage | undefined {
 
 export function seoLandingPath(serviceKey: string, locationSlug: string): string {
   return `/${serviceKey}-in-${locationSlug}`;
+}
+
+const cityNameFromSlug = (slug: string) =>
+  slug.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+
+export function slugifySeoCity(city: string): string {
+  return city.trim().toLocaleLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/** Resolve any valid service-city slug; only configured service keys can create a landing page. */
+export function resolveSeoLandingPage(slug: string): SeoLandingPage | undefined {
+  const normalized = slug.toLocaleLowerCase();
+  const supported = getSeoLandingPage(normalized);
+  if (supported) return supported;
+
+  const service = SEO_SERVICES.find((item) => normalized.startsWith(`${item.key}-in-`));
+  if (!service) return undefined;
+  const citySlug = normalized.slice(service.key.length + 4);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(citySlug)) return undefined;
+  const cityName = cityNameFromSlug(citySlug);
+  if (cityName.length < 2 || cityName.length > 80) return undefined;
+
+  return {
+    slug: normalized,
+    service,
+    location: {
+      slug: citySlug,
+      name: cityName,
+      displayName: cityName,
+      city: cityName,
+      state: "",
+      introduction: "",
+      nearby: [],
+    },
+    isSupported: false,
+  };
 }

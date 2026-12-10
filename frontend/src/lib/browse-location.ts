@@ -1,5 +1,5 @@
-import { CITIES, findCity } from "@/lib/geo";
-import { SEO_LANDING_PAGES } from "@/data/seoLocations";
+import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
+import { SEO_SERVICES, slugifySeoCity } from "@/data/seoLocations";
 
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
 
@@ -7,8 +7,9 @@ export function readBrowseCity(profileCity: string): string {
   if (typeof window !== "undefined") {
     try {
       const saved = window.sessionStorage.getItem(BROWSE_CITY_KEY);
-      const supported = saved ? findCity(saved) : undefined;
-      if (supported) return supported.name;
+      const cookieCity = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
+      const selected = saved || (cookieCity ? decodeURIComponent(cookieCity) : "");
+      if (selected && isValidCityName(selected)) return normalizeCityName(selected);
     } catch { /* use profile fallback */ }
   }
   return profileCity.trim();
@@ -20,23 +21,19 @@ export function gpsBrowseCity(cityName: string, known: boolean): string | null {
 
 export function writeBrowseCity(value: string): boolean {
   const normalized = value.trim().replace(/\s+/g, " ");
-  const city = CITIES.find((item) => item.name.toLocaleLowerCase() === normalized.toLocaleLowerCase());
-  if (!city || typeof window === "undefined") return false;
-  try { window.sessionStorage.setItem(BROWSE_CITY_KEY, city.name); } catch { return false; }
+  if (!isValidCityName(normalized) || typeof window === "undefined") return false;
+  try {
+    window.sessionStorage.setItem(BROWSE_CITY_KEY, normalized);
+    document.cookie = `saarakaam:browse-city=${encodeURIComponent(normalized)}; Path=/; SameSite=Lax`;
+  } catch { return false; }
   window.dispatchEvent(new Event("saarakaam:browse-city-change"));
   return true;
 }
 
-/** Return the existing SEO landing URL only for a supported service + selected browse city. */
+/** Build the one canonical service-city URL for every valid city and SEO-listed service. */
 export function seoPathForTrade(tradeKey: string, cityName: string): string | undefined {
-  const normalizedTrade = tradeKey.trim().toLowerCase();
-  const normalizedCity = cityName.trim().toLocaleLowerCase();
-  if (!normalizedTrade || !normalizedCity) return undefined;
-  const page = SEO_LANDING_PAGES.find((item) =>
-    item.service.tradeKey === normalizedTrade &&
-    [item.location.city, item.location.name, item.location.displayName].some(
-      (name) => name.toLocaleLowerCase() === normalizedCity,
-    ),
-  );
-  return page ? `/${page.slug}` : undefined;
+  const service = SEO_SERVICES.find((item) => item.tradeKey === tradeKey.trim().toLowerCase());
+  const citySlug = slugifySeoCity(cityName);
+  if (!service || !citySlug || !isValidCityName(cityName)) return undefined;
+  return `/${service.key}-in-${citySlug}`;
 }
