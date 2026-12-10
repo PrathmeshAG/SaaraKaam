@@ -13,8 +13,11 @@ export const Route = createFileRoute("/$seoSlug")({
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const title = `${loaderData.service.label} in ${loaderData.location.displayName} | Local ${loaderData.service.pluralLabel} Near You - SaaraKaam`;
-    const description =
-      `Find ${loaderData.service.label.toLowerCase()} services in ${loaderData.location.displayName}, Maharashtra. Compare local worker profiles, skills and starting prices on SaaraKaam, and check availability for your next home repair.`.slice(0, 160);
+    const rawDescription =
+      `Find ${loaderData.service.label.toLowerCase()} services in ${loaderData.location.displayName}, Maharashtra. Compare worker profiles, skills and prices on SaaraKaam, and check local availability before booking online.`;
+    const description = rawDescription.length <= 160
+      ? rawDescription
+      : rawDescription.slice(0, 160).slice(0, rawDescription.slice(0, 160).lastIndexOf(" "));
     const canonical = `${SITE_URL}/${loaderData.slug}`;
 
     return {
