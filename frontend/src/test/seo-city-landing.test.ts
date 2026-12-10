@@ -8,13 +8,15 @@ describe("service-city SEO destinations", () => {
     expect(SEO_LANDING_PAGES.every((page) => page.isSupported)).toBe(true);
   });
 
-  it("resolves unsupported cities without adding them to the supported sitemap set", () => {
-    for (const city of ["goa", "nagpur"]) {
-      const page = resolveSeoLandingPage(`plumber-in-${city}`);
-      expect(page?.isSupported).toBe(false);
-      expect(page?.location.displayName).toBe(city[0].toUpperCase() + city.slice(1));
-      expect(SEO_LANDING_PAGES.some((item) => item.slug === page?.slug)).toBe(false);
-    }
+  it("keeps configured cities supported and resolves other cities without adding them to the sitemap set", () => {
+    const nagpur = resolveSeoLandingPage("plumber-in-nagpur");
+    expect(nagpur?.isSupported).toBe(true);
+    expect(SEO_LANDING_PAGES.some((item) => item.slug === nagpur?.slug)).toBe(true);
+
+    const goa = resolveSeoLandingPage("plumber-in-goa");
+    expect(goa?.isSupported).toBe(false);
+    expect(goa?.location.displayName).toBe("Goa");
+    expect(SEO_LANDING_PAGES.some((item) => item.slug === goa?.slug)).toBe(false);
   });
 
   it("keeps invalid service slugs as not found", () => {
