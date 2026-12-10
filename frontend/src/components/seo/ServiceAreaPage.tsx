@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, MapPin, IndianRupee, UserPlus, MapPinned, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PageFrame } from "@/components/sabkaam-shell";
+import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
 import { WorkersPage } from "@/components/pages/workers";
 import { JOB_SIZES, TRADES } from "@/lib/workers";
 import { areasOf } from "@/lib/geo";
@@ -24,7 +24,10 @@ function serviceWork(page: SeoLandingPage) {
 }
 
 function localities(page: SeoLandingPage) {
-  return areasOf(page.location.city);
+  const areas = areasOf(page.location.city);
+  return page.location.city === "Wardha"
+    ? [...new Set([...areas, "Sindhi Meghe"])]
+    : areas;
 }
 
 function makeFaqs(page: SeoLandingPage) {
@@ -59,7 +62,10 @@ function pageTitle(page: SeoLandingPage) {
 }
 
 function metaDescription(page: SeoLandingPage) {
-  return `Find ${page.service.label.toLowerCase()} services in ${page.location.displayName}, Maharashtra. Compare local worker profiles, skills and starting prices on SaaraKaam, and check availability for your next home repair.`.slice(0, 160);
+  const description = `Find ${page.service.label.toLowerCase()} services in ${page.location.displayName}, Maharashtra. Compare worker profiles, skills and prices on SaaraKaam, and check local availability before booking online.`;
+  return description.length <= 160
+    ? description
+    : description.slice(0, 160).slice(0, description.slice(0, 160).lastIndexOf(" "));
 }
 
 function localSeoCopy(page: SeoLandingPage) {
@@ -173,6 +179,9 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
         <section aria-label={`${page.service.label} workers in ${page.location.displayName}`}>
           <h2 className="mb-3 text-xl font-bold">{page.service.label} workers in {page.location.displayName}</h2>
           <WorkersPage trade={page.service.tradeKey} cityOverride={page.location.city} embedded />
+          <DemoNotice live={null}>
+            Worker profiles and reviews shown in demo mode are sample data. Availability and real listings depend on the live service.
+          </DemoNotice>
         </section>
 
         <section className="grid gap-3 sm:grid-cols-3" aria-label="How professionals can join SaaraKaam">
