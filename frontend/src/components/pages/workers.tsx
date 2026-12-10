@@ -83,8 +83,8 @@ export function WorkersPage({
   const searchTrade = !trade ? tradeFromText(query) : undefined;
   const activeTrade = trade ?? searchTrade;
   const isSeoRoute = Boolean(cityOverride?.trim());
-  // Seed profiles are demo examples, not real availability for an unlisted SEO city.
-  const cityWorkers = seoPage && !seoSupported ? workers.filter((w) => w.source !== "seed") : workers;
+  // Seed profiles are demo examples, not real availability for SEO landing pages.
+  const cityWorkers = seoPage ? workers.filter((w) => w.source !== "seed") : workers;
   const seoWorkerCount = isSeoRoute && activeTrade
     ? cityWorkers.filter((w) => w.accepting && w.trade === activeTrade.key && serveability(w, city, 0, area).ok).length
     : 0;
