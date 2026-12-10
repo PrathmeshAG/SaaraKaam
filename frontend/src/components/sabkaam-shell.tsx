@@ -47,7 +47,8 @@ import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { TranslationNotice } from "@/lib/gtranslate";
 import { CITIES, CITY_NAMES, isValidCityName, normalizeCityName } from "@/lib/geo";
-import { gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
+import { getServiceUrl, gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
+import { tradeFromText } from "@/lib/workers";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -324,7 +325,10 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             onSubmit={(e) => {
               e.preventDefault();
               const q = cleanText(search, 80);
-              navigate({ to: "/workers", search: q ? { q } : {} });
+              const trade = tradeFromText(q);
+              const url = trade ? getServiceUrl(trade.key, readBrowseCity(state.profile.city) || "Wardha") : undefined;
+              if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+              else navigate({ to: "/workers", search: q ? { q } : {} });
             }}
           >
             <Search size={17} aria-hidden="true" />

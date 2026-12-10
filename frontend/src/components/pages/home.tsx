@@ -13,7 +13,7 @@ import {
   Star,
   Store,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
 
@@ -21,6 +21,7 @@ import { SectionHeading } from "@/components/sabkaam-shell";
 import { WorkerAvatar, WorkerCard } from "@/components/workers/worker-ui";
 import { TRADES, type Trade, sortWorkers, startFrom, tradeFromText } from "@/lib/workers";
 import { formatINR } from "@/lib/sabkaam";
+import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 
 const byKeys = (keys: string[]) =>
   keys.map((k) => TRADES.find((t) => t.key === k)).filter((t): t is Trade => Boolean(t));
@@ -40,6 +41,12 @@ export function HomePage() {
   const [searchText, setSearchText] = useState("");
   const navigate = useNavigate();
   const { state, workers, businessFlowAccess } = useDemoState();
+  const [browseCity, setBrowseCity] = useState(() => readBrowseCity(state.profile.city) || "Wardha");
+  useEffect(() => {
+    const sync = () => setBrowseCity(readBrowseCity(state.profile.city) || "Wardha");
+    window.addEventListener("saarakaam:browse-city-change", sync);
+    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
+  }, [state.profile.city]);
   const { applications, bookings } = state;
   const activeApps = businessFlowAccess
     ? applications.filter((a) => !["Withdrawn", "Not selected"].includes(a.status))
@@ -85,8 +92,10 @@ export function HomePage() {
     event.preventDefault();
     const q = searchText.trim();
     const trade = tradeFromText(q);
-    if (trade) navigate({ to: "/workers", search: { trade: trade.key } });
-    else navigate({ to: "/workers", search: q ? { q } : {} });
+    if (trade) {
+      const url = getServiceUrl(trade.key, browseCity);
+      if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+    } else navigate({ to: "/workers", search: q ? { q } : {} });
   };
 
   return (
@@ -124,7 +133,7 @@ export function HomePage() {
           <div className="hp-popular">
             <span>Popular</span>
             {popular.map((t) => (
-              <Link key={t.key} to="/workers" search={{ trade: t.key }}>
+              <Link key={t.key} to="/$seoSlug" params={{ seoSlug: getServiceUrl(t.key, browseCity)!.slice(1) }}>
                 {t.label}
               </Link>
             ))}
@@ -251,7 +260,7 @@ export function HomePage() {
         />
         <div className="hp-cats" id="hp-services">
           {services.map((tr) => (
-            <Link key={tr.key} to="/workers" search={{ trade: tr.key }} className="hp-cat">
+            <Link key={tr.key} to="/$seoSlug" params={{ seoSlug: getServiceUrl(tr.key, browseCity)!.slice(1) }} className="hp-cat">
               <span className="hp-cat-art"><img src={`/img/trades/${tr.key}.webp`} alt={`${tr.label} service`} loading="lazy" /></span>
               <span className="hp-cat-text">
                 <strong>{tr.label}</strong>

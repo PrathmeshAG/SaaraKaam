@@ -190,7 +190,7 @@ export function WorkersPage({
         }
       >
         {locationLine}
-        <form className="services-search-row" role="search" onSubmit={(e) => e.preventDefault()}>
+        <form className="services-search-row" role="search" onSubmit={(e) => { e.preventDefault(); if (searchTrade) { const url = getServiceUrl(searchTrade.key, city || "Wardha"); if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } }); } }}>
           <label className="search-field">
             <Search size={18} />
             <Input
