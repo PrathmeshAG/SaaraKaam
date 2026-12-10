@@ -1,6 +1,9 @@
 import type { SeoLandingPage } from "@/data/seoLocations";
 
 export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
+  // Keep the Cook & catering page in Nagpur free of the SEO copy, FAQ and matching schema.
+  if (page.service.key === "cook" && page.location.slug === "nagpur") return null;
+
   const trade = page.service.label.toLowerCase();
   const city = page.location.displayName;
   const description = `SaaraKaam par ${city} ke verified ${trade} workers dekhein, profiles compare karein aur seedha booking request bhejein. Dikhayi gayi prices indicative hain; final amount booking ke dauran confirm hota hai.`;
