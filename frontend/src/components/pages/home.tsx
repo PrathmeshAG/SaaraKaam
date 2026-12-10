@@ -13,7 +13,7 @@ import {
   Star,
   Store,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
 
@@ -21,7 +21,6 @@ import { SectionHeading } from "@/components/sabkaam-shell";
 import { WorkerAvatar, WorkerCard } from "@/components/workers/worker-ui";
 import { TRADES, type Trade, sortWorkers, startFrom, tradeFromText } from "@/lib/workers";
 import { formatINR } from "@/lib/sabkaam";
-import { readBrowseCity, seoPathForTrade } from "@/lib/browse-location";
 
 const byKeys = (keys: string[]) =>
   keys.map((k) => TRADES.find((t) => t.key === k)).filter((t): t is Trade => Boolean(t));
@@ -39,13 +38,7 @@ const POPULAR_KEYS = ["plumber", "electrician", "ac-repair", "cleaner", "painter
 
 export function HomePage() {
   const [searchText, setSearchText] = useState("");
-  const [browseCity, setBrowseCity] = useState(() => readBrowseCity("")); 
   const navigate = useNavigate();
-  useEffect(() => {
-    const sync = () => setBrowseCity(readBrowseCity(""));
-    window.addEventListener("saarakaam:browse-city-change", sync);
-    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, []);
   const { state, workers, businessFlowAccess } = useDemoState();
   const { applications, bookings } = state;
   const activeApps = businessFlowAccess
@@ -55,7 +48,7 @@ export function HomePage() {
     (b) => b.status === "Confirmed" || b.status === "Requested" || b.status === "Awaiting payment",
   );
   const ctx = {
-    city: browseCity || state.profile.city,
+    city: state.profile.city,
     area: state.profile.locality,
     lat: state.profile.lat,
     lng: state.profile.lng,
@@ -92,11 +85,7 @@ export function HomePage() {
     event.preventDefault();
     const q = searchText.trim();
     const trade = tradeFromText(q);
-    if (trade) {
-      const seoPath = seoPathForTrade(trade.key, ctx.city);
-      if (seoPath) navigate({ to: seoPath });
-      else navigate({ to: "/workers", search: { q } });
-    }
+    if (trade) navigate({ to: "/workers", search: { trade: trade.key } });
     else navigate({ to: "/workers", search: q ? { q } : {} });
   };
 
@@ -135,7 +124,7 @@ export function HomePage() {
           <div className="hp-popular">
             <span>Popular</span>
             {popular.map((t) => (
-              <Link key={t.key} to={seoPathForTrade(t.key, ctx.city) ?? "/workers"}>
+              <Link key={t.key} to="/workers" search={{ trade: t.key }}>
                 {t.label}
               </Link>
             ))}
@@ -262,7 +251,7 @@ export function HomePage() {
         />
         <div className="hp-cats" id="hp-services">
           {services.map((tr) => (
-            <Link key={tr.key} to={seoPathForTrade(tr.key, ctx.city) ?? "/workers"} className="hp-cat">
+            <Link key={tr.key} to="/workers" search={{ trade: tr.key }} className="hp-cat">
               <span className="hp-cat-art"><img src={`/img/trades/${tr.key}.webp`} alt={`${tr.label} service`} loading="lazy" /></span>
               <span className="hp-cat-text">
                 <strong>{tr.label}</strong>
