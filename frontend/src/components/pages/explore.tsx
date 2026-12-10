@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useDemoState } from "@/lib/demo-state";
 import { type ArtKey, matchesQuery } from "@/lib/sabkaam";
 import { TRADES } from "@/lib/workers";
+import { readBrowseCity, seoPathForTrade } from "@/lib/browse-location";
 import { categoryCounts, enabledCategoryNames } from "@/lib/store";
 import { EmptyState } from "./shared";
 
@@ -60,7 +61,7 @@ export function ExplorePage() {
             {shownTrades.map((t, index) => {
               const n = workers.filter((w) => w.trade === t.key).length;
               return (
-                <Link key={t.key} to="/workers" search={{ trade: t.key }} className="category-tile">
+                <Link key={t.key} to={seoPathForTrade(t.key, readBrowseCity(state.profile.city)) ?? "/workers"} search={seoPathForTrade(t.key, readBrowseCity(state.profile.city)) ? undefined : { trade: t.key }} className="category-tile">
                   <span className={`category-art category-tone-${index % 4}`}>
                     <Art name={t.art} />
                   </span>

@@ -48,7 +48,8 @@ import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { TranslationNotice } from "@/lib/gtranslate";
 import { CITIES, CITY_NAMES, findCity } from "@/lib/geo";
-import { gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
+import { gpsBrowseCity, readBrowseCity, seoPathForTrade, writeBrowseCity } from "@/lib/browse-location";
+import { tradeFromText } from "@/lib/workers";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -325,7 +326,10 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             onSubmit={(e) => {
               e.preventDefault();
               const q = cleanText(search, 80);
-              navigate({ to: "/workers", search: q ? { q } : {} });
+              const trade = tradeFromText(q);
+              const seoPath = trade ? seoPathForTrade(trade.key, readBrowseCity(state.profile.city)) : undefined;
+              if (seoPath) navigate({ to: seoPath });
+              else navigate({ to: "/workers", search: q ? { q } : {} });
             }}
           >
             <Search size={17} aria-hidden="true" />
