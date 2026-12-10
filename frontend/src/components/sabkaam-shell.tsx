@@ -1,5 +1,4 @@
 import { apiEnabled } from "@/lib/api";
-import { SEO_SERVICES } from "@/data/seoLocations";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
@@ -48,8 +47,7 @@ import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { TranslationNotice } from "@/lib/gtranslate";
 import { CITIES, CITY_NAMES, isValidCityName, normalizeCityName } from "@/lib/geo";
-import { gpsBrowseCity, readBrowseCity, seoPathForTrade, writeBrowseCity } from "@/lib/browse-location";
-import { tradeFromText } from "@/lib/workers";
+import { gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -326,10 +324,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             onSubmit={(e) => {
               e.preventDefault();
               const q = cleanText(search, 80);
-              const trade = tradeFromText(q);
-              const seoPath = trade ? seoPathForTrade(trade.key, readBrowseCity(state.profile.city)) : undefined;
-              if (seoPath) navigate({ to: seoPath });
-              else navigate({ to: "/workers", search: q ? { q } : {} });
+              navigate({ to: "/workers", search: q ? { q } : {} });
             }}
           >
             <Search size={17} aria-hidden="true" />
@@ -499,18 +494,6 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             {/* //<Link to="/services">All services</Link> */}
             {businessFlowAccess && <Link to="/jobs">Find work</Link>}
             <Link to="/explore">Explore</Link>
-          </nav>
-          <nav aria-label="Popular services in Wardha">
-            <h3>Popular services in Wardha</h3>
-            {SEO_SERVICES.map((service) => (
-              <Link
-                key={service.key}
-                to="/$seoSlug"
-                params={{ seoSlug: `${service.key}-in-wardha` }}
-              >
-                {service.label} in Wardha
-              </Link>
-            ))}
           </nav>
           <nav aria-label={businessFlowAccess ? "Workmen and businesses" : "Workmen"}>
             <h3>Work with us</h3>
