@@ -39,9 +39,13 @@ const tradeName = (t: Trade, lang: string) =>
 export function WorkersPage({
   trade: tradeParam,
   q: qParam,
+  cityOverride,
+  embedded = false,
 }: {
   trade?: string | undefined;
   q?: string | undefined;
+  cityOverride?: string | undefined;
+  embedded?: boolean;
 }) {
   const { state, workers } = useDemoState();
   const navigate = useNavigate();
@@ -49,12 +53,16 @@ export function WorkersPage({
   const lang = state.settings.language;
   const trade = tradeParam && isTradeKey(tradeParam) ? tradeOf(tradeParam) : undefined;
   const [query, setQuery] = useState(qParam ?? "");
-  const [city, setCity] = useState(() => readBrowseCity(state.profile.city));
+  const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city));
   useEffect(() => {
+    if (cityOverride?.trim()) {
+      setCity(cityOverride.trim());
+      return;
+    }
     const sync = () => setCity(readBrowseCity(state.profile.city));
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile.city]);
+  }, [state.profile.city, cityOverride]);
   const area = "";
   const hasLocation = Boolean(city.trim());
   const [budgetText, setBudgetText] = useState("");
@@ -144,8 +152,12 @@ export function WorkersPage({
   const locationLine = (
     <p className="mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
       Showing workers in <strong className="font-semibold text-foreground">{city}</strong>
-      {" — "}
-      <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={openHeaderLocationPicker}>Change</button>
+      {!cityOverride && (
+        <>
+          {" — "}
+          <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={openHeaderLocationPicker}>Change</button>
+        </>
+      )}
     </p>
   );
 
@@ -232,6 +244,7 @@ export function WorkersPage({
   const total = here.length + travelling.length;
   return (
     <PageFrame
+      hideHeading={embedded}
       eyebrow={t("Book a workman")}
       title={`${tradeName(activeTrade, lang)} near you`}
       description={`${activeTrade.blurb}. Compare ratings and prices, or let us pick a good one for you.`}

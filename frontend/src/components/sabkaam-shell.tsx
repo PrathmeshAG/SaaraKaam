@@ -1,4 +1,5 @@
 import { apiEnabled } from "@/lib/api";
+import { SEO_SERVICES } from "@/data/seoLocations";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
@@ -495,6 +496,18 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             {businessFlowAccess && <Link to="/jobs">Find work</Link>}
             <Link to="/explore">Explore</Link>
           </nav>
+          <nav aria-label="Popular services in Wardha">
+            <h3>Popular services in Wardha</h3>
+            {SEO_SERVICES.map((service) => (
+              <Link
+                key={service.key}
+                to="/$seoSlug"
+                params={{ seoSlug: `${service.key}-in-wardha` }}
+              >
+                {service.label} in Wardha
+              </Link>
+            ))}
+          </nav>
           <nav aria-label={businessFlowAccess ? "Workmen and businesses" : "Workmen"}>
             <h3>Work with us</h3>
             <Link to="/worker/setup">Become a workman</Link>
@@ -573,6 +586,7 @@ export function PageFrame({
   action,
   children,
   wide = false,
+  hideHeading = false,
 }: {
   eyebrow?: string;
   title: string;
@@ -580,17 +594,20 @@ export function PageFrame({
   action?: ReactNode;
   children: ReactNode;
   wide?: boolean;
+  hideHeading?: boolean;
 }) {
   return (
     <div className={`page-container ${wide ? "page-wide" : ""}`}>
-      <div className="page-heading">
-        <div>
-          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h1>{title}</h1>
-          {description && <p className="page-description">{description}</p>}
+      {!hideHeading && (
+        <div className="page-heading">
+          <div>
+            {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+            <h1>{title}</h1>
+            {description && <p className="page-description">{description}</p>}
+          </div>
+          {action && <div className="page-heading-action">{action}</div>}
         </div>
-        {action && <div className="page-heading-action">{action}</div>}
-      </div>
+      )}
       {children}
     </div>
   );
