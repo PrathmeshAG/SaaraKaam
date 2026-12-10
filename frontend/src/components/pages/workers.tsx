@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget } from "@/lib/sabkaam";
-import { readBrowseCity } from "@/lib/browse-location";
+import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import {
   SORTS,
   TRADES,
@@ -42,14 +42,12 @@ export function WorkersPage({
   cityOverride,
   seoPage = false,
   seoContent,
-  seoSupported = false,
 }: {
   trade?: string | undefined;
   q?: string | undefined;
   cityOverride?: string | undefined;
   seoPage?: boolean;
   seoContent?: ReactNode;
-  seoSupported?: boolean;
 }) {
   const { state, workers } = useDemoState();
   const navigate = useNavigate();
@@ -91,10 +89,10 @@ export function WorkersPage({
 
   useEffect(() => {
     if (!isSeoRoute) return;
-    const hasWorkers = seoSupported || seoWorkerCount > 0;
+    const hasWorkers = seoWorkerCount > 0;
     const robots = document.querySelector('meta[name="robots"]');
     robots?.setAttribute("content", hasWorkers ? "index, follow, max-image-preview:large" : "noindex, follow");
-  }, [isSeoRoute, seoSupported, seoWorkerCount]);
+  }, [isSeoRoute, seoWorkerCount]);
 
   const base = useMemo(
     () =>
@@ -135,8 +133,14 @@ export function WorkersPage({
   }, [base, city, area, budget, sort]);
 
   const featured = useMemo(() => here.filter((w) => isPremium(w)), [here]);
-  const choose = (key: string | null) =>
-    navigate({ to: "/workers", search: key ? { trade: key } : {} });
+  const choose = (key: string | null) => {
+    if (key) {
+      const url = getServiceUrl(key, city || "Wardha");
+      if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+      return;
+    }
+    navigate({ to: "/workers", search: {} });
+  };
   // Same rule the server uses for urgent requests: Live and accepting, and either takes urgent jobs or is Free Today.
   const urgentCandidates = [...here, ...travelling].filter(
     (w) =>
@@ -258,7 +262,7 @@ export function WorkersPage({
   return (
     <PageFrame
       eyebrow={t("Book a workman")}
-      title={`${tradeName(activeTrade, lang)} near you`}
+      title={isSeoRoute ? `${activeTrade.label} in ${city}` : `${tradeName(activeTrade, lang)} near you`}
       description={`${activeTrade.blurb}. Compare ratings and prices, or let us pick a good one for you.`}
       action={
         <div className="flex flex-wrap gap-2">
