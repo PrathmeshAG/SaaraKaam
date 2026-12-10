@@ -1,8 +1,6 @@
 import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
-import { SEO_SERVICES, slugifySeoCity } from "@/data/seoLocations";
-
+import { isTradeKey } from "@/lib/workers";
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
-
 export function readBrowseCity(profileCity: string): string {
   if (typeof window !== "undefined") {
     try {
@@ -14,11 +12,7 @@ export function readBrowseCity(profileCity: string): string {
   }
   return profileCity.trim();
 }
-
-export function gpsBrowseCity(cityName: string, known: boolean): string | null {
-  return known ? findCity(cityName)?.name ?? null : null;
-}
-
+export function gpsBrowseCity(cityName: string, known: boolean): string | null { return known ? findCity(cityName)?.name ?? null : null; }
 export function writeBrowseCity(value: string): boolean {
   const normalized = value.trim().replace(/\s+/g, " ");
   if (!isValidCityName(normalized) || typeof window === "undefined") return false;
@@ -29,11 +23,12 @@ export function writeBrowseCity(value: string): boolean {
   window.dispatchEvent(new Event("saarakaam:browse-city-change"));
   return true;
 }
-
-/** Build the one canonical service-city URL for every valid city and SEO-listed service. */
-export function seoPathForTrade(tradeKey: string, cityName: string): string | undefined {
-  const service = SEO_SERVICES.find((item) => item.tradeKey === tradeKey.trim().toLowerCase());
-  const citySlug = slugifySeoCity(cityName);
-  if (!service || !citySlug || !isValidCityName(cityName)) return undefined;
-  return `/${service.key}-in-${citySlug}`;
+/** Build the single canonical service-city URL from the app trade config and browse-city rules. */
+export function getServiceUrl(trade: string, city: string): string | undefined {
+  const normalizedTrade = trade.trim().toLowerCase();
+  const normalizedCity = normalizeCityName(city);
+  if (!isTradeKey(normalizedTrade) || !isValidCityName(normalizedCity)) return undefined;
+  const citySlug = normalizedCity.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return citySlug ? `/${normalizedTrade}-in-${citySlug}` : undefined;
 }
+export const seoPathForTrade = getServiceUrl;

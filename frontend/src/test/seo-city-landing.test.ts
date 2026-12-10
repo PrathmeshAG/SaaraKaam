@@ -1,32 +1,34 @@
 import { describe, expect, it } from "vitest";
+import { CITIES } from "@/lib/geo";
+import { getServiceUrl } from "@/lib/browse-location";
+import { TRADES } from "@/lib/workers";
 import { resolveSeoLandingPage, SEO_LANDING_PAGES } from "@/data/seoLocations";
-import { seoPathForTrade } from "@/lib/browse-location";
-
-describe("service-city SEO destinations", () => {
-  it("keeps exactly 30 supported service-city landing pages", () => {
-    expect(SEO_LANDING_PAGES).toHaveLength(30);
+describe("single WorkersPage service-city destinations", () => {
+  it("uses every configured trade and supported picker city for sitemap destinations", () => {
+    expect(SEO_LANDING_PAGES).toHaveLength(TRADES.length * CITIES.length);
     expect(SEO_LANDING_PAGES.every((page) => page.isSupported)).toBe(true);
+    expect(SEO_LANDING_PAGES.some((page) => page.slug === "cook-in-wardha")).toBe(true);
   });
-
-  it("keeps configured cities supported and resolves other cities without adding them to the sitemap set", () => {
-    const nagpur = resolveSeoLandingPage("plumber-in-nagpur");
-    expect(nagpur?.isSupported).toBe(true);
-    expect(SEO_LANDING_PAGES.some((item) => item.slug === nagpur?.slug)).toBe(true);
-
+  it("resolves valid custom cities but does not add them to the supported sitemap set", () => {
     const goa = resolveSeoLandingPage("plumber-in-goa");
     expect(goa?.isSupported).toBe(false);
-    expect(goa?.location.displayName).toBe("Goa");
+    expect(goa?.location.city).toBe("Goa");
     expect(SEO_LANDING_PAGES.some((item) => item.slug === goa?.slug)).toBe(false);
+    const nagpur = resolveSeoLandingPage("plumber-in-nagpur");
+    expect(nagpur?.isSupported).toBe(true);
+    expect(nagpur?.location.city).toBe("Nagpur");
   });
-
-  it("keeps invalid service slugs as not found", () => {
+  it("accepts every configured trade and rejects unknown trades or invalid city slugs", () => {
+    expect(resolveSeoLandingPage("cook-in-wardha")?.service.key).toBe("cook");
+    expect(resolveSeoLandingPage("gardener-in-wardha")?.service.key).toBe("gardener");
     expect(resolveSeoLandingPage("abc-in-wardha")).toBeUndefined();
+    expect(resolveSeoLandingPage("plumber-in-123")).toBeUndefined();
   });
-
-  it("builds clean service URLs for unsupported cities", () => {
-    expect(seoPathForTrade("plumber", "Goa")).toBe("/plumber-in-goa");
-    expect(seoPathForTrade("plumber", "Nagpur")).toBe("/plumber-in-nagpur");
-    expect(seoPathForTrade("cleaner", "Goa")).toBe("/cleaning-in-goa");
-    expect(seoPathForTrade("photographer", "Goa")).toBeUndefined();
+  it("builds one canonical URL for each configured trade and a valid picker city", () => {
+    expect(getServiceUrl("cook", "Wardha")).toBe("/cook-in-wardha");
+    expect(getServiceUrl("plumber", "Goa")).toBe("/plumber-in-goa");
+    expect(getServiceUrl("plumber", "Nagpur")).toBe("/plumber-in-nagpur");
+    expect(getServiceUrl("not-a-trade", "Wardha")).toBeUndefined();
+    expect(getServiceUrl("plumber", "???")).toBeUndefined();
   });
 });
