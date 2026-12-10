@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useDemoState } from "@/lib/demo-state";
 import { type ArtKey, matchesQuery } from "@/lib/sabkaam";
 import { TRADES } from "@/lib/workers";
+import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import { categoryCounts, enabledCategoryNames } from "@/lib/store";
 import { EmptyState } from "./shared";
 
@@ -29,6 +30,7 @@ const ART: Record<string, ArtKey> = {
 
 export function ExplorePage() {
   const { state, workers, businessFlowAccess } = useDemoState();
+  const city = readBrowseCity(state.profile.city) || "Wardha";
   const [query, setQuery] = useState("");
   const names = enabledCategoryNames(state);
   const counts = categoryCounts(state);
@@ -60,7 +62,7 @@ export function ExplorePage() {
             {shownTrades.map((t, index) => {
               const n = workers.filter((w) => w.trade === t.key).length;
               return (
-                <Link key={t.key} to="/workers" search={{ trade: t.key }} className="category-tile">
+                <Link key={t.key} to="/$seoSlug" params={{ seoSlug: getServiceUrl(t.key, city)!.slice(1) }} className="category-tile">
                   <span className={`category-art category-tone-${index % 4}`}>
                     <Art name={t.art} />
                   </span>
