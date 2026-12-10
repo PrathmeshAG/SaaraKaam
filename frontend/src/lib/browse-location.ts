@@ -32,15 +32,11 @@ export function seoPathForTrade(tradeKey: string, cityName: string): string | un
   const normalizedTrade = tradeKey.trim().toLowerCase();
   const normalizedCity = cityName.trim().toLocaleLowerCase();
   if (!normalizedTrade || !normalizedCity) return undefined;
-  return SEO_LANDING_PAGES.find((page) =>
-    page.service.tradeKey === normalizedTrade &&
-    [page.location.city, page.location.name, page.location.displayName].some(
+  const page = SEO_LANDING_PAGES.find((item) =>
+    item.service.tradeKey === normalizedTrade &&
+    [item.location.city, item.location.name, item.location.displayName].some(
       (name) => name.toLocaleLowerCase() === normalizedCity,
     ),
-  )?.slug ? `/${SEO_LANDING_PAGES.find((page) =>
-    page.service.tradeKey === normalizedTrade &&
-    [page.location.city, page.location.name, page.location.displayName].some(
-      (name) => name.toLocaleLowerCase() === normalizedCity,
-    ),
-  )!.slug}` : undefined;
+  );
+  return page ? `/${page.slug}` : undefined;
 }
