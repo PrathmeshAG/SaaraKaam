@@ -1,7 +1,7 @@
 import { apiEnabled } from "@/lib/api";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Search, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Art } from "@/components/art";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,12 @@ const ART: Record<string, ArtKey> = {
 
 export function ExplorePage() {
   const { state, workers, businessFlowAccess } = useDemoState();
-  const city = readBrowseCity(state.profile.city) || "Wardha";
+  const [city, setCity] = useState(() => readBrowseCity(state.profile.city) || "Wardha");
+  useEffect(() => {
+    const sync = () => setCity(readBrowseCity(state.profile.city) || "Wardha");
+    window.addEventListener("saarakaam:browse-city-change", sync);
+    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
+  }, [state.profile.city]);
   const [query, setQuery] = useState("");
   const names = enabledCategoryNames(state);
   const counts = categoryCounts(state);

@@ -57,14 +57,21 @@ export function WorkersPage({
   const [query, setQuery] = useState(qParam ?? "");
   const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city));
   useEffect(() => {
-    if (cityOverride?.trim()) {
-      setCity(cityOverride.trim());
-      return;
-    }
-    const sync = () => setCity(readBrowseCity(state.profile.city));
+    if (cityOverride?.trim()) setCity(cityOverride.trim());
+    const sync = () => {
+      const selectedCity = readBrowseCity(state.profile.city);
+      if (cityOverride?.trim()) {
+        if (selectedCity && selectedCity !== cityOverride.trim() && tradeParam) {
+          const url = getServiceUrl(tradeParam, selectedCity);
+          if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+        }
+        return;
+      }
+      setCity(selectedCity);
+    };
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile.city, cityOverride]);
+  }, [state.profile.city, cityOverride, tradeParam, navigate]);
   const area = "";
   const hasLocation = Boolean(city.trim());
   const [budgetText, setBudgetText] = useState("");
