@@ -86,6 +86,36 @@ function localSeoCopy(page: SeoLandingPage) {
 }
 
 export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
+  if (!page.isSupported) {
+    const wardhaSlug = `${page.service.key}-in-wardha`;
+    return (
+      <PageFrame
+        eyebrow={`SaaraKaam · ${page.location.displayName}`}
+        title={`${page.location.displayName} mein SaaraKaam abhi available nahi hai`}
+        description={`SaaraKaam is not available in ${page.location.displayName} yet. We are expanding to more cities.`}
+        action={
+          <Button asChild>
+            <Link to="/$seoSlug" params={{ seoSlug: wardhaSlug }}>
+              Wardha ki services dekho <ArrowRight size={16} />
+            </Link>
+          </Button>
+        }
+      >
+        <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <h2 className="text-xl font-bold">{page.location.displayName} mein SaaraKaam abhi available nahi hai</h2>
+          <p className="mt-2 text-sm leading-7 text-muted-foreground">
+            Hum dheere-dheere naye shehron mein service shuru kar rahe hain. Filhaal {page.location.displayName} mein
+            worker listings aur booking available nahi hain. SaaraKaam launch hone tak aap Wardha ki services dekh sakte hain.
+          </p>
+          <Button asChild className="mt-4">
+            <Link to="/$seoSlug" params={{ seoSlug: wardhaSlug }}>
+              Wardha ki services dekho <ArrowRight size={16} />
+            </Link>
+          </Button>
+        </section>
+      </PageFrame>
+    );
+  }
   const trade = TRADES.find((item) => item.key === page.service.tradeKey);
   const startingPrice = trade?.from ?? 0;
   const unit = trade?.unit ?? "per service";
