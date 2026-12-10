@@ -46,6 +46,7 @@ function SeoLandingRoute() {
       key={`${page.service.tradeKey}|${page.location.city}`}
       trade={page.service.tradeKey}
       cityOverride={page.location.city}
+      seoPage
       seoSupported={page.isSupported}
       seoContent={<ServiceAreaPage page={page} />}
     />
