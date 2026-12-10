@@ -47,7 +47,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { TranslationNotice } from "@/lib/gtranslate";
-import { CITIES, CITY_NAMES, findCity } from "@/lib/geo";
+import { CITIES, CITY_NAMES, isValidCityName, normalizeCityName } from "@/lib/geo";
 import { gpsBrowseCity, readBrowseCity, seoPathForTrade, writeBrowseCity } from "@/lib/browse-location";
 import { tradeFromText } from "@/lib/workers";
 
@@ -192,8 +192,8 @@ function LocalityPicker() {
       toast.error("Could not save your browse city. Please try again.");
       return;
     }
-    setBrowseCity(supported.name);
-    toast.success(`Browse city set to ${supported.name}`);
+    setBrowseCity(city);
+    toast.success(`Browse city set to ${city}`);
     setOpen(false);
   };
 
@@ -226,7 +226,7 @@ function LocalityPicker() {
       <PopoverContent align="start" className="locality-popover">
         <p className="popover-title">Browse city</p>
         <p className="px-1 pb-2 text-xs text-muted-foreground">
-          Choose one of the 10 cities currently supported. Your profile location stays unchanged.
+          Enter any city. If SaaraKaam is not available there yet, you will see an availability notice. Your profile location stays unchanged.
         </p>
         <datalist id="header-browse-city-list">{CITIES.map((item) => <option key={item.name} value={item.name} />)}</datalist>
         <div className="grid gap-2 px-1">
@@ -237,7 +237,7 @@ function LocalityPicker() {
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
               list="header-browse-city-list"
-              placeholder="Choose a supported city"
+              placeholder="Enter your city (e.g. Goa)"
               autoComplete="off"
               maxLength={80}
             />
