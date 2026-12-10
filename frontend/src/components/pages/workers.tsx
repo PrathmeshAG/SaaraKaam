@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Search, UserPlus, Zap } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Art } from "@/components/art";
 import { DemoNotice, openHeaderLocationPicker, PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
@@ -39,9 +39,17 @@ const tradeName = (t: Trade, lang: string) =>
 export function WorkersPage({
   trade: tradeParam,
   q: qParam,
+  cityOverride,
+  seoPage = false,
+  seoContent,
+  seoSupported = false,
 }: {
   trade?: string | undefined;
   q?: string | undefined;
+  cityOverride?: string | undefined;
+  seoPage?: boolean;
+  seoContent?: ReactNode;
+  seoSupported?: boolean;
 }) {
   const { state, workers } = useDemoState();
   const navigate = useNavigate();
@@ -49,12 +57,16 @@ export function WorkersPage({
   const lang = state.settings.language;
   const trade = tradeParam && isTradeKey(tradeParam) ? tradeOf(tradeParam) : undefined;
   const [query, setQuery] = useState(qParam ?? "");
-  const [city, setCity] = useState(() => readBrowseCity(state.profile.city));
+  const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city));
   useEffect(() => {
+    if (cityOverride?.trim()) {
+      setCity(cityOverride.trim());
+      return;
+    }
     const sync = () => setCity(readBrowseCity(state.profile.city));
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile.city]);
+  }, [state.profile.city, cityOverride]);
   const area = "";
   const hasLocation = Boolean(city.trim());
   const [budgetText, setBudgetText] = useState("");
@@ -70,10 +82,23 @@ export function WorkersPage({
 
   const searchTrade = !trade ? tradeFromText(query) : undefined;
   const activeTrade = trade ?? searchTrade;
+  const isSeoRoute = Boolean(cityOverride?.trim());
+  // Seed profiles are demo examples, not real availability for SEO landing pages.
+  const cityWorkers = seoPage ? workers.filter((w) => w.source !== "seed") : workers;
+  const seoWorkerCount = isSeoRoute && activeTrade
+    ? cityWorkers.filter((w) => w.accepting && w.trade === activeTrade.key && serveability(w, city, 0, area).ok).length
+    : 0;
+
+  useEffect(() => {
+    if (!isSeoRoute) return;
+    const hasWorkers = seoSupported || seoWorkerCount > 0;
+    const robots = document.querySelector('meta[name="robots"]');
+    robots?.setAttribute("content", hasWorkers ? "index, follow, max-image-preview:large" : "noindex, follow");
+  }, [isSeoRoute, seoSupported, seoWorkerCount]);
 
   const base = useMemo(
     () =>
-      workers.filter(
+      cityWorkers.filter(
         (w) =>
           w.accepting &&
           (!activeTrade || w.trade === activeTrade.key) &&
@@ -84,7 +109,7 @@ export function WorkersPage({
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      workers,
+      cityWorkers,
       activeTrade,
       query,
       trade,
@@ -294,8 +319,12 @@ export function WorkersPage({
 
       {total === 0 && (
         <EmptyState
-          title={`${city} mein abhi koi worker available nahi hai`}
-          text={`No ${activeTrade.label.toLowerCase()} can come to ${city} right now. Try another area or time.`}
+          title={isSeoRoute && seoWorkerCount === 0
+            ? `Abhi ${city} mein ${activeTrade.label.toLowerCase()} ke worker available nahi hain`
+            : `${city} mein abhi koi worker available nahi hai`}
+          text={isSeoRoute && seoWorkerCount === 0
+            ? "Naye workers ke judne par yahan dikh jayenge. Thodi der baad dobara check karein."
+            : `No ${activeTrade.label.toLowerCase()} can come to ${city} right now. Try another area or time.`}
           action={
             <div className="empty-actions">
               <Button
@@ -361,7 +390,7 @@ export function WorkersPage({
           </div>
         </section>
       )}
-
+      {seoContent}
     </PageFrame>
   );
 }
