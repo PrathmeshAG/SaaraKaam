@@ -21,6 +21,7 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
+    description,
     mainEntity: faqs.map((faq) => ({
       "@type": "Question",
       name: faq.question,
@@ -57,7 +58,6 @@ export function ServiceAreaPage({ page }: { page: SeoLandingPage }) {
           </details>
         ))}
       </div>
-      <p className="sr-only">{description}</p>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
