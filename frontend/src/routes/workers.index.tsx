@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { WorkersPage } from "@/components/pages/workers";
 import { pageHead } from "@/components/sabkaam-shell";
-import { seoPathForTrade } from "@/lib/browse-location";
+import { readBrowseCity, seoPathForTrade } from "@/lib/browse-location";
 type WorkersSearch = { trade?: string | undefined; q?: string | undefined; city?: string | undefined };
 export const Route = createFileRoute("/workers/")({
   validateSearch: (search: Record<string, unknown>): WorkersSearch => ({
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/workers/")({
     const cookieValue = cookieHeader.split(";").map((part) => part.trim()).find((part) => part.startsWith("saarakaam:browse-city="))?.slice("saarakaam:browse-city=".length);
     let cookieCity = "";
     try { cookieCity = cookieValue ? decodeURIComponent(cookieValue) : ""; } catch { cookieCity = ""; }
-    const city = search.city || (typeof window === "undefined" ? cookieCity : "") || "Wardha";
+    const city = search.city || (typeof window === "undefined" ? cookieCity : readBrowseCity("")) || "Wardha";
     const target = seoPathForTrade(search.trade, city);
     if (target) throw redirect({ href: target, statusCode: 301 });
   },
