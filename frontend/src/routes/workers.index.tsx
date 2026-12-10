@@ -14,7 +14,9 @@ export const Route = createFileRoute("/workers/")({
     const landingPage = SEO_LANDING_PAGES.find(
       (page) =>
         page.service.tradeKey === search.trade?.toLowerCase() &&
-        page.location.city.toLowerCase() === search.city?.trim().toLowerCase(),
+        [page.location.city, page.location.name, page.location.displayName].some(
+          (cityName) => cityName.toLowerCase() === search.city?.trim().toLowerCase(),
+        ),
     );
     if (landingPage) {
       throw redirect({
