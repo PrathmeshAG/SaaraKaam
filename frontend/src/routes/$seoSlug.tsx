@@ -12,9 +12,12 @@ export const Route = createFileRoute("/$seoSlug")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
-    const title = `${loaderData.service.label} in ${loaderData.location.displayName} | Local ${loaderData.service.pluralLabel} Near You - SaaraKaam`;
-    const rawDescription =
-      `Find ${loaderData.service.label.toLowerCase()} services in ${loaderData.location.displayName}, Maharashtra. Compare worker profiles, skills and prices on SaaraKaam, and check local availability before booking online.`;
+    const title = loaderData.isSupported
+      ? `${loaderData.service.label} in ${loaderData.location.displayName} | Local ${loaderData.service.pluralLabel} Near You - SaaraKaam`
+      : `SaaraKaam is not available in ${loaderData.location.displayName} yet | SaaraKaam`;
+    const rawDescription = loaderData.isSupported
+      ? `Find ${loaderData.service.label.toLowerCase()} services in ${loaderData.location.displayName}, Maharashtra. Compare worker profiles, skills and prices on SaaraKaam, and check local availability before booking online.`
+      : `SaaraKaam is not available in ${loaderData.location.displayName} yet. See when local services launch and browse available services in Wardha.`;
     const description = rawDescription.length <= 160
       ? rawDescription
       : rawDescription.slice(0, 160).slice(0, rawDescription.slice(0, 160).lastIndexOf(" "));
