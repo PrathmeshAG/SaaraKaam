@@ -25,16 +25,7 @@ import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 
 const byKeys = (keys: string[]) =>
   keys.map((k) => TRADES.find((t) => t.key === k)).filter((t): t is Trade => Boolean(t));
-const SERVICE_KEYS = [
-  "plumber",
-  "electrician",
-  "carpenter",
-  "painter",
-  "ac-repair",
-  "cleaner",
-  "mover",
-  "cook",
-];
+const SERVICE_KEYS = TRADES.map((trade) => trade.key);
 const POPULAR_KEYS = ["plumber", "electrician", "ac-repair", "cleaner", "painter"];
 
 export function HomePage() {
