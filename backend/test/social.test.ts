@@ -137,7 +137,15 @@ describe.each<Kind>(["memory", "firestore"])("social on the %s store", (kind) =>
       expect((await s.call("POST", "/admin/categories", u.token, categoryPayload)).status).toBe(401);
       expect((await s.call("POST", "/admin/categories", admin, categoryPayload)).status).toBe(200);
       expect((await s.call("POST", "/admin/categories", admin, { ...categoryPayload, name: "Tailoring service" })).status).toBe(409);
-      await s.call("POST", "/admin/categories/tailoring", admin, { enabled: false });
+      expect((await s.call("POST", "/admin/categories/tailoring", admin, {
+        name: "Decoration", slug: "decoration", icon: "sparkles", image: "https://example.test/decoration.jpg",
+      })).status).toBe(200);
+      const edited = (await s.call("GET", "/social/public", null)).body["categories"] as { id: string; name: string; slug?: string; icon?: string; image?: string }[];
+      expect(edited.find((c) => c.id === "tailoring")).toMatchObject({
+        name: "Decoration", slug: "decoration", icon: "sparkles", image: "https://example.test/decoration.jpg",
+      });
+      expect((await s.call("DELETE", "/admin/categories/tailoring", u.token)).status).toBe(401);
+      expect((await s.call("DELETE", "/admin/categories/tailoring", admin)).status).toBe(200);
       const cats = (await s.call("GET", "/social/public", null)).body["categories"] as { id: string; enabled: boolean }[];
       expect(cats.find((c) => c.id === "tailoring")?.enabled).toBe(false);
       await s.store.set("suggestions", { id: "sug_t1", name: "Kite repair", nameLower: "kite repair", parent: "", requestedBy: "u", requesterId: u.id, from: "x", status: "Pending", mergedInto: "", createdAt: s.core.clock() });
