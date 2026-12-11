@@ -41,7 +41,8 @@ const slides = [
     title: "Pay only after the workman accepts",
     description: "Send a request first. Pay the visit charge only when your workman says yes.",
     image: HOME_IMAGE_PATHS.banner1,
-    video: "/videos/promise-1-pay-after-accept.mp4",
+    video: "/videos/promise-smartphone.mp4",
+    poster: "/videos/promise-smartphone.webp",
     alt: "A customer and local service professional confirming a visit",
     icon: HandCoins,
     tone: "mint",
@@ -50,7 +51,8 @@ const slides = [
     title: "ID-checked workmen",
     description: "Profiles are reviewed before workmen can receive customer bookings.",
     image: HOME_IMAGE_PATHS.banner2,
-    video: "/videos/promise-2.mp4",
+    video: "/videos/promise-cleaning.mp4",
+    poster: "/videos/promise-cleaning.webp",
     alt: "Verified workman profile and identity check",
     icon: ShieldCheck,
     tone: "blue",
@@ -59,7 +61,8 @@ const slides = [
     title: "Visit code se safety",
     description: "Share your visit code only when the workman reaches your doorstep.",
     image: HOME_IMAGE_PATHS.banner3,
-    video: "/videos/promise-3.mp4",
+    video: "/videos/promise-makeup.mp4",
+    poster: "/videos/promise-makeup.webp",
     alt: "A confirmed service booking with a secure visit code",
     icon: KeyRound,
     tone: "warm",
@@ -167,12 +170,7 @@ function TrustBanner() {
       return;
     }
     video.currentTime = 0;
-    const playback = video.play();
-    if (playback && typeof playback.catch === "function") {
-      playback.catch(() => {
-        // Keep the decoded video frame visible even if autoplay is restricted.
-      });
-    }
+    video.play().catch(() => {});
     return () => video.pause();
   }, [active, canPlay, videoFailed]);
 
@@ -242,24 +240,19 @@ function TrustBanner() {
             <video
               ref={videoRef}
               className="home-promo-video"
-              src={slide.video}
-              autoPlay
+              poster={slide.poster}
               muted
               loop
               playsInline
-              preload="auto"
+              preload={active === 0 ? "auto" : "none"}
               aria-label={slide.alt}
               onLoadedData={() => setVideoReady(true)}
-              onCanPlay={() => {
-                setVideoReady(true);
-                if (inView && pageVisible) {
-                  const playback = videoRef.current?.play();
-                  if (playback && typeof playback.catch === "function") playback.catch(() => undefined);
-                }
-              }}
+              onCanPlay={() => setVideoReady(true)}
               onPlaying={() => setVideoReady(true)}
               onError={() => setVideoFailed(true)}
-            />
+            >
+              <source src={slide.video} type="video/mp4" />
+            </video>
           ) : (
             <span className="home-promo-video-error" role="img" aria-label={`Video unavailable: ${slide.alt}`} />
           )}
