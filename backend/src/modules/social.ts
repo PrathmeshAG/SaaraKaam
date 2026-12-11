@@ -293,8 +293,8 @@ export const socialModule: Module = {
         image: z.string().trim().url().max(2048),
       }).strict(), req.body);
       const all = await store.query<CategoryDoc>("categories", { limit: 500 });
-      if (all.some((c) => (c.slug ?? c.id).toLowerCase() === b.slug.toLowerCase())) bad("That category slug is already in use.", 409);
-      if (all.some((c) => c.name.trim().toLowerCase() === b.name.toLowerCase())) bad("That category name already exists.", 409);
+      if (all.some((c) => (c.slug ?? c.id).toLowerCase() === b.slug!.toLowerCase())) bad("That category slug is already in use.", 409);
+      if (all.some((c) => c.name.trim().toLowerCase() === b.name!.toLowerCase())) bad("That category name already exists.", 409);
       const category: CategoryDoc = {
         id: b.slug, slug: b.slug, name: cleanText(b.name, 60), icon: b.icon, image: b.image,
         enabled: true, source: "community", createdAt: core.clock(),
