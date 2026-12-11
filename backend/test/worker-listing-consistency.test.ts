@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkerDoc } from "../src/domain/docs.js";
+import { config } from "../src/config.js";
 import { setup } from "./helpers.js";
 
 const workerProfile = (city: string) => ({
@@ -33,6 +34,7 @@ const workerProfile = (city: string) => ({
 
 describe("public worker directory consistency", () => {
   it("keeps city edits and public results consistent for customers, workers and logged-out visitors", async () => {
+    config.seedSample = false;
     const s = await setup("memory");
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
     const workerAccount = await s.login("9000000101");
