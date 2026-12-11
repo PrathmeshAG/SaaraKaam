@@ -623,10 +623,46 @@ export function HomePage() {
       <section data-reveal className="home-how-section" aria-labelledby="home-how-title">
         <div className="home-section-heading"><span className="home-eyebrow">A SIMPLE FOUR-STEP FLOW</span><h2 id="home-how-title">How booking works</h2></div>
         <ol>
-          <li><span>01</span><strong>Choose a workman</strong><small>Compare profiles, ratings and starting prices.</small></li>
-          <li><span>02</span><strong>Wait for acceptance</strong><small>Send a request. Pay only after they accept.</small></li>
-          <li><span>03</span><strong>Confirm the visit</strong><small>Your visit charge is handled securely.</small></li>
-          <li><span>04</span><strong>Share your visit code</strong><small>Share it on arrival, then settle the job price.</small></li>
+          <li>
+            <img src="/img/how-it-works/step-1-choose.webp" alt="" width={895} height={1120} loading="lazy" decoding="async" />
+            <div className="home-how-overlay" aria-hidden="true" />
+            <div className="home-how-content">
+              <span className="home-how-step">01</span>
+              <strong>Choose a workman</strong>
+              <i className="home-how-underline" aria-hidden="true" />
+              <small>Compare profiles, ratings and starting prices.</small>
+            </div>
+          </li>
+          <li>
+            <img src="/img/how-it-works/step-2-accept.webp" alt="" width={895} height={1120} loading="lazy" decoding="async" />
+            <div className="home-how-overlay" aria-hidden="true" />
+            <div className="home-how-content">
+              <span className="home-how-step">02</span>
+              <strong>Wait for acceptance</strong>
+              <i className="home-how-underline" aria-hidden="true" />
+              <small>Send a request. Pay only after they accept.</small>
+            </div>
+          </li>
+          <li>
+            <img src="/img/how-it-works/step-3-confirm.webp" alt="" width={895} height={1120} loading="lazy" decoding="async" />
+            <div className="home-how-overlay" aria-hidden="true" />
+            <div className="home-how-content">
+              <span className="home-how-step">03</span>
+              <strong>Confirm the visit</strong>
+              <i className="home-how-underline" aria-hidden="true" />
+              <small>Your visit charge is handled securely.</small>
+            </div>
+          </li>
+          <li>
+            <img src="/img/how-it-works/step-4-code.webp" alt="" width={895} height={1120} loading="lazy" decoding="async" />
+            <div className="home-how-overlay" aria-hidden="true" />
+            <div className="home-how-content">
+              <span className="home-how-step">04</span>
+              <strong>Share your visit code</strong>
+              <i className="home-how-underline" aria-hidden="true" />
+              <small>Share it on arrival, then settle the job price.</small>
+            </div>
+          </li>
         </ol>
       </section>
 
