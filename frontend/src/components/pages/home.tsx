@@ -156,7 +156,9 @@ function TrustBanner() {
     setVideoFailed(false);
   }, [active]);
 
-  const canPlay = inView && pageVisible && !reducedMotion && !videoFailed;
+  // Reduced-motion preferences may pause carousel motion, but must never replace
+  // the requested video with its old image poster.
+  const canPlay = inView && pageVisible && !videoFailed;
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -166,7 +168,11 @@ function TrustBanner() {
     }
     video.currentTime = 0;
     const playback = video.play();
-    if (playback && typeof playback.catch === "function") playback.catch(() => setVideoReady(false));
+    if (playback && typeof playback.catch === "function") {
+      playback.catch(() => {
+        // Keep the decoded video frame visible even if autoplay is restricted.
+      });
+    }
     return () => video.pause();
   }, [active, canPlay, videoFailed]);
 
@@ -231,23 +237,31 @@ function TrustBanner() {
         </div>
       </div>
       <div className="home-promo-art" key={`media-${active}`}>
-        <div className={`home-promo-video-shell ${videoReady && !videoFailed && !reducedMotion ? "is-video-ready" : ""}`}>
-          <img className="home-promo-poster" src={slide.image} alt={slide.alt} />
-          {!reducedMotion && !videoFailed && (
+        <div className={`home-promo-video-shell ${videoReady && !videoFailed ? "is-video-ready" : ""} ${videoFailed ? "is-video-failed" : ""}`}>
+          {!videoFailed ? (
             <video
               ref={videoRef}
               className="home-promo-video"
               src={slide.video}
-              poster={slide.image}
               autoPlay
               muted
               loop
               playsInline
-              preload="metadata"
+              preload="auto"
               aria-label={slide.alt}
-              onCanPlay={() => setVideoReady(true)}
+              onLoadedData={() => setVideoReady(true)}
+              onCanPlay={() => {
+                setVideoReady(true);
+                if (inView && pageVisible) {
+                  const playback = videoRef.current?.play();
+                  if (playback && typeof playback.catch === "function") playback.catch(() => undefined);
+                }
+              }}
+              onPlaying={() => setVideoReady(true)}
               onError={() => setVideoFailed(true)}
             />
+          ) : (
+            <span className="home-promo-video-error" role="img" aria-label={`Video unavailable: ${slide.alt}`} />
           )}
           <span className="home-promo-video-tint" aria-hidden="true" />
         </div>
