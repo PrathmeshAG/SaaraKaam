@@ -41,6 +41,7 @@ const slides = [
     title: "Pay only after the workman accepts",
     description: "Send a request first. Pay the visit charge only when your workman says yes.",
     image: HOME_IMAGE_PATHS.banner1,
+    video: "/videos/promise-1-pay-after-accept.mp4",
     alt: "A customer and local service professional confirming a visit",
     icon: HandCoins,
     tone: "mint",
@@ -49,6 +50,7 @@ const slides = [
     title: "ID-checked workmen",
     description: "Profiles are reviewed before workmen can receive customer bookings.",
     image: HOME_IMAGE_PATHS.banner2,
+    video: "/videos/promise-2.mp4",
     alt: "Verified workman profile and identity check",
     icon: ShieldCheck,
     tone: "blue",
@@ -57,6 +59,7 @@ const slides = [
     title: "Visit code se safety",
     description: "Share your visit code only when the workman reaches your doorstep.",
     image: HOME_IMAGE_PATHS.banner3,
+    video: "/videos/promise-3.mp4",
     alt: "A confirmed service booking with a secure visit code",
     icon: KeyRound,
     tone: "warm",
@@ -110,7 +113,13 @@ function TrustBanner() {
   const [active, setActive] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -121,10 +130,51 @@ function TrustBanner() {
   }, []);
 
   useEffect(() => {
-    if (reducedMotion || paused) return;
-    const timer = window.setInterval(() => setActive((current) => (current + 1) % slides.length), 5000);
-    return () => window.clearInterval(timer);
-  }, [paused, reducedMotion]);
+    const section = sectionRef.current;
+    if (!section) return;
+    if (!("IntersectionObserver" in window)) {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(Boolean(entry?.isIntersecting)),
+      { threshold: 0.15 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const sync = () => setPageVisible(document.visibilityState === "visible");
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
+  useEffect(() => {
+    setVideoReady(false);
+    setVideoFailed(false);
+  }, [active]);
+
+  const canPlay = inView && pageVisible && !reducedMotion && !videoFailed;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (!canPlay) {
+      video.pause();
+      return;
+    }
+    video.currentTime = 0;
+    const playback = video.play();
+    if (playback && typeof playback.catch === "function") playback.catch(() => setVideoReady(false));
+    return () => video.pause();
+  }, [active, canPlay, videoFailed]);
+
+  useEffect(() => {
+    if (reducedMotion || paused || !inView || !pageVisible) return;
+    const timer = window.setTimeout(() => setActive((current) => (current + 1) % slides.length), 5500);
+    return () => window.clearTimeout(timer);
+  }, [active, paused, reducedMotion, inView, pageVisible]);
 
   const move = (direction: number) => setActive((current) => (current + direction + slides.length) % slides.length);
   const slide = slides[active];
@@ -132,6 +182,7 @@ function TrustBanner() {
 
   return (
     <section
+      ref={sectionRef}
       className={`home-promo home-promo-${slide.tone}`}
       aria-label="SaaraKaam service promises"
       aria-roledescription="carousel"
@@ -157,7 +208,7 @@ function TrustBanner() {
       }}
       tabIndex={0}
     >
-      <div className="home-promo-copy" key={active}>
+      <div className="home-promo-copy" key={`copy-${active}`}>
         <span className="home-promo-kicker"><span /> THE SAARAKAAM PROMISE</span>
         <div className="home-promo-icon"><SlideIcon size={22} aria-hidden="true" /></div>
         <h2>{slide.title}</h2>
@@ -179,20 +230,36 @@ function TrustBanner() {
           <button type="button" className="home-promo-arrow" onClick={() => move(1)} aria-label="Next slide">›</button>
         </div>
       </div>
-      <div className="home-promo-art">
-        <HomeImage
-          key={active}
-          slug={active === 0 ? "banner1" : active === 1 ? "banner2" : "banner3"}
-          alt={slide.alt}
-          eager={active === 0}
-          width={600}
-          height={420}
-          fallback={SlideIcon}
-        />
+      <div className="home-promo-art" key={`media-${active}`}>
+        <div className={`home-promo-video-shell ${videoReady && !videoFailed && !reducedMotion ? "is-video-ready" : ""}`}>
+          <img className="home-promo-poster" src={slide.image} alt={slide.alt} />
+          {!reducedMotion && !videoFailed && (
+            <video
+              ref={videoRef}
+              className="home-promo-video"
+              src={slide.video}
+              poster={slide.image}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-label={slide.alt}
+              onCanPlay={() => setVideoReady(true)}
+              onError={() => setVideoFailed(true)}
+            />
+          )}
+          <span className="home-promo-video-tint" aria-hidden="true" />
+        </div>
         <span className="home-promo-orbit" aria-hidden="true" />
         <span className="home-promo-check"><Check size={18} aria-hidden="true" /></span>
       </div>
-      <span className="home-promo-progress" style={{ animationPlayState: paused || reducedMotion ? "paused" : "running" }} aria-hidden="true" />
+      <span
+        key={`progress-${active}-${paused}-${inView}-${pageVisible}`}
+        className="home-promo-progress"
+        style={{ animationPlayState: paused || reducedMotion || !inView || !pageVisible ? "paused" : "running" }}
+        aria-hidden="true"
+      />
     </section>
   );
 }
