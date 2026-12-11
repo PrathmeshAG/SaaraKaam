@@ -661,7 +661,7 @@ export class Core {
     const items = this.workers
       .all()
       // A worker with no customers left is not shown to customers until they recharge.
-      .filter((w) => w.accepting && w.leadCredits >= 1 && (!city || w.city.toLowerCase() === city) && (!f.trade || w.trade === f.trade))
+      .filter((w) => w.accepting && (!city || w.city.trim().toLowerCase() === city.trim()) && (!f.trade || w.trade === f.trade))
       .map((w) => noContact(withoutMedia(w)));
     // Keep paid-plan placement consistent with the frontend Best match rule at the API boundary.
     const ranked = sortWorkers(items, "Best match", { city: f.city ?? "", area: "", budget: 0 });
@@ -796,6 +796,12 @@ export class Core {
     );
     await this.store.set("workers", record);
     this.workers.upsert(record);
+    // Keep the account's default city aligned with the worker's service city. Public discovery
+    // must not depend on a stale customer/account city after a worker edits their location.
+    if (!existing || incoming.city !== undefined) {
+      await this.store.update("users", userId, { city: record.city, ...(existing ? {} : { workerId: record.id }) });
+      this.userCache.drop(userId);
+    }
     // Delete the files the worker removed, so storage stays small.
     const kept = new Set([record.photo, record.voiceIntro, ...record.portfolio]);
     void deleteMedia([base.photo, base.voiceIntro, ...base.portfolio].filter((u) => u && !kept.has(u)), userId);
