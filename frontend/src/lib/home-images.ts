@@ -14,6 +14,12 @@ export const HOME_IMAGE_PATHS = {
   banner1: "/img/hero-banner.webp",
   banner2: "/img/booking-verified.webp",
   banner3: "/img/booking-confirmed.webp",
+  spotlight1: "/img/spotlight/spotlight-1-electrician.webp",
+  spotlight2: "/img/spotlight/spotlight-2-carpenter.webp",
+  spotlight3: "/img/spotlight/spotlight-3-photographer.webp",
+  spotlight4: "/img/spotlight/spotlight-4-painter.webp",
+  spotlight5: "/img/spotlight/spotlight-5-home-cleaning.webp",
+  spotlight6: "/img/spotlight/spotlight-6-gardener.webp",
 } as const;
 
 export type HomeImageSlug = keyof typeof HOME_IMAGE_PATHS;

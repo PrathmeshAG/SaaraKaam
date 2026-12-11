@@ -388,7 +388,7 @@ export function HomePage() {
               className={`home-spotlight-card spotlight-card-${index + 1}`}
             >
               <HomeImage
-                slug={trade.key as keyof typeof HOME_IMAGE_PATHS}
+                slug={`spotlight${index + 1}` as keyof typeof HOME_IMAGE_PATHS}
                 alt={`${trade.label} service`}
                 width={420}
                 height={520}
