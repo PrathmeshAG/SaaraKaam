@@ -412,7 +412,7 @@ export function HomePage() {
 
       <section data-reveal className="home-worker-cta" aria-labelledby="home-worker-cta-title">
         <div className="home-worker-cta-icon"><HardHat size={26} aria-hidden="true" /></div>
-        <div><span className="home-eyebrow">FOR SKILLED PROFESSIONALS</span><h2 id="home-worker-cta-title">Your skill deserves more customers.</h2><p>Create a workman profile and connect with people looking for your trade.</p></div>
+        <div><span className="home-eyebrow">FOR SKILLED PROFESSIONALS</span><h2 id="home-worker-cta-title">Earn with your skill. Grow with SaaraKaam.</h2><p>Create a workman profile and connect with people looking for your trade.</p></div>
         <Button asChild><Link to={myWorker ? "/worker" : "/worker/setup"}>{myWorker ? "Open workman space" : "Join as a workman"} <ArrowRight size={16} /></Link></Button>
       </section>
 
