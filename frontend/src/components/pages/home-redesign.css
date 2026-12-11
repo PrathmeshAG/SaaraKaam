@@ -675,3 +675,90 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
     transform: none !important;
   }
 }
+
+
+/* In the spotlight: one-row, image-only continuous marquee. */
+.home-spotlight-section { overflow: hidden; }
+.home-spotlight-row {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 22px 0;
+}
+.home-spotlight-track {
+  display: flex;
+  width: max-content;
+  animation: spotlight-marquee 50s linear infinite;
+  will-change: transform;
+}
+.home-spotlight-row:hover .home-spotlight-track,
+.home-spotlight-row:focus-within .home-spotlight-track {
+  animation-play-state: paused;
+}
+.home-spotlight-group {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 22px;
+  padding-right: 22px;
+}
+.home-spotlight-card {
+  position: relative;
+  display: block;
+  flex: 0 0 250px;
+  width: 250px;
+  height: 410px;
+  min-width: 0;
+  overflow: hidden;
+  border: none !important;
+  border-radius: 20px;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  transform: none;
+  opacity: 1;
+  transition: transform .25s ease;
+}
+.home-spotlight-card:nth-child(even) { transform: translateY(22px); }
+.home-spotlight-card:nth-child(odd) { transform: translateY(-22px); }
+.home-spotlight-card:hover {
+  z-index: 2;
+  transform: scale(1.03);
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.home-spotlight-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border: none;
+  outline: none;
+  box-shadow: none;
+}
+@keyframes spotlight-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (max-width: 1023px) {
+  .home-spotlight-group { gap: 18px; padding-right: 18px; }
+  .home-spotlight-card { flex-basis: 240px; width: 240px; height: 400px; }
+}
+@media (max-width: 700px) {
+  .home-spotlight-row { margin-right: -14px; padding: 18px 14px 18px 0; }
+  .home-spotlight-group { gap: 14px; padding-right: 14px; }
+  .home-spotlight-card { flex-basis: 230px; width: 230px; height: 380px; border-radius: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-spotlight-track { animation: none !important; transform: none !important; }
+  .home-spotlight-group[aria-hidden="true"] { display: none; }
+  .home-spotlight-row { overflow-x: auto; }
+  .home-spotlight-card,
+  .home-spotlight-card:hover,
+  .home-spotlight-card:nth-child(even),
+  .home-spotlight-card:nth-child(odd) {
+    transition: none !important;
+  }
+}
