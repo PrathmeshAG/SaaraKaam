@@ -350,6 +350,76 @@ function CategoryGrid({ browseCity }: { browseCity: string }) {
   );
 }
 
+function BookingPreview() {
+  const [activeStep, setActiveStep] = useState(1);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setActiveStep(4);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveStep((current) => (current >= 4 ? 1 : current + 1));
+    }, 1900);
+    return () => window.clearInterval(timer);
+  }, [reducedMotion]);
+
+  const steps = [
+    "Request bheji",
+    "Workman ne accept kiya",
+    "Visit charge pay karo",
+    "Workman raaste mein hai",
+  ];
+  const paymentMessage =
+    activeStep < 2
+      ? "Pehle workman ki haan ka wait"
+      : activeStep === 2
+        ? "Workman ne request accept ki"
+        : activeStep === 3
+          ? "Visit charge pay karo"
+          : "Paid. Workman aa raha hai";
+
+  return (
+    <div className="home-booking-preview">
+      <h3>Aapki booking</h3>
+      <div className="home-booking-worker">
+        <span className="home-booking-avatar"><Wrench size={22} aria-hidden="true" /></span>
+        <span>
+          <strong>Service request</strong>
+          <small>Workman details after acceptance</small>
+        </span>
+      </div>
+      <ol className="home-booking-steps">
+        {steps.map((step, index) => {
+          const stepNumber = index + 1;
+          const isDone = stepNumber < activeStep;
+          const isCurrent = stepNumber === activeStep;
+          return (
+            <li className={isDone ? "is-done" : isCurrent ? "is-current" : ""} key={step}>
+              <span className="home-booking-dot" aria-hidden="true">
+                {isDone ? <Check size={13} /> : stepNumber}
+              </span>
+              {step}
+            </li>
+          );
+        })}
+      </ol>
+      <div className={`home-booking-payment ${activeStep >= 3 ? "is-ready" : ""}`}>
+        {paymentMessage}
+      </div>
+    </div>
+  );
+}
+
 export function HomePage() {
   const [searchText, setSearchText] = useState("");
   const navigate = useNavigate();
@@ -396,7 +466,6 @@ export function HomePage() {
   const freeToday = nearby.filter((worker) => worker.availableToday).slice(0, 3);
   const board = (picks.length ? picks : freeToday.length ? freeToday : nearby.slice(0, 3)).slice(0, 3);
   const myWorker = workers.find((worker) => worker.ownerId === "u-you");
-  const firstName = state.signedIn ? state.profile.name.split(" ")[0] : "";
   const spotlight = useMemo(() => byKeys(SPOTLIGHT_KEYS), []);
 
   const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
@@ -413,31 +482,52 @@ export function HomePage() {
     <div className="hp page-container home-page home-page-redesign">
       <section data-reveal className="home-hero-clean" aria-labelledby="hp-title">
         <div className="home-hero-copy">
-          <p className="hp-place" suppressHydrationWarning>
-            <MapPin size={15} aria-hidden="true" />
-            {firstName ? `Namaste ${firstName}. ` : ""}
-            {state.profile.locality ? `${state.profile.locality}, ` : ""}{ctx.city || "Choose your city"}
+          <span className="home-hero-city">
+            <MapPin size={16} aria-hidden="true" />
+            {browseCity || ctx.city || "Choose your city"}
+          </span>
+          <h1 id="hp-title">Har kaam ke liye,<span>sahi insaan.</span></h1>
+          <p className="home-hero-sub">
+            Apne area ke bharosemand workmen book karo. Request bhejo, aur visit charge tabhi do jab workman haan bole.
           </p>
-          <h1 id="hp-title">Har kaam ke liye, <span>sahi insaan.</span></h1>
-          <p className="home-hero-sub">Book trusted local workmen for everyday jobs. Simple, safe and close to home.</p>
-          <form className="home-search-clean" onSubmit={submitSearch} role="search">
-            <Search size={20} aria-hidden="true" />
+          <form className="home-hero-search" onSubmit={submitSearch} role="search">
+            <Search size={22} aria-hidden="true" />
             <input
               aria-label="Search for a service"
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
-              placeholder="What service do you need?"
+              placeholder="Kaunsi service chahiye?"
             />
             <Button type="submit">Search</Button>
           </form>
-          <div className="home-hero-note"><ShieldCheck size={16} aria-hidden="true" /> Local help, with trust built in.</div>
-        </div>
-        <div className="home-hero-visual">
-          <HomeImage slug="banner1" alt="A local workman meeting a customer" eager width={720} height={520} fallback={HardHat} />
-          <div className="home-hero-floating">
-            <span><ShieldCheck size={18} aria-hidden="true" /></span>
-            <div><strong>Good work starts with trust.</strong><small>People and services, all in one place.</small></div>
+          <div className="home-hero-chips" aria-label="Popular services">
+            {[
+              { label: "Electrician", icon: "⚡" },
+              { label: "Plumber", icon: "🔧" },
+              { label: "AC repair", icon: "❄️" },
+              { label: "Cleaning", icon: "🧹" },
+              { label: "Salon at home", icon: "💇" },
+            ].map((service) => (
+              <button
+                className="home-hero-chip"
+                key={service.label}
+                type="button"
+                onClick={() => setSearchText(service.label)}
+              >
+                <span aria-hidden="true">{service.icon}</span>
+                {service.label}
+              </button>
+            ))}
           </div>
+        </div>
+
+        <div className="home-hero-stage" aria-label="Illustration of how booking works">
+          <div className="home-hero-blob" aria-hidden="true" />
+          <div className="home-hero-float home-hero-float-one"><span aria-hidden="true">⚡</span>Electrician</div>
+          <div className="home-hero-float home-hero-float-two"><span aria-hidden="true">🧹</span>Cleaning</div>
+          <div className="home-hero-float home-hero-float-three"><span aria-hidden="true">🎨</span>Painter</div>
+          <div className="home-hero-float home-hero-float-four"><span aria-hidden="true">🔧</span>Plumber</div>
+          <BookingPreview />
         </div>
       </section>
 
