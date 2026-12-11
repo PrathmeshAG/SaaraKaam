@@ -767,7 +767,7 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
 /* Keep the stagger independent from hover scaling and suppress all card decoration. */
 .home-spotlight-card:nth-child(even) { translate: 0 22px; transform: none; }
 .home-spotlight-card:nth-child(odd) { translate: 0 -22px; transform: none; }
-.home-spotlight-card:hover { translate: 0 var(--spotlight-hover-y, 0); transform: scale(1.03); }
+.home-spotlight-card:hover { transform: scale(1.03); }
 .home-spotlight-card::before,
 .home-spotlight-card::after { content: none !important; display: none !important; }
 .home-page-redesign .home-spotlight-card:focus-visible {
