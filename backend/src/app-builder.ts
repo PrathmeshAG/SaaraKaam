@@ -622,7 +622,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       throw new HttpError(409, "That category name already exists.");
     const category = {
       id: body.slug, slug: body.slug, name: body.name, icon: body.icon, image: body.image,
-      enabled: true, source: "community" as const, createdAt: new Date().toISOString(),
+      enabled: true, source: "community" as const, createdAt: core.clock(),
     };
     await core.store.set("categories", category);
     core.invalidateAdmin("categories");
