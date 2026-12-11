@@ -628,8 +628,8 @@ export function HomePage() {
             <div className="home-how-overlay" aria-hidden="true" />
             <div className="home-how-content">
               <div className="home-how-top">
-                <strong>Choose a workman</strong>
                 <span className="home-how-step">Step 01</span>
+                <strong>Choose a workman</strong>
               </div>
               <div className="home-how-bottom">
                 <small>Compare profiles, ratings and starting prices.</small>
@@ -642,8 +642,8 @@ export function HomePage() {
             <div className="home-how-overlay" aria-hidden="true" />
             <div className="home-how-content">
               <div className="home-how-top">
-                <strong>Wait for acceptance</strong>
                 <span className="home-how-step">Step 02</span>
+                <strong>Wait for acceptance</strong>
               </div>
               <div className="home-how-bottom">
                 <small>Send a request. Pay only after they accept.</small>
@@ -656,8 +656,8 @@ export function HomePage() {
             <div className="home-how-overlay" aria-hidden="true" />
             <div className="home-how-content">
               <div className="home-how-top">
-                <strong>Confirm the visit</strong>
                 <span className="home-how-step">Step 03</span>
+                <strong>Confirm the visit</strong>
               </div>
               <div className="home-how-bottom">
                 <small>Your visit charge is handled securely.</small>
@@ -670,8 +670,8 @@ export function HomePage() {
             <div className="home-how-overlay" aria-hidden="true" />
             <div className="home-how-content">
               <div className="home-how-top">
-                <strong>Share your visit code</strong>
                 <span className="home-how-step">Step 04</span>
+                <strong>Share your visit code</strong>
               </div>
               <div className="home-how-bottom">
                 <small>Share it on arrival, then settle the job price.</small>
