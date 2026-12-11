@@ -67,5 +67,17 @@ describe("public worker directory consistency", () => {
     expect(ids(noCreditCustomer)).toEqual(ids(noCreditPublic));
     expect(ids(noCreditOwner)).toEqual(ids(noCreditPublic));
     expect(noCreditPublic.body["matchingCount"]).toBe(1);
+
+    // Offline / pending-review profiles count as existing workers for the empty-state message,
+    // but are not returned as bookable public listings.
+    await s.store.update("workers", workerId, { accepting: false, status: "Pending review" } as Partial<WorkerDoc>);
+    const pendingWorker = await s.store.get<WorkerDoc>("workers", workerId);
+    if (pendingWorker) s.core.workers.upsert(pendingWorker);
+    const pending = await s.call("GET", "/workers?city=Nagpur&trade=plumber", null);
+    expect(ids(pending)).not.toContain(workerId);
+    expect(pending.body["matchingCount"]).toBe(1);
+
+    const none = await s.call("GET", "/workers?city=Nagpur&trade=cook", null);
+    expect(none.body["matchingCount"]).toBe(0);
   });
 });
