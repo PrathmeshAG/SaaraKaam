@@ -1223,8 +1223,8 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   background: #102b37;
   box-shadow: none;
   isolation: isolate;
-  opacity: 0;
-  transform: translateY(24px);
+  opacity: 1;
+  transform: none;
   transition: transform .35s ease;
 }
 .home-how-section.is-visible li {
