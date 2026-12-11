@@ -1,5 +1,5 @@
 import { AdminDataTable } from "@/components/admin/data-table";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { StatusChip, Time } from "@/components/pages/shared";
@@ -28,6 +28,9 @@ export function AdminCategories() {
   const [addError, setAddError] = useState("");
   const [editing, setEditing] = useState<CategoryEntry | null>(null);
   const [editName, setEditName] = useState("");
+  const [editSlug, setEditSlug] = useState("");
+  const [editIcon, setEditIcon] = useState("");
+  const [editImage, setEditImage] = useState("");
   const [editError, setEditError] = useState("");
   const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
   const pending = state.suggestions.filter((s) => s.status === "Pending");
@@ -60,13 +63,39 @@ export function AdminCategories() {
       setAddError(error instanceof Error ? error.message : "Category could not be added. Try again.");
     }
   };
-  const rename = () => {
+  const rename = async () => {
     if (!editing) return;
     if (editName.trim().length < 3) return setEditError("Enter at least 3 characters.");
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(editSlug.trim())) return setEditError("Use a lowercase slug with hyphens.");
     if (exists(editName, editing.id)) return setEditError("That name is already used.");
-    dispatch({ type: "renameCategory", id: editing.id, name: editName, at: nowIso() });
-    toast.success("Category renamed");
-    setEditing(null);
+    try {
+      if (apiEnabled) {
+        await api(`/admin/categories/${encodeURIComponent(editing.id)}`, { method: "POST", admin: true, body: {
+          name: editName.trim(), slug: editSlug.trim(), ...(editIcon.trim() ? { icon: editIcon.trim() } : {}),
+          ...(editImage.trim() ? { image: editImage.trim() } : {}),
+        } });
+        window.dispatchEvent(new Event("sabkaam:admin-token"));
+      } else {
+        dispatch({ type: "renameCategory", id: editing.id, name: editName.trim(), at: nowIso() });
+      }
+      toast.success("Category details updated");
+      setEditing(null);
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : "Category could not be updated. Try again.");
+    }
+  };
+  const removeCategory = async (category: CategoryEntry) => {
+    if (!window.confirm(`Delete “${category.name}”? It will be hidden from the app. Existing listings and worker records will be preserved.`)) return;
+    try {
+      if (apiEnabled) {
+        await api(`/admin/categories/${encodeURIComponent(category.id)}`, { method: "DELETE", admin: true });
+        window.dispatchEvent(new Event("sabkaam:admin-token"));
+      }
+      dispatch({ type: "setCategoryEnabled", id: category.id, enabled: false, at: nowIso() });
+      toast.success(`“${category.name}” deleted (archived)`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Category could not be deleted.");
+    }
   };
 
   return (
@@ -247,14 +276,20 @@ export function AdminCategories() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-label={`Rename ${c.name}`}
+                      aria-label={`Edit ${c.name}`}
                       onClick={() => {
                         setEditing(c);
                         setEditName(c.name);
+                        setEditSlug(c.slug ?? c.id);
+                        setEditIcon(c.icon ?? "");
+                        setEditImage(c.image ?? "");
                         setEditError("");
                       }}
                     >
                       <Pencil size={14} />
+                    </Button>
+                    <Button size="sm" variant="ghost" aria-label={`Delete ${c.name}`} onClick={() => void removeCategory(c)} disabled={!c.enabled}>
+                      <Trash2 size={14} />
                     </Button>
                   </td>
                 </tr>
@@ -266,15 +301,23 @@ export function AdminCategories() {
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename category</DialogTitle>
-            <DialogDescription>Listings in this category move to the new name.</DialogDescription>
+            <DialogTitle>Edit category</DialogTitle>
+            <DialogDescription>Update the public category name, URL slug, icon and image.</DialogDescription>
           </DialogHeader>
-          <Input
-            aria-label="Rename to"
-            value={editName}
-            onChange={(event) => setEditName(event.target.value)}
-            aria-invalid={Boolean(editError)}
-          />
+          <div className="grid gap-3">
+            <label className="grid gap-1 text-sm">Category name
+              <Input aria-label="Category name" value={editName} onChange={(event) => setEditName(event.target.value)} aria-invalid={Boolean(editError)} />
+            </label>
+            <label className="grid gap-1 text-sm">URL slug
+              <Input aria-label="Category slug" value={editSlug} onChange={(event) => setEditSlug(event.target.value)} />
+            </label>
+            <label className="grid gap-1 text-sm">Icon name
+              <Input aria-label="Category icon" value={editIcon} onChange={(event) => setEditIcon(event.target.value)} placeholder="e.g. sparkles" />
+            </label>
+            <label className="grid gap-1 text-sm">Image URL
+              <Input aria-label="Category image URL" value={editImage} onChange={(event) => setEditImage(event.target.value)} placeholder="https://…" />
+            </label>
+          </div>
           {editError && (
             <p className="form-error" role="alert">
               {editError}
