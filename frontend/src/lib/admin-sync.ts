@@ -1,5 +1,5 @@
 // Turns the server's admin data (users, workers, bookings, payments, audit) into screen state.
-import type { AdminUser, AuditEntry, PlatformBooking } from "@/lib/admin-data";
+import type { AdminUser, AuditEntry, CategoryEntry, PlatformBooking } from "@/lib/admin-data";
 import type { Payment } from "@/lib/payments";
 import type { AppState, Booking } from "@/lib/store";
 import type { Worker } from "@/lib/workers";
@@ -60,9 +60,17 @@ export function applyAdminCore(state: AppState, data: AdminData): AppState {
     events: b.events ?? [],
   }));
   const audit = ((data["audit"] as ServerAudit[] | undefined) ?? []) as AuditEntry[];
+  const serverCategories = (data["categories"] as CategoryEntry[] | undefined) ?? [];
+  const categories = [...state.categories];
+  for (const category of serverCategories) {
+    const index = categories.findIndex((item) => item.id === category.id || item.name.toLowerCase() === category.name.toLowerCase());
+    if (index >= 0) categories[index] = { ...categories[index]!, ...category };
+    else categories.push(category);
+  }
   return {
     ...state,
     adminLive: true,
+    categories,
     users,
     platformBookings,
     audit,

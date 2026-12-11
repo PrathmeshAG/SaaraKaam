@@ -294,6 +294,9 @@ export type CategoryEntry = {
   name: string;
   enabled: boolean;
   source: "core" | "community";
+  slug?: string;
+  icon?: string;
+  image?: string;
 };
 export const seedCategories = (): CategoryEntry[] =>
   categories.map((name) => ({
