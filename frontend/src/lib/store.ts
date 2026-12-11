@@ -3144,8 +3144,9 @@ const jobFromListing =
     };
   };
 /** Workers a customer can see: approved profiles only. */
+/** The public directory is role-independent. Lead credits affect booking intake, not discoverability. */
 export const visibleWorkers = (s: AppState): Worker[] =>
-  s.workers.filter((w) => w.status === "Live" && (w.ownerId === YOU_ID || w.leadCredits >= 1));
+  s.workers.filter((w) => w.status === "Live" && w.accepting);
 export const findWorker = (s: AppState, id: string) => s.workers.find((w) => w.id === id);
 export const myWorker = (s: AppState) => s.workers.find((w) => w.ownerId === YOU_ID);
 export const findJob = (s: AppState, id: string) =>
