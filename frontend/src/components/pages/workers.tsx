@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { useDemoState } from "@/lib/demo-state";
+import { api, apiEnabled } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
@@ -78,6 +79,7 @@ export function WorkersPage({
   const [sort, setSort] = useState<WorkerSort>("Best match");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [todayOnly, setTodayOnly] = useState(false);
+  const [matchingWorkerCount, setMatchingWorkerCount] = useState(0);
   const nowMs = useNow(60000);
   const clock = nowMs > 0 ? new Date(nowMs) : null;
 
@@ -93,6 +95,30 @@ export function WorkersPage({
   const seoWorkerCount = isSeoRoute && activeTrade
     ? cityWorkers.filter((w) => w.accepting && w.trade === activeTrade.key && serveability(w, city, 0, area).ok).length
     : 0;
+
+  useEffect(() => {
+    if (!activeTrade || !city) {
+      setMatchingWorkerCount(0);
+      return;
+    }
+    const localCount = cityWorkers.filter(
+      (w) => w.trade === activeTrade.key && serveability(w, city, 0, area).ok,
+    ).length;
+    if (!apiEnabled) {
+      setMatchingWorkerCount(localCount);
+      return;
+    }
+    let cancelled = false;
+    setMatchingWorkerCount(0);
+    void api<{ matchingCount: number }>(
+      `/workers?city=${encodeURIComponent(city)}&trade=${encodeURIComponent(activeTrade.key)}`,
+    ).then((result) => {
+      if (!cancelled) setMatchingWorkerCount(result.matchingCount);
+    }).catch(() => {
+      if (!cancelled) setMatchingWorkerCount(localCount);
+    });
+    return () => { cancelled = true; };
+  }, [activeTrade?.key, city, workers, seoPage]);
 
   useEffect(() => {
     if (!isSeoRoute) return;
@@ -330,12 +356,12 @@ export function WorkersPage({
 
       {total === 0 && (
         <EmptyState
-          title={isSeoRoute && seoWorkerCount === 0
-            ? `Abhi ${city} mein ${activeTrade.label.toLowerCase()} ke worker available nahi hain`
-            : `${city} mein abhi koi worker available nahi hai`}
-          text={isSeoRoute && seoWorkerCount === 0
-            ? "Naye workers ke judne par yahan dikh jayenge. Thodi der baad dobara check karein."
-            : `No ${activeTrade.label.toLowerCase()} can come to ${city} right now. Try another area or time.`}
+          title={matchingWorkerCount > 0
+            ? `${city} mein ${activeTrade.label.toLowerCase()} workers hain, lekin abhi unavailable hain`
+            : `${city} mein abhi koi ${activeTrade.label.toLowerCase()} worker nahi hai`}
+          text={matchingWorkerCount > 0
+            ? "Workers registered hain, lekin abhi bookings accept nahi kar rahe ya approval/booking eligibility pending hai. Baad mein dobara check karein."
+            : `Abhi ${city} mein koi ${activeTrade.label.toLowerCase()} worker listed nahi hai. Naye workers judne par yahan dikh jayenge.`}
           action={
             <div className="empty-actions">
               <Button

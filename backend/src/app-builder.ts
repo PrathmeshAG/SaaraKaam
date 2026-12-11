@@ -384,11 +384,11 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
   app.get("/workers", async (req, reply) => {
     const q = parse(z.object({ city: z.string().max(40).optional(), trade: z.string().max(30).optional() }), req.query);
-    const { version, items } = await core.listWorkers(q);
-    const etag = `W/"w${version}-${items.length}-${q.city ?? ""}-${q.trade ?? ""}"`;
+    const { version, items, matchingCount } = await core.listWorkers(q);
+    const etag = `W/"w${version}-${items.length}-${matchingCount}-${q.city ?? ""}-${q.trade ?? ""}"`;
     void reply.header("etag", etag).header("cache-control", "public, max-age=15");
     if (req.headers["if-none-match"] === etag) return reply.code(304).send();
-    return { workers: items };
+    return { workers: items, matchingCount };
   });
   app.get("/workers/:id", async (req, reply) => {
     const w = await core.workerFor(idParam(req), optionalUser(req));
