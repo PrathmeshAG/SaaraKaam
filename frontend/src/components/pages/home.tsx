@@ -317,6 +317,38 @@ export function HomePage() {
   const myWorker = workers.find((worker) => worker.ownerId === "u-you");
   const firstName = state.signedIn ? state.profile.name.split(" ")[0] : "";
   const spotlight = useMemo(() => byKeys(SPOTLIGHT_KEYS), []);
+  const spotlightRef = useRef<HTMLElement | null>(null);
+  const [spotlightVisible, setSpotlightVisible] = useState(false);
+
+  useEffect(() => {
+    const section = spotlightRef.current;
+    if (!section) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+      setSpotlightVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setSpotlightVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.14 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  const spotlightCopy: Record<string, string> = {
+    electrician: "Switch se wiring tak, sab set.",
+    carpenter: "Lakdi ka kaam, pakki finishing.",
+    photographer: "Har pal, perfect shot.",
+    painter: "Fresh rang, naya andaaz.",
+    cleaner: "Saaf ghar, sukoon har roz.",
+    gardener: "Har kone mein hariyali.",
+  };
+
   const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = searchText.trim();
@@ -377,26 +409,47 @@ export function HomePage() {
 
       <CategoryGrid browseCity={browseCity} />
 
-      <section data-reveal className="home-section home-spotlight-section" aria-labelledby="home-spotlight-title">
+      <section
+        ref={spotlightRef}
+        data-reveal
+        className={`home-section home-spotlight-section ${spotlightVisible ? "is-visible" : ""}`}
+        aria-label="In the spotlight"
+      >
         <SectionHeading title="In the spotlight" action={<Link to="/workers" search={{}} className="text-link">Explore services <ArrowRight size={14} /></Link>} />
-        <div className="home-spotlight-row" id="home-spotlight-title">
-          {spotlight.map((trade, index) => (
-            <Link
-              key={trade.key}
-              to="/$seoSlug"
-              params={{ seoSlug: getServiceUrl(trade.key, browseCity)!.slice(1) }}
-              className={`home-spotlight-card spotlight-card-${index + 1}`}
-            >
-              <HomeImage
-                slug={`spotlight${index + 1}` as keyof typeof HOME_IMAGE_PATHS}
-                alt={`${trade.label} service`}
-                width={420}
-                height={520}
-                fallback={Wrench}
-              />
-              <span className="home-spotlight-caption"><strong>{trade.label}</strong><small>Find a local professional <ArrowRight size={13} /></small></span>
-            </Link>
-          ))}
+        <div className="home-spotlight-row">
+          {spotlight.map((trade, index) => {
+            const serviceUrl = getServiceUrl(trade.key, browseCity);
+            if (!serviceUrl) return null;
+            const serviceParams = { to: "/$seoSlug" as const, params: { seoSlug: serviceUrl.slice(1) } };
+            return (
+              <article
+                key={trade.key}
+                className={`home-spotlight-card spotlight-card-${index + 1}`}
+                style={{ "--spotlight-index": index } as React.CSSProperties}
+              >
+                <HomeImage
+                  slug={`spotlight${index + 1}` as keyof typeof HOME_IMAGE_PATHS}
+                  alt={`${trade.label} service`}
+                  width={420}
+                  height={520}
+                  fallback={Wrench}
+                />
+                <div className="home-spotlight-caption">
+                  <span className="home-spotlight-eyebrow">LOCAL SERVICE</span>
+                  <h3>{trade.label}</h3>
+                  <p>{spotlightCopy[trade.key] ?? "Trusted local help, right around the corner."}</p>
+                  <Link {...serviceParams} className="home-spotlight-find">
+                    Find a local professional <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                  <Button asChild className="home-spotlight-book">
+                    <Link {...serviceParams}>
+                      Book now <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
