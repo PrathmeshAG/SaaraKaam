@@ -433,3 +433,27 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   .home-category-image img,
   .home-category-all .home-category-media svg { transition: none !important; }
 }
+
+
+/* Compact 12-service square grid: 6 desktop, 4 tablet, 3 mobile. */
+.home-category-section { padding: 24px; }
+.home-category-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 14px; }
+.home-category-tile { gap: 7px; }
+.home-category-media { aspect-ratio: 1 / 1; border-radius: 14px; }
+.home-category-name { min-height: 2.2em; font-size: 13px; line-height: 1.15; text-align: center; }
+.home-category-price { bottom: 6px; left: 6px; padding: 4px 7px; font-size: .6rem; }
+@media (max-width: 1023px) {
+  .home-category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 12px; }
+}
+@media (max-width: 700px) {
+  .home-category-section { padding: 16px 13px; }
+  .home-category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
+  .home-category-media { border-radius: 12px; }
+  .home-category-name { font-size: 11.5px; }
+  .home-category-price { bottom: 4px; left: 4px; max-width: calc(100% - 8px); padding: 3px 5px; font-size: .5rem; }
+}
+@media (max-width: 380px) {
+  .home-category-section { padding: 14px 11px; }
+  .home-category-grid { gap: 13px 8px; }
+  .home-category-name { font-size: 10.5px; }
+}
