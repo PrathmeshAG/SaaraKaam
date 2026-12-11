@@ -11,7 +11,6 @@ import {
   MapPin,
   Search,
   ShieldCheck,
-  Star,
   Store,
   Wrench,
   Home as HomeIcon,
@@ -24,7 +23,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
 import { SectionHeading } from "@/components/sabkaam-shell";
-import { WorkerAvatar, WorkerCard } from "@/components/workers/worker-ui";
+import { WorkerCard } from "@/components/workers/worker-ui";
 import { TRADES, type Trade, sortWorkers, startFrom, tradeFromText } from "@/lib/workers";
 import { formatINR } from "@/lib/sabkaam";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
@@ -84,7 +83,7 @@ function HomeImage({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <span className={\`home-image-frame \${loaded ? "is-loaded" : ""} \${failed ? "is-failed" : ""} \${className}\`}>
+    <span className={`home-image-frame ${loaded ? "is-loaded" : ""} ${failed ? "is-failed" : ""} ${className}`}>
       {!loaded && !failed && <span className="home-image-skeleton" aria-hidden="true" />}
       {failed ? (
         <span className="home-image-fallback" aria-label={alt}>
@@ -133,7 +132,7 @@ function TrustBanner() {
 
   return (
     <section
-      className={\`home-promo home-promo-\${slide.tone}\`}
+      className={`home-promo home-promo-${slide.tone}`}
       aria-label="SaaraKaam service promises"
       aria-roledescription="carousel"
       onMouseEnter={() => setPaused(true)}
@@ -172,7 +171,7 @@ function TrustBanner() {
                 key={item.title}
                 className={index === active ? "is-active" : ""}
                 onClick={() => setActive(index)}
-                aria-label={\`Show slide \${index + 1}: \${item.title}\`}
+                aria-label={`Show slide ${index + 1}: ${item.title}`}
                 aria-current={index === active ? "true" : undefined}
               />
             ))}
@@ -182,7 +181,7 @@ function TrustBanner() {
       </div>
       <div className="home-promo-art">
         <HomeImage
-          slug={active === 0 ? "banner1" : active === 1 ? "banner2" : "banner3"}
+          key={active}\n          slug={active === 0 ? "banner1" : active === 1 ? "banner2" : "banner3"}
           alt={slide.alt}
           eager={active === 0}
           width={600}
@@ -293,12 +292,12 @@ export function HomePage() {
 
   return (
     <div className="hp page-container home-page home-page-redesign">
-      <section className="home-hero-clean" aria-labelledby="hp-title">
+      <section data-reveal className="home-hero-clean" aria-labelledby="hp-title">
         <div className="home-hero-copy">
           <p className="hp-place" suppressHydrationWarning>
             <MapPin size={15} aria-hidden="true" />
-            {firstName ? \`Namaste \${firstName}. \` : ""}
-            {state.profile.locality ? \`\${state.profile.locality}, \` : ""}{ctx.city || "Choose your city"}
+            {firstName ? `Namaste ${firstName}. ` : ""}
+            {state.profile.locality ? `${state.profile.locality}, ` : ""}{ctx.city || "Choose your city"}
           </p>
           <h1 id="hp-title">Har kaam ke liye, <span>sahi insaan.</span></h1>
           <p className="home-hero-sub">Book trusted local workmen for everyday jobs. Simple, safe and close to home.</p>
@@ -330,10 +329,10 @@ export function HomePage() {
           <span>
             <strong>
               {nextBooking
-                ? \`\${nextBooking.service} · \${nextBooking.date}\`
-                : \`\${activeApps.length} application\${activeApps.length > 1 ? "s" : ""} in progress\`}
+                ? `${nextBooking.service} · ${nextBooking.date}`
+                : `${activeApps.length} application${activeApps.length > 1 ? "s" : ""} in progress`}
             </strong>
-            <small>{nextBooking ? \`\${nextBooking.time} · \${nextBooking.status}\` : \`Latest: \${activeApps[0]?.status}\`}</small>
+            <small>{nextBooking ? `${nextBooking.time} · ${nextBooking.status}` : `Latest: ${activeApps[0]?.status}`}</small>
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
@@ -341,7 +340,7 @@ export function HomePage() {
 
       <CategoryGrid browseCity={browseCity} />
 
-      <section className="home-section home-spotlight-section" aria-labelledby="home-spotlight-title">
+      <section data-reveal className="home-section home-spotlight-section" aria-labelledby="home-spotlight-title">
         <SectionHeading title="In the spotlight" action={<Link to="/workers" search={{}} className="text-link">Explore services <ArrowRight size={14} /></Link>} />
         <div className="home-spotlight-row" id="home-spotlight-title">
           {spotlight.map((trade, index) => (
@@ -349,11 +348,11 @@ export function HomePage() {
               key={trade.key}
               to="/$seoSlug"
               params={{ seoSlug: getServiceUrl(trade.key, browseCity)!.slice(1) }}
-              className={\`home-spotlight-card spotlight-card-\${index + 1}\`}
+              className={`home-spotlight-card spotlight-card-${index + 1}`}
             >
               <HomeImage
                 slug={trade.key as keyof typeof HOME_IMAGE_PATHS}
-                alt={\`\${trade.label} service\`}
+                alt={`${trade.label} service`}
                 width={420}
                 height={520}
                 fallback={Wrench}
@@ -364,7 +363,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="home-trust-section" aria-labelledby="home-trust-title">
+      <section data-reveal className="home-trust-section" aria-labelledby="home-trust-title">
         <div className="home-trust-copy">
           <span className="home-eyebrow">BUILT AROUND YOUR PEACE OF MIND</span>
           <h2 id="home-trust-title">A stranger at your door should never feel like a risk.</h2>
@@ -388,7 +387,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="home-section home-top-rated" aria-label="Top workmen near you">
+      <section data-reveal className="home-section home-top-rated" aria-label="Top workmen near you">
         <SectionHeading title="Top rated near you" action={<Link to="/workers" search={{}} className="text-link">See all <ArrowRight size={14} /></Link>} />
         <div className="hp-people">
           {nearby.slice(0, 3).map((worker) => <WorkerCard key={worker.id} worker={worker} ctx={ctx} />)}
@@ -400,7 +399,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="home-how-section" aria-labelledby="home-how-title">
+      <section data-reveal className="home-how-section" aria-labelledby="home-how-title">
         <div className="home-section-heading"><span className="home-eyebrow">A SIMPLE FOUR-STEP FLOW</span><h2 id="home-how-title">How booking works</h2></div>
         <ol>
           <li><span>01</span><strong>Choose a workman</strong><small>Compare profiles, ratings and starting prices.</small></li>
@@ -410,7 +409,7 @@ export function HomePage() {
         </ol>
       </section>
 
-      <section className="home-worker-cta" aria-labelledby="home-worker-cta-title">
+      <section data-reveal className="home-worker-cta" aria-labelledby="home-worker-cta-title">
         <div className="home-worker-cta-icon"><HardHat size={26} aria-hidden="true" /></div>
         <div><span className="home-eyebrow">FOR SKILLED PROFESSIONALS</span><h2 id="home-worker-cta-title">Your skill deserves more customers.</h2><p>Create a workman profile and connect with people looking for your trade.</p></div>
         <Button asChild><Link to={myWorker ? "/worker" : "/worker/setup"}>{myWorker ? "Open workman space" : "Join as a workman"} <ArrowRight size={16} /></Link></Button>
