@@ -50,7 +50,7 @@ describe("public worker directory consistency", () => {
     const changed = await s.call("PUT", "/me/worker", workerAccount.token, workerProfile("Nagpur"));
     expect(changed.status).toBe(200);
     expect(changed.body["worker"].city).toBe("Nagpur");
-    expect((await s.store.get<{ city: string }>("users", workerAccount.id))?.city).toBe("Nagpur");
+    expect((await s.store.get<{ id: string; city: string }>("users", workerAccount.id))?.city).toBe("Nagpur");
 
     const publicList = await s.call("GET", "/workers?city=Nagpur&trade=plumber", null);
     const customerList = await s.call("GET", "/workers?city=Nagpur&trade=plumber", customerAccount.token);
