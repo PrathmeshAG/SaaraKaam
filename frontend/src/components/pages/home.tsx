@@ -486,7 +486,7 @@ export function HomePage() {
             <MapPin size={16} aria-hidden="true" />
             {browseCity || ctx.city || "Choose your city"}
           </span>
-          <h1 id="hp-title">Har kaam ke liye,<span>sahi insaan.</span></h1>
+          <h1 id="hp-title"><span className="home-hero-heading-line">Har kaam ke liye,</span><span className="home-hero-heading-accent">sahi insaan.</span></h1>
           <p className="home-hero-sub">
             Apne area ke bharosemand workmen book karo. Request bhejo, aur visit charge tabhi do jab workman haan bole.
           </p>
@@ -506,7 +506,7 @@ export function HomePage() {
               { label: "Plumber", icon: "🔧" },
               { label: "AC repair", icon: "❄️" },
               { label: "Cleaning", icon: "🧹" },
-              { label: "Salon at home", icon: "💇" },
+              { label: "Salon", icon: "💇" },
             ].map((service) => (
               <button
                 className="home-hero-chip"
