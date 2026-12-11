@@ -98,6 +98,9 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
 ## 3. Why we use it
 To run bookings, show nearby workers, take payments and refunds, send alerts, keep the service safe (fraud checks, ID checks, reviews, reports), give support, meet legal duties, and improve the service.
 
+## 3A. Website translation
+When you choose a language other than English, SaaraKaam uses the GTranslate website translation widget to machine-translate visible page text. GTranslate and the translation service provider it uses may process that text and related technical information to provide the feature. The widget may store a googtrans cookie in your browser to remember your language choice. Translation is provided for convenience only; the English version is official and automated translations may contain errors. You can return to English using the Language selector.
+
 ## 4. Who sees what
 - A worker sees the customer's phone and exact address only after accepting and (where the app says so) after payment. A customer sees a worker's phone only as the worker allows after a booking.
 - Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Pro and Premium plans.

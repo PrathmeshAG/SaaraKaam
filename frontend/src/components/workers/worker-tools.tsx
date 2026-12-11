@@ -372,7 +372,7 @@ export function ProTab({ me }: { me: Worker }) {
   const tier = planTier(me);
   const running = tier > 0 ? WORKER_PLANS[tier - 1] : undefined;
   return (
-    <section className="grid gap-3 worker-plans-section">
+    <section className="grid gap-3 worker-plans-section notranslate" translate="no">
       <SectionHeading title="Your plan" />
       <div className="plan-status">
         <p className="text-lg font-semibold">

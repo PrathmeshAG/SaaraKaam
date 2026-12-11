@@ -262,8 +262,9 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   const loadWorkers = useCallback(async () => {
     if (!apiEnabled) return;
     try {
-      const city = stateRef.current.profile.city || "Nagpur";
-      const res = await api<{ workers: Worker[] }>(`/workers?city=${encodeURIComponent(city)}`);
+      // Load the same public directory for every account. The page applies its selected browse
+      // city locally; filtering by the signed-in account's home city hid workers in other cities.
+      const res = await api<{ workers: Worker[] }>("/workers");
       rawDispatch({ type: "serverWorkers", workers: res.workers });
     } catch {
       /* keep what is on screen */

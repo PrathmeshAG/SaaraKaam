@@ -98,7 +98,7 @@ export function WalletCard() {
     }
   };
   return (
-    <section className="wallet-card worker-earn-wallet" aria-label="Worker wallet">
+    <section className="wallet-card worker-earn-wallet notranslate" aria-label="Worker wallet" translate="no">
       <div className="worker-earn-wallet-grid">
         <div className="worker-earn-wallet-summary">
           <div className="worker-earn-wallet-visual">

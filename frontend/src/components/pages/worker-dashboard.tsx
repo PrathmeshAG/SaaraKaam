@@ -185,7 +185,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           </div>
         )}
         {(me.noShows ?? 0) > 0 && (
-          <div className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="alert">
+          <div className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 notranslate" role="alert" translate="no">
             <strong className="block">You have missed {me.noShows} booked visit{me.noShows === 1 ? "" : "s"}.</strong>
             If you do not reach the customer within one hour of the booked time, the booking is cancelled, the customer gets a full refund, and you lose 1 customer. Three missed bookings pause your profile until Support reviews it. Only an admin can reactivate your profile. Message the customer in chat if you will be late.
           </div>
@@ -203,7 +203,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         <section className="worker-dash-header">
           <div className="worker-dash-identity">
             <WorkerAvatar worker={me} size={68} />
-            <div className="worker-dash-person">
+            <div className="worker-dash-person notranslate" translate="no">
               <h2>{me.name} {me.verified && <BadgeCheck size={17} className="text-emerald-600" />}</h2>
               <p>{trade?.label} · {me.area}, {me.city}</p>
               <span className="worker-dash-rating">
@@ -229,7 +229,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             />
           </div>
           <div className="worker-dash-plan-strip">
-            <span className="worker-dash-plan-badge">{activePlan?.name ?? "Free"}</span>
+            <span className="worker-dash-plan-badge notranslate" translate="no">{activePlan?.name ?? "Free"}</span>
             <span><strong>{credits}</strong> customer{credits === 1 ? "" : "s"} left</span>
             <Button size="sm" onClick={() => setTab("pro")}>Upgrade <ArrowRight size={14} /></Button>
           </div>
@@ -261,7 +261,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "home" && (
           <div className="worker-dash-columns worker-dash-home-columns">
             <div className="worker-dash-main-column worker-dash-home-main">
-              <section className="worker-dash-card">
+              <section className="worker-dash-card notranslate" translate="no">
                 <div className="worker-dash-section-heading"><div><h2>Booking requests</h2><p>New requests waiting for your response</p></div><span>{freshRequests.length}</span></div>
                 {freshRequests.length ? <div className="grid gap-3"><PickAnother requests={requests} />{freshRequests.map((r) => <RequestCard key={r.id} r={r} />)}</div> : (
                   <div className="worker-dash-empty">
@@ -290,7 +290,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
                 <Button size="sm" variant="outline" onClick={() => navigate({ to: "/worker/setup" })}>Complete profile</Button>
               </section>
               <section className="worker-dash-card">
-                <div className="worker-dash-section-heading worker-dash-plan-heading"><div><h2>Your plan</h2><p>{activePlan ? "Your plan is active" : "You are on the free plan"}</p></div><span className="worker-dash-plan-badge worker-dash-plan-badge-polish">{activePlan?.name ?? "Free"}</span></div>
+                <div className="worker-dash-section-heading worker-dash-plan-heading"><div><h2>Your plan</h2><p>{activePlan ? "Your plan is active" : "You are on the free plan"}</p></div><span className="worker-dash-plan-badge worker-dash-plan-badge-polish notranslate" translate="no">{activePlan?.name ?? "Free"}</span></div>
                 <strong className="worker-dash-credit-count">{credits} customers left</strong>
                 <p className="worker-dash-muted">{activePlan ? "Keep your profile updated to get more bookings." : "Your first customer is free. Choose a plan when you need more customers."}</p>
                 <Button size="sm" onClick={() => setTab("pro")}>{activePlan ? "Manage plan" : "Explore plans"} <ArrowRight size={14} /></Button>
@@ -452,7 +452,7 @@ function RequestCard({ r }: { r: WorkRequest }) {
       });
   };
   return (
-    <article id={`req-${r.id}`} className="rounded-xl border border-border bg-card p-4">
+    <article id={`req-${r.id}`} className="rounded-xl border border-border bg-card p-4 notranslate" translate="no">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold">{r.customer}</h3>

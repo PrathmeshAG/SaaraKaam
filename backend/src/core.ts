@@ -6,7 +6,7 @@ import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, serveability, workPhotoLimit, type Worker } from "./shared/workers.js";
 import { deleteMedia, isOwnMedia, mediaEnabled, pruneMedia } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
@@ -655,17 +655,21 @@ export class Core {
   }
 
   // ---------- workers ----------
-  async listWorkers(f: { city?: string | undefined; trade?: string | undefined }): Promise<{ version: number; items: Worker[] }> {
+  async listWorkers(f: { city?: string | undefined; trade?: string | undefined }): Promise<{ version: number; items: Worker[]; matchingCount: number }> {
     await this.workers.ready();
     const city = f.city?.toLowerCase();
     const items = this.workers
       .all()
-      // A worker with no customers left is not shown to customers until they recharge.
-      .filter((w) => w.accepting && w.leadCredits >= 1 && (!city || w.city.toLowerCase() === city) && (!f.trade || w.trade === f.trade))
+      // Preserve existing credit eligibility; the same rule applies to owners and every visitor.
+      .filter((w) => w.accepting && w.leadCredits >= 1 && (!city || w.city.trim().toLowerCase() === city.trim()) && (!f.trade || w.trade === f.trade))
       .map((w) => noContact(withoutMedia(w)));
     // Keep paid-plan placement consistent with the frontend Best match rule at the API boundary.
     const ranked = sortWorkers(items, "Best match", { city: f.city ?? "", area: "", budget: 0 });
-    return { version: this.workers.version, items: ranked };
+    const matchingCount = f.city && f.trade
+      ? (await this.store.query<WorkerDoc>("workers", { where: [["trade", "==", f.trade]] }))
+          .filter((w) => serveability(w, f.city!, 0).ok).length
+      : items.length;
+    return { version: this.workers.version, items: ranked, matchingCount };
   }
   /** One worker. Phone and social links only reach the owner, or a customer with a paid booking. */
   async workerFor(id: string, viewerId: string | null): Promise<Worker | undefined> {
@@ -796,15 +800,20 @@ export class Core {
     );
     await this.store.set("workers", record);
     this.workers.upsert(record);
+    // Keep the account's default city aligned with the worker's service city. Public discovery
+    // must not depend on a stale customer/account city after a worker edits their location.
+    if (!existing || incoming.city !== undefined) {
+      await this.store.update("users", userId, {
+        ...(!existing ? { workerId: record.id } : {}),
+        ...(incoming.city !== undefined ? { city: record.city } : {}),
+      });
+      this.userCache.drop(userId);
+    }
     // Delete the files the worker removed, so storage stays small.
     const kept = new Set([record.photo, record.voiceIntro, ...record.portfolio]);
     void deleteMedia([base.photo, base.voiceIntro, ...base.portfolio].filter((u) => u && !kept.has(u)), userId);
     // Also remove anything else this person left in storage: earlier uploads that were never saved.
     void pruneMedia(userId, [...kept].filter(Boolean));
-    if (!existing) {
-      await this.store.update("users", userId, { workerId: record.id });
-      this.userCache.drop(userId);
-    }
     // Saving an edit to a live profile needs no notification; a first submission, or one that goes back to review, does.
     if (!existing || status === "Pending review")
       await this.notify(userId, {
@@ -2302,13 +2311,14 @@ export class Core {
     return this.buildAdminData();
   }
   async buildAdminData() {
-    const [users, workers, bookings, audit, payments, settings] = await Promise.all([
+    const [users, workers, bookings, audit, payments, settings, categories] = await Promise.all([
       this.area("users", ["users"], () => this.adminUsers()),
       this.area("workers", ["workers"], () => this.adminWorkers()),
       this.area("bookings", ["bookings"], () => this.adminBookings()),
       this.area("audit", ["audit"], () => this.auditLog()),
       this.area("payments", ["payments"], () => this.store.query<PaymentDoc>("payments", { orderBy: ["at", "desc"], limit: 200 })),
       this.settings(),
+      this.area("categories", ["categories"], () => this.store.query<{ id: string; name: string; slug: string; icon: string; image: string; enabled: boolean; source: "core" | "community" }>("categories", { limit: 500 })),
     ]);
     const modules = Object.fromEntries(
       await Promise.all(
@@ -2317,7 +2327,7 @@ export class Core {
           .map(async (m) => [m.name, await this.area(`m:${m.name}`, m.adminCollections ?? [], () => m.adminSnapshot!())] as const),
       ),
     );
-    return { overview: overviewOf(users, workers, bookings), users, workers, bookings, audit, payments, settings, modules, admins: this.adminList(), usage: this.usage.snapshot(), gateway: this.paymentsHealth() };
+    return { overview: overviewOf(users, workers, bookings), users, workers, bookings, audit, payments, settings, categories, modules, admins: this.adminList(), usage: this.usage.snapshot(), gateway: this.paymentsHealth() };
   }
   async adminOverview() {
     return (await this.adminData()).overview;

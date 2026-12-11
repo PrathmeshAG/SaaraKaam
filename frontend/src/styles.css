@@ -2157,6 +2157,27 @@
   border-radius: 5px;
   background: var(--color-card);
 }
+.gtranslate-settings-control {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  min-width: 150px;
+}
+.gtranslate-settings-control .saara-gtranslate-wrapper {
+  min-width: 150px;
+}
+.gtranslate-settings-control select.gt_selector {
+  width: 150px;
+  max-width: min(190px, 40vw);
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--color-input);
+  border-radius: 10px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font: inherit;
+  cursor: pointer;
+}
 .toggle-switch {
   width: 40px;
   height: 23px;

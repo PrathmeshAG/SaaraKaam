@@ -133,12 +133,21 @@ describe.each<Kind>(["memory", "firestore"])("social on the %s store", (kind) =>
       expect((await s.call("GET", "/sync?since=0", v.token)).body["x"]["social"].tickets).toHaveLength(0);
 
       // categories + suggestions
-      expect((await s.call("POST", "/admin/categories", u.token, { id: "cat_new1", name: "Tailoring" })).status).toBe(401);
-      expect((await s.call("POST", "/admin/categories", admin, { id: "cat_new1", name: "Tailoring" })).status).toBe(200);
-      expect((await s.call("POST", "/admin/categories", admin, { id: "cat_new2", name: "tailoring" })).status).toBe(409);
-      await s.call("POST", "/admin/categories/cat_new1", admin, { enabled: false });
+      const categoryPayload = { name: "Tailoring", slug: "tailoring", icon: "scissors", image: "https://example.test/tailoring.jpg" };
+      expect((await s.call("POST", "/admin/categories", u.token, categoryPayload)).status).toBe(401);
+      expect((await s.call("POST", "/admin/categories", admin, categoryPayload)).status).toBe(200);
+      expect((await s.call("POST", "/admin/categories", admin, { ...categoryPayload, name: "Tailoring service" })).status).toBe(409);
+      expect((await s.call("POST", "/admin/categories/tailoring", admin, {
+        name: "Decoration", slug: "decoration", icon: "sparkles", image: "https://example.test/decoration.jpg",
+      })).status).toBe(200);
+      const edited = (await s.call("GET", "/social/public", null)).body["categories"] as { id: string; name: string; slug?: string; icon?: string; image?: string }[];
+      expect(edited.find((c) => c.id === "tailoring")).toMatchObject({
+        name: "Decoration", slug: "decoration", icon: "sparkles", image: "https://example.test/decoration.jpg",
+      });
+      expect((await s.call("DELETE", "/admin/categories/tailoring", u.token)).status).toBe(401);
+      expect((await s.call("DELETE", "/admin/categories/tailoring", admin)).status).toBe(200);
       const cats = (await s.call("GET", "/social/public", null)).body["categories"] as { id: string; enabled: boolean }[];
-      expect(cats.find((c) => c.id === "cat_new1")?.enabled).toBe(false);
+      expect(cats.find((c) => c.id === "tailoring")?.enabled).toBe(false);
       await s.store.set("suggestions", { id: "sug_t1", name: "Kite repair", nameLower: "kite repair", parent: "", requestedBy: "u", requesterId: u.id, from: "x", status: "Pending", mergedInto: "", createdAt: s.core.clock() });
       expect((await s.call("POST", "/admin/suggestions/sug_t1", admin, { decision: "merge" })).status).toBe(400);
       expect((await s.call("POST", "/admin/suggestions/sug_t1", admin, { decision: "approve" })).status).toBe(200);

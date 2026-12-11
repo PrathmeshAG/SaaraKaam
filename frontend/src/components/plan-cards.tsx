@@ -13,7 +13,7 @@ const lines = (p: JobPlan) => [
 /** The free card: one job post for every new business. It gets the smallest paid plan's days and application limit. */
 export function FreeJobCard({ smallest, status }: { smallest: JobPlan; status: ReactNode }) {
   return (
-    <article className="plan-card is-free">
+    <article className="plan-card is-free notranslate" translate="no">
       <span className="plan-flag is-free">Free</span>
       <h3>Free</h3>
       <p className="plan-tag">Try SaaraKaam with your first job.</p>
@@ -49,7 +49,8 @@ export function JobPlanCard({
   const total = withGst(plan.price).total;
   return (
     <article
-      className={`plan-card ${plan.highlight ? "is-best" : ""} ${active ? "is-active" : ""} ${dim ? "is-dim" : ""}`}
+      className={`plan-card ${plan.highlight ? "is-best" : ""} ${active ? "is-active" : ""} ${dim ? "is-dim" : ""} notranslate`}
+      translate="no"
     >
       {plan.highlight && <span className="plan-flag">Most popular</span>}
       <h3>{plan.name}</h3>

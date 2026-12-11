@@ -45,8 +45,10 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
-import { CITIES, CITY_NAMES, findCity } from "@/lib/geo";
-import { gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
+import { TranslationNotice } from "@/lib/gtranslate";
+import { CITIES, CITY_NAMES, isValidCityName, normalizeCityName } from "@/lib/geo";
+import { getServiceUrl, gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
+import { tradeFromText } from "@/lib/workers";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -180,17 +182,17 @@ function LocalityPicker() {
   }, [state.profile.city]);
 
   const saveLocation = () => {
-    const supported = findCity(selectedCity);
-    if (!supported) {
-      toast.error("Is shehar mein SaaraKaam abhi available nahi hai");
+    const city = normalizeCityName(selectedCity);
+    if (!isValidCityName(city)) {
+      toast.error("Please enter a valid city name.");
       return;
     }
-    if (!writeBrowseCity(supported.name)) {
+    if (!writeBrowseCity(city)) {
       toast.error("Could not save your browse city. Please try again.");
       return;
     }
-    setBrowseCity(supported.name);
-    toast.success(`Browse city set to ${supported.name}`);
+    setBrowseCity(city);
+    toast.success(`Browse city set to ${city}`);
     setOpen(false);
   };
 
@@ -223,7 +225,7 @@ function LocalityPicker() {
       <PopoverContent align="start" className="locality-popover">
         <p className="popover-title">Browse city</p>
         <p className="px-1 pb-2 text-xs text-muted-foreground">
-          Choose one of the 10 cities currently supported. Your profile location stays unchanged.
+          Enter any city. If SaaraKaam is not available there yet, you will see an availability notice. Your profile location stays unchanged.
         </p>
         <datalist id="header-browse-city-list">{CITIES.map((item) => <option key={item.name} value={item.name} />)}</datalist>
         <div className="grid gap-2 px-1">
@@ -234,7 +236,7 @@ function LocalityPicker() {
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
               list="header-browse-city-list"
-              placeholder="Choose a supported city"
+              placeholder="Enter your city (e.g. Goa)"
               autoComplete="off"
               maxLength={80}
             />
@@ -291,6 +293,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
       <IncomingRequests />
+      <TranslationNotice pathname={pathname} />
       {bannerEnabled && (
         <div className="status-banner banner-info" role="status">
           <span>{bannerText}</span>
@@ -322,7 +325,10 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             onSubmit={(e) => {
               e.preventDefault();
               const q = cleanText(search, 80);
-              navigate({ to: "/workers", search: q ? { q } : {} });
+              const trade = tradeFromText(q);
+              const url = trade ? getServiceUrl(trade.key, readBrowseCity(state.profile.city) || "Wardha") : undefined;
+              if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+              else navigate({ to: "/workers", search: q ? { q } : {} });
             }}
           >
             <Search size={17} aria-hidden="true" />
@@ -403,12 +409,12 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
                       )}
                       <span>{firstName.charAt(0)}</span>
                     </span>
-                    <span className="v2-hide-sm">{firstName}</span>
+                    <span className="v2-hide-sm notranslate" translate="no">{firstName}</span>
                     <ChevronDown size={14} className="v2-hide-sm" />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="v2-menu">
-                  <p className="v2-menu-name">{state.profile.name}</p>
+                  <p className="v2-menu-name notranslate" translate="no">{state.profile.name}</p>
                   <Link to="/profile" className="v2-menu-link is-strong-top">
                     <UserRound size={16} /> My profile
                   </Link>
@@ -571,6 +577,7 @@ export function PageFrame({
   action,
   children,
   wide = false,
+  hideHeading = false,
 }: {
   eyebrow?: string;
   title: string;
@@ -578,17 +585,20 @@ export function PageFrame({
   action?: ReactNode;
   children: ReactNode;
   wide?: boolean;
+  hideHeading?: boolean;
 }) {
   return (
     <div className={`page-container ${wide ? "page-wide" : ""}`}>
-      <div className="page-heading">
-        <div>
-          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h1>{title}</h1>
-          {description && <p className="page-description">{description}</p>}
+      {!hideHeading && (
+        <div className="page-heading">
+          <div>
+            {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+            <h1>{title}</h1>
+            {description && <p className="page-description">{description}</p>}
+          </div>
+          {action && <div className="page-heading-action">{action}</div>}
         </div>
-        {action && <div className="page-heading-action">{action}</div>}
-      </div>
+      )}
       {children}
     </div>
   );

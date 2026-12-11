@@ -75,7 +75,7 @@ export type TicketDoc = {
   supportPlan?: "ustaad" | "karigar" | "mistri" | "free";
 };
 export type ReviewDoc = { id: string; shopId: string; userId: string; name: string; rating: number; text: string; at: string };
-export type CategoryDoc = { id: string; name: string; enabled: boolean; source: "core" | "community" };
+export type CategoryDoc = { id: string; name: string; enabled: boolean; source: "core" | "community"; slug?: string; icon?: string; image?: string; createdAt?: string; deletedAt?: string };
 export type SuggestionDoc = {
   id: string; name: string; nameLower: string; parent: string; requestedBy: string; requesterId?: string; from: string;
   status: "Pending" | "Approved" | "Merged" | "Rejected"; mergedInto: string; createdAt: string;

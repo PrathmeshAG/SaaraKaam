@@ -32,7 +32,7 @@ function LocationsPage() {
                   params={{ seoSlug: page.slug }}
                   className="rounded-full border border-border px-3 py-2 text-sm font-medium transition hover:border-primary hover:text-primary"
                 >
-                  Join as {page.service.joinAsPhrase}
+                  {page.service.label}
                 </Link>
               ))}
             </div>

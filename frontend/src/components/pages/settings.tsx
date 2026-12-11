@@ -14,6 +14,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
 import { useDemoState } from "@/lib/demo-state";
+import { GTRANSLATE_ENABLED, useGTranslateStatus } from "@/lib/gtranslate";
 import { Link } from "@tanstack/react-router";
 import { InstallButton } from "./install-button";
 import { AccountPanel } from "./account-panel";
@@ -47,6 +48,7 @@ export function SettingsPage() {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<"signout" | "reset" | null>(null);
   const { language, notificationsOn, profileVisible } = state.settings;
+  const { failed: gtranslateFailed } = useGTranslateStatus();
 
   const exportData = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -78,28 +80,41 @@ export function SettingsPage() {
             <strong>Language</strong>
             <small>Choose your preferred language</small>
           </span>
-          <select
-            aria-label="Choose a language"
-            className="settings-select"
-            value={language}
-            onChange={(event) => {
-              dispatch({
-                type: "updateSettings",
-                patch: { language: event.target.value as "English" | "हिन्दी" | "मराठी" },
-              });
-              toast.success(
-                event.target.value === "हिन्दी"
-                  ? "भाषा हिन्दी में बदली गई"
-                  : event.target.value === "मराठी"
-                    ? "भाषा मराठी केली"
-                    : "Language set to English",
-              );
-            }}
-          >
-            <option>English</option>
-            <option>हिन्दी</option>
-            <option>मराठी</option>
-          </select>
+          {GTRANSLATE_ENABLED ? (
+            <div className="gtranslate-settings-control">
+              <div
+                aria-label="Choose a language"
+                className="settings-select saara-gtranslate-wrapper notranslate"
+                translate="no"
+              />
+              {gtranslateFailed && (
+                <small role="status">Translation could not load. The app will continue in English.</small>
+              )}
+            </div>
+          ) : (
+            <select
+              aria-label="Choose a language"
+              className="settings-select"
+              value={language}
+              onChange={(event) => {
+                dispatch({
+                  type: "updateSettings",
+                  patch: { language: event.target.value as "English" | "हिन्दी" | "मराठी" },
+                });
+                toast.success(
+                  event.target.value === "हिन्दी"
+                    ? "भाषा हिन्दी में बदली गई"
+                    : event.target.value === "मराठी"
+                      ? "भाषा मराठी केली"
+                      : "Language set to English",
+                );
+              }}
+            >
+              <option>English</option>
+              <option>हिन्दी</option>
+              <option>मराठी</option>
+            </select>
+          )}
         </section>
         <section>
           <span className="settings-icon">

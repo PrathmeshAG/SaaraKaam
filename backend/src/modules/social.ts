@@ -285,28 +285,60 @@ export const socialModule: Module = {
       return { ok: true };
     });
     app.post("/admin/categories", async (req) => {
-      const adm = h.admin(req);
-      const b = h.parse(z.object({ id, name: z.string().min(2).max(40) }), req.body);
-      const name = cleanText(b.name, 40);
-      const all = await store.query<CategoryDoc>("categories", { limit: 300 });
-      if (all.some((c) => c.name.toLowerCase() === name.toLowerCase())) bad("This category already exists.", 409);
-      await store.set<CategoryDoc>("categories", { id: b.id, name, enabled: true, source: "community" });
-      await core.audit(adm.label ?? "admin", `Category “${name}” added`);
+      const adm = h.admin(req, "reviewer");
+      const b = h.parse(z.object({
+        name: z.string().trim().min(3).max(60),
+        slug: z.string().trim().min(3).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase URL slug with hyphens."),
+        icon: z.string().trim().min(1).max(80),
+        image: z.string().trim().url().max(2048),
+      }).strict(), req.body);
+      const all = await store.query<CategoryDoc>("categories", { limit: 500 });
+      if (all.some((c) => (c.slug ?? c.id).toLowerCase() === b.slug!.toLowerCase())) bad("That category slug is already in use.", 409);
+      if (all.some((c) => c.name.trim().toLowerCase() === b.name!.toLowerCase())) bad("That category name already exists.", 409);
+      const category: CategoryDoc = {
+        id: b.slug, slug: b.slug, name: cleanText(b.name, 60), icon: b.icon, image: b.image,
+        enabled: true, source: "community", createdAt: core.clock(),
+      };
+      await store.set<CategoryDoc>("categories", category);
+      await core.audit(adm.label ?? "admin", `Category “${category.name}” added`);
       stale();
-      return { ok: true };
+      return { category };
     });
     app.post("/admin/categories/:id", async (req) => {
       const adm = h.admin(req);
-      const b = h.parse(z.object({ name: z.string().min(2).max(40), enabled: z.boolean() }).partial(), req.body);
+      const b = h.parse(z.object({
+        name: z.string().trim().min(3).max(60),
+        slug: z.string().trim().min(3).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+        icon: z.string().trim().min(1).max(80),
+        image: z.string().trim().url().max(2048),
+        enabled: z.boolean(),
+      }).partial(), req.body);
       const c = await store.get<CategoryDoc>("categories", h.idParam(req));
       if (!c) bad("Category not found.", 404);
+      const all = await store.query<CategoryDoc>("categories", { limit: 500 });
+      if (b.slug !== undefined && all.some((item) => item.id !== c!.id && (item.slug ?? item.id).toLowerCase() === b.slug!.toLowerCase()))
+        bad("That category slug is already in use.", 409);
+      if (b.name !== undefined && all.some((item) => item.id !== c!.id && item.name.trim().toLowerCase() === b.name!.toLowerCase()))
+        bad("That category name already exists.", 409);
       const patch: Record<string, unknown> = {};
-      if (b.name !== undefined) patch["name"] = cleanText(b.name, 40);
+      if (b.name !== undefined) patch["name"] = cleanText(b.name, 60);
+      if (b.slug !== undefined) patch["slug"] = b.slug;
+      if (b.icon !== undefined) patch["icon"] = b.icon;
+      if (b.image !== undefined) patch["image"] = b.image;
       if (b.enabled !== undefined) patch["enabled"] = b.enabled;
       await store.update("categories", c!.id, patch);
       await core.audit(adm.label ?? "admin", `Category “${c!.name}” updated`);
       stale();
       return { ok: true };
+    });
+    app.delete("/admin/categories/:id", async (req) => {
+      const adm = h.admin(req);
+      const c = await store.get<CategoryDoc>("categories", h.idParam(req));
+      if (!c) bad("Category not found.", 404);
+      await store.update("categories", c!.id, { enabled: false, deletedAt: core.clock() });
+      await core.audit(adm.label ?? "admin", `Category “${c!.name}” archived`);
+      stale();
+      return { ok: true, archived: true };
     });
     app.post("/admin/suggestions/:id", async (req) => {
       const adm = h.admin(req);

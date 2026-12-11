@@ -1,18 +1,19 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Search, UserPlus, Zap } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Art } from "@/components/art";
 import { DemoNotice, openHeaderLocationPicker, PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { useDemoState } from "@/lib/demo-state";
+import { api, apiEnabled } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget } from "@/lib/sabkaam";
-import { readBrowseCity } from "@/lib/browse-location";
+import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import {
   SORTS,
   TRADES,
@@ -39,9 +40,15 @@ const tradeName = (t: Trade, lang: string) =>
 export function WorkersPage({
   trade: tradeParam,
   q: qParam,
+  cityOverride,
+  seoPage = false,
+  seoContent,
 }: {
   trade?: string | undefined;
   q?: string | undefined;
+  cityOverride?: string | undefined;
+  seoPage?: boolean;
+  seoContent?: ReactNode;
 }) {
   const { state, workers } = useDemoState();
   const navigate = useNavigate();
@@ -49,18 +56,30 @@ export function WorkersPage({
   const lang = state.settings.language;
   const trade = tradeParam && isTradeKey(tradeParam) ? tradeOf(tradeParam) : undefined;
   const [query, setQuery] = useState(qParam ?? "");
-  const [city, setCity] = useState(() => readBrowseCity(state.profile.city));
+  const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city));
   useEffect(() => {
-    const sync = () => setCity(readBrowseCity(state.profile.city));
+    if (cityOverride?.trim()) setCity(cityOverride.trim());
+    const sync = () => {
+      const selectedCity = readBrowseCity(state.profile.city);
+      if (cityOverride?.trim()) {
+        if (selectedCity && selectedCity !== cityOverride.trim() && tradeParam) {
+          const url = getServiceUrl(tradeParam, selectedCity);
+          if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+        }
+        return;
+      }
+      setCity(selectedCity);
+    };
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile.city]);
+  }, [state.profile.city, cityOverride, tradeParam, navigate]);
   const area = "";
   const hasLocation = Boolean(city.trim());
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [todayOnly, setTodayOnly] = useState(false);
+  const [matchingWorkerCount, setMatchingWorkerCount] = useState(0);
   const nowMs = useNow(60000);
   const clock = nowMs > 0 ? new Date(nowMs) : null;
 
@@ -70,10 +89,47 @@ export function WorkersPage({
 
   const searchTrade = !trade ? tradeFromText(query) : undefined;
   const activeTrade = trade ?? searchTrade;
+  const isSeoRoute = Boolean(cityOverride?.trim());
+  // Seed profiles are demo examples, not real availability for SEO landing pages.
+  const cityWorkers = seoPage ? workers.filter((w) => w.source !== "seed") : workers;
+  const seoWorkerCount = isSeoRoute && activeTrade
+    ? cityWorkers.filter((w) => w.accepting && w.trade === activeTrade.key && serveability(w, city, 0, area).ok).length
+    : 0;
+
+  useEffect(() => {
+    if (!activeTrade || !city) {
+      setMatchingWorkerCount(0);
+      return;
+    }
+    const localCount = cityWorkers.filter(
+      (w) => w.trade === activeTrade.key && serveability(w, city, 0, area).ok,
+    ).length;
+    if (!apiEnabled) {
+      setMatchingWorkerCount(localCount);
+      return;
+    }
+    let cancelled = false;
+    setMatchingWorkerCount(0);
+    void api<{ matchingCount: number }>(
+      `/workers?city=${encodeURIComponent(city)}&trade=${encodeURIComponent(activeTrade.key)}`,
+    ).then((result) => {
+      if (!cancelled) setMatchingWorkerCount(result.matchingCount);
+    }).catch(() => {
+      if (!cancelled) setMatchingWorkerCount(localCount);
+    });
+    return () => { cancelled = true; };
+  }, [activeTrade?.key, city, workers, seoPage]);
+
+  useEffect(() => {
+    if (!isSeoRoute) return;
+    const hasWorkers = seoWorkerCount > 0;
+    const robots = document.querySelector('meta[name="robots"]');
+    robots?.setAttribute("content", hasWorkers ? "index, follow, max-image-preview:large" : "noindex, follow");
+  }, [isSeoRoute, seoWorkerCount]);
 
   const base = useMemo(
     () =>
-      workers.filter(
+      cityWorkers.filter(
         (w) =>
           w.accepting &&
           (!activeTrade || w.trade === activeTrade.key) &&
@@ -84,7 +140,7 @@ export function WorkersPage({
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      workers,
+      cityWorkers,
       activeTrade,
       query,
       trade,
@@ -110,8 +166,14 @@ export function WorkersPage({
   }, [base, city, area, budget, sort]);
 
   const featured = useMemo(() => here.filter((w) => isPremium(w)), [here]);
-  const choose = (key: string | null) =>
-    navigate({ to: "/workers", search: key ? { trade: key } : {} });
+  const choose = (key: string | null) => {
+    if (key) {
+      const url = getServiceUrl(key, city || "Wardha");
+      if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+      return;
+    }
+    navigate({ to: "/workers", search: {} });
+  };
   // Same rule the server uses for urgent requests: Live and accepting, and either takes urgent jobs or is Free Today.
   const urgentCandidates = [...here, ...travelling].filter(
     (w) =>
@@ -165,7 +227,7 @@ export function WorkersPage({
         }
       >
         {locationLine}
-        <form className="services-search-row" role="search" onSubmit={(e) => e.preventDefault()}>
+        <form className="services-search-row" role="search" onSubmit={(e) => { e.preventDefault(); if (searchTrade) { const url = getServiceUrl(searchTrade.key, city || "Wardha"); if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } }); } }}>
           <label className="search-field">
             <Search size={18} />
             <Input
@@ -233,7 +295,7 @@ export function WorkersPage({
   return (
     <PageFrame
       eyebrow={t("Book a workman")}
-      title={`${tradeName(activeTrade, lang)} near you`}
+      title={isSeoRoute ? `${activeTrade.label} in ${city}` : `${tradeName(activeTrade, lang)} near you`}
       description={`${activeTrade.blurb}. Compare ratings and prices, or let us pick a good one for you.`}
       action={
         <div className="flex flex-wrap gap-2">
@@ -294,8 +356,12 @@ export function WorkersPage({
 
       {total === 0 && (
         <EmptyState
-          title={`${city} mein abhi koi worker available nahi hai`}
-          text={`No ${activeTrade.label.toLowerCase()} can come to ${city} right now. Try another area or time.`}
+          title={matchingWorkerCount > 0
+            ? `${city} mein ${activeTrade.label.toLowerCase()} workers hain, lekin abhi unavailable hain`
+            : `${city} mein abhi koi ${activeTrade.label.toLowerCase()} worker nahi hai`}
+          text={matchingWorkerCount > 0
+            ? "Workers registered hain, lekin abhi bookings accept nahi kar rahe ya approval/booking eligibility pending hai. Baad mein dobara check karein."
+            : `Abhi ${city} mein koi ${activeTrade.label.toLowerCase()} worker listed nahi hai. Naye workers judne par yahan dikh jayenge.`}
           action={
             <div className="empty-actions">
               <Button
@@ -361,7 +427,7 @@ export function WorkersPage({
           </div>
         </section>
       )}
-
+      {seoContent}
     </PageFrame>
   );
 }
