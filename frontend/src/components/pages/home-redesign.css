@@ -940,7 +940,7 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   font-weight: 750;
 }
 .home-hero-copy h1 {
-  max-width: 14ch;
+  max-width: none;
   margin: 22px 0 16px;
   color: #06305a;
   font-size: clamp(30px, 4.4vw, 58px);
@@ -1005,7 +1005,7 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
 .home-hero-chips {
   display: flex;
   max-width: 560px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   margin: 14px 0 0;
 }
