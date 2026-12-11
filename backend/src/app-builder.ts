@@ -607,6 +607,28 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       b.reason, c?.sub ?? "admin", a.label ?? "admin",
     );
   });
+  app.post("/admin/categories", async (req) => {
+    const actor = admin(req, "reviewer");
+    const body = parse(z.object({
+      name: z.string().trim().min(3).max(60),
+      slug: z.string().trim().min(3).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase URL slug with hyphens."),
+      icon: z.string().trim().min(1).max(80),
+      image: z.string().trim().url().max(2048),
+    }).strict(), req.body);
+    const rows = await core.store.query<{ id: string; name?: string; slug?: string }>("categories", { limit: 500 });
+    if (rows.some((row) => (row.slug ?? row.id).toLowerCase() === body.slug.toLowerCase()))
+      throw new HttpError(409, "That category slug is already in use.");
+    if (rows.some((row) => (row.name ?? "").trim().toLowerCase() === body.name.toLowerCase()))
+      throw new HttpError(409, "That category name already exists.");
+    const category = {
+      id: body.slug, slug: body.slug, name: body.name, icon: body.icon, image: body.image,
+      enabled: true, source: "community" as const, createdAt: new Date().toISOString(),
+    };
+    await core.store.set("categories", category);
+    core.invalidateAdmin("categories");
+    await core.audit(actor.label ?? "admin", `Added category "${category.name}"`);
+    return { category };
+  });
   app.get("/admin/data", async (req) => (admin(req, "admin"), core.adminData()));
   app.get("/admin/overview", async (req) => (admin(req, "admin"), core.adminOverview()));
   app.get("/admin/users", async (req) => (admin(req, "admin"), { users: await core.adminUsers() }));
