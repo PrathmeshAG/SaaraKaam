@@ -181,7 +181,8 @@ function TrustBanner() {
       </div>
       <div className="home-promo-art">
         <HomeImage
-          key={active}\n          slug={active === 0 ? "banner1" : active === 1 ? "banner2" : "banner3"}
+          key={active}
+          slug={active === 0 ? "banner1" : active === 1 ? "banner2" : "banner3"}
           alt={slide.alt}
           eager={active === 0}
           width={600}
@@ -199,7 +200,7 @@ function TrustBanner() {
 function CategoryGrid({ browseCity }: { browseCity: string }) {
   const categories = byKeys(CATEGORY_KEYS);
   return (
-    <section className="home-section home-category-section" aria-labelledby="home-categories-title">
+    <section data-reveal className="home-section home-category-section" aria-labelledby="home-categories-title">
       <SectionHeading
         title="What do you need today?"
         action={<Link to="/workers" search={{}} className="text-link">All services <ArrowRight size={14} /></Link>}
