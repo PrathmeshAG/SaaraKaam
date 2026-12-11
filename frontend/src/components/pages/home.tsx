@@ -33,7 +33,7 @@ import "./home-redesign.css";
 const byKeys = (keys: string[]) =>
   keys.map((key) => TRADES.find((trade) => trade.key === key)).filter((trade): trade is Trade => Boolean(trade));
 
-const CATEGORY_KEYS = ["plumber", "electrician", "carpenter", "painter", "photographer", "ac-repair", "cleaner", "mover"];
+const CATEGORY_KEYS = ["plumber", "electrician", "carpenter", "painter", "photographer", "ac-repair", "cleaner", "mover", "tutor", "cook", "gardener", "event-helper"];
 const SPOTLIGHT_KEYS = ["electrician", "carpenter", "photographer", "painter", "cleaner", "gardener"];
 
 const slides = [
@@ -200,7 +200,7 @@ function TrustBanner() {
 function CategoryGrid({ browseCity }: { browseCity: string }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [hasEntered, setHasEntered] = useState(false);
-  const categories = byKeys(CATEGORY_KEYS).slice(0, 7);
+  const categories = byKeys(CATEGORY_KEYS).slice(0, 12);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -264,12 +264,6 @@ function CategoryGrid({ browseCity }: { browseCity: string }) {
             <span className="home-category-name">{trade.label}</span>
           </Link>
         ))}
-        <Link to="/workers" search={{}} className="home-category-tile home-category-all">
-          <span className="home-category-media home-category-all-icon">
-            <ArrowRight size={32} strokeWidth={1.8} aria-hidden="true" />
-          </span>
-          <span className="home-category-name">All services</span>
-        </Link>
       </div>
     </section>
   );
