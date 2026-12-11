@@ -19,7 +19,7 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
 import { SectionHeading } from "@/components/sabkaam-shell";
@@ -198,35 +198,77 @@ function TrustBanner() {
 }
 
 function CategoryGrid({ browseCity }: { browseCity: string }) {
-  const categories = byKeys(CATEGORY_KEYS);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [hasEntered, setHasEntered] = useState(false);
+  const categories = byKeys(CATEGORY_KEYS).slice(0, 7);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedMotion.matches || !("IntersectionObserver" in window)) {
+      setHasEntered(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setHasEntered(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <section data-reveal className="home-section home-category-section" aria-labelledby="home-categories-title">
-      <SectionHeading
-        title="What do you need today?"
-        action={<Link to="/workers" search={{}} className="text-link">All services <ArrowRight size={14} /></Link>}
-      />
-      <div className="home-category-grid" id="home-categories-title">
-        {categories.map((trade) => (
+    <section
+      ref={sectionRef}
+      data-reveal
+      className="home-section home-category-section"
+      aria-labelledby="home-categories-title"
+    >
+      <div className="home-category-heading">
+        <div>
+          <h2 id="home-categories-title">What do you need today?</h2>
+          <p>Pick a trade, see ID-checked workmen near you</p>
+        </div>
+        <Link to="/workers" search={{}} className="home-category-all-link">
+          All services <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      </div>
+      <div className={`home-category-grid ${hasEntered ? "is-visible" : ""}`}>
+        {categories.map((trade, index) => (
           <Link
             key={trade.key}
             to="/$seoSlug"
             params={{ seoSlug: getServiceUrl(trade.key, browseCity)!.slice(1) }}
             className="home-category-tile"
+            style={{ "--category-index": index } as React.CSSProperties}
           >
-            <HomeImage
-              slug={trade.key as keyof typeof HOME_IMAGE_PATHS}
-              alt=""
-              width={220}
-              height={220}
-              fallback={Wrench}
-              className="home-category-image"
-            />
-            <span>{trade.label}</span>
+            <span className="home-category-media">
+              <HomeImage
+                slug={trade.key as keyof typeof HOME_IMAGE_PATHS}
+                alt=""
+                width={220}
+                height={220}
+                fallback={Wrench}
+                className="home-category-image"
+              />
+              {typeof trade.from === "number" && (
+                <span className="home-category-price">From Rs {trade.from.toLocaleString("en-IN")}</span>
+              )}
+            </span>
+            <span className="home-category-name">{trade.label}</span>
           </Link>
         ))}
         <Link to="/workers" search={{}} className="home-category-tile home-category-all">
-          <span className="home-category-all-icon"><ArrowRight size={24} aria-hidden="true" /></span>
-          <span>All services</span>
+          <span className="home-category-media home-category-all-icon">
+            <ArrowRight size={32} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <span className="home-category-name">All services</span>
         </Link>
       </div>
     </section>
