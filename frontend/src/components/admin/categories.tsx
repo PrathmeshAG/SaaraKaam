@@ -42,7 +42,7 @@ export function AdminCategories() {
     if (newName.trim().length < 3) return setAddError("Enter a category name (at least 3 characters).");
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(newSlug.trim())) return setAddError("Enter a valid lowercase slug using hyphens.");
     if (!newIcon.trim()) return setAddError("Enter an icon name.");
-    if (!/^https?:\\/\\//i.test(newImage.trim())) return setAddError("Enter a valid category image URL.");
+    if (!(newImage.trim().startsWith("https://") || newImage.trim().startsWith("http://"))) return setAddError("Enter a valid category image URL.");
     if (exists(newName)) return setAddError("That category already exists.");
     setAddError("");
     try {
