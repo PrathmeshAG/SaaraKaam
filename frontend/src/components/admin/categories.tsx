@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { nowIso, useDemoState } from "@/lib/demo-state";
+import { api, apiEnabled } from "@/lib/api";
 import { categoryCounts, uid } from "@/lib/store";
 import type { CategoryEntry } from "@/lib/admin-data";
 
@@ -21,6 +22,9 @@ export function AdminCategories() {
   const { state, dispatch } = useDemoState();
   const counts = categoryCounts(state);
   const [newName, setNewName] = useState("");
+  const [newSlug, setNewSlug] = useState("");
+  const [newIcon, setNewIcon] = useState("briefcase");
+  const [newImage, setNewImage] = useState("");
   const [addError, setAddError] = useState("");
   const [editing, setEditing] = useState<CategoryEntry | null>(null);
   const [editName, setEditName] = useState("");
@@ -33,15 +37,28 @@ export function AdminCategories() {
       (c) => c.id !== ignore && c.name.toLowerCase() === name.trim().toLowerCase(),
     );
 
-  const add = (event: React.FormEvent) => {
+  const add = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (newName.trim().length < 3)
-      return setAddError("Enter a category name (at least 3 characters).");
+    if (newName.trim().length < 3) return setAddError("Enter a category name (at least 3 characters).");
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(newSlug.trim())) return setAddError("Enter a valid lowercase slug using hyphens.");
+    if (!newIcon.trim()) return setAddError("Enter an icon name.");
+    if (!/^https?:\\/\\//i.test(newImage.trim())) return setAddError("Enter a valid category image URL.");
     if (exists(newName)) return setAddError("That category already exists.");
-    dispatch({ type: "addCategory", id: uid("cat"), name: newName, at: nowIso() });
-    toast.success(`“${newName.trim()}” added`);
-    setNewName("");
     setAddError("");
+    try {
+      if (apiEnabled) {
+        await api("/admin/categories", { method: "POST", admin: true, body: {
+          name: newName.trim(), slug: newSlug.trim(), icon: newIcon.trim(), image: newImage.trim(),
+        } });
+        window.dispatchEvent(new Event("sabkaam:admin-token"));
+      } else {
+        dispatch({ type: "addCategory", id: uid("cat"), name: newName, at: nowIso() });
+      }
+      toast.success(`“${newName.trim()}” added`);
+      setNewName(""); setNewSlug(""); setNewIcon("briefcase"); setNewImage("");
+    } catch (error) {
+      setAddError(error instanceof Error ? error.message : "Category could not be added. Try again.");
+    }
   };
   const rename = () => {
     if (!editing) return;
@@ -166,16 +183,16 @@ export function AdminCategories() {
         <div className="admin-card-head">
           <h2>All categories</h2>
           <form className="inline-add" onSubmit={add} noValidate>
-            <Input
-              aria-label="New category name"
-              placeholder="Add a category"
-              value={newName}
+            <Input aria-label="New category name" placeholder="Category name" value={newName}
               onChange={(event) => {
-                setNewName(event.target.value);
+                const value = event.target.value;
+                setNewName(value);
+                setNewSlug(value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
                 setAddError("");
-              }}
-              aria-invalid={Boolean(addError)}
-            />
+              }} aria-invalid={Boolean(addError)} />
+            <Input aria-label="Category slug" placeholder="category-slug" value={newSlug} onChange={(event) => setNewSlug(event.target.value)} />
+            <Input aria-label="Category icon" placeholder="Icon name" value={newIcon} onChange={(event) => setNewIcon(event.target.value)} />
+            <Input aria-label="Category image URL" placeholder="https://… image URL" value={newImage} onChange={(event) => setNewImage(event.target.value)} />
             <Button type="submit" size="sm">
               <Plus size={14} /> Add
             </Button>
