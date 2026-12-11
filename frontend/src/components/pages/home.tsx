@@ -255,7 +255,7 @@ function TrustBanner() {
         <span className="home-promo-check"><Check size={18} aria-hidden="true" /></span>
       </div>
       <span
-        key={`progress-${active}`}
+        key={`progress-${active}-${paused}-${inView}-${pageVisible}`}
         className="home-promo-progress"
         style={{ animationPlayState: paused || reducedMotion || !inView || !pageVisible ? "paused" : "running" }}
         aria-hidden="true"
