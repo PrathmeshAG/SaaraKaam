@@ -271,6 +271,54 @@ function TrustBanner() {
   );
 }
 
+function TrustSafetyBanner() {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedMotion.matches || !("IntersectionObserver" in window)) {
+      setIsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.18 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section ref={sectionRef} className={`home-trust-banner ${isVisible ? "is-visible" : ""}`} aria-labelledby="home-trust-title">
+      <div className="home-trust-banner-copy">
+        <span className="home-trust-banner-eyebrow">Built around your peace of mind</span>
+        <h2 id="home-trust-title">
+          <span>A stranger at your door</span>
+          <span>should never feel like a risk.</span>
+        </h2>
+        <p>SaaraKaam keeps you in control at every step, from acceptance to arrival.</p>
+        <div className="home-trust-banner-chips" aria-label="Booking safety features">
+          <span><ShieldCheck size={16} aria-hidden="true" />ID-checked workmen</span>
+          <span><KeyRound size={16} aria-hidden="true" />Visit code safety</span>
+          <span><HandCoins size={16} aria-hidden="true" />Pay after acceptance</span>
+        </div>
+        <Link to="/workers" search={{}} className="home-trust-banner-cta">Book now</Link>
+      </div>
+      <div className="home-trust-banner-image" aria-hidden="true">
+        <img src="/img/safety-banner.webp" alt="" width={1200} height={400} loading="lazy" decoding="async" />
+      </div>
+    </section>
+  );
+}
+
 function CategoryGrid({ browseCity }: { browseCity: string }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [hasEntered, setHasEntered] = useState(false);
@@ -577,29 +625,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section data-reveal className="home-trust-section" aria-labelledby="home-trust-title">
-        <div className="home-trust-copy">
-          <span className="home-eyebrow">BUILT AROUND YOUR PEACE OF MIND</span>
-          <h2 id="home-trust-title">A stranger at your door should never feel like a risk.</h2>
-          <p>SaaraKaam keeps you in control at every step, from acceptance to arrival.</p>
-        </div>
-        <div className="home-trust-points">
-          <article><span><ShieldCheck size={20} /></span><div><strong>ID-checked workmen</strong><small>Profiles are reviewed before they can take customer bookings.</small></div></article>
-          <article><span><KeyRound size={20} /></span><div><strong>Visit code safety</strong><small>Share your code only after your workman reaches you.</small></div></article>
-          <article><span><HandCoins size={20} /></span><div><strong>Pay after acceptance</strong><small>Your visit charge is paid only after the workman accepts.</small></div></article>
-        </div>
-        <div className="home-booking-mock" aria-label="Example booking progress">
-          <div className="home-booking-mock-top"><span>YOUR BOOKING</span><span className="home-booking-status"><i /> In progress</span></div>
-          <h3>Electrician · Today, 4:30 PM</h3>
-          <ol>
-            <li className="is-done"><Check size={15} /> Workman accepted</li>
-            <li className="is-done"><Check size={15} /> Visit charge paid</li>
-            <li className="is-current"><KeyRound size={15} /> Workman arrived. Share your code</li>
-            <li><span className="home-booking-empty" /> Work done, settle the price</li>
-          </ol>
-          <div className="home-booking-code"><span>4</span><span>7</span><span>2</span><span>9</span></div>
-        </div>
-      </section>
+      <TrustSafetyBanner />
 
       <section data-reveal className="home-section home-top-rated" aria-label="Top workmen near you">
         <SectionHeading title="Top rated near you" action={<Link to="/workers" search={{}} className="text-link">See all <ArrowRight size={14} /></Link>} />
