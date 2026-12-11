@@ -1040,7 +1040,7 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   isolation: isolate;
   border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
   background: linear-gradient(150deg, #033a6e 0%, #008a8f 55%, #18e0b6 100%);
-  animation: blobShift 8s ease-in-out infinite;
+  animation: blobShift 20s ease-in-out infinite;
   will-change: border-radius, transform;
 }
 .home-hero-blob::after {
@@ -1050,7 +1050,7 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   content: "";
   background: linear-gradient(160deg, rgb(24 224 182 / 40%), rgb(3 58 110 / 0%));
   border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
-  animation: blobShift2 11s ease-in-out infinite;
+  animation: blobShift2 26s ease-in-out infinite;
   will-change: border-radius, transform;
   pointer-events: none;
 }
