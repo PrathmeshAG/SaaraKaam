@@ -118,7 +118,7 @@ export function WorkersPage({
       if (!cancelled) setMatchingWorkerCount(localCount);
     });
     return () => { cancelled = true; };
-  }, [activeTrade?.key, city, cityWorkers]);
+  }, [activeTrade?.key, city, workers, seoPage]);
 
   useEffect(() => {
     if (!isSeoRoute) return;
