@@ -1004,13 +1004,14 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
 }
 .home-hero-chips {
   display: flex;
-  max-width: 560px;
-  flex-wrap: wrap;
+  max-width: 680px;
+  flex-wrap: nowrap;
   gap: 8px;
   margin: 14px 0 0;
 }
 .home-hero-chip {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 7px;
   min-height: 38px;
@@ -1029,16 +1030,16 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
 .home-hero-stage {
   position: relative;
   width: 100%;
-  max-width: 460px;
-  aspect-ratio: 1 / .84;
+  max-width: 500px;
+  aspect-ratio: 1 / .92;
   margin-inline: auto;
 }
 .home-hero-blob {
   position: absolute;
-  inset: 4% 2% 6% 6%;
-  border-radius: 42% 58% 52% 48% / 48% 42% 58% 52%;
+  inset: 0;
+  border-radius: 50%;
   background: linear-gradient(150deg, #033a6e 0%, #008a8f 55%, #18e0b6 100%);
-  animation: home-hero-morph 12s ease-in-out infinite;
+  animation: none;
 }
 @keyframes home-hero-morph {
   50% { border-radius: 55% 45% 40% 60% / 55% 60% 40% 45%; }
@@ -1048,12 +1049,12 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   z-index: 2;
   top: 50%;
   left: 50%;
-  width: 62%;
+  width: 56%;
   min-width: 260px;
   transform: translate(-50%, -50%);
   border: 1px solid #dbe8e5;
   border-radius: 26px;
-  padding: 18px;
+  padding: 14px;
   background: #fff;
   box-shadow: 0 18px 50px rgb(6 48 90 / 16%);
 }
@@ -1141,7 +1142,7 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   gap: 8px;
   border: 1px solid #dbe8e5;
   border-radius: 16px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   background: #fff;
   box-shadow: 0 18px 42px rgb(6 48 90 / 13%);
   color: #06305a;
@@ -1150,10 +1151,10 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   animation: home-hero-bob 5s ease-in-out infinite;
 }
 .home-hero-float > span { font-size: 19px; line-height: 1; }
-.home-hero-float-one { top: 12%; left: -2%; }
-.home-hero-float-two { top: 24%; right: -3%; animation-delay: -1.5s; }
-.home-hero-float-three { bottom: 14%; left: 2%; animation-delay: -3s; }
-.home-hero-float-four { right: 0; bottom: 8%; animation-delay: -2s; }
+.home-hero-float-one { top: 14%; left: 0; }
+.home-hero-float-two { top: 26%; right: -2%; animation-delay: -1.5s; }
+.home-hero-float-three { bottom: 16%; left: 2%; animation-delay: -3s; }
+.home-hero-float-four { right: 2%; bottom: 10%; animation-delay: -2s; }
 @keyframes home-hero-bob { 50% { translate: 0 -12px; } }
 
 @media (max-width: 860px) {
@@ -1162,7 +1163,8 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
     gap: 36px;
     padding: 28px 18px 40px;
   }
-  .home-hero-stage { max-width: 460px; }
+  .home-hero-chips { flex-wrap: wrap; }
+  .home-hero-stage { max-width: 500px; }
 }
 @media (max-width: 520px) {
   .home-page-redesign .home-hero-clean { gap: 28px; padding: 28px 8px 40px; }
@@ -1174,7 +1176,7 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   .home-hero-chips { gap: 4px; margin-top: 14px; }
   .home-hero-chip { min-width: 0; min-height: 35px; gap: 4px; padding: 6px 6px; font-size: 10px; white-space: nowrap; }
   .home-hero-stage { width: 100%; }
-  .home-booking-preview { width: 68%; min-width: 0; border-radius: 20px; padding: 14px; }
+  .home-booking-preview { min-width: 0; border-radius: 20px; padding: 14px; }
   .home-booking-preview h3 { font-size: 13px; }
   .home-booking-worker { gap: 8px; padding: 9px; }
   .home-booking-avatar { width: 36px; height: 36px; flex-basis: 36px; }
@@ -1184,17 +1186,11 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   .home-booking-steps li { gap: 7px; font-size: 10px; }
   .home-booking-dot { width: 19px; height: 19px; flex-basis: 19px; font-size: 9px; }
   .home-booking-payment { margin-top: 12px; padding: 9px 7px; font-size: 10px; }
-  .home-hero-float { gap: 5px; border-radius: 12px; padding: 8px 10px; font-size: 10px; }
+  .home-hero-float { gap: 5px; border-radius: 12px; }
   .home-hero-float > span { font-size: 15px; }
-  .home-hero-float-one { left: -1%; }
-  .home-hero-float-two { right: -1%; }
-  .home-hero-float-three { left: 0; }
-  .home-hero-float-four { right: 0; }
 }
 @media (max-width: 380px) {
-  .home-booking-preview { width: 72%; padding: 12px; }
   .home-booking-steps li { font-size: 9px; }
-  .home-hero-float { padding: 7px 8px; font-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-hero-blob,
