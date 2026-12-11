@@ -316,9 +316,9 @@ export const socialModule: Module = {
       const c = await store.get<CategoryDoc>("categories", h.idParam(req));
       if (!c) bad("Category not found.", 404);
       const all = await store.query<CategoryDoc>("categories", { limit: 500 });
-      if (b.slug !== undefined && all.some((item) => item.id !== c!.id && (item.slug ?? item.id).toLowerCase() === b.slug.toLowerCase()))
+      if (b.slug !== undefined && all.some((item) => item.id !== c!.id && (item.slug ?? item.id).toLowerCase() === b.slug!.toLowerCase()))
         bad("That category slug is already in use.", 409);
-      if (b.name !== undefined && all.some((item) => item.id !== c!.id && item.name.trim().toLowerCase() === b.name.toLowerCase()))
+      if (b.name !== undefined && all.some((item) => item.id !== c!.id && item.name.trim().toLowerCase() === b.name!.toLowerCase()))
         bad("That category name already exists.", 409);
       const patch: Record<string, unknown> = {};
       if (b.name !== undefined) patch["name"] = cleanText(b.name, 60);
