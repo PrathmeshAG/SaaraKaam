@@ -1311,8 +1311,8 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
 }
 .home-page-redesign .home-how-overlay::before {
   top: 0;
-  height: 45%;
-  background: linear-gradient(to bottom, rgba(0,0,0,.58), transparent);
+  height: 35%;
+  background: linear-gradient(to bottom, rgba(0,0,0,.45), transparent);
 }
 .home-page-redesign .home-how-overlay::after {
   bottom: 0;
