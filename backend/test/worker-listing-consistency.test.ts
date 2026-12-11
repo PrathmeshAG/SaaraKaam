@@ -42,11 +42,6 @@ describe("public worker directory consistency", () => {
     expect(created.status).toBe(200);
     const workerId = created.body["worker"].id as string;
 
-    // Simulate an older worker whose lead-credit balance reached zero: discovery remains public.
-    await s.store.update("workers", workerId, { leadCredits: 0 } as Partial<WorkerDoc>);
-    const noCredits = await s.store.get<WorkerDoc>("workers", workerId);
-    if (noCredits) s.core.workers.upsert(noCredits);
-
     const changed = await s.call("PUT", "/me/worker", workerAccount.token, workerProfile("Nagpur"));
     expect(changed.status).toBe(200);
     expect(changed.body["worker"].city).toBe("Nagpur");
@@ -60,5 +55,17 @@ describe("public worker directory consistency", () => {
     expect(ids(publicList)).toContain(workerId);
     expect(ids(customerList)).toEqual(ids(publicList));
     expect(ids(workerList)).toEqual(ids(publicList));
+
+    // Existing credit eligibility remains unchanged and is identical for every viewer.
+    await s.store.update("workers", workerId, { leadCredits: 0 } as Partial<WorkerDoc>);
+    const zeroCreditWorker = await s.store.get<WorkerDoc>("workers", workerId);
+    if (zeroCreditWorker) s.core.workers.upsert(zeroCreditWorker);
+    const noCreditPublic = await s.call("GET", "/workers?city=Nagpur&trade=plumber", null);
+    const noCreditCustomer = await s.call("GET", "/workers?city=Nagpur&trade=plumber", customerAccount.token);
+    const noCreditOwner = await s.call("GET", "/workers?city=Nagpur&trade=plumber", workerAccount.token);
+    expect(ids(noCreditPublic)).not.toContain(workerId);
+    expect(ids(noCreditCustomer)).toEqual(ids(noCreditPublic));
+    expect(ids(noCreditOwner)).toEqual(ids(noCreditPublic));
+    expect(noCreditPublic.body["matchingCount"]).toBe(1);
   });
 });
