@@ -2311,13 +2311,14 @@ export class Core {
     return this.buildAdminData();
   }
   async buildAdminData() {
-    const [users, workers, bookings, audit, payments, settings] = await Promise.all([
+    const [users, workers, bookings, audit, payments, settings, categories] = await Promise.all([
       this.area("users", ["users"], () => this.adminUsers()),
       this.area("workers", ["workers"], () => this.adminWorkers()),
       this.area("bookings", ["bookings"], () => this.adminBookings()),
       this.area("audit", ["audit"], () => this.auditLog()),
       this.area("payments", ["payments"], () => this.store.query<PaymentDoc>("payments", { orderBy: ["at", "desc"], limit: 200 })),
       this.settings(),
+      this.area("categories", ["categories"], () => this.store.query<{ id: string; name: string; slug: string; icon: string; image: string; enabled: boolean; source: "core" | "community" }>("categories", { limit: 500 })),
     ]);
     const modules = Object.fromEntries(
       await Promise.all(
@@ -2326,7 +2327,7 @@ export class Core {
           .map(async (m) => [m.name, await this.area(`m:${m.name}`, m.adminCollections ?? [], () => m.adminSnapshot!())] as const),
       ),
     );
-    return { overview: overviewOf(users, workers, bookings), users, workers, bookings, audit, payments, settings, modules, admins: this.adminList(), usage: this.usage.snapshot(), gateway: this.paymentsHealth() };
+    return { overview: overviewOf(users, workers, bookings), users, workers, bookings, audit, payments, settings, categories, modules, admins: this.adminList(), usage: this.usage.snapshot(), gateway: this.paymentsHealth() };
   }
   async adminOverview() {
     return (await this.adminData()).overview;
