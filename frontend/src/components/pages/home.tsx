@@ -217,7 +217,7 @@ function CategoryGrid({ browseCity }: { browseCity: string }) {
               slug={trade.key as keyof typeof HOME_IMAGE_PATHS}
               alt=""
               width={220}
-              height={160}
+              height={220}
               fallback={Wrench}
               className="home-category-image"
             />
