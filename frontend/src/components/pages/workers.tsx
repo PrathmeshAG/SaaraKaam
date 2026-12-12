@@ -30,7 +30,6 @@ import {
   pickForMe,
   serveability,
   sortWorkers,
-  tradeFromText,
   tradeOf,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
@@ -438,8 +437,8 @@ function rankCategory(category: ServiceCategory, query: string): number | null {
   if (name.startsWith(q)) return 1;
   if (name.split(/\s+/).some((word) => word.startsWith(q))) return 2;
   if (keywords.some((word) => word === q || word.startsWith(q) || q.startsWith(word))) return 3;
-  if ([slug, subtitle, group, ...keywords].some((field) => field.includes(q) || q.includes(field))) return 4;
-  if (name.includes(q)) return 5;
+  if ([slug, subtitle, group, ...keywords].filter(Boolean).some((field) => field.includes(q) || q.includes(field))) return 4;
+  if (name.includes(q)) return 4;
   return null;
 }
 
