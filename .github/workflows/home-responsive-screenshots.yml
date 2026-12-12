@@ -32,6 +32,7 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_URL: https://ci-placeholder.invalid
+          NITRO_PRESET: node-server
         run: npm run build
       - name: Start production server
         working-directory: frontend
