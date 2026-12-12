@@ -461,9 +461,11 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
               <Button
                 size="sm"
                 className="header-signin"
+                aria-label={t("Sign in")}
                 onClick={() => navigate({ to: "/welcome" })}
               >
-                {t("Sign in")}
+                <UserRound className="mobile-signin-icon" size={18} aria-hidden="true" />
+                <span>{t("Sign in")}</span>
               </Button>
             )}
           </div>
