@@ -2003,3 +2003,36 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   .home-page-redesign .home-category-grid { gap: 14px 10px; }
   .home-page-redesign > .home-category-section { padding-inline: 12px; }
 }
+
+
+/* Follow-up: improve mobile home header logo contrast and workman label fit. */
+@media (max-width: 767px) {
+  .home-mobile-header .v2-logo {
+    box-sizing: border-box;
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    padding: 3px;
+    border-radius: 11px;
+    background: #fff;
+  }
+  .home-mobile-header .v2-logo img,
+  .home-mobile-header .v2-logo svg {
+    display: block;
+    max-width: 34px;
+    max-height: 34px;
+  }
+  .home-mobile-header .v2-worker-link {
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 4px;
+    padding-inline: 4px;
+    white-space: nowrap;
+  }
+  .home-mobile-header .v2-worker-link-short {
+    font-size: 9px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+}

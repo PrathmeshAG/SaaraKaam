@@ -371,7 +371,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             >
               <HardHat size={16} aria-hidden="true" />
               <span className="v2-worker-link-long">{hasWorker ? "Workman space" : "Become a workman"}</span>
-              <span className="v2-worker-link-short">{hasWorker ? "My space" : "Workman"}</span>
+              <span className="v2-worker-link-short">{hasWorker ? "Workman space" : "Workman"}</span>
             </Link>
             <Link
               to="/notifications"
