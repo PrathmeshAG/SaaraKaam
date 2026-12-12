@@ -82,6 +82,7 @@ jobs:
                     viewportWidth: window.innerWidth,
                     headerVisible: !!header && getComputedStyle(header).display !== "none",
                     videoTop: video?.getBoundingClientRect().top ?? -1,
+                    videoBottom: video?.getBoundingClientRect().bottom ?? -1,
                     categoriesTop: categories?.getBoundingClientRect().top ?? -1,
                     heroDisplay: hero ? getComputedStyle(hero).display : "missing",
                     videoCount: player.length,
@@ -97,7 +98,7 @@ jobs:
                   };
                 });
                 if (metrics.scrollWidth > metrics.viewportWidth) throw new Error(`${viewport.name}: horizontal overflow ${metrics.scrollWidth}px > ${metrics.viewportWidth}px`);
-                if (!metrics.headerVisible || metrics.videoTop < 0 || metrics.categoriesTop <= metrics.videoTop) throw new Error(`${viewport.name}: mobile section order/header validation failed: ${JSON.stringify(metrics)}`);
+                if (!metrics.headerVisible || metrics.videoTop < 0 || metrics.categoriesTop < metrics.videoBottom - 1) throw new Error(`${viewport.name}: mobile section order/header validation failed: ${JSON.stringify(metrics)}`);
                 if (metrics.heroDisplay !== "none") throw new Error(`${viewport.name}: hero content should be hidden on mobile`);
                 if (metrics.videoCount !== 1 || !metrics.videoAttrs?.autoplay || !metrics.videoAttrs?.muted || !metrics.videoAttrs?.loop || !metrics.videoAttrs?.playsInline) throw new Error(`${viewport.name}: expected one autoplay muted loop inline video`);
                 if (metrics.dotHeights.some((height) => height < 44)) throw new Error(`${viewport.name}: slide indicator hit target below 44px`);
