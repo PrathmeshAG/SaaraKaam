@@ -1687,6 +1687,8 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
     padding: 10px 14px 12px;
   }
   .home-mobile-header .v2-logo { grid-area: logo; align-items: center; }
+  .home-mobile-header .brand-lockup { gap: 0; }
+  .home-mobile-header .brand-word { display: none; }
   .home-mobile-header .v2-logo img,
   .home-mobile-header .v2-logo svg { max-width: 36px; max-height: 36px; }
   .home-mobile-header .location-chip {
