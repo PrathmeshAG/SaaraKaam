@@ -47,6 +47,7 @@ import { formatINR, isDemoPhone } from "@/lib/sabkaam";
 import { leadsLeft, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
 import { type WorkRequest, type Worker, planTier, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
+import { useCategories } from "@/lib/use-categories";
 import { PickAnother } from "@/components/workers/pick-another";
 import { WorkerRulesTab } from "@/components/workers/worker-rules";
 import { WORKER_PLANS } from "@/lib/payments";
@@ -146,7 +147,9 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
       </PageFrame>
     );
 
-  const trade = tradeOf(me.trade);
+  const { categories } = useCategories();
+  const category = categories.find((item) => item.slug === me.trade);
+  const trade = tradeOf(category?.pricingLike ?? me.trade) ?? (category ? { label: category.name } : undefined);
   const requests = state.workRequests.filter((r) => r.workerId === me.id);
   const freshRequests = requests.filter((r) => r.status === "New");
   const activeRequests = requests.filter((r) => !DONE_STATUSES.includes(r.status));

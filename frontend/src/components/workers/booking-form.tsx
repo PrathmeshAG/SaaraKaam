@@ -15,6 +15,7 @@ import { addressLabelFields, addressLabelProblem, type AddressLabel } from "@/li
 import { nearestCity } from "@/lib/ranking";
 import { visitQuote } from "@/lib/payments";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
+import { useCategories } from "@/lib/use-categories";
 import {
   BOOKING_DAYS,
   addDays,
@@ -56,12 +57,15 @@ export function BookingForm({
   anonymous?: boolean;
 }) {
   const { state, createBooking, blocked } = useDemoState();
+  const { categories } = useCategories();
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const first: string = anonymous ? "the worker" : (worker.name.split(" ")[0] ?? "the worker");
   const First = first.charAt(0).toUpperCase() + first.slice(1);
-  const trade = tradeOf(worker.trade);
-  const sizes = sizesOf(worker.trade);
+  const serviceCategory = categories.find((item) => item.slug === worker.trade);
+  const pricingSlug = serviceCategory?.pricingLike ?? worker.trade;
+  const trade = tradeOf(pricingSlug);
+  const sizes = sizesOf(pricingSlug);
   const previous = again ? state.bookings.find((b) => b.id === again) : undefined;
 
   // Time depends on the viewer's clock: filled in after mount so server and browser HTML match.

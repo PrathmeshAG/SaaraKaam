@@ -28,7 +28,6 @@ import {
   LANGUAGES,
   MAX_VISIT_FEE,
   MIN_VISIT_FEE,
-  TRADES,
   type TravelMode,
   type TradeKey,
   type Worker,
@@ -42,6 +41,7 @@ import {
   workPhotoLimit,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
+import { useCategories } from "@/lib/use-categories";
 import "./worker-setup.css";
 
 const STEPS = [
@@ -145,6 +145,8 @@ function formFrom(
 
 export function WorkerSetupPage() {
   const { state, me, saveWorker } = useDemoState();
+  const { categories } = useCategories();
+  const [categorySearch, setCategorySearch] = useState("");
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
@@ -181,7 +183,8 @@ export function WorkerSetupPage() {
   const workRef = useRef<HTMLInputElement>(null);
   const invalidateStep = (index: number) => setCompletedSteps((done) => done.filter((completed) => completed !== index));
   const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
-  const trade = tradeOf(form.trade);
+  const selectedCategory = categories.find((item) => item.slug === form.trade);
+  const trade = tradeOf(selectedCategory?.pricingLike ?? form.trade);
 
   // Karigar and Ustaad unlock 10 work photos and social links while customer credits remain.
   const planAccess = {
@@ -543,24 +546,23 @@ export function WorkerSetupPage() {
               )}
 </div></section>              <section className="worker-setup-section"><h3>Your work</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
                 Your work
+                <Input aria-label="Search service category" value={categorySearch} onChange={(e) => setCategorySearch(e.target.value)} placeholder="Search your service…" />
                 <select
                   className="full-select"
                   value={form.trade}
                   onChange={(e) => {
                     const key = e.target.value;
                     if (!isTradeKey(key)) return;
-                    patch({
-                      trade: key as TradeKey,
-                      skills: [],
-                      priceText: String(tradeOf(key)?.from ?? 300),
-                    });
+                    const pricingKey = categories.find((item) => item.slug === key)?.pricingLike ?? key;
+                    patch({ trade: key as TradeKey, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
                   }}
                 >
-                  {TRADES.map((t) => (
-                    <option key={t.key} value={t.key}>
-                      {t.label}
-                    </option>
+                  {Array.from(new Set(categories.filter((item) => item.name.toLowerCase().includes(categorySearch.toLowerCase()) || item.group.toLowerCase().includes(categorySearch.toLowerCase()) || item.keywords.some((word) => word.toLowerCase().includes(categorySearch.toLowerCase()))).map((item) => item.group))).map((group) => (
+                    <optgroup key={group} label={group}>
+                      {categories.filter((item) => item.group === group && (item.name.toLowerCase().includes(categorySearch.toLowerCase()) || item.group.toLowerCase().includes(categorySearch.toLowerCase()) || item.keywords.some((word) => word.toLowerCase().includes(categorySearch.toLowerCase())))).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+                    </optgroup>
                   ))}
+                  {!categories.some((item) => item.slug === form.trade) && <option value={form.trade}>{tradeOf(form.trade)?.label ?? form.trade}</option>}
                 </select>
               </label>
               <label className="grid gap-1 text-sm font-medium">
