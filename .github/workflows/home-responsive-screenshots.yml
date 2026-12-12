@@ -28,17 +28,20 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Start frontend
+      - name: Build frontend for screenshots
         working-directory: frontend
         env:
           VITE_API_URL: https://ci-placeholder.invalid
+        run: npm run build
+      - name: Start production preview
+        working-directory: frontend
         run: |
-          npm run dev -- --host 127.0.0.1 > /tmp/saarakaam-vite.log 2>&1 &
+          npm run preview -- --host 127.0.0.1 --port 8080 > /tmp/saarakaam-preview.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl --silent --fail http://127.0.0.1:8080/ > /dev/null; then exit 0; fi
             sleep 2
           done
-          cat /tmp/saarakaam-vite.log
+          cat /tmp/saarakaam-preview.log
           exit 1
       - name: Capture and validate responsive layouts
         working-directory: frontend
