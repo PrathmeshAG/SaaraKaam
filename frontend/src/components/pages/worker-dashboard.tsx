@@ -125,6 +125,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   const wallet = useExtra<WalletInfo>("wallet");
   const setTab = (tab: WorkerTab) => navigate({ to: "/worker", search: { tab }, replace: true });
 
+  const { categories } = useCategories();
   if (!me)
     return (
       <PageFrame
@@ -147,7 +148,6 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
       </PageFrame>
     );
 
-  const { categories } = useCategories();
   const category = categories.find((item) => item.slug === me.trade);
   const trade = tradeOf(category?.pricingLike ?? me.trade) ?? (category ? { label: category.name } : undefined);
   const requests = state.workRequests.filter((r) => r.workerId === me.id);

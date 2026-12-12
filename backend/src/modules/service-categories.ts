@@ -92,7 +92,8 @@ export const serviceCategoriesModule: Module = {
         const items = doc?.items ?? seedItems;
         const index = items.findIndex((x) => x.slug === slug);
         if (index < 0) throw new Error("Service category not found.");
-        items[index] = { ...items[index]!, ...patch, slug };
+        const definedPatch = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as Partial<ServiceCategory>;
+        items[index] = { ...items[index]!, ...definedPatch, slug };
         await tx.set("config", { id: configId, items, updatedAt: new Date().toISOString() });
       });
       invalidate();
