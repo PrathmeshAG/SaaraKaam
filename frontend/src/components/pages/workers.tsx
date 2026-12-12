@@ -233,12 +233,9 @@ export function WorkersPage({
       >
         {locationLine}
         <ServiceCategoryHub categories={categories} workers={workers} query={query} onQueryChange={setQuery} onChoose={choose} />
-
-            <DemoNotice live={null}>
-              Worker profiles and reviews here are sample data. Real people join when you go live.
-            </DemoNotice>
-          </>
-        )}
+        <DemoNotice live={null}>
+          Worker profiles and reviews here are sample data. Real people join when you go live.
+        </DemoNotice>
       </PageFrame>
     );
 
