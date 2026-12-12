@@ -26,7 +26,7 @@ body.workers-hub-active .v2-search { display: none !important; }
 .workers-rail-arrow-left { left:5px; } .workers-rail-arrow-right { right:5px; }
 .workers-popular-wrap:hover .workers-rail-arrow,.workers-popular-wrap:focus-within .workers-rail-arrow { opacity:1; pointer-events:auto; }
 .workers-rail-arrow:hover:not(:disabled) { transform:translateY(-50%) scale(1.06); }
-.workers-rail-arrow:disabled { opacity:0 !important; pointer-events:none !important; }
+.workers-rail-arrow:disabled { opacity:.38 !important; pointer-events:none !important; }
 .workers-group-pills { position:sticky; top:68px; z-index:20; display:flex; gap:8px; overflow-x:auto; margin:0 -4px; padding:10px 4px; border-bottom:1px solid rgba(190,204,214,.85); background:#f8fbfc; background:color-mix(in srgb,var(--background,#f8fbfc) 94%,transparent); backdrop-filter:blur(14px); scrollbar-width:none; -ms-overflow-style:none; }
 .workers-group-pills::-webkit-scrollbar { display:none; }
 .workers-group-pill { flex:0 0 auto; min-height:36px; padding:7px 14px; border:1px solid #dce5eb; border-radius:999px; background:#fff; color:#536a80; font-size:12px; font-weight:750; white-space:nowrap; }
