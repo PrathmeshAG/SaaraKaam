@@ -239,6 +239,7 @@ function TrustBanner() {
           {!videoFailed ? (
             <video
               ref={videoRef}
+              autoPlay
               className="home-promo-video"
               poster={slide.poster}
               muted

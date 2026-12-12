@@ -1558,3 +1558,107 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
     width: 230px;
   }
 }
+
+
+/* Mobile homepage promise card — keep the desktop layout unchanged. */
+@media (max-width: 767px) {
+  .home-page-redesign {
+    display: flex;
+    flex-direction: column;
+  }
+  .home-page-redesign > .home-promo { order: 0; }
+  .home-page-redesign > .home-hero-clean { order: 1; }
+  .home-page-redesign > :not(.home-promo):not(.home-hero-clean) { order: 2; }
+
+  .home-page-redesign > .home-promo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 10px;
+    min-height: 0;
+    margin-top: 0;
+    padding: 12px;
+    border-radius: 18px;
+  }
+  .home-page-redesign .home-promo-art {
+    order: -1;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    margin: 0;
+    justify-self: stretch;
+  }
+  .home-page-redesign .home-promo-video-shell {
+    transform: none !important;
+    border-radius: 15px;
+  }
+  .home-page-redesign .home-promo-video {
+    border-radius: inherit;
+  }
+  .home-page-redesign .home-promo-orbit,
+  .home-page-redesign .home-promo-check {
+    display: none;
+  }
+  .home-page-redesign .home-promo-copy {
+    order: 1;
+  }
+  .home-page-redesign .home-promo-kicker { font-size: .58rem; }
+  .home-page-redesign .home-promo-icon { margin: 6px 0; }
+  .home-page-redesign .home-promo h2 {
+    margin-bottom: 5px;
+    font-size: 1.08rem;
+    line-height: 1.25;
+  }
+  .home-page-redesign .home-promo p {
+    margin-bottom: 8px;
+    font-size: .8rem !important;
+    line-height: 1.45;
+  }
+  .home-page-redesign .home-promo-controls {
+    gap: 10px;
+    min-height: 32px;
+  }
+  .home-page-redesign .home-promo-arrow {
+    box-sizing: border-box;
+    display: grid;
+    width: 32px;
+    min-width: 32px;
+    max-width: 32px;
+    height: 32px;
+    min-height: 32px !important;
+    max-height: 32px;
+    flex: 0 0 32px;
+    padding: 0;
+    border-radius: 50%;
+    line-height: 1;
+  }
+  .home-page-redesign .home-promo-dots {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .home-page-redesign .home-promo-dots button {
+    box-sizing: border-box;
+    display: block;
+    width: 7px;
+    min-width: 7px;
+    height: 7px;
+    min-height: 7px !important;
+    max-height: 7px;
+    flex: 0 0 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+  }
+  .home-page-redesign .home-promo-dots button.is-active {
+    width: 22px;
+    min-width: 22px;
+    height: 7px;
+    min-height: 7px !important;
+    flex-basis: 22px;
+    border-radius: 999px;
+  }
+  .home-page-redesign .home-promo-progress { height: 3px; }
+}
+
