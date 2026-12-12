@@ -1664,6 +1664,10 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
 
 
 
+/* Keep mobile-only additions out of the existing desktop homepage. */
+.home-page-redesign .home-category-all { display: none; }
+.home-mobile-header .mobile-signin-icon { display: none; }
+
 /* Mobile app-style homepage refresh. Desktop remains on the existing layout. */
 @media (max-width: 767px) {
   .home-mobile-header {
@@ -1973,6 +1977,7 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
     text-align: center;
     -webkit-line-clamp: 2;
   }
+  .home-page-redesign .home-category-all { display: grid; }
   .home-page-redesign .home-category-all .home-category-media {
     display: grid;
     place-items: center;
