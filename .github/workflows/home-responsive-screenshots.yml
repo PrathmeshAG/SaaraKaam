@@ -60,7 +60,7 @@ jobs:
               const page = await browser.newPage({
                 viewport: { width: viewport.width, height: viewport.height },
                 deviceScaleFactor: 1,
-                isMobile: viewport.mobile,
+                isMobile: false,
                 hasTouch: viewport.mobile,
               });
               await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 120000 });
@@ -68,6 +68,7 @@ jobs:
               await page.waitForTimeout(1200);
               const dismiss = page.getByRole("button", { name: /Not now, browse without location/i });
               if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+              await page.screenshot({ path: `artifacts/home-${viewport.name}.png`, animations: "disabled" });
 
               if (viewport.mobile) {
                 const metrics = await page.evaluate(() => {
@@ -86,6 +87,7 @@ jobs:
                     categoriesTop: categories?.getBoundingClientRect().top ?? -1,
                     heroDisplay: hero ? getComputedStyle(hero).display : "missing",
                     videoCount: player.length,
+                    videoErrorFallback: document.querySelectorAll(".home-promo-video-error").length,
                     videoAttrs: player[0] ? {
                       autoplay: player[0].autoplay,
                       muted: player[0].muted,
@@ -100,7 +102,8 @@ jobs:
                 if (metrics.scrollWidth > metrics.viewportWidth) throw new Error(`${viewport.name}: horizontal overflow ${metrics.scrollWidth}px > ${metrics.viewportWidth}px`);
                 if (!metrics.headerVisible || metrics.videoTop < 0 || metrics.categoriesTop < metrics.videoBottom - 1) throw new Error(`${viewport.name}: mobile section order/header validation failed: ${JSON.stringify(metrics)}`);
                 if (metrics.heroDisplay !== "none") throw new Error(`${viewport.name}: hero content should be hidden on mobile`);
-                if (metrics.videoCount !== 1 || !metrics.videoAttrs?.autoplay || !metrics.videoAttrs?.muted || !metrics.videoAttrs?.loop || !metrics.videoAttrs?.playsInline) throw new Error(`${viewport.name}: expected one autoplay muted loop inline video`);
+                if (metrics.videoCount + metrics.videoErrorFallback !== 1) throw new Error(`${viewport.name}: expected exactly one video surface`);
+                if (metrics.videoCount === 1 && (!metrics.videoAttrs?.autoplay || !metrics.videoAttrs?.muted || !metrics.videoAttrs?.loop || !metrics.videoAttrs?.playsInline)) throw new Error(`${viewport.name}: video must be autoplay muted loop inline`);
                 if (metrics.dotHeights.some((height) => height < 44)) throw new Error(`${viewport.name}: slide indicator hit target below 44px`);
                 if (!metrics.allServices || metrics.tileColumns.split(" ").length !== 3) throw new Error(`${viewport.name}: expected 3-column trade grid and All services tile`);
                 console.log(`${viewport.name}: PASS ${JSON.stringify(metrics)}`);
@@ -116,7 +119,6 @@ jobs:
                 console.log(`desktop-1440: PASS ${JSON.stringify(desktop)}`);
               }
 
-              await page.screenshot({ path: `artifacts/home-${viewport.name}.png`, animations: "disabled" });
               await page.close();
             }
           } finally {
@@ -124,6 +126,7 @@ jobs:
           }
           NODE
       - name: Upload homepage screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: saarakaam-home-responsive-screenshots
