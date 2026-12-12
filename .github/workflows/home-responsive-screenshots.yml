@@ -89,6 +89,10 @@ jobs:
                   return {
                     scrollWidth: document.documentElement.scrollWidth,
                     viewportWidth: window.innerWidth,
+                    overflowElements: [...document.querySelectorAll("body *")].map((element) => {
+                      const rect = element.getBoundingClientRect();
+                      return { tag: element.tagName.toLowerCase(), className: typeof element.className === "string" ? element.className : "", left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width) };
+                    }).filter((element) => element.right > window.innerWidth + 1 || element.left < -1).slice(0, 12),
                     headerVisible: !!header && getComputedStyle(header).display !== "none",
                     videoTop: video?.getBoundingClientRect().top ?? -1,
                     videoBottom: video?.getBoundingClientRect().bottom ?? -1,
@@ -107,7 +111,7 @@ jobs:
                     allServices: [...document.querySelectorAll(".home-category-name")].some((node) => node.textContent?.trim() === "All services"),
                   };
                 });
-                if (metrics.scrollWidth > metrics.viewportWidth) throw new Error(`${viewport.name}: horizontal overflow ${metrics.scrollWidth}px > ${metrics.viewportWidth}px`);
+                if (metrics.scrollWidth > metrics.viewportWidth) throw new Error(`${viewport.name}: horizontal overflow ${metrics.scrollWidth}px > ${metrics.viewportWidth}px; offenders=${JSON.stringify(metrics.overflowElements)}`);
                 if (!metrics.headerVisible || metrics.videoTop < 0 || metrics.categoriesTop < metrics.videoBottom - 1) throw new Error(`${viewport.name}: mobile section order/header validation failed: ${JSON.stringify(metrics)}`);
                 if (metrics.heroDisplay !== "none") throw new Error(`${viewport.name}: hero content should be hidden on mobile`);
                 if (metrics.videoCount + metrics.videoErrorFallback !== 1) throw new Error(`${viewport.name}: expected exactly one video surface`);
