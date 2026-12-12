@@ -82,3 +82,58 @@ body.workers-hub-active .v2-search { display: none !important; }
   .workers-group-section { margin-bottom:0; }
   .workers-rail-arrow-left { left:3px; } .workers-rail-arrow-right { right:3px; }
 }
+
+/* Mobile workers hub: keep the page inside the viewport and distribute service tiles evenly. */
+@media (max-width: 640px) {
+  body.workers-hub-active .page-container {
+    box-sizing: border-box;
+    width: calc(100% - 24px);
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+
+  body.workers-hub-active .workers-hub-page,
+  body.workers-hub-active .workers-hub-search,
+  body.workers-hub-active .workers-popular-section,
+  body.workers-hub-active .workers-groups-list,
+  body.workers-hub-active .workers-group-section {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body.workers-hub-active .workers-hub-search .search-field {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+
+  body.workers-hub-active .workers-category-grid {
+    display: flex !important;
+    flex-flow: row wrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 20px 8px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body.workers-hub-active .workers-category-grid > .workers-category-row {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 calc((100% - 16px) / 3);
+    width: calc((100% - 16px) / 3);
+    min-width: 0;
+    max-width: calc((100% - 16px) / 3);
+    min-height: 118px;
+    margin: 0;
+    padding: 5px 2px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    text-align: center;
+  }
+}
