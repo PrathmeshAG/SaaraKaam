@@ -1,8 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Search, UserPlus, Zap } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Search, UserPlus, Zap } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Art } from "@/components/art";
 import { DemoNotice, openHeaderLocationPicker, PageFrame } from "@/components/sabkaam-shell";
+import "./workers-hub.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WorkerCard } from "@/components/workers/worker-ui";
@@ -11,7 +13,7 @@ import { api, apiEnabled } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
-import { isValidBudget } from "@/lib/sabkaam";
+import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import {
@@ -90,6 +92,10 @@ export function WorkersPage({
 
   const searchTrade = !trade && query.trim() ? (categories.find((item) => [item.name, item.slug, ...item.keywords].some((term) => term.toLowerCase().includes(query.trim().toLowerCase()) || query.trim().toLowerCase().includes(term.toLowerCase()))) ? toTrade(categories.find((item) => [item.name, item.slug, ...item.keywords].some((term) => term.toLowerCase().includes(query.trim().toLowerCase()) || query.trim().toLowerCase().includes(term.toLowerCase())))!) : tradeFromText(query)) : undefined;
   const activeTrade = trade ?? searchTrade;
+  useEffect(() => {
+    document.body.classList.toggle("workers-hub-active", !activeTrade);
+    return () => document.body.classList.remove("workers-hub-active");
+  }, [activeTrade]);
   const isSeoRoute = Boolean(cityOverride?.trim());
   // Seed profiles are demo examples, not real availability for SEO landing pages.
   const cityWorkers = seoPage ? workers.filter((w) => w.source !== "seed") : workers;
@@ -229,17 +235,11 @@ export function WorkersPage({
         }
       >
         {locationLine}
-        <form className="services-search-row" role="search" onSubmit={(e) => { e.preventDefault(); if (searchTrade) { const url = getServiceUrl(searchTrade.key, city || "Wardha"); if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } }); } }}>
+        <form className="services-search-row workers-hub-search" role="search" onSubmit={(e) => { e.preventDefault(); if (searchTrade) { const url = getServiceUrl(searchTrade.key, city || "Wardha"); if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } }); } }}>
           <label className="search-field">
-            <Search size={18} />
-            <Input
-              aria-label="Search workmen"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Try “nal leak”, “bijli”, “wedding photographer”…"
-            />
+            <Search size={20} aria-hidden="true" />
+            <Input aria-label="Search services" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a service, e.g. nal leak, electrician, photographer…" />
           </label>
-
         </form>
         {query.trim() && !searchTrade ? (
           base.some((w) => serveability(w, city, budget, area).ok) ? (
@@ -410,53 +410,111 @@ export function WorkersPage({
 }
 
 
-function ServiceCategoryHub({ categories, workers, onChoose }: {
-  categories: ServiceCategory[];
-  workers: Worker[];
-  onChoose: (slug: string | null) => void;
-}) {
+const LEGACY_CATEGORY_ART: Record<string, ArtKey> = {
+  plumber: "plumber", electrician: "electrician", carpenter: "carpenter", painter: "painter",
+  photographer: "photo", "ac-repair": "ac", cleaner: "cleaning", mover: "moving",
+  tutor: "tutor", cook: "kitchen", gardener: "garden", "event-helper": "event",
+};
+const GROUP_ART: Record<string, ArtKey> = {
+  "home services": "plumber", "events & creative": "photo", "learning & care": "tutor",
+  "food & catering": "kitchen", "outdoor & garden": "garden", "moving & logistics": "moving",
+  "beauty & wellness": "event",
+};
+const GROUP_TINT: Record<string, string> = {
+  "home services": "mint", "events & creative": "lavender", "learning & care": "sky",
+  "food & catering": "peach", "outdoor & garden": "leaf", "moving & logistics": "blue",
+  "beauty & wellness": "rose",
+};
+const groupId = (group: string) => "workers-group-" + group.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function CategoryArtwork({ category, variant }: { category: ServiceCategory; variant: "popular" | "row" }) {
+  const groupKey = (category.group || "Other services").trim().toLowerCase();
+  const art = LEGACY_CATEGORY_ART[category.slug] ?? GROUP_ART[groupKey] ?? "event";
+  const tint = GROUP_TINT[groupKey] ?? "neutral";
+  if (category.imageUrl) return <img src={category.imageUrl} alt="" loading="lazy" decoding="async" className={variant === "popular" ? "workers-popular-image" : "workers-row-image"} />;
+  return <span className={"workers-category-art workers-category-art-" + variant + " tint-" + tint} aria-hidden="true"><Art name={art} className="workers-category-art-svg" /></span>;
+}
+
+function ServiceCategoryHub({ categories, workers, onChoose }: { categories: ServiceCategory[]; workers: Worker[]; onChoose: (slug: string | null) => void }) {
   const [activeGroup, setActiveGroup] = useState("All");
-  const [showAll, setShowAll] = useState(false);
-  const groups = ["All", ...Array.from(new Set(categories.map((item) => item.group).filter(Boolean)))];
-  const visible = activeGroup === "All" ? categories : categories.filter((item) => item.group === activeGroup);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const hubRef = useRef<HTMLElement | null>(null);
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef({ startX: 0, scrollLeft: 0, active: false, moved: false });
+  const groups = Array.from(new Set(categories.map((item) => item.group?.trim() || "Other services")));
   const popular = categories.filter((item) => item.popular).slice(0, 8);
-  const shown = showAll ? visible : visible.slice(0, 8);
+
+  useEffect(() => {
+    const nodes = groups.map((group) => document.getElementById(groupId(group))).filter(Boolean) as HTMLElement[];
+    if (!nodes.length || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (visible[0]) setActiveGroup(visible[0].target.getAttribute("data-group") || "All");
+    }, { rootMargin: "-150px 0px -65% 0px", threshold: 0 });
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [groups.join("|")]);
+
+  const scrollRail = (direction: -1 | 1) => railRef.current?.scrollBy({ left: direction * 246, behavior: "smooth" });
+  const startDrag = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !railRef.current) return;
+    dragRef.current = { startX: event.clientX, scrollLeft: railRef.current.scrollLeft, active: true, moved: false };
+  };
+  const moveDrag = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active || !railRef.current) return;
+    const distance = event.clientX - dragRef.current.startX;
+    if (Math.abs(distance) > 5) dragRef.current.moved = true;
+    if (dragRef.current.moved) railRef.current.scrollLeft = dragRef.current.scrollLeft - distance;
+  };
+  const stopDrag = () => { dragRef.current.active = false; };
+  const stopClickAfterDrag = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (dragRef.current.moved) { event.preventDefault(); event.stopPropagation(); dragRef.current.moved = false; }
+  };
+  const jumpToGroup = (group: string) => {
+    if (group === "All") { setActiveGroup("All"); hubRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    setActiveGroup(group);
+    document.getElementById(groupId(group))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
-    <section className="mt-6 space-y-5">
-      <div>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Popular services</h2>
-          <span className="text-xs text-muted-foreground">{categories.length} services</span>
+    <section ref={hubRef} className="workers-hub-page mt-6" aria-label="Browse service categories">
+      {popular.length > 0 && <div className="workers-popular-section">
+        <div className="workers-section-heading"><h2>Popular services</h2></div>
+        <div className="workers-popular-wrap">
+          <button type="button" className="workers-rail-arrow workers-rail-arrow-left" aria-label="Scroll popular services left" onClick={() => scrollRail(-1)}><ChevronLeft size={18} /></button>
+          <div ref={railRef} className="workers-popular-rail" onMouseDown={startDrag} onMouseMove={moveDrag} onMouseUp={stopDrag} onMouseLeave={stopDrag} onClickCapture={stopClickAfterDrag}>
+            {popular.map((item) => <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-popular-card">
+              <CategoryArtwork category={item} variant="popular" /><span className="workers-popular-shade" aria-hidden="true" />
+              <span className="workers-popular-copy"><strong>{item.name}</strong>{item.subtitle?.trim() && <small>{item.subtitle}</small>}</span>
+            </button>)}
+          </div>
+          <button type="button" className="workers-rail-arrow workers-rail-arrow-right" aria-label="Scroll popular services right" onClick={() => scrollRail(1)}><ChevronRight size={18} /></button>
         </div>
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          {popular.map((item) => (
-            <button key={item.slug} type="button" onClick={() => onChoose(item.slug)}
-              className="flex min-w-[148px] max-w-[148px] flex-col overflow-hidden rounded-xl border bg-card text-left transition hover:-translate-y-0.5 hover:shadow-md">
-              {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" className="h-24 w-full object-cover" /> :
-                <span className="flex h-24 items-center justify-center bg-gradient-to-br from-teal-50 to-sky-100 text-3xl text-slate-700">{item.icon || "✦"}</span>}
-              <span className="p-3"><strong className="block text-sm">{item.name}</strong><small className="text-xs text-muted-foreground">{item.subtitle || item.group}</small></span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="sticky top-16 z-20 -mx-1 flex gap-2 overflow-x-auto bg-background/95 px-1 py-2 backdrop-blur">
-        {groups.map((group) => <button key={group} type="button" onClick={() => { setActiveGroup(group); setShowAll(false); }}
-          className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold ${activeGroup === group ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`}>{group}</button>)}
-      </div>
-      <div className="divide-y rounded-xl border bg-card">
-        {shown.map((item) => {
-          const count = workers.filter((worker) => worker.accepting && worker.trade === item.slug).length;
-          return <button key={item.slug} type="button" onClick={() => onChoose(item.slug)}
-            className="flex w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-muted/50">
-            {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" /> :
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-50 to-sky-100 text-xl text-slate-700">{item.icon || "✦"}</span>}
-            <span className="min-w-0 flex-1"><strong className="block text-sm">{item.name}</strong><small className="block truncate text-xs text-muted-foreground">{item.subtitle || item.group}</small></span>
-            {count > 0 && <small className="text-xs text-muted-foreground">{count} available</small>}
-            <span aria-hidden="true" className="text-muted-foreground">›</span>
-          </button>;
+      </div>}
+      <nav className="workers-group-pills" aria-label="Service groups">
+        <button type="button" onClick={() => jumpToGroup("All")} className={"workers-group-pill" + (activeGroup === "All" ? " is-active" : "")}>All</button>
+        {groups.map((group) => <button key={group} type="button" onClick={() => jumpToGroup(group)} className={"workers-group-pill" + (activeGroup === group ? " is-active" : "")}>{group}</button>)}
+      </nav>
+      <div className="workers-groups-list">
+        {groups.map((group) => {
+          const items = categories.filter((item) => (item.group?.trim() || "Other services") === group);
+          const expanded = Boolean(expandedGroups[group]);
+          const shown = expanded ? items : items.slice(0, 8);
+          return <section key={group} id={groupId(group)} data-group={group} className="workers-group-section" aria-labelledby={groupId(group) + "-title"}>
+            <div className="workers-group-heading"><h2 id={groupId(group) + "-title"}>{group}</h2><span>{items.length} {items.length === 1 ? "service" : "services"}</span></div>
+            <div className="workers-category-grid">
+              {shown.map((item) => {
+                const count = workers.filter((worker) => worker.accepting && worker.trade === item.slug).length;
+                return <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-category-row">
+                  <CategoryArtwork category={item} variant="row" />
+                  <span className="workers-category-copy"><strong>{item.name}</strong>{item.subtitle?.trim() && <small>{item.subtitle}</small>}{count > 0 && <em>{count} available</em>}</span>
+                </button>;
+              })}
+            </div>
+            {items.length > 8 && <button type="button" className="workers-show-all" onClick={() => setExpandedGroups((current) => ({ ...current, [group]: !expanded }))}>{expanded ? "Show less" : "Show all (" + items.length + ")"}</button>}
+          </section>;
         })}
       </div>
-      {visible.length > 8 && <button type="button" onClick={() => setShowAll((value) => !value)} className="w-full rounded-lg border px-4 py-2 text-sm font-semibold">{showAll ? "Show less" : `Show all ${visible.length} services`}</button>}
     </section>
   );
 }
