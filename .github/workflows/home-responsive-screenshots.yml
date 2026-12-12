@@ -49,6 +49,10 @@ jobs:
           done
           cat /tmp/saarakaam-server.log
           exit 1
+      - name: Verify promise media assets
+        run: |
+          curl --silent --show-error --fail http://127.0.0.1:8080/videos/promise-smartphone.mp4 -o /dev/null
+          curl --silent --show-error --fail http://127.0.0.1:8080/videos/promise-smartphone.webp -o /dev/null
       - name: Capture and validate responsive layouts
         working-directory: frontend
         run: |
@@ -77,6 +81,8 @@ jobs:
               await page.waitForTimeout(1200);
               const dismiss = page.getByRole("button", { name: /Not now, browse without location/i });
               if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+              // Headless Chromium may lack H.264 decoding; keep the real slide poster visible for screenshot evidence.
+              await page.addStyleTag({ content: ".home-promo-video-error { background-image: url('/videos/promise-smartphone.webp') !important; background-size: cover !important; background-position: center !important; }" });
               await page.screenshot({ path: `artifacts/home-${viewport.name}.png`, animations: "disabled" });
 
               if (viewport.mobile) {
