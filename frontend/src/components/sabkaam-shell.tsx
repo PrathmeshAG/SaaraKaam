@@ -366,6 +366,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             <Link
               to={hasWorker ? "/worker" : "/worker/setup"}
               className="v2-worker-link"
+              aria-label={hasWorker ? "My space" : "Become a workman"}
               onClick={() => setMenuOpen(false)}
             >
               <HardHat size={16} aria-hidden="true" />
