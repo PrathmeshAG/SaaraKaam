@@ -454,7 +454,6 @@ function ServiceCategoryHub({ categories, workers, query, onQueryChange, onChoos
   const hubRef = useRef<HTMLElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({ pointerId: -1, startX: 0, scrollLeft: 0, active: false, moved: false });
-  const touchDragRef = useRef({ startX: 0, startY: 0, scrollLeft: 0, active: false });
   const groups = Array.from(new Set(categories.map((item) => item.group?.trim() || "Other services")));
   const popular = categories.filter((item) => item.popular).slice(0, 8);
   const results = useMemo(() => categories
@@ -472,45 +471,6 @@ function ServiceCategoryHub({ categories, workers, query, onQueryChange, onChoos
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  useEffect(() => {
-    const rail = railRef.current;
-    if (!rail) return;
-    const handleTouchStart = (event: TouchEvent) => {
-      if (event.touches.length !== 1) {
-        touchDragRef.current.active = false;
-        return;
-      }
-      const touch = event.touches[0];
-      touchDragRef.current = {
-        startX: touch.clientX,
-        startY: touch.clientY,
-        scrollLeft: rail.scrollLeft,
-        active: true,
-      };
-    };
-    const handleTouchMove = (event: TouchEvent) => {
-      const touch = event.touches[0];
-      if (!touch || !touchDragRef.current.active) return;
-      const deltaX = touch.clientX - touchDragRef.current.startX;
-      const deltaY = touch.clientY - touchDragRef.current.startY;
-      if (Math.abs(deltaX) < 7 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
-      if (event.cancelable) event.preventDefault();
-      rail.scrollLeft = touchDragRef.current.scrollLeft - deltaX;
-    };
-    const handleTouchEnd = () => {
-      touchDragRef.current.active = false;
-    };
-    rail.addEventListener("touchstart", handleTouchStart, { passive: true });
-    rail.addEventListener("touchmove", handleTouchMove, { passive: false });
-    rail.addEventListener("touchend", handleTouchEnd, { passive: true });
-    rail.addEventListener("touchcancel", handleTouchEnd, { passive: true });
-    return () => {
-      rail.removeEventListener("touchstart", handleTouchStart);
-      rail.removeEventListener("touchmove", handleTouchMove);
-      rail.removeEventListener("touchend", handleTouchEnd);
-      rail.removeEventListener("touchcancel", handleTouchEnd);
-    };
-  }, [popular.length]);
 
   useEffect(() => {
     const rail = railRef.current;
