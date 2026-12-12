@@ -307,7 +307,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           <Link to="/support">Get help</Link>
         </div>
       )}
-      <header className="v2-header">
+      <header className={`v2-header ${pathname === "/" ? "home-mobile-header" : ""}`}>
         <div className="v2-header-inner">
           <Link
             to="/"
