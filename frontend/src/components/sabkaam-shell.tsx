@@ -307,7 +307,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           <Link to="/support">Get help</Link>
         </div>
       )}
-      <header className="v2-header">
+      <header className={`v2-header ${pathname === "/" ? "home-mobile-header" : ""}`}>
         <div className="v2-header-inner">
           <Link
             to="/"
@@ -366,6 +366,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             <Link
               to={hasWorker ? "/worker" : "/worker/setup"}
               className="v2-worker-link"
+              aria-label={hasWorker ? "My space" : "Become a workman"}
               onClick={() => setMenuOpen(false)}
             >
               <HardHat size={16} aria-hidden="true" />
@@ -460,9 +461,11 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
               <Button
                 size="sm"
                 className="header-signin"
+                aria-label={t("Sign in")}
                 onClick={() => navigate({ to: "/welcome" })}
               >
-                {t("Sign in")}
+                <UserRound className="mobile-signin-icon" size={18} aria-hidden="true" />
+                <span>{t("Sign in")}</span>
               </Button>
             )}
           </div>

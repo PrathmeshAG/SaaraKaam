@@ -387,6 +387,12 @@ function CategoryGrid({ browseCity }: { browseCity: string }) {
             <span className="home-category-name">{trade.label}</span>
           </Link>
         ))}
+        <Link to="/workers" search={{}} className="home-category-tile home-category-all" aria-label="View all services">
+          <span className="home-category-media">
+            <Compass size={34} aria-hidden="true" />
+          </span>
+          <span className="home-category-name">All services</span>
+        </Link>
       </div>
     </section>
   );
@@ -405,6 +411,7 @@ function BookingPreview() {
   }, []);
 
   useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) return;
     if (reducedMotion) {
       setActiveStep(4);
       return;
@@ -464,9 +471,18 @@ function BookingPreview() {
 
 export function HomePage() {
   const [searchText, setSearchText] = useState("");
+  const [isMobileLayout, setIsMobileLayout] = useState(false);
   const navigate = useNavigate();
   const { state, workers, businessFlowAccess } = useDemoState();
   const [browseCity, setBrowseCity] = useState(() => readBrowseCity(state.profile.city) || "Wardha");
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsMobileLayout(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     const sync = () => setBrowseCity(readBrowseCity(state.profile.city) || "Wardha");
@@ -563,14 +579,16 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="home-hero-stage" aria-label="Illustration of how booking works">
-          <div className="home-hero-blob" aria-hidden="true" />
-          <div className="home-hero-float home-hero-float-one"><span aria-hidden="true">⚡</span>Electrician</div>
-          <div className="home-hero-float home-hero-float-two"><span aria-hidden="true">🧹</span>Cleaning</div>
-          <div className="home-hero-float home-hero-float-three"><span aria-hidden="true">🎨</span>Painter</div>
-          <div className="home-hero-float home-hero-float-four"><span aria-hidden="true">🔧</span>Plumber</div>
-          <BookingPreview />
-        </div>
+        {!isMobileLayout && (
+          <div className="home-hero-stage" aria-label="Illustration of how booking works">
+            <div className="home-hero-blob" aria-hidden="true" />
+            <div className="home-hero-float home-hero-float-one"><span aria-hidden="true">⚡</span>Electrician</div>
+            <div className="home-hero-float home-hero-float-two"><span aria-hidden="true">🧹</span>Cleaning</div>
+            <div className="home-hero-float home-hero-float-three"><span aria-hidden="true">🎨</span>Painter</div>
+            <div className="home-hero-float home-hero-float-four"><span aria-hidden="true">🔧</span>Plumber</div>
+            <BookingPreview />
+          </div>
+        )}
       </section>
 
       <TrustBanner />
