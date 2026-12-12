@@ -525,7 +525,7 @@ export class Core {
   /** Staff can correct public-facing worker profile text only. */
   async updateWorkerProfile(
     userId: string,
-    patch: { name?: string | undefined; city?: string | undefined; area?: string | undefined; trade?: WorkerDoc["trade"] | undefined; headline?: string | undefined; bio?: string | undefined; skills?: string[] | undefined; languages?: string[] | undefined },
+    patch: { name?: string | undefined; city?: string | undefined; area?: string | undefined; trade?: string | undefined; headline?: string | undefined; bio?: string | undefined; skills?: string[] | undefined; languages?: string[] | undefined },
     rawReason: string, adminId: string, actor: string,
   ) {
     const reason = cleanText(rawReason, 500);

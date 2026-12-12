@@ -2,7 +2,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Search, UserPlus, Zap } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Art } from "@/components/art";
 import { DemoNotice, openHeaderLocationPicker, PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,10 +12,10 @@ import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget } from "@/lib/sabkaam";
+import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import {
   SORTS,
-  TRADES,
   type Trade,
   type Worker,
   type WorkerSort,
@@ -51,10 +50,12 @@ export function WorkersPage({
   seoContent?: ReactNode;
 }) {
   const { state, workers } = useDemoState();
+  const { categories } = useCategories();
+  const toTrade = (category: ServiceCategory): Trade => ({ key: category.slug, label: category.name, hi: category.name, mr: category.name, art: "plumber", tone: "mint", unit: "per visit", from: tradeOf(category.pricingLike ?? category.slug)?.from ?? 0, blurb: category.subtitle ?? "", keywords: new RegExp(category.keywords.join("|") || category.name, "i"), problems: [] });
+  const trade = tradeParam && isTradeKey(tradeParam) ? (tradeOf(tradeParam) ?? (categories.find((item) => item.slug === tradeParam) ? toTrade(categories.find((item) => item.slug === tradeParam)!) : undefined)) : undefined;
   const navigate = useNavigate();
   const t = useT();
   const lang = state.settings.language;
-  const trade = tradeParam && isTradeKey(tradeParam) ? tradeOf(tradeParam) : undefined;
   const [query, setQuery] = useState(qParam ?? "");
   const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city));
   useEffect(() => {
@@ -87,7 +88,7 @@ export function WorkersPage({
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
   const ctx = { city, area, budget };
 
-  const searchTrade = !trade ? tradeFromText(query) : undefined;
+  const searchTrade = !trade && query.trim() ? (categories.find((item) => [item.name, item.slug, ...item.keywords].some((term) => term.toLowerCase().includes(query.trim().toLowerCase()) || query.trim().toLowerCase().includes(term.toLowerCase()))) ? toTrade(categories.find((item) => [item.name, item.slug, ...item.keywords].some((term) => term.toLowerCase().includes(query.trim().toLowerCase()) || query.trim().toLowerCase().includes(term.toLowerCase())))!) : tradeFromText(query)) : undefined;
   const activeTrade = trade ?? searchTrade;
   const isSeoRoute = Boolean(cityOverride?.trim());
   // Seed profiles are demo examples, not real availability for SEO landing pages.
@@ -170,6 +171,7 @@ export function WorkersPage({
     if (key) {
       const url = getServiceUrl(key, city || "Wardha");
       if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+      else navigate({ to: "/workers", search: { trade: key } });
       return;
     }
     navigate({ to: "/workers", search: {} });
@@ -255,33 +257,8 @@ export function WorkersPage({
           )
         ) : (
           <>
-            <h2 className="mb-3 mt-6 text-lg font-semibold">What do you need?</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {TRADES.map((tr) => {
-                const count = workers.filter(
-                  (w) => w.accepting && w.trade === tr.key && serveability(w, city, 0, area).ok,
-                ).length;
-                return (
-                  <button
-                    key={tr.key}
-                    type="button"
-                    onClick={() => choose(tr.key)}
-                    data-reveal
-                    className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <span className={`service-card-art ${tr.tone} !h-24`}>
-                      <Art name={tr.art} />
-                    </span>
-                    <span className="p-3">
-                      <strong className="block text-sm">{tradeName(tr, lang)}</strong>
-                      <small className="text-xs text-muted-foreground">
-                        {tr.blurb} · {count} in reach
-                      </small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <ServiceCategoryHub categories={categories} workers={workers} onChoose={choose} />
+
             <DemoNotice live={null}>
               Worker profiles and reviews here are sample data. Real people join when you go live.
             </DemoNotice>
@@ -429,5 +406,57 @@ export function WorkersPage({
       )}
       {seoContent}
     </PageFrame>
+  );
+}
+
+
+function ServiceCategoryHub({ categories, workers, onChoose }: {
+  categories: ServiceCategory[];
+  workers: Worker[];
+  onChoose: (slug: string | null) => void;
+}) {
+  const [activeGroup, setActiveGroup] = useState("All");
+  const [showAll, setShowAll] = useState(false);
+  const groups = ["All", ...Array.from(new Set(categories.map((item) => item.group).filter(Boolean)))];
+  const visible = activeGroup === "All" ? categories : categories.filter((item) => item.group === activeGroup);
+  const popular = categories.filter((item) => item.popular).slice(0, 8);
+  const shown = showAll ? visible : visible.slice(0, 8);
+  return (
+    <section className="mt-6 space-y-5">
+      <div>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Popular services</h2>
+          <span className="text-xs text-muted-foreground">{categories.length} services</span>
+        </div>
+        <div className="flex gap-3 overflow-x-auto pb-2">
+          {popular.map((item) => (
+            <button key={item.slug} type="button" onClick={() => onChoose(item.slug)}
+              className="flex min-w-[148px] max-w-[148px] flex-col overflow-hidden rounded-xl border bg-card text-left transition hover:-translate-y-0.5 hover:shadow-md">
+              {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" className="h-24 w-full object-cover" /> :
+                <span className="flex h-24 items-center justify-center bg-gradient-to-br from-teal-50 to-sky-100 text-3xl text-slate-700">{item.icon || "✦"}</span>}
+              <span className="p-3"><strong className="block text-sm">{item.name}</strong><small className="text-xs text-muted-foreground">{item.subtitle || item.group}</small></span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="sticky top-16 z-20 -mx-1 flex gap-2 overflow-x-auto bg-background/95 px-1 py-2 backdrop-blur">
+        {groups.map((group) => <button key={group} type="button" onClick={() => { setActiveGroup(group); setShowAll(false); }}
+          className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold ${activeGroup === group ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`}>{group}</button>)}
+      </div>
+      <div className="divide-y rounded-xl border bg-card">
+        {shown.map((item) => {
+          const count = workers.filter((worker) => worker.accepting && worker.trade === item.slug).length;
+          return <button key={item.slug} type="button" onClick={() => onChoose(item.slug)}
+            className="flex w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-muted/50">
+            {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" /> :
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-50 to-sky-100 text-xl text-slate-700">{item.icon || "✦"}</span>}
+            <span className="min-w-0 flex-1"><strong className="block text-sm">{item.name}</strong><small className="block truncate text-xs text-muted-foreground">{item.subtitle || item.group}</small></span>
+            {count > 0 && <small className="text-xs text-muted-foreground">{count} available</small>}
+            <span aria-hidden="true" className="text-muted-foreground">›</span>
+          </button>;
+        })}
+      </div>
+      {visible.length > 8 && <button type="button" onClick={() => setShowAll((value) => !value)} className="w-full rounded-lg border px-4 py-2 text-sm font-semibold">{showAll ? "Show less" : `Show all ${visible.length} services`}</button>}
+    </section>
   );
 }

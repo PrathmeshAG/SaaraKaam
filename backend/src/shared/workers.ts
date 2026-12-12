@@ -235,7 +235,7 @@ const sz = (label: string, hint: string, from: number, to: number, visit = false
   to,
   visit,
 });
-export const JOB_SIZES: Record<TradeKey, readonly JobSize[]> = {
+export const JOB_SIZES: Record<string, readonly JobSize[]> = {
   plumber: [
     sz("Small fix", "tap, washer, small leak", 250, 600),
     sz("Fitting", "new tap, flush, geyser", 600, 2000),
@@ -304,12 +304,12 @@ export const JOB_SIZES: Record<TradeKey, readonly JobSize[]> = {
     sz("Large event", "tent, stage, crowd", 20000, 100000, true),
   ],
 };
-export const sizesOf = (key: string): readonly JobSize[] => (isTradeKey(key) ? JOB_SIZES[key] : []);
+export const sizesOf = (key: string): readonly JobSize[] => JOB_SIZES[key] ?? [];
 /** Indicative platform estimate: midpoint of the service/size range, rounded to ₹100. Not a worker quote or historical average. */
 export const sizeEstimate = (size: JobSize) => Math.round((size.from + size.to) / 2 / 100) * 100;
 
 export const tradeOf = (key: string): Trade | undefined => TRADES.find((t) => t.key === key);
-export const isTradeKey = (key: string): key is TradeKey => TRADES.some((t) => t.key === key);
+export const isTradeKey = (key: string): key is TradeKey => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key);
 /** Finds the trade a free-text search is about ("nal leak", "bijli wala"). */
 export const tradeFromText = (text: string): Trade | undefined =>
   text.trim() ? TRADES.find((t) => t.keywords.test(text)) : undefined;

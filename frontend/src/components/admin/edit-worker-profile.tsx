@@ -4,11 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { TRADES, type TradeKey, type Worker } from "@/lib/workers";
+import { type TradeKey, type Worker } from "@/lib/workers";
+import { useCategories } from "@/lib/use-categories";
 type Draft = { name:string; city:string; area:string; trade:TradeKey; headline:string; bio:string; skills:string; languages:string };
 const makeDraft = (w:Worker):Draft => ({ name:w.name, city:w.city, area:w.area, trade:w.trade, headline:w.headline, bio:w.bio, skills:w.skills.join(", "), languages:w.languages.join(", ") });
 const split = (v:string) => v.split(",").map(x=>x.trim()).filter(Boolean);
 export function AdminEditWorkerProfile({worker}:{worker:Worker}) {
+ const {categories}=useCategories();
+ const [categorySearch,setCategorySearch]=useState("");
  const [open,setOpen]=useState(false),[review,setReview]=useState(false),[busy,setBusy]=useState(false),[reason,setReason]=useState("");
  const [draft,setDraft]=useState(()=>makeDraft(worker)); const original=makeDraft(worker);
  const update=(key:keyof Draft,value:string)=>setDraft(old=>({...old,[key]:value}));
@@ -23,7 +26,7 @@ export function AdminEditWorkerProfile({worker}:{worker:Worker}) {
  <label className="grid gap-1 text-sm">Name<Input value={draft.name} maxLength={60} onChange={e=>update("name",e.target.value)}/></label>
  <label className="grid gap-1 text-sm">City<Input value={draft.city} maxLength={40} onChange={e=>update("city",e.target.value)}/></label>
  <label className="grid gap-1 text-sm">Area / locality<Input value={draft.area} maxLength={60} onChange={e=>update("area",e.target.value)}/></label>
- <label className="grid gap-1 text-sm">Category<select className="h-10 rounded-md border bg-background px-3" value={draft.trade} onChange={e=>update("trade",e.target.value as TradeKey)}>{TRADES.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
+ <label className="grid gap-1 text-sm">Category<Input aria-label="Search service category" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)} placeholder="Search category…"/><select className="h-10 rounded-md border bg-background px-3" value={draft.trade} onChange={e=>update("trade",e.target.value as TradeKey)}>{Array.from(new Set(categories.filter(c=>c.name.toLowerCase().includes(categorySearch.toLowerCase())||c.group.toLowerCase().includes(categorySearch.toLowerCase())||c.keywords.some(k=>k.toLowerCase().includes(categorySearch.toLowerCase()))).map(c=>c.group))).map(group=><optgroup key={group} label={group}>{categories.filter(c=>c.group===group&&(c.name.toLowerCase().includes(categorySearch.toLowerCase())||c.keywords.some(k=>k.toLowerCase().includes(categorySearch.toLowerCase())))).map(c=><option key={c.slug} value={c.slug}>{c.name}</option>)}</optgroup>)}{!categories.some(c=>c.slug===draft.trade)&&<option value={draft.trade}>{draft.trade}</option>}</select></label>
  <label className="grid gap-1 text-sm sm:col-span-2">Headline<Input value={draft.headline} maxLength={100} onChange={e=>update("headline",e.target.value)}/></label>
  <label className="grid gap-1 text-sm sm:col-span-2">Bio<Textarea value={draft.bio} maxLength={600} onChange={e=>update("bio",e.target.value)}/></label>
  <label className="grid gap-1 text-sm">Skills (comma-separated)<Input value={draft.skills} onChange={e=>update("skills",e.target.value)}/></label>

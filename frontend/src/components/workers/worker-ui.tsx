@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { availabilityText } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { useDemoState } from "@/lib/demo-state";
+import { useCategories } from "@/lib/use-categories";
 import { isFreeVisit, startFrom, visitCharge, workerDistanceKm } from "@/lib/workers";
 import { Button } from "@/components/ui/button";
 import {
@@ -130,7 +131,9 @@ export function TravelNote({
 }
 
 export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }) {
-  const trade = tradeOf(worker.trade);
+  const { categories } = useCategories();
+  const serviceCategory = categories.find((item) => item.slug === worker.trade);
+  const trade = tradeOf(serviceCategory?.pricingLike ?? worker.trade) ?? (serviceCategory ? { label: serviceCategory.name, unit: "per visit", tone: "mint", blurb: serviceCategory.subtitle ?? "" } : undefined);
   const chips = highlights(worker, ctx);
   const nowMs = useNow(60000);
   const availability = nowMs > 0 ? availabilityText(worker, new Date(nowMs)) : "";
@@ -185,7 +188,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
           <small>Start from</small>
           <strong>{formatINR(from.amount)}</strong>
           <small>
-            {from.tier ? `· ${from.tier}` : tradeOf(worker.trade)?.unit.replace("per ", "/")}
+            {from.tier ? `· ${from.tier}` : trade?.unit.replace("per ", "/")}
           </small>
         </span>
         <em>

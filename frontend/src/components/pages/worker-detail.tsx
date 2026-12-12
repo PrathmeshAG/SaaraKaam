@@ -28,6 +28,7 @@ import { BookingForm } from "@/components/workers/booking-form";
 import { PlanBadge, RatingBadge, SocialLinks, WorkerAvatar } from "@/components/workers/worker-ui";
 import { api, apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
+import { useCategories } from "@/lib/use-categories";
 import { bestMapsLink, areasOf, CITY_NAMES, isSafeMapsUrl, mapsPinUrl } from "@/lib/geo";
 import { bookingQuote } from "@/lib/payments";
 import { formatINR, isValidBudget } from "@/lib/sabkaam";
@@ -59,11 +60,13 @@ export function WorkerDetailPage({
   urgent?: boolean;
 }) {
   const { state, workers, openConversation } = useDemoState();
+  const { categories } = useCategories();
   const navigate = useNavigate();
   const worker = state.workers.find((w) => w.id === workerId);
   const mine = worker?.ownerId === "u-you";
 
-  const trade = worker ? tradeOf(worker.trade) : undefined;
+  const serviceCategory = worker ? categories.find((item) => item.slug === worker.trade) : undefined;
+  const trade = worker ? (tradeOf(serviceCategory?.pricingLike ?? worker.trade) ?? { label: serviceCategory?.name ?? worker.trade, unit: "per visit", tone: "mint", art: "store", blurb: serviceCategory?.subtitle ?? "" }) : undefined;
   // Distance from the customer's live location decides part of the visit charge.
   const km = worker
     ? workerDistanceKm(worker, {

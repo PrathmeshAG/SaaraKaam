@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDemoState } from "@/lib/demo-state";
 import { type ArtKey, matchesQuery } from "@/lib/sabkaam";
-import { TRADES } from "@/lib/workers";
+import { useCategories } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import { categoryCounts, enabledCategoryNames } from "@/lib/store";
 import { EmptyState } from "./shared";
@@ -31,6 +31,7 @@ const ART: Record<string, ArtKey> = {
 
 export function ExplorePage() {
   const { state, workers, businessFlowAccess } = useDemoState();
+  const { categories } = useCategories();
   const [city, setCity] = useState(() => readBrowseCity(state.profile.city) || "Wardha");
   useEffect(() => {
     const sync = () => setCity(readBrowseCity(state.profile.city) || "Wardha");
@@ -51,7 +52,7 @@ export function ExplorePage() {
   const localNames = enabledCategoryNames(state).filter((name) => serverCategoryByName.get(name.toLowerCase())?.enabled !== false);
   const names = [...new Set([...localNames, ...publicCategories.filter((category) => category.enabled).map((category) => category.name)])];
   const counts = categoryCounts(state);
-  const shownTrades = TRADES.filter((t) => matchesQuery(`${t.label} ${t.hi} ${t.mr}`, query));
+  const shownTrades = categories.filter((t) => matchesQuery(`${t.name} ${t.slug} ${t.group} ${t.keywords.join(" ")}`, query));
   const shown = businessFlowAccess ? names.filter((item) => matchesQuery(item, query)) : [];
 
   return (
@@ -77,14 +78,14 @@ export function ExplorePage() {
           </div>
           <div className="category-grid mb-6">
             {shownTrades.map((t, index) => {
-              const n = workers.filter((w) => w.trade === t.key).length;
+              const n = workers.filter((w) => w.trade === t.slug).length;
               return (
-                <Link key={t.key} to="/$seoSlug" params={{ seoSlug: getServiceUrl(t.key, city)!.slice(1) }} className="category-tile">
+                <Link key={t.slug} to={getServiceUrl(t.slug, city) ? "/$seoSlug" : "/workers"} params={getServiceUrl(t.slug, city) ? { seoSlug: getServiceUrl(t.slug, city)!.slice(1) } : undefined} search={getServiceUrl(t.slug, city) ? undefined : { trade: t.slug }} className="category-tile">
                   <span className={`category-art category-tone-${index % 4}`}>
                     <Art name={t.art} />
                   </span>
                   <span>
-                    <strong>{t.label}</strong>
+                    <strong>{t.name}</strong>
                     <small>{n} near you and beyond</small>
                   </span>
                   <ArrowUpRight size={15} />

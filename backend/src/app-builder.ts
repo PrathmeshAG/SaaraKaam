@@ -69,7 +69,7 @@ const workerBody = z
     photo: mediaUrl,
     portfolio: z.array(mediaUrl).max(12).transform((a) => a.filter(Boolean)),
     voiceIntro: mediaUrl,
-    trade: z.string().max(30),
+    trade: z.string().max(60),
     headline: z.string().max(100),
     bio: z.string().max(600),
     city: z.string().max(40),
@@ -111,7 +111,7 @@ const workerBody = z
 const adminWorkerProfilePatch = z.object({
   name: z.string().trim().min(2, "Enter the worker's full name.").max(60).optional(),
   city: z.string().trim().min(1).max(40).optional(), area: z.string().trim().max(60).optional(),
-  trade: z.enum(["plumber","electrician","carpenter","painter","photographer","ac-repair","cleaner","mover","tutor","cook","gardener","event-helper"]).optional(),
+  trade: z.string().trim().min(1).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
   headline: z.string().trim().max(100).optional(), bio: z.string().trim().max(600).optional(),
   skills: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   languages: z.array(z.string().trim().min(1).max(30)).max(8).optional(),
@@ -383,7 +383,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { settings: await core.settings() };
   });
   app.get("/workers", async (req, reply) => {
-    const q = parse(z.object({ city: z.string().max(40).optional(), trade: z.string().max(30).optional() }), req.query);
+    const q = parse(z.object({ city: z.string().max(40).optional(), trade: z.string().max(60).optional() }), req.query);
     const { version, items, matchingCount } = await core.listWorkers(q);
     const etag = `W/"w${version}-${items.length}-${matchingCount}-${q.city ?? ""}-${q.trade ?? ""}"`;
     void reply.header("etag", etag).header("cache-control", "public, max-age=15");
