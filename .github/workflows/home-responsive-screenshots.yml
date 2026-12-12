@@ -27,7 +27,7 @@ jobs:
         working-directory: frontend
         run: |
           npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Build frontend for screenshots
         working-directory: frontend
         env:
