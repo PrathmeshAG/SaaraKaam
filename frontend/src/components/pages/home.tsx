@@ -19,22 +19,17 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
 import { SectionHeading } from "@/components/sabkaam-shell";
 import { WorkerCard } from "@/components/workers/worker-ui";
-import { TRADES, type Trade, sortWorkers, startFrom, tradeFromText } from "@/lib/workers";
-import { formatINR } from "@/lib/sabkaam";
+import { sortWorkers, tradeOf } from "@/lib/workers";
+import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import { HOME_IMAGE_PATHS } from "@/lib/home-images";
 import "./home-redesign.css";
 
-const byKeys = (keys: string[]) =>
-  keys.map((key) => TRADES.find((trade) => trade.key === key)).filter((trade): trade is Trade => Boolean(trade));
-
-const CATEGORY_KEYS = ["plumber", "electrician", "carpenter", "painter", "photographer", "ac-repair", "cleaner", "mover", "tutor", "cook", "gardener", "event-helper"];
-const SPOTLIGHT_KEYS = ["electrician", "carpenter", "photographer", "painter", "cleaner", "gardener"];
 
 const slides = [
   {
@@ -320,10 +315,10 @@ function TrustSafetyBanner() {
   );
 }
 
-function CategoryGrid({ browseCity }: { browseCity: string }) {
+function CategoryGrid({ browseCity, categories }: { browseCity: string; categories: ServiceCategory[] }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [hasEntered, setHasEntered] = useState(false);
-  const categories = byKeys(CATEGORY_KEYS).slice(0, 12);
+  const visibleCategories = categories.slice(0, 12);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -363,28 +358,30 @@ function CategoryGrid({ browseCity }: { browseCity: string }) {
         </Link>
       </div>
       <div className={`home-category-grid ${hasEntered ? "is-visible" : ""}`}>
-        {categories.map((trade, index) => (
+        {visibleCategories.map((trade, index) => (
           <Link
-            key={trade.key}
-            to="/$seoSlug"
-            params={{ seoSlug: getServiceUrl(trade.key, browseCity)!.slice(1) }}
+            key={trade.slug}
+            to={getServiceUrl(trade.slug, browseCity) ? "/$seoSlug" : "/workers"}
+            params={getServiceUrl(trade.slug, browseCity) ? { seoSlug: getServiceUrl(trade.slug, browseCity)!.slice(1) } : undefined}
+            search={getServiceUrl(trade.slug, browseCity) ? undefined : { trade: trade.slug }}
             className="home-category-tile"
             style={{ "--category-index": index } as React.CSSProperties}
           >
             <span className="home-category-media">
               <HomeImage
-                slug={trade.key as keyof typeof HOME_IMAGE_PATHS}
+                slug={(trade.slug in HOME_IMAGE_PATHS ? trade.slug : "plumber") as keyof typeof HOME_IMAGE_PATHS}
                 alt=""
                 width={220}
                 height={220}
                 fallback={Wrench}
                 className="home-category-image"
               />
-              {typeof trade.from === "number" && (
-                <span className="home-category-price">From Rs {trade.from.toLocaleString("en-IN")}</span>
+              {(trade.imageUrl) && <img src={trade.imageUrl} alt="" loading="lazy" className="home-category-image" />}
+              {typeof tradeOf(trade.pricingLike ?? trade.slug)?.from === "number" && (
+                <span className="home-category-price">From Rs {tradeOf(trade.pricingLike ?? trade.slug)!.from.toLocaleString("en-IN")}</span>
               )}
             </span>
-            <span className="home-category-name">{trade.label}</span>
+            <span className="home-category-name">{trade.name}</span>
           </Link>
         ))}
         <Link to="/workers" search={{}} className="home-category-tile home-category-all" aria-label="View all services">
@@ -474,6 +471,7 @@ export function HomePage() {
   const [isMobileLayout, setIsMobileLayout] = useState(false);
   const navigate = useNavigate();
   const { state, workers, businessFlowAccess } = useDemoState();
+  const { categories } = useCategories();
   const [browseCity, setBrowseCity] = useState(() => readBrowseCity(state.profile.city) || "Wardha");
 
   useEffect(() => {
@@ -524,15 +522,16 @@ export function HomePage() {
   const freeToday = nearby.filter((worker) => worker.availableToday).slice(0, 3);
   const board = (picks.length ? picks : freeToday.length ? freeToday : nearby.slice(0, 3)).slice(0, 3);
   const myWorker = workers.find((worker) => worker.ownerId === "u-you");
-  const spotlight = useMemo(() => byKeys(SPOTLIGHT_KEYS), []);
+  const spotlight = categories.filter((category) => category.popular).slice(0, 6);
 
   const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = searchText.trim();
-    const trade = tradeFromText(query);
-    if (trade) {
-      const url = getServiceUrl(trade.key, browseCity);
+    const category = query ? categories.find((item) => [item.name, item.slug, ...item.keywords].some((term) => term.toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes(term.toLowerCase()))) : undefined;
+    if (category) {
+      const url = getServiceUrl(category.slug, browseCity);
       if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
+      else navigate({ to: "/workers", search: { trade: category.slug } });
     } else navigate({ to: "/workers", search: query ? { q: query } : {} });
   };
 
@@ -607,7 +606,7 @@ export function HomePage() {
         </Link>
       )}
 
-      <CategoryGrid browseCity={browseCity} />
+      <CategoryGrid browseCity={browseCity} categories={categories} />
 
       <section className="home-section home-spotlight-section" aria-label="In the spotlight">
         <SectionHeading title="In the spotlight" action={<Link to="/workers" search={{}} className="text-link">Explore services <ArrowRight size={14} /></Link>} />
@@ -616,15 +615,16 @@ export function HomePage() {
             {[false, true].map((duplicate) => (
               <div className="home-spotlight-group" key={duplicate ? "duplicate" : "original"} aria-hidden={duplicate || undefined}>
                 {spotlight.map((trade, index) => {
-                  const serviceUrl = getServiceUrl(trade.key, browseCity);
-                  if (!serviceUrl) return null;
+                  const serviceUrl = getServiceUrl(trade.slug, browseCity);
+                  
                   return (
                     <Link
-                      key={trade.key}
-                      to="/$seoSlug"
-                      params={{ seoSlug: serviceUrl.slice(1) }}
+                      key={trade.slug}
+                      to={serviceUrl ? "/$seoSlug" : "/workers"}
+                      params={serviceUrl ? { seoSlug: serviceUrl.slice(1) } : undefined}
+                      search={serviceUrl ? undefined : { trade: trade.slug }}
                       className={`home-spotlight-card spotlight-card-${index + 1}`}
-                      aria-label={duplicate ? undefined : `Explore ${trade.label} services`}
+                      aria-label={duplicate ? undefined : `Explore ${trade.name} services`}
                       tabIndex={duplicate ? -1 : 0}
                     >
                       <img

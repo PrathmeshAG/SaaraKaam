@@ -28,8 +28,7 @@ export const Route = createFileRoute("/workers/")({
     const city = search.city?.trim() || selectedBrowseCityFromCookie(cookieHeader);
     if (!isValidCityName(city)) throw notFound();
     const href = getServiceUrl(search.trade, city);
-    if (!href) throw notFound();
-    throw redirect({ href, statusCode: 301 });
+    if (href) throw redirect({ href, statusCode: 301 });
   },
   head: () => pageHead("Book a worker | SaaraKaam", "Find local workmen across all SaaraKaam services."),
   component: WorkersRoute,
