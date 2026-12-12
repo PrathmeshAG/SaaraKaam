@@ -411,6 +411,7 @@ function BookingPreview() {
   }, []);
 
   useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) return;
     if (reducedMotion) {
       setActiveStep(4);
       return;
