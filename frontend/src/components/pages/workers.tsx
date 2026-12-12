@@ -500,7 +500,7 @@ function ServiceCategoryHub({ categories, workers, onChoose }: { categories: Ser
           const items = categories.filter((item) => (item.group?.trim() || "Other services") === group);
           const expanded = Boolean(expandedGroups[group]);
           const shown = expanded ? items : items.slice(0, 8);
-          return <section key={group} id={groupId(group)} data-group={group} className="workers-group-section" aria-labelledby={groupId(group) + "-title">
+          return <section key={group} id={groupId(group)} data-group={group} className="workers-group-section" aria-labelledby={groupId(group) + "-title"}>
             <div className="workers-group-heading"><h2 id={groupId(group) + "-title"}>{group}</h2><span>{items.length} {items.length === 1 ? "service" : "services"}</span></div>
             <div className="workers-category-grid">
               {shown.map((item) => {
