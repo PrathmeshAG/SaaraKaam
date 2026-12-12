@@ -10,7 +10,7 @@ permissions:
 jobs:
   capture-home:
     name: Capture mobile and desktop homepage
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,7 +26,7 @@ jobs:
       - name: Install Playwright browser
         working-directory: frontend
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
+          npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Start frontend
         working-directory: frontend
