@@ -30,7 +30,6 @@ import {
   pickForMe,
   serveability,
   sortWorkers,
-  tradeFromText,
   tradeOf,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
@@ -90,8 +89,7 @@ export function WorkersPage({
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
   const ctx = { city, area, budget };
 
-  const searchTrade = !trade && query.trim() ? (categories.find((item) => [item.name, item.slug, ...item.keywords].some((term) => term.toLowerCase().includes(query.trim().toLowerCase()) || query.trim().toLowerCase().includes(term.toLowerCase()))) ? toTrade(categories.find((item) => [item.name, item.slug, ...item.keywords].some((term) => term.toLowerCase().includes(query.trim().toLowerCase()) || query.trim().toLowerCase().includes(term.toLowerCase())))!) : tradeFromText(query)) : undefined;
-  const activeTrade = trade ?? searchTrade;
+  const activeTrade = trade;
   useEffect(() => {
     document.body.classList.toggle("workers-hub-active", !activeTrade);
     return () => document.body.classList.remove("workers-hub-active");
@@ -140,7 +138,7 @@ export function WorkersPage({
         (w) =>
           w.accepting &&
           (!activeTrade || w.trade === activeTrade.key) &&
-          (!query.trim() || trade || matchesWorker(w, query) || searchTrade?.key === w.trade) &&
+          (!query.trim() || trade || matchesWorker(w, query)) &&
           (!verifiedOnly || w.verified) &&
           (!todayOnly ||
             (w.availableToday && w.accepting && (!clock || isReachableNow(w, clock)))),
@@ -151,7 +149,6 @@ export function WorkersPage({
       activeTrade,
       query,
       trade,
-      searchTrade,
       verifiedOnly,
       todayOnly,
       nowMs,
@@ -235,35 +232,10 @@ export function WorkersPage({
         }
       >
         {locationLine}
-        <form className="services-search-row workers-hub-search" role="search" onSubmit={(e) => { e.preventDefault(); if (searchTrade) { const url = getServiceUrl(searchTrade.key, city || "Wardha"); if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } }); } }}>
-          <label className="search-field">
-            <Search size={20} aria-hidden="true" />
-            <Input aria-label="Search services" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a service, e.g. nal leak, electrician, photographer…" />
-          </label>
-        </form>
-        {query.trim() && !searchTrade ? (
-          base.some((w) => serveability(w, city, budget, area).ok) ? (
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
-              {sortWorkers(base.filter((w) => serveability(w, city, budget, area).ok), "Best match", ctx).map((w) => (
-                <WorkerCard key={w.id} worker={w} ctx={ctx} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              title="No workman matches that."
-              text="Try the category tiles below."
-              action={<Button onClick={() => setQuery("")}>Clear search</Button>}
-            />
-          )
-        ) : (
-          <>
-            <ServiceCategoryHub categories={categories} workers={workers} onChoose={choose} />
-
-            <DemoNotice live={null}>
-              Worker profiles and reviews here are sample data. Real people join when you go live.
-            </DemoNotice>
-          </>
-        )}
+        <ServiceCategoryHub categories={categories} workers={workers} query={query} onQueryChange={setQuery} onChoose={choose} />
+        <DemoNotice live={null}>
+          Worker profiles and reviews here are sample data. Real people join when you go live.
+        </DemoNotice>
       </PageFrame>
     );
 
@@ -435,14 +407,86 @@ function CategoryArtwork({ category, variant }: { category: ServiceCategory; var
   return <span className={"workers-category-art workers-category-art-" + variant + " tint-" + tint} aria-hidden="true"><Art name={art} className="workers-category-art-svg" /></span>;
 }
 
-function ServiceCategoryHub({ categories, workers, onChoose }: { categories: ServiceCategory[]; workers: Worker[]; onChoose: (slug: string | null) => void }) {
+const LEGACY_SEARCH_TERMS: Record<string, string[]> = {
+  plumber: ["nal", "nal leak", "tap leak", "pipe leak", "plumbing", "paani leak", "water leak"],
+  electrician: ["bijli", "electric", "wiring", "light", "fan repair", "switch", "socket"],
+  carpenter: ["furniture", "bed", "door", "wood work", "lakdi"],
+  painter: ["paint", "wall paint", "rang", "painting"],
+  photographer: ["photo", "photography", "wedding photo", "videographer"],
+  "ac-repair": ["ac", "air conditioner", "cooler", "fridge", "appliance repair"],
+  cleaner: ["cleaning", "safai", "deep clean", "house cleaning"],
+  mover: ["shifting", "packers", "movers", " सामान", "relocation"],
+  tutor: ["teacher", "tuition", "classes", "padhai"],
+  cook: ["cooking", "chef", "khana", "catering"],
+  gardener: ["garden", "maali", "plants"],
+  "event-helper": ["event", "decoration", "wedding help"],
+};
+const normalizeSearch = (value: string) => value.toLocaleLowerCase().trim().replace(/\s+/g, " ");
+function rankCategory(category: ServiceCategory, query: string): number | null {
+  const q = normalizeSearch(query);
+  if (!q) return null;
+  const name = normalizeSearch(category.name);
+  const slug = normalizeSearch(category.slug.replace(/-/g, " "));
+  const subtitle = normalizeSearch(category.subtitle ?? "");
+  const group = normalizeSearch(category.group ?? "");
+  const keywords = [...(category.keywords ?? []), ...(LEGACY_SEARCH_TERMS[category.slug] ?? [])].map(normalizeSearch);
+  if (name === q) return 0;
+  if (name.startsWith(q)) return 1;
+  if (name.split(/\s+/).some((word) => word.startsWith(q))) return 2;
+  if (keywords.some((word) => word === q || word.startsWith(q) || q.startsWith(word))) return 3;
+  if ([slug, subtitle, group, ...keywords].filter(Boolean).some((field) => field.includes(q) || q.includes(field))) return 4;
+  if (name.includes(q)) return 4;
+  return null;
+}
+
+function ServiceCategoryHub({ categories, workers, query, onQueryChange, onChoose }: {
+  categories: ServiceCategory[];
+  workers: Worker[];
+  query: string;
+  onQueryChange: (value: string) => void;
+  onChoose: (slug: string | null) => void;
+}) {
   const [activeGroup, setActiveGroup] = useState("All");
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [railEdges, setRailEdges] = useState({ start: true, end: false });
   const hubRef = useRef<HTMLElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef({ startX: 0, scrollLeft: 0, active: false, moved: false });
+  const dragRef = useRef({ pointerId: -1, startX: 0, scrollLeft: 0, active: false, moved: false });
   const groups = Array.from(new Set(categories.map((item) => item.group?.trim() || "Other services")));
   const popular = categories.filter((item) => item.popular).slice(0, 8);
+  const results = useMemo(() => categories
+    .map((category) => ({ category, rank: rankCategory(category, debouncedQuery) }))
+    .filter((entry): entry is { category: ServiceCategory; rank: number } => entry.rank !== null)
+    .sort((a, b) => a.rank - b.rank || a.category.order - b.category.order)
+    .map((entry) => entry.category), [categories, debouncedQuery]);
+  const searching = Boolean(debouncedQuery);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(normalizeSearch(query));
+      setHighlightedIndex(-1);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const updateEdges = () => setRailEdges({
+      start: rail.scrollLeft <= 2,
+      end: rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2,
+    });
+    updateEdges();
+    rail.addEventListener("scroll", updateEdges, { passive: true });
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(rail);
+    return () => {
+      rail.removeEventListener("scroll", updateEdges);
+      observer.disconnect();
+    };
+  }, [popular.length]);
 
   useEffect(() => {
     const nodes = groups.map((group) => document.getElementById(groupId(group))).filter(Boolean) as HTMLElement[];
@@ -453,68 +497,155 @@ function ServiceCategoryHub({ categories, workers, onChoose }: { categories: Ser
     }, { rootMargin: "-150px 0px -65% 0px", threshold: 0 });
     nodes.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, [groups.join("|")]);
+  }, [groups.join("|"), searching]);
 
-  const scrollRail = (direction: -1 | 1) => railRef.current?.scrollBy({ left: direction * 246, behavior: "smooth" });
-  const startDrag = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !railRef.current) return;
-    dragRef.current = { startX: event.clientX, scrollLeft: railRef.current.scrollLeft, active: true, moved: false };
+  const scrollRail = (direction: -1 | 1) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const card = rail.querySelector<HTMLElement>(".workers-popular-card");
+    const gap = Number.parseFloat(getComputedStyle(rail).columnGap || "14") || 14;
+    rail.scrollBy({ left: direction * ((card?.getBoundingClientRect().width ?? 230) + gap), behavior: "smooth" });
   };
-  const moveDrag = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!dragRef.current.active || !railRef.current) return;
+  const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" || event.button !== 0 || !railRef.current) return;
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, scrollLeft: railRef.current.scrollLeft, active: true, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active || dragRef.current.pointerId !== event.pointerId || !railRef.current) return;
     const distance = event.clientX - dragRef.current.startX;
     if (Math.abs(distance) > 5) dragRef.current.moved = true;
     if (dragRef.current.moved) railRef.current.scrollLeft = dragRef.current.scrollLeft - distance;
   };
-  const stopDrag = () => { dragRef.current.active = false; };
+  const stopDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current.pointerId === event.pointerId) dragRef.current.active = false;
+  };
   const stopClickAfterDrag = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (dragRef.current.moved) { event.preventDefault(); event.stopPropagation(); dragRef.current.moved = false; }
+    if (dragRef.current.moved) {
+      event.preventDefault();
+      event.stopPropagation();
+      dragRef.current.moved = false;
+    }
   };
   const jumpToGroup = (group: string) => {
-    if (group === "All") { setActiveGroup("All"); hubRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (group === "All") {
+      setActiveGroup("All");
+      hubRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setActiveGroup(group);
     document.getElementById(groupId(group))?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!searching && !normalizeSearch(query)) return;
+    if (event.key === "ArrowDown" && results.length) {
+      event.preventDefault();
+      setHighlightedIndex((current) => current < 0 ? 0 : Math.min(current + 1, results.length - 1));
+    } else if (event.key === "ArrowUp" && results.length) {
+      event.preventDefault();
+      setHighlightedIndex((current) => current < 0 ? results.length - 1 : Math.max(current - 1, 0));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (highlightedIndex >= 0 && results[highlightedIndex]) onChoose(results[highlightedIndex]!.slug);
+      else if (results[0]) setHighlightedIndex(0);
+    } else if (event.key === "Escape") {
+      onQueryChange("");
+      setHighlightedIndex(-1);
+    }
+  };
+  const clearSearch = () => { onQueryChange(""); setDebouncedQuery(""); setHighlightedIndex(-1); };
 
   return (
     <section ref={hubRef} className="workers-hub-page mt-6" aria-label="Browse service categories">
-      {popular.length > 0 && <div className="workers-popular-section">
-        <div className="workers-section-heading"><h2>Popular services</h2></div>
-        <div className="workers-popular-wrap">
-          <button type="button" className="workers-rail-arrow workers-rail-arrow-left" aria-label="Scroll popular services left" onClick={() => scrollRail(-1)}><ChevronLeft size={18} /></button>
-          <div ref={railRef} className="workers-popular-rail" onMouseDown={startDrag} onMouseMove={moveDrag} onMouseUp={stopDrag} onMouseLeave={stopDrag} onClickCapture={stopClickAfterDrag}>
-            {popular.map((item) => <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-popular-card">
-              <CategoryArtwork category={item} variant="popular" /><span className="workers-popular-shade" aria-hidden="true" />
-              <span className="workers-popular-copy"><strong>{item.name}</strong>{item.subtitle?.trim() && <small>{item.subtitle}</small>}</span>
-            </button>)}
-          </div>
-          <button type="button" className="workers-rail-arrow workers-rail-arrow-right" aria-label="Scroll popular services right" onClick={() => scrollRail(1)}><ChevronRight size={18} /></button>
-        </div>
-      </div>}
-      <nav className="workers-group-pills" aria-label="Service groups">
-        <button type="button" onClick={() => jumpToGroup("All")} className={"workers-group-pill" + (activeGroup === "All" ? " is-active" : "")}>All</button>
-        {groups.map((group) => <button key={group} type="button" onClick={() => jumpToGroup(group)} className={"workers-group-pill" + (activeGroup === group ? " is-active" : "")}>{group}</button>)}
-      </nav>
-      <div className="workers-groups-list">
-        {groups.map((group) => {
-          const items = categories.filter((item) => (item.group?.trim() || "Other services") === group);
-          const expanded = Boolean(expandedGroups[group]);
-          const shown = expanded ? items : items.slice(0, 8);
-          return <section key={group} id={groupId(group)} data-group={group} className="workers-group-section" aria-labelledby={groupId(group) + "-title"}>
-            <div className="workers-group-heading"><h2 id={groupId(group) + "-title"}>{group}</h2><span>{items.length} {items.length === 1 ? "service" : "services"}</span></div>
-            <div className="workers-category-grid">
-              {shown.map((item) => {
-                const count = workers.filter((worker) => worker.accepting && worker.trade === item.slug).length;
-                return <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-category-row">
+      <form className="services-search-row workers-hub-search" role="search" onSubmit={(event) => event.preventDefault()}>
+        <label className="search-field">
+          <Search size={20} aria-hidden="true" />
+          <Input
+            aria-label="Search services"
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            placeholder="Search a service, e.g. nal leak, bijli, photographer…"
+            autoComplete="off"
+          />
+          {query && <button type="button" className="workers-search-clear" aria-label="Clear search" onClick={clearSearch}>×</button>}
+        </label>
+      </form>
+      {searching ? (
+        <section className="workers-search-results" aria-live="polite" aria-label="Service search results">
+          <h2>Results for ‘{debouncedQuery}’</h2>
+          {results.length ? (
+            <div className="workers-search-result-list">
+              {results.map((item, index) => (
+                <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className={"workers-search-result" + (highlightedIndex === index ? " is-highlighted" : "")}>
                   <CategoryArtwork category={item} variant="row" />
-                  <span className="workers-category-copy"><strong>{item.name}</strong>{item.subtitle?.trim() && <small>{item.subtitle}</small>}{count > 0 && <em>{count} available</em>}</span>
-                </button>;
-              })}
+                  <span className="workers-search-result-copy"><strong>{item.name}</strong>{item.subtitle?.trim() && <small>{item.subtitle}</small>}</span>
+                  <span aria-hidden="true" className="workers-search-result-arrow">›</span>
+                </button>
+              ))}
             </div>
-            {items.length > 8 && <button type="button" className="workers-show-all" onClick={() => setExpandedGroups((current) => ({ ...current, [group]: !expanded }))}>{expanded ? "Show less" : "Show all (" + items.length + ")"}</button>}
-          </section>;
-        })}
-      </div>
+          ) : (
+            <div className="workers-search-empty">
+              <strong>Koi service nahi mili</strong>
+              <p>Popular services try karein:</p>
+              <div className="workers-search-chips">
+                {popular.map((item) => <button key={item.slug} type="button" onClick={() => onChoose(item.slug)}>{item.name}</button>)}
+              </div>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          {popular.length > 0 && <div className="workers-popular-section">
+            <div className="workers-section-heading"><h2>Popular services</h2></div>
+            <div className="workers-popular-wrap">
+              <button type="button" className="workers-rail-arrow workers-rail-arrow-left" aria-label="Scroll popular services left" disabled={railEdges.start} onClick={() => scrollRail(-1)}><ChevronLeft size={18} /></button>
+              <div
+                ref={railRef}
+                className="workers-popular-rail"
+                onPointerDown={startDrag}
+                onPointerMove={moveDrag}
+                onPointerUp={stopDrag}
+                onPointerCancel={stopDrag}
+                onClickCapture={stopClickAfterDrag}
+              >
+                {popular.map((item) => <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-popular-card">
+                  <CategoryArtwork category={item} variant="popular" /><span className="workers-popular-shade" aria-hidden="true" />
+                  <span className="workers-popular-copy"><strong>{item.name}</strong>{item.subtitle?.trim() && <small>{item.subtitle}</small>}</span>
+                </button>)}
+              </div>
+              <button type="button" className="workers-rail-arrow workers-rail-arrow-right" aria-label="Scroll popular services right" disabled={railEdges.end} onClick={() => scrollRail(1)}><ChevronRight size={18} /></button>
+            </div>
+          </div>}
+          <nav className="workers-group-pills" aria-label="Service groups">
+            <button type="button" onClick={() => jumpToGroup("All")} className={"workers-group-pill" + (activeGroup === "All" ? " is-active" : "")}>All</button>
+            {groups.map((group) => <button key={group} type="button" onClick={() => jumpToGroup(group)} className={"workers-group-pill" + (activeGroup === group ? " is-active" : "")}>{group}</button>)}
+          </nav>
+          <div className="workers-groups-list">
+            {groups.map((group) => {
+              const items = categories.filter((item) => (item.group?.trim() || "Other services") === group);
+              const expanded = Boolean(expandedGroups[group]);
+              const shown = expanded ? items : items.slice(0, 8);
+              return <section key={group} id={groupId(group)} data-group={group} className="workers-group-section" aria-labelledby={groupId(group) + "-title"}>
+                <div className="workers-group-heading"><h2 id={groupId(group) + "-title"}>{group}</h2><span>{items.length} {items.length === 1 ? "service" : "services"}</span></div>
+                <div className="workers-category-grid">
+                  {shown.map((item) => {
+                    const count = workers.filter((worker) => worker.accepting && worker.trade === item.slug).length;
+                    return <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-category-row">
+                      <CategoryArtwork category={item} variant="row" />
+                      <span className="workers-category-copy">
+                        <strong>{item.name}</strong>
+                        {count > 0 && <em>{count} available</em>}
+                      </span>
+                    </button>;
+                  })}
+                </div>
+                {items.length > 8 && <button type="button" className="workers-show-all" onClick={() => setExpandedGroups((current) => ({ ...current, [group]: !expanded }))}>{expanded ? "Show less" : "Show all (" + items.length + ")"}</button>}
+              </section>;
+            })}
+          </div>
+        </>
+      )}
     </section>
   );
 }
