@@ -33,15 +33,20 @@ jobs:
         env:
           VITE_API_URL: https://ci-placeholder.invalid
         run: npm run build
-      - name: Start production preview
+      - name: Start production server
         working-directory: frontend
+        env:
+          PORT: 8080
+          HOST: 127.0.0.1
+          NITRO_PORT: 8080
+          NITRO_HOST: 127.0.0.1
         run: |
-          npm run preview -- --host 127.0.0.1 --port 8080 > /tmp/saarakaam-preview.log 2>&1 &
+          node .output/server/index.mjs > /tmp/saarakaam-server.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl --silent --fail http://127.0.0.1:8080/ > /dev/null; then exit 0; fi
             sleep 2
           done
-          cat /tmp/saarakaam-preview.log
+          cat /tmp/saarakaam-server.log
           exit 1
       - name: Capture and validate responsive layouts
         working-directory: frontend
