@@ -1571,6 +1571,8 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
   .home-page-redesign > :not(.home-promo):not(.home-hero-clean) { order: 2; }
 
   .home-page-redesign > .home-promo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     width: 100%;
     gap: 10px;
     min-height: 0;
