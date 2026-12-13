@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+try {
 const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p1sAAAAASUVORK5CYII=", "base64");
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -13,6 +14,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     }));
   });
   const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  page.setDefaultNavigationTimeout(15000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error" && !message.text().includes("navigator.vibrate")) errors.push("console: " + message.text()); });
@@ -29,9 +32,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
 
   // First-time visitors see the genuine location prompt. Use its visible opt-out.
-  const locationDialog = page.getByRole("dialog").filter({ hasText: "Where do you need help?" });
-  if (await locationDialog.isVisible().catch(() => false)) {
-    await locationDialog.getByRole("button", { name: "Not now, browse without location" }).click();
+  const locationDialog = page.locator('[role="dialog"][data-state="open"]').filter({ hasText: "Where do you need help?" });
+  if (await locationDialog.count()) {
+    await locationDialog.locator("button", { hasText: "Not now, browse without location" }).click();
     await locationDialog.waitFor({ state: "hidden", timeout: 5000 });
   }
 
@@ -99,4 +102,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   console.log(`Six-step registration and Submit passed at ${viewport.width}px width.`);
   await context.close();
 }
-await browser.close();
+} finally {
+  await browser.close();
+}
