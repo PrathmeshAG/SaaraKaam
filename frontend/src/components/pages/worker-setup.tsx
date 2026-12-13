@@ -710,16 +710,27 @@ export function WorkerSetupPage() {
                     value={typeof form.lat === "number" && typeof form.lng === "number" ? { lat: form.lat, lng: form.lng } : null}
                     city={form.city}
                     showPinAddress={false}
-                    onPick={(point, _label, area, city) => patch({
-                      lat: point.lat,
-                      lng: point.lng,
-                      area: area ?? "",
-                      city: city?.trim() || nearestCity(point, CITIES, 35)?.name || form.city,
-                    })}
+                    onPick={(point) => patch({ lat: point.lat, lng: point.lng })}
                   />
-                  {(form.area || form.city) && (
-                    <p className="text-xs text-muted-foreground">Area: {form.area || "Not identified"} · City: {form.city || "Not identified"}</p>
-                  )}
+                  <label className="grid gap-1 text-sm font-medium">
+                    Area / locality
+                    <Input
+                      value={form.area}
+                      maxLength={60}
+                      onChange={(e) => patch({ area: e.target.value })}
+                      placeholder="Type your area or locality"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium">
+                    City / town
+                    <Input
+                      value={form.city}
+                      maxLength={40}
+                      onChange={(e) => patch({ city: e.target.value })}
+                      placeholder="Type your city or town"
+                    />
+                  </label>
+                  <p className="text-xs text-muted-foreground">Only the pin you choose and the area/city text you enter are saved. Search suggestions are used only to move the map.</p>
                   {err("location")}
                 </div>
               </section>
