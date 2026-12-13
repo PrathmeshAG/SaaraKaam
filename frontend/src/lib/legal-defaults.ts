@@ -23,7 +23,7 @@ export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
     "Terms & Conditions",
     `
 ## 1. Who we are
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 {{companyName}} ("SaaraKaam", "we") runs a website and app where customers book local service workers (plumber, electrician, carpenter, painter, photographer, cleaner and similar). Our address: {{companyAddress}}. By using SaaraKaam you accept these terms, the Refund & Cancellation Policy, the Privacy Policy and the Rules & Regulations.
 
@@ -32,6 +32,9 @@ SaaraKaam connects customers with independent workers. Workers set their own wor
 
 ## 3. Your account
 Customers and workers must be at least 18 years old. A worker gives a date of birth and a government ID when registering: the type of ID, its full number, a clear photo of the ID and the name printed on it, which must be the same as the account name. Our team checks them against each other and may call you. Once the ID is on file, the worker cannot change it or the account name; to change either, contact support. Under-18 registrations are not eligible. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
+
+## 3A. Google Maps
+SaaraKaam includes Google Maps features and content for map display and place search. Your use of Google Maps features and content is subject to the current [Google Maps/Google Earth Additional Terms of Service](https://maps.google.com/help/terms_maps/) and [Google Privacy Policy](https://policies.google.com/privacy). Google Maps content is displayed on Google Maps and is not copied or stored by SaaraKaam except where the Google Maps Platform terms expressly permit it. Search results from Google Geocoding are used only to move the map; SaaraKaam does not save their returned address, area, city or coordinates. A device GPS location or map pin you explicitly place or confirm may be used for nearby matching and bookings. Do not use Google Maps features if you do not agree to Google's terms.
 
 ## 4. Booking a worker (customers)
 1. You send a request to a worker with the work, date, time and address.
@@ -89,7 +92,7 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
 
 ## 2. What we collect
 - **Account:** name, email and profile picture from Google sign-in (or the email you register with); phone number if you add it.
-- **Location:** the city and area you choose, the address and map pin of the place where work is needed, and your live location only if you press "use my live location".
+- **Location:** coordinates from your device GPS only after you choose “Use my live location”, or from a map pin you explicitly place or confirm; city and area text you type or confirm; and the exact booking address you enter. Google Geocoding search results are used only to move the Google map. We do not save Geocoding-returned formatted addresses, address components, area/city text or coordinates.
 - **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick (the type of ID, the full ID number, a photo of the ID and the name on it). The ID number and the photo are stored encrypted and are opened only by our verification staff, and each time is recorded. We use them only to check who you are, never for any other purpose.
 - **Bookings and payments:** bookings, amounts, payment and refund records, withdrawal requests and the UPI ID you give. We do not store full card or UPI credentials. Our payment partner does.
 - **Messages and reports:** chat, reports and support requests.
@@ -109,13 +112,13 @@ When you choose a language other than English, SaaraKaam uses the GTranslate web
 - We do not sell your personal data.
 
 ## 5. Who helps us run SaaraKaam
-Google (Firebase sign-in and database, Google Maps for maps and address search), Cloudflare (website hosting and storage of photos and voice introductions), Render (server hosting), Razorpay (payments), and message providers for SMS, WhatsApp and push alerts. They process data only to give us their service.
+Google (Firebase sign-in and database, Google Maps Platform Maps JavaScript and Geocoding services for maps and place search), Cloudflare (website hosting and storage of photos and voice introductions), Render (server hosting), Razorpay (payments), and message providers for SMS, WhatsApp and push alerts. They process data only to give us their service.
 
 ## 6. How long we keep it
 While your account is open. If you delete your account we remove your profile, photos and messages, and a worker’s ID number and ID photo. You can also ask us in writing to remove your ID details earlier. Payment, refund and tax records are kept as long as the law requires.\n\n**Account deletion and data retention (draft):** When you request deletion, your account is deactivated and scheduled for removal of personal information. Your data is retained for up to 60 days from the deletion date, during which you may sign in and restore your account. After this period, personal information will be deleted or irreversibly anonymized. Payment, accounting, invoice, receipt and tax-related records are retained for the periods required by applicable law. Information already shared with payment providers or other third-party services may remain subject to their independent legal and retention obligations.
 
 ## 7. Your choices
-You can see and correct your details in Profile, switch notifications and profile visibility in Settings, and delete your account from Settings. To ask for a copy of your data or for anything else, write to {{grievanceEmail}}.
+You can see and correct your details in Profile, change a saved location pin in the location picker, deny or revoke browser location permission in your browser settings, switch notifications and profile visibility in Settings, and delete your account from Settings. To ask for a copy of your data or for anything else, write to {{grievanceEmail}}.
 
 ## 8. Security
 Data is sent over HTTPS. Our database is not open to the public. Uploaded files are checked before they are stored. No system is perfectly safe, so tell us at once if you suspect misuse.
