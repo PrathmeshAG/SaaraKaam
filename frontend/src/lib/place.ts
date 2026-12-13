@@ -23,14 +23,6 @@ export function locate(): Promise<Located> {
   });
 }
 
-/** Keep user-entered area/city text unchanged; coordinates never infer profile labels. */
-export function placeFromPosition(
-  point: Located,
-  current: { city: string; locality: string },
-): { city: string; locality: string; lat: number; lng: number; known: boolean } {
-  return { ...current, ...point, known: false };
-}
-
 export type PlaceHit = { lat: number; lng: number };
 
 const geocode = async (req: google.maps.GeocoderRequest): Promise<google.maps.GeocoderResult[]> => {
