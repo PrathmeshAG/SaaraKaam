@@ -261,6 +261,7 @@ export function WorkerSetupPage() {
         if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
       }
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
+      if (!Number.isFinite(form.experienceYears) || form.experienceYears < 0) e["experience"] = "Enter your experience."; 
       if (!form.skills.length) e["skills"] = "Select at least one job type or add one with Other.";
       if (!((aboutTextDirty ? aboutText : form.bio).trim())) e["bio"] = "Tell customers about you and your work.";
 
@@ -268,6 +269,8 @@ export function WorkerSetupPage() {
     if (i === 1) {
       if (!canSaveWorkerCity(form.city, me?.city)) e["city"] = "Aapka shehar abhi live nahi hai";
       if (!form.area.trim()) e["area"] = "Enter your area.";
+      if (form.travel.localRadiusKm < 2 || form.travel.localRadiusKm > 40) e["localRadius"] = "Choose a local travel radius.";
+      if (!form.travel.mode) e["travelMode"] = "Choose your travel preference.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
       if (form.travel.mode === "nearby" && form.travel.maxTripKm < 20)
@@ -295,7 +298,7 @@ export function WorkerSetupPage() {
         if (problem) e["idNumber"] = problem;
         if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
       }
-      if (storageOn && !form.photo) e["photo"] = "Add your profile photo. It is required.";
+      if (!form.photo) e["photo"] = "Add your profile photo. It is required.";
     }
     if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
     setErrors(e);
@@ -668,7 +671,7 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Your service area</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium" data-worker-field="city">
-                  City
+                  City <span className="text-destructive">*</span>
                   <CityCombobox
                     value={form.city}
                     placeholder="Search supported cities"
@@ -681,19 +684,21 @@ export function WorkerSetupPage() {
                     )}
                   {err("city")}
                 </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  Your area <span className="worker-setup-optional-tag">Optional</span>
+                <label className="grid gap-1 text-sm font-medium" data-worker-field="area">
+                  Your area <span className="text-destructive">*</span>
                   <input
                     className="full-select"
                     value={form.area}
+                    aria-invalid={Boolean(errors["area"])}
                     onChange={(e) => patch({ area: e.target.value })}
                     list="sk-area-list"
                     autoComplete="off"
                   />
+                  {err("area")}
                 </label>
               </div>
 </div></section>              <section className="worker-setup-section"><h3>Travel preferences</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
-                How far do you go inside {form.city}? {form.travel.localRadiusKm} km
+                How far do you go inside {form.city}? <span className="text-destructive">*</span> {form.travel.localRadiusKm} km
                 <input
                   type="range"
                   min={2}
@@ -705,7 +710,7 @@ export function WorkerSetupPage() {
                 />
               </label>
               <fieldset>
-                <legend className="mb-1.5 text-sm font-medium">Do you go to other cities?</legend>
+                <legend className="mb-1.5 text-sm font-medium">Do you go to other cities? <span className="text-destructive">*</span></legend>
                 <div className="grid gap-2">
                   {MODES.map((m) => (
                     <label
@@ -738,7 +743,7 @@ export function WorkerSetupPage() {
                 <div className="worker-setup-inline-group">
                   {form.travel.mode === "nearby" && (
                     <label className="grid gap-1 text-sm font-medium">
-                      Farthest city (straight-line distance)
+                      Farthest city (straight-line distance) <span className="text-destructive">*</span>
                       <select
                         className="full-select"
                         aria-invalid={Boolean(errors["trip"])}
@@ -757,7 +762,7 @@ export function WorkerSetupPage() {
                     </label>
                   )}
                   <label className="grid gap-1 text-sm font-medium">
-                    Smallest order you will travel for (₹)
+                    Smallest order you will travel for (₹) <span className="text-destructive">*</span>
                     <Input
                       inputMode="numeric"
                       value={form.minOrderText}
@@ -790,7 +795,7 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Pricing</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
-                  Starting price (₹){" "}
+                  Starting price (₹) <span className="text-destructive">*</span>{" "}
                   <span className="font-normal text-muted-foreground">{trade?.unit}</span>
                   <Input
                     inputMode="numeric"
@@ -905,7 +910,7 @@ export function WorkerSetupPage() {
               </p>
 </div></section>              <section className="worker-setup-section"><h3>Working hours</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
-                  Working days
+                  Working days <span className="text-destructive">*</span>
                   <select
                     className="full-select"
                     value={form.workingDays}
@@ -917,7 +922,7 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  Hours
+                  Hours <span className="text-destructive">*</span>
                   <select
                     className="full-select"
                     value={form.hours}
@@ -1035,7 +1040,7 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Your numbers</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
                 <label className="grid gap-1 text-sm font-medium">
-                  Mobile number
+                  Mobile number <span className="text-destructive">*</span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
@@ -1051,7 +1056,7 @@ export function WorkerSetupPage() {
                   {err("phone")}
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  WhatsApp number <span className="worker-setup-optional-tag">Optional</span>
+                  WhatsApp number <span className="text-destructive">*</span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
