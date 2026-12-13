@@ -108,6 +108,7 @@ export function RatingBadge({ worker }: { worker: Pick<Worker, "rating" | "revie
 export function TravelNote({
   worker,
   city,
+  area,
   budget = 0,
 }: {
   worker: Worker;
