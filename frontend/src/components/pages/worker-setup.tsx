@@ -507,12 +507,7 @@ export function WorkerSetupPage() {
                 )}
                 {err("name")}
               </label>
-              {idOnFile && state.verification && (
-                <p className="rounded-lg bg-muted p-3 text-sm">
-                  Government ID on file: <strong>{state.verification.idType} ending {state.verification.idLast4}</strong>. It cannot be changed
-                  here. To change it, <Link to="/support" className="underline">contact support</Link>.
-                </p>
-              )}
+
 </div></section>              <section className="worker-setup-section"><h3>Your work</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
                 Your work
                 <Input
@@ -532,7 +527,7 @@ export function WorkerSetupPage() {
                 </datalist>
               </label>
               {me && <label className="grid gap-1 text-sm font-medium">
-                One line about you
+                One line about you <span className="worker-setup-optional-tag">Optional</span>
                 <Input
                   value={form.headline}
                   maxLength={90}
@@ -543,7 +538,7 @@ export function WorkerSetupPage() {
                 {err("headline")}
               </label>}
               {me && <label className="grid gap-1 text-sm font-medium">
-                About your work
+                About your work <span className="worker-setup-optional-tag">Optional</span>
                 <Textarea
                   rows={4}
                   maxLength={500}
@@ -597,7 +592,7 @@ export function WorkerSetupPage() {
                 {err("skills")}
               </fieldset>
               {me && <fieldset tabIndex={-1} aria-invalid={Boolean(errors["languages"])}>
-                <legend className="mb-1.5 text-sm font-medium">Languages you speak</legend>
+                <legend className="mb-1.5 text-sm font-medium">Languages you speak <span className="worker-setup-optional-tag">Optional</span></legend>
                 <div className="flex flex-wrap gap-1.5">
                   {LANGUAGES.map((l) => (
                     <button
@@ -1094,7 +1089,13 @@ export function WorkerSetupPage() {
           )}
 
           {step === 4 && (
-            <>
+            <>              {idOnFile && state.verification && (
+                <p className="rounded-lg bg-muted p-3 text-sm">
+                  Government ID on file: <strong>{state.verification.idType} ending {state.verification.idLast4}</strong>. It cannot be changed
+                  here. To change it, <Link to="/support" className="underline">contact support</Link>.
+                </p>
+              )}
+
               {needsId && (
                 <fieldset className="grid gap-3 rounded-lg border border-border p-3">
                   <legend className="px-1 text-sm font-semibold">Government ID (required)</legend>
