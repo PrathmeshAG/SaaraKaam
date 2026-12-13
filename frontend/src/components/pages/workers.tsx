@@ -18,6 +18,7 @@ import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import { locate } from "@/lib/place";
+import { DEFAULT_AREA, DEFAULT_CITY } from "@/lib/geo";
 import {
   SORTS,
   type Trade,
@@ -62,13 +63,13 @@ export function WorkersPage({
   const t = useT();
   const lang = state.settings.language;
   const [query, setQuery] = useState(qParam ?? "");
-  const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city));
+  const [city, setCity] = useState(() => cityOverride?.trim() || (state.profile.city === DEFAULT_CITY ? "" : readBrowseCity(state.profile.city)));
   const [customerPin, setCustomerPin] = useState<Pin | null>(() =>
     typeof state.profile.lat === "number" && typeof state.profile.lng === "number"
       ? { lat: state.profile.lat, lng: state.profile.lng }
       : null,
   );
-  const [customerArea, setCustomerArea] = useState(state.profile.locality ?? "");
+  const [customerArea, setCustomerArea] = useState(state.profile.locality === DEFAULT_AREA ? "" : (state.profile.locality ?? ""));
   const [locationPickerOpen, setLocationPickerOpen] = useState(
     !(typeof state.profile.lat === "number" && typeof state.profile.lng === "number"),
   );
