@@ -37,7 +37,6 @@ import {
   profilePercent,
   startFrom,
   tradeOf,
-  isTradeKey,
   workPhotoLimit,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
