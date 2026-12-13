@@ -22,6 +22,8 @@ describe("worker profile save payload", () => {
     const worker = {
       ...base,
       dateOfBirth: "1992-04-18",
+      lat: 18.5204,
+      lng: 73.8567,
       trade: "plumber",
       experienceYears: 7,
       skills: ["Pipe fitting", "Custom job: solar pump repair"],
@@ -51,6 +53,8 @@ describe("worker profile save payload", () => {
       method: "PUT",
       body: {
         dateOfBirth: worker.dateOfBirth,
+        lat: worker.lat,
+        lng: worker.lng,
         trade: worker.trade,
         experienceYears: worker.experienceYears,
         skills: worker.skills,
