@@ -86,7 +86,8 @@ export const serviceCategoriesModule: Module = {
     });
     app.patch("/api/admin/service-categories/:slug", async (req) => {
       h.admin(req, "admin");
-      const slug = h.idParam(req, "slug");
+      const slug = String((req.params as { slug?: string }).slug ?? "");
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error("Invalid service category slug.");
       const patch = h.parse(schema.partial().omit({ slug: true }), req.body);
       await core.store.tx(async (tx) => {
         const doc = await tx.get<CategoryConfig>("config", configId);
