@@ -17,9 +17,7 @@ import { useNow } from "@/lib/use-now";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
-import { locate, reverseGeocode } from "@/lib/place";
-import { CITIES } from "@/lib/geo";
-import { nearestCity } from "@/lib/ranking";
+import { locate } from "@/lib/place";
 import {
   SORTS,
   type Trade,
@@ -81,14 +79,10 @@ export function WorkersPage({
     if (cityOverride?.trim() || autoLocationAttempted.current) return;
     autoLocationAttempted.current = true;
     let cancelled = false;
-    void locate().then(async (point) => {
+    void locate().then((point) => {
       if (cancelled) return;
+      // Browser GPS is the source of this pin. Do not reverse-geocode it into saved area/city text.
       setCustomerPin(point);
-      const place = await reverseGeocode(point);
-      if (cancelled) return;
-      const nearbyCity = nearestCity(point, CITIES, 35)?.name;
-      if (place?.city || nearbyCity) setCity(place?.city || nearbyCity!);
-      setCustomerArea(place?.area ?? "");
       setLocationPickerOpen(false);
       setLocationError("");
     }).catch((error: unknown) => {
@@ -114,7 +108,7 @@ export function WorkersPage({
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
   }, [state.profile.city, cityOverride, tradeParam, navigate]);
-  const area = "";
+  const area = customerArea;
   const hasLocation = Boolean(city.trim() || customerPin);
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
@@ -257,14 +251,20 @@ export function WorkersPage({
             value={customerPin}
             city={city}
             showPinAddress={false}
-            onPick={(point, _label, selectedArea, selectedCity) => {
+            onPick={(point) => {
               setCustomerPin(point);
-              setCustomerArea(selectedArea ?? "");
-              if (selectedCity?.trim()) setCity(selectedCity.trim());
               setLocationPickerOpen(false);
               setLocationError("");
             }}
           />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1 text-xs font-medium">City / town
+              <Input aria-label="City or town" value={city} maxLength={40} disabled={Boolean(cityOverride?.trim())} onChange={(e) => setCity(e.target.value)} placeholder="Type your city or town" />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">Area / locality
+              <Input aria-label="Area or locality" value={customerArea} maxLength={60} onChange={(e) => setCustomerArea(e.target.value)} placeholder="Type your area" />
+            </label>
+          </div>
         </div>
       </PageFrame>
     );
@@ -285,14 +285,20 @@ export function WorkersPage({
             value={customerPin}
             city={city}
             showPinAddress={false}
-            onPick={(point, _label, selectedArea, selectedCity) => {
+            onPick={(point) => {
               setCustomerPin(point);
-              setCustomerArea(selectedArea ?? "");
-              if (selectedCity?.trim()) setCity(selectedCity.trim());
               setLocationPickerOpen(false);
               setLocationError("");
             }}
           />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1 text-xs font-medium">City / town
+              <Input aria-label="City or town" value={city} maxLength={40} disabled={Boolean(cityOverride?.trim())} onChange={(e) => setCity(e.target.value)} placeholder="Type your city or town" />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">Area / locality
+              <Input aria-label="Area or locality" value={customerArea} maxLength={60} onChange={(e) => setCustomerArea(e.target.value)} placeholder="Type your area" />
+            </label>
+          </div>
         </div>
       )}
     </>
