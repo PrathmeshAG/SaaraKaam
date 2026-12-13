@@ -25,7 +25,6 @@ import {
   DEFAULT_NOTIFY,
   DEFAULT_TRAVEL,
   HOURS_OPTIONS,
-  LANGUAGES,
   MAX_VISIT_FEE,
   MIN_VISIT_FEE,
   type TravelMode,
@@ -90,7 +89,7 @@ type Form = Omit<
   tiers: { label: string; from: string }[];
 };
 
-function formFrom(
+export function formFrom(
   worker: Worker | undefined,
   phone: string,
   city: string,
@@ -186,10 +185,15 @@ export function WorkerSetupPage() {
   const photoRef = useRef<HTMLInputElement>(null);
   const workRef = useRef<HTMLInputElement>(null);
   const invalidateStep = (index: number) => setCompletedSteps((done) => done.filter((completed) => completed !== index));
-  const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
+  const patch = (p: Partial<Form>) => {
+    setForm((f) => ({ ...f, ...p }));
+    const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", priceText: "price" };
+    setErrors((current) => { const next = { ...current }; for (const key of Object.keys(p)) { delete next[key]; delete next[keys[key] ?? ""]; } return next; });
+    invalidateStep(step);
+  };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
   const trade = tradeOf((selectedCategory?.pricingLike ?? form.trade) as TradeKey);
-  const predefinedJobs = selectedCategory?.jobTypes?.length ? selectedCategory.jobTypes : trade?.problems ?? [];
+  const predefinedJobs = selectedCategory?.jobTypes ?? [];
   const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
   const addCustomJob = () => {
     const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);
@@ -263,11 +267,13 @@ export function WorkerSetupPage() {
         if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
       }
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
-      if (!form.languages.length) e["languages"] = "Select at least one language.";
+      if (!form.skills.length) e["skills"] = "Select at least one job type or add one with Other.";
+      if (!((aboutTextDirty ? aboutText : form.bio).trim())) e["bio"] = "Tell customers about you and your work.";
 
     }
     if (i === 1) {
       if (!canSaveWorkerCity(form.city, me?.city)) e["city"] = "Aapka shehar abhi live nahi hai";
+      if (!form.area.trim()) e["area"] = "Enter your area.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
       if (form.travel.mode === "nearby" && form.travel.maxTripKm < 20)
@@ -282,8 +288,8 @@ export function WorkerSetupPage() {
     if (i === 3) {
       if (!normalizeIndianMobile(form.contact.phone))
         e["phone"] = "Enter a 10-digit mobile number starting with 6–9.";
-      if (form.contact.whatsapp && !normalizeIndianMobile(form.contact.whatsapp))
-        e["whatsapp"] = "Enter a valid WhatsApp number or leave it empty.";
+      if (!normalizeIndianMobile(form.contact.whatsapp))
+        e["whatsapp"] = "Enter a valid WhatsApp number.";
       if (pro && form.contact.instagram && !parseInstagram(form.contact.instagram))
         e["instagram"] = "Use your Instagram username or profile link.";
       if (pro && form.contact.facebook && !parseFacebook(form.contact.facebook))
@@ -410,6 +416,7 @@ export function WorkerSetupPage() {
 
   const submit = async () => {
     for (let i = 0; i <= 5; i += 1) {
+      if (me && i !== step) continue;
       if (!validate(i)) {
         setStep(i);
         toast.error("Please fix the highlighted fields");
@@ -493,7 +500,8 @@ export function WorkerSetupPage() {
                 <h3>Personal details</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="name">
-                    Your name
+                    Your name <span className="text-destructive">*</span>
+                    <span className="text-xs font-normal text-muted-foreground">Name should be the same as on your ID.</span>
                     <Input value={form.name} maxLength={60}
                       onChange={(e) => patch({ name: e.target.value })}
                       aria-invalid={Boolean(errors["name"])} autoComplete="name"
@@ -502,10 +510,10 @@ export function WorkerSetupPage() {
                     {err("name")}
                   </label>
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
-                    Date of birth
+                    Date of birth <span className="text-destructive">*</span>
                     <Input type="date" value={dob} min="1940-01-01"
                       max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); })()}
-                      onChange={(e) => { setDob(e.target.value); invalidateStep(0); }}
+                      onChange={(e) => { setDob(e.target.value); setErrors((current) => { const next = { ...current }; delete next["dob"]; return next; }); invalidateStep(0); }}
                       aria-invalid={Boolean(errors["dob"])} />
                     <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
                     {err("dob")}
@@ -517,7 +525,7 @@ export function WorkerSetupPage() {
                 <h3>Your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="trade">
-                    Your work
+                    Your work <span className="text-destructive">*</span>
                     <div className="worker-work-combobox">
                       <Input
                         role="combobox"
@@ -565,7 +573,7 @@ export function WorkerSetupPage() {
                 <h3>Experience</h3>
                 <div className="worker-setup-section-body">
                   <div className="grid gap-2 text-sm font-medium" data-worker-field="experience">
-                    <span>Experience</span>
+                    <span>Experience <span className="text-destructive">*</span></span>
                     <div className="flex items-center gap-3">
                       <Button type="button" variant="outline" size="icon" aria-label="Decrease experience" disabled={form.experienceYears <= 0} onClick={() => patch({ experienceYears: Math.max(0, form.experienceYears - 1) })}>−</Button>
                       <strong className="min-w-10 text-center tabular-nums">{form.experienceYears}</strong>
@@ -581,7 +589,7 @@ export function WorkerSetupPage() {
                 <h3>Job types</h3>
                 <div className="worker-setup-section-body">
                   <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
-                    <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
+                    <legend className="mb-1.5 text-sm font-medium">What jobs do you take? <span className="text-destructive">*</span></legend>
                     <div className="flex flex-wrap gap-1.5">
                       {predefinedJobs.map((job) => (
                         <button key={job} type="button" aria-pressed={form.skills.includes(job)}
@@ -617,20 +625,22 @@ export function WorkerSetupPage() {
                 <h3>About you and your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium">
-                    About you and your work <span className="worker-setup-optional-tag">Optional</span>
-                    <Textarea rows={4} maxLength={500} value={aboutText}
+                    About you and your work <span className="text-destructive">*</span>
+                    <Textarea rows={4} maxLength={500} value={aboutText} aria-invalid={Boolean(errors["bio"])}
                       placeholder="Share your experience, the work you do and what customers can expect."
-                      onChange={(e) => { setAboutText(e.target.value); setAboutTextDirty(true); invalidateStep(0); }} />
+                      onChange={(e) => { setAboutText(e.target.value); setAboutTextDirty(true); setErrors((current) => { const next = { ...current }; delete next["bio"]; return next; }); invalidateStep(0); }} />
+                    {err("bio")}
                     <span className="text-xs font-normal text-muted-foreground">{aboutText.length}/500</span>
                   </label>
                 </div>
               </section>
 
+              {me && (
               <section className="worker-setup-section">
-                <h3>Languages</h3>
+                <h3>Languages <span className="worker-setup-optional-tag">Optional</span></h3>
                 <div className="worker-setup-section-body">
                   <div className="grid gap-2" data-worker-field="languages">
-                    <label className="text-sm font-medium">Languages you speak <span className="text-destructive">*</span></label>
+                    <label className="text-sm font-medium">Languages you speak <span className="worker-setup-optional-tag">Optional</span></label>
                     <details className="worker-language-picker">
                       <summary className="full-select">Select languages ({form.languages.length} selected)</summary>
                       <div className="worker-language-options">
@@ -656,6 +666,7 @@ export function WorkerSetupPage() {
                   </div>
                 </div>
               </section>
+              )}
             </>
           )}
 
