@@ -186,6 +186,7 @@ export async function sendToServer(
           bio: w.bio,
           city: w.city,
           area: w.area,
+          ...(typeof w.lat === "number" && typeof w.lng === "number" ? { lat: w.lat, lng: w.lng } : {}),
           experienceYears: w.experienceYears,
           languages: w.languages,
           skills: w.skills,

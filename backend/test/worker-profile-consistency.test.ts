@@ -12,6 +12,8 @@ const profile = {
   bio: "I repair taps, pipes and water pumps. I explain the work before starting.",
   city: "Nagpur",
   area: "Dharampeth",
+  lat: 21.1458,
+  lng: 79.0882,
   experienceYears: 7,
   languages: ["Marathi", "English"],
   skills: ["Pipe fitting", "Custom job: solar pump repair"],
@@ -28,7 +30,7 @@ const profile = {
   busyUntil: "",
   serviceAreas: ["Dharampeth", "Sadar"],
   acceptsUrgent: true,
-  travel: { mode: "nearby", localRadiusKm: 15, maxTripKm: 80, minOutstationOrder: 2500, outstationNote: "Travel included for larger jobs." },
+  travel: { mode: "nearby", localRadiusKm: 25, maxTripKm: 80, minOutstationOrder: 2500, outstationNote: "Travel included for larger jobs." },
   contact: { phone: "9000000101", whatsapp: "9000000101", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
   notify: { push: true, whatsapp: true, telegram: false, sms: false },
   photo: "",
@@ -64,6 +66,8 @@ describe("worker registration, database and profile consistency", () => {
       languages: profile.languages,
       city: profile.city,
       area: profile.area,
+      lat: profile.lat,
+      lng: profile.lng,
       price: profile.price,
       dayRate: profile.dayRate,
       visitFee: profile.visitFee,
@@ -93,6 +97,8 @@ describe("worker registration, database and profile consistency", () => {
       headline: profile.headline,
       city: profile.city,
       area: profile.area,
+      lat: profile.lat,
+      lng: profile.lng,
       price: profile.price,
       dayRate: profile.dayRate,
       visitFee: profile.visitFee,
@@ -139,6 +145,8 @@ describe("worker registration, database and profile consistency", () => {
     });
     const publicJson = JSON.stringify(publicResponse.body);
     expect(publicResponse.body["worker"]).not.toHaveProperty("dateOfBirth");
+    expect(publicResponse.body["worker"]).not.toHaveProperty("lat");
+    expect(publicResponse.body["worker"]).not.toHaveProperty("lng");
     expect(publicResponse.body["worker"]).not.toHaveProperty("idNumber");
     expect(publicResponse.body["worker"]).not.toHaveProperty("idImage");
     expect(publicResponse.body["worker"]).not.toHaveProperty("selfie");
@@ -152,6 +160,8 @@ describe("worker registration, database and profile consistency", () => {
     } as never);
     const activeCustomerView = await s.call("GET", `/workers/${workerId}`, customer.token);
     expect(activeCustomerView.body["worker"]).not.toHaveProperty("dateOfBirth");
+    expect(activeCustomerView.body["worker"]).not.toHaveProperty("lat");
+    expect(activeCustomerView.body["worker"]).not.toHaveProperty("lng");
     expect(activeCustomerView.body["worker"].contact.phone).toBe(profile.contact.phone);
     expect(activeCustomerView.body["worker"]).not.toHaveProperty("idNumber");
     expect(activeCustomerView.body["worker"]).not.toHaveProperty("idImage");

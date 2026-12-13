@@ -74,6 +74,8 @@ const workerBody = z
     bio: z.string().max(500).optional(),
     city: z.string().max(40),
     area: z.string().max(60),
+    lat: z.number().min(6).max(38).optional(),
+    lng: z.number().min(68).max(98).optional(),
     experienceYears: z.number(),
     languages: z.array(z.string().max(30)).max(8).optional(),
     skills: z.array(z.string().max(40)).max(12).optional(),
@@ -383,9 +385,9 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { settings: await core.settings() };
   });
   app.get("/workers", async (req, reply) => {
-    const q = parse(z.object({ city: z.string().max(40).optional(), trade: z.string().max(60).optional() }), req.query);
+    const q = parse(z.object({ city: z.string().max(40).optional(), trade: z.string().max(60).optional(), lat: z.coerce.number().min(6).max(38).optional(), lng: z.coerce.number().min(68).max(98).optional() }).superRefine((v, ctx) => { if ((v.lat === undefined) !== (v.lng === undefined)) ctx.addIssue({ code: "custom", path: ["lat"], message: "Latitude and longitude must be supplied together." }); }), req.query);
     const { version, items, matchingCount } = await core.listWorkers(q);
-    const etag = `W/"w${version}-${items.length}-${matchingCount}-${q.city ?? ""}-${q.trade ?? ""}"`;
+    const etag = `W/"w${version}-${items.length}-${matchingCount}-${q.city ?? ""}-${q.trade ?? ""}-${q.lat ?? ""}-${q.lng ?? ""}"`;
     void reply.header("etag", etag).header("cache-control", "public, max-age=15");
     if (req.headers["if-none-match"] === etag) return reply.code(304).send();
     return { workers: items, matchingCount };
@@ -472,8 +474,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
         [typeof body.experienceYears === "number" && body.experienceYears >= 0, "Enter your experience."],
         [Boolean(body.skills?.length), "Select at least one job type."],
         [Boolean(body.bio?.trim()), "Tell customers about you and your work."],
-        [Boolean(body.city?.trim()), "Select your city."],
-        [Boolean(body.area?.trim()), "Enter your area."],
+        [typeof body.lat === "number" && typeof body.lng === "number", "Choose your location and place the pin."],
         [Boolean(body.price && body.price > 0), "Enter your starting price."],
         [Boolean(body.workingDays?.trim()), "Choose your working days."],
         [Boolean(body.hours?.trim()), "Choose your working hours."],
@@ -484,6 +485,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       if (missing) throw new HttpError(400, missing[1]);
       if (!body.travel || !["local", "nearby", "anywhere"].includes(body.travel.mode))
         throw new HttpError(400, "Choose your travel preference.");
+      if (![10, 25, 50, 75].includes(Number(body.travel["localRadiusKm"])))
+        throw new HttpError(400, "Choose a distance from home.");
       if (body.travel.mode !== "local" && !(Number(body.travel["minOutstationOrder"]) >= 500))
         throw new HttpError(400, "Set a minimum order of at least ₹500 for outstation work.");
       if (body.travel.mode === "nearby" && !(Number(body.travel["maxTripKm"]) >= 20))

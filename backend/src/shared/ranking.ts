@@ -152,8 +152,8 @@ function areaOffset(area: string): GeoPoint {
 export function workerPoint(w: {
   city: string;
   area: string;
-  lat?: number;
-  lng?: number;
+  lat?: number | undefined;
+  lng?: number | undefined;
 }): GeoPoint | null {
   // A worker's own pin is only ever used to about 1 km, so nobody can work out where they live.
   if (typeof w.lat === "number" && typeof w.lng === "number")

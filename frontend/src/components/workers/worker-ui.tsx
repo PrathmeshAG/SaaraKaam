@@ -114,11 +114,26 @@ export function TravelNote({
   city: string;
   budget?: number;
 }) {
+  const place = [worker.area, worker.city].filter(Boolean).join(", ") || "Location not specified";
+  if (worker.matchKind === "local") {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <MapPin size={12} /> {place}
+      </span>
+    );
+  }
+  if (worker.matchKind === "outstation") {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-sky-800">
+        <Plane size={12} /> Travels to {city} for larger orders
+      </span>
+    );
+  }
   const s = serveability(worker, city, budget);
   if (s.kind === "local")
     return (
       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <MapPin size={12} /> {worker.area}, {worker.city}
+        <MapPin size={12} /> {place}
       </span>
     );
   return (
@@ -161,10 +176,12 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
           </p>
           <RatingBadge worker={worker} />
         </div>
-        {freeVisit ? <span className="wc-badge is-new">₹0 visit</span> : null}
+        {freeVisit ? <span className="wc-badge is-new">First visit free</span> : null}
       </div>
       <p className="wc-headline">{worker.bio || worker.headline}</p>
       <div className="wc-meta">
+        {typeof worker.matchDistanceKm === "number" && <span>~{worker.matchDistanceKm} km away</span>}
+        {typeof worker.matchMinOrder === "number" && worker.matchMinOrder > 0 && <span>Min. order {formatINR(worker.matchMinOrder)}</span>}
         <TravelNote
           worker={worker}
           city={ctx.city}

@@ -1,7 +1,5 @@
 // Finding where the person is: live location (asked for, never assumed), and naming a spot on the map.
-import { CITIES, areasOf } from "./geo";
 import { loadGoogleMaps } from "./google-maps";
-import { nearestCity } from "./ranking";
 
 export type Located = { lat: number; lng: number };
 
@@ -25,71 +23,24 @@ export function locate(): Promise<Located> {
   });
 }
 
-/** What the profile should become for a live position. Outside every listed city the city is left for the person to type. */
-export function placeFromPosition(
-  p: Located,
-  current: { city: string; locality: string },
-): { city: string; locality: string; lat: number; lng: number; known: boolean } {
-  const hit = nearestCity(p, CITIES);
-  if (!hit) return { ...current, ...p, known: false };
-  return {
-    city: hit.name,
-    locality: hit.name === current.city ? current.locality : (areasOf(hit.name)[0] ?? ""),
-    ...p,
-    known: true,
-  };
-}
-
-export type PlaceHit = { lat: number; lng: number; label: string };
-export type Reversed = { area: string; city: string; line: string };
+export type PlaceHit = { lat: number; lng: number };
 
 const geocode = async (req: google.maps.GeocoderRequest): Promise<google.maps.GeocoderResult[]> => {
   const maps = await loadGoogleMaps();
   const res = await new maps.Geocoder().geocode(req);
   return res.results;
 };
-const part = (r: google.maps.GeocoderResult, ...types: string[]) =>
-  types
-    .map((t) => r.address_components.find((c) => c.types.includes(t))?.long_name)
-    .find(Boolean) ?? "";
-
-/**
- * Turns a map position into words (area, city and an address line) using Google's Geocoding service.
- * Never throws: when it cannot, the person simply types the address.
- */
-export async function reverseGeocode(p: Located): Promise<Reversed | null> {
-  try {
-    const results = await geocode({ location: { lat: p.lat, lng: p.lng }, region: "IN" });
-    const r = results[0];
-    if (!r) return null;
-    const area = part(r, "sublocality_level_1", "sublocality", "neighborhood", "locality");
-    const city = part(r, "locality", "administrative_area_level_2");
-    const line = r.formatted_address.replace(/, India$/, "");
-    return { area, city, line };
-  } catch {
-    return null;
-  }
-}
-
-/** Finds a place by name or address inside India. Returns [] when nothing matches or Google is unreachable. */
+/** Search result coordinates are transient: callers may use them to centre the Google map only. */
 export async function searchPlaces(query: string): Promise<PlaceHit[]> {
   const q = query.trim();
   if (q.length < 3) return [];
   try {
     const results = await geocode({ address: q, componentRestrictions: { country: "IN" } });
-    const usefulTypes = new Set(["street_address", "premise", "subpremise", "establishment", "point_of_interest", "route", "intersection", "neighborhood", "sublocality", "sublocality_level_1", "locality", "administrative_area_level_3"]);
-    const useful = results.filter((r) => r.types.some((t) => usefulTypes.has(t)));
-    const source = useful.length ? useful : results;
-    const seen = new Set<string>();
-    return source.filter((r) => {
-      const key = r.formatted_address.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }).slice(0, 3).map((r) => ({
+    // Use the first geocoder result as a temporary map centre only; do not filter or display its content.
+    // Do not return formatted addresses or address components to the UI/profile layer.
+    return results.slice(0, 1).map((r) => ({
       lat: r.geometry.location.lat(),
       lng: r.geometry.location.lng(),
-      label: r.formatted_address.replace(/, India$/, ""),
     }));
   } catch {
     return [];

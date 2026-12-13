@@ -355,6 +355,13 @@ export type Worker = {
   bio: string;
   city: string;
   area: string;
+  /** Private worker home pin. Public API responses intentionally omit these fields. */
+  lat?: number | undefined;
+  lng?: number | undefined;
+  /** Ephemeral server-calculated discovery metadata; never saved to the worker document. */
+  matchDistanceKm?: number | undefined;
+  matchKind?: "local" | "outstation" | undefined;
+  matchMinOrder?: number | undefined;
   experienceYears: number;
   languages: string[];
   skills: string[];
@@ -523,6 +530,49 @@ export function serveability(worker: Worker, city: string, budget = 0, area = ""
     minOrder: need,
     message: travel.outstationNote || `Will travel to ${city} (about ${distanceKm} km)`,
   };
+}
+
+
+/** Pin-based worker eligibility. Legacy profiles without a home pin keep city-based matching. */
+export function serveabilityAtPoint(
+  worker: Worker,
+  point: { lat: number; lng: number },
+  budget = 0,
+  city = "",
+  area = "",
+): Serveability {
+  const safeWorker = {
+    ...worker,
+    travel: worker.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+    serviceAreas: worker.serviceAreas ?? [],
+  };
+  if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number") {
+    const legacyFit = serveability(safeWorker, city, budget, area);
+    // Same-city legacy workers remain discoverable, but their actual distance is unknown.
+    if (legacyFit.ok && city.trim().toLowerCase() === safeWorker.city.trim().toLowerCase())
+      return { ...legacyFit, distanceKm: null };
+    return legacyFit;
+  }
+  const distanceKm = haversineKm(point, { lat: safeWorker.lat, lng: safeWorker.lng });
+  const rounded = Math.max(0, Math.round(distanceKm));
+  const first = safeWorker.name.split(" ")[0] ?? "This worker";
+  const minOrder = Math.max(0, safeWorker.travel.minOutstationOrder || 0);
+  const none = (message: string): Serveability => ({
+    ok: false, kind: "none", needsBudget: false, distanceKm: rounded, minOrder, message,
+  });
+  if (distanceKm <= safeWorker.travel.localRadiusKm) {
+    return { ok: true, kind: "local", needsBudget: false, distanceKm: rounded, minOrder: 0,
+      message: `${first} works within ${safeWorker.travel.localRadiusKm} km of home.` };
+  }
+  if (safeWorker.travel.mode === "local") return none(`${first} works within ${safeWorker.travel.localRadiusKm} km of home.`);
+  if (safeWorker.travel.mode === "nearby" && distanceKm > safeWorker.travel.maxTripKm)
+    return none(`${first} travels up to ${safeWorker.travel.maxTripKm} km from home.`);
+  if (budget < minOrder) {
+    return { ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0, distanceKm: rounded, minOrder,
+      message: `${first} accepts this distance for orders of ₹${minOrder.toLocaleString("en-IN")} or more.` };
+  }
+  return { ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder,
+    message: `${first} travels here for orders of ₹${minOrder.toLocaleString("en-IN")} or more.` };
 }
 
 /** Short label for cards: "Local only", "Travels within 150 km", "Travels anywhere". */

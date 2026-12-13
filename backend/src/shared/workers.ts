@@ -355,6 +355,9 @@ export type Worker = {
   bio: string;
   city: string;
   area: string;
+  /** Optional home pin. Missing on legacy worker documents. Never exposed in public profiles. */
+  lat?: number | undefined;
+  lng?: number | undefined;
   experienceYears: number;
   languages: string[];
   skills: string[];
@@ -520,6 +523,57 @@ export function serveability(worker: Worker, city: string, budget = 0, area = ""
     distanceKm,
     minOrder: need,
     message: travel.outstationNote || `Will travel to ${city} (about ${distanceKm} km)`,
+  };
+}
+
+
+/**
+ * Location-pin eligibility for live discovery and booking. Coordinates are optional for legacy workers:
+ * those records retain the city-based rule until the worker adds a home pin.
+ */
+export function serveabilityAtPoint(
+  worker: Worker,
+  point: { lat: number; lng: number },
+  budget = 0,
+  city = "",
+  area = "",
+): Serveability {
+  const safeWorker = {
+    ...worker,
+    travel: worker.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+    serviceAreas: worker.serviceAreas ?? [],
+  };
+  if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number" ||
+      !Number.isFinite(safeWorker.lat) || !Number.isFinite(safeWorker.lng)) {
+    return serveability(safeWorker, city, budget, area);
+  }
+  const distanceKm = haversineKm(point, { lat: safeWorker.lat, lng: safeWorker.lng });
+  const rounded = Math.max(0, Math.round(distanceKm));
+  const first = safeWorker.name.split(" ")[0] ?? "This worker";
+  const need = Math.max(0, safeWorker.travel.minOutstationOrder || 0);
+  const none = (message: string): Serveability => ({
+    ok: false, kind: "none", needsBudget: false, distanceKm: rounded, minOrder: need, message,
+  });
+  if (distanceKm <= safeWorker.travel.localRadiusKm) {
+    return {
+      ok: true, kind: "local", needsBudget: false, distanceKm: rounded, minOrder: 0,
+      message: `${first} works within ${safeWorker.travel.localRadiusKm} km of home.`,
+    };
+  }
+  if (safeWorker.travel.mode === "local")
+    return none(`${first} works within ${safeWorker.travel.localRadiusKm} km of home.`);
+  if (safeWorker.travel.mode === "nearby" && distanceKm > safeWorker.travel.maxTripKm)
+    return none(`${first} travels up to ${safeWorker.travel.maxTripKm} km from home.`);
+  if (budget < need) {
+    return {
+      ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0,
+      distanceKm: rounded, minOrder: need,
+      message: `${first} accepts this distance for orders of ₹${need.toLocaleString("en-IN")} or more.`,
+    };
+  }
+  return {
+    ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder: need,
+    message: `${first} travels here for orders of ₹${need.toLocaleString("en-IN")} or more.`,
   };
 }
 
