@@ -117,8 +117,8 @@ export function workerDobError(value: string, now = new Date()): string {
 export function formFrom(
   worker: Worker | undefined,
   phone: string,
-  city: string,
-  area: string,
+  _city: string,
+  _area: string,
   accountName = "",
 ): Form {
   const trade = worker?.trade ?? "";
@@ -131,8 +131,9 @@ export function formFrom(
     trade,
     headline: worker?.headline ?? "",
     bio: worker?.bio ?? "",
-    city: worker?.city ?? city,
-    area: worker?.area ?? area,
+    // New registrations must type/confirm their own area and city; never seed defaults.
+    city: worker?.city ?? "",
+    area: worker?.area ?? "",
     lat: worker?.lat,
     lng: worker?.lng,
     experienceYears: worker?.experienceYears ?? 1,
