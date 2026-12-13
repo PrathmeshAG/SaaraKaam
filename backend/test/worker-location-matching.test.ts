@@ -175,14 +175,28 @@ describe("pin-based worker discovery", () => {
       accepting: true,
       travel: { mode: "nearby", localRadiusKm: 25, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
     });
+    const closerOwner = await s.login("9000000192");
+    const closer = await s.core.saveWorker(closerOwner.id, {
+      trade: "plumber",
+      city: "Nagpur",
+      area: "Dharampeth",
+      lat: 21.2328,
+      lng: 79.1995,
+      price: 250,
+      accepting: true,
+      travel: { mode: "nearby", localRadiusKm: 25, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
+    });
     const response = await s.call("GET", "/workers?city=Kamthi&trade=plumber&lat=21.2333&lng=79.2", null);
     expect(response.status).toBe(200);
-    const listed = (response.body["workers"] as Record<string, unknown>[]).find((item) => item["id"] === worker.id);
+    const rows = response.body["workers"] as Record<string, unknown>[];
+    const listed = rows.find((item) => item["id"] === worker.id);
     expect(listed?.["matchKind"]).toBe("local");
     expect(listed).not.toHaveProperty("matchMinOrder");
     expect(listed).toHaveProperty("matchDistanceKm");
     expect(listed).not.toHaveProperty("lat");
     expect(listed).not.toHaveProperty("lng");
+    expect(rows[0]?.["id"]).toBe(closer.id);
+    expect(rows.findIndex((item) => item["id"] === closer.id)).toBeLessThan(rows.findIndex((item) => item["id"] === worker.id));
   });
 
   it("uses an exact custom home radius for discovery and booking, and persists edits", async () => {
