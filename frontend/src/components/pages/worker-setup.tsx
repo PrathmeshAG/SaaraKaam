@@ -201,6 +201,8 @@ export function WorkerSetupPage() {
     if (!me && accountName) setForm((f) => (f.name ? f : { ...f, name: accountName }));
   }, [me, accountName]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [locationPinConfirmed, setLocationPinConfirmed] = useState(false);
+  const [locationTextConfirmed, setLocationTextConfirmed] = useState(false);
   const [agree, setAgree] = useState(Boolean(me));
   const [busy, setBusy] = useState(false);
   const newId = useRef(uid("worker"));
@@ -295,7 +297,9 @@ export function WorkerSetupPage() {
 
     }
     if (i === 1) {
-      if ((!me || !form.city.trim()) && !validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN })) e["location"] = "Choose your location and place the pin.";
+      const hasPin = validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN });
+      if ((!me || !form.city.trim() || hasPin) && (!hasPin || !locationPinConfirmed)) e["location"] = "Choose or confirm your location pin.";
+      if ((form.area.trim() || form.city.trim()) && !locationTextConfirmed) e["locationText"] = "Confirm the area and city text you want saved.";
       if (![10, 25, 50, 75].includes(form.travel.localRadiusKm)) e["localRadius"] = "Choose how far from home you will work.";
       if (!form.travel.mode) e["travelMode"] = "Choose your travel preference.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
@@ -709,14 +713,14 @@ export function WorkerSetupPage() {
                     value={typeof form.lat === "number" && typeof form.lng === "number" ? { lat: form.lat, lng: form.lng } : null}
                     city={form.city}
                     showPinAddress={false}
-                    onPick={(point) => patch({ lat: point.lat, lng: point.lng })}
+                    onPick={(point) => { setLocationPinConfirmed(true); patch({ lat: point.lat, lng: point.lng }); }}
                   />
                   <label className="grid gap-1 text-sm font-medium">
                     Area / locality
                     <Input
                       value={form.area}
                       maxLength={60}
-                      onChange={(e) => patch({ area: e.target.value })}
+                      onChange={(e) => { setLocationTextConfirmed(false); patch({ area: e.target.value }); }}
                       placeholder="Type your area or locality"
                     />
                   </label>
@@ -725,11 +729,15 @@ export function WorkerSetupPage() {
                     <Input
                       value={form.city}
                       maxLength={40}
-                      onChange={(e) => patch({ city: e.target.value })}
+                      onChange={(e) => { setLocationTextConfirmed(false); patch({ city: e.target.value }); }}
                       placeholder="Type your city or town"
                     />
                   </label>
-                  <p className="text-xs text-muted-foreground">Only the pin you choose and the area/city text you enter are saved. Search suggestions are used only to move the map.</p>
+                  <label className="flex items-start gap-2 text-xs">
+                    <input type="checkbox" checked={locationTextConfirmed} onChange={(e) => setLocationTextConfirmed(e.target.checked)} />
+                    <span>I confirm the area and city text above. Only these user-confirmed details and my confirmed pin are saved; Google search suggestions are used only to move the map.</span>
+                  </label>
+                  {err("locationText")}
                   {err("location")}
                 </div>
               </section>
