@@ -154,9 +154,9 @@ export function LocationPinPicker({
     const seq = ++searchSeq.current;
     setBusy("search");
     const results = await searchPlaces(q);
-    const safeResults = showPinAddress ? results : await Promise.all(results.map(async (hit) => {
-      const place = await reverseGeocode(hit);
-      return { ...hit, label: [place?.area, place?.city].filter(Boolean).join(", ") || "Selected area" };
+    const safeResults = showPinAddress ? results : results.map((hit) => ({
+      ...hit,
+      label: [hit.area, hit.city].filter(Boolean).join(", ") || "Selected area",
     }));
     if (seq === searchSeq.current) setHits(safeResults.slice(0, 3));
     setBusy("");
