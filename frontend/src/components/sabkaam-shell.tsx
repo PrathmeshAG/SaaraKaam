@@ -106,7 +106,7 @@ function PlaceActions({ onDone }: { onDone: () => void }) {
         <LocateFixed size={15} /> {busy ? "Finding you…" : "Use my live location"}
       </Button>
       <p className="text-center text-[11px] text-muted-foreground">
-        Your device GPS pin is used to find nearby workers. City and area text are saved only when you enter or confirm them.
+        Your device GPS pin is compared with worker pins and service areas to find nearby workers. City and area text are saved only when you enter or confirm them.
       </p>
     </div>
   );
