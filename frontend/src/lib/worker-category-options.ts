@@ -9,7 +9,7 @@ export type ServiceCategoryOption = {
 };
 
 const normalize = (value: string) =>
-  value.toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  value.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 function editDistance(a: string, b: string): number {
   if (a === b) return 0;
