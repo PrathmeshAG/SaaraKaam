@@ -557,13 +557,13 @@ export function serveabilityAtPoint(
   const none = (message: string): Serveability => ({
     ok: false, kind: "none", needsBudget: false, distanceKm: rounded, minOrder, message,
   });
-  if (distanceKm <= worker.travel.localRadiusKm) {
+  if (distanceKm <= safeWorker.travel.localRadiusKm) {
     return { ok: true, kind: "local", needsBudget: false, distanceKm: rounded, minOrder: 0,
-      message: `${first} works within ${worker.travel.localRadiusKm} km of home.` };
+      message: `${first} works within ${safeWorker.travel.localRadiusKm} km of home.` };
   }
-  if (worker.travel.mode === "local") return none(`${first} works within ${worker.travel.localRadiusKm} km of home.`);
-  if (worker.travel.mode === "nearby" && distanceKm > worker.travel.maxTripKm)
-    return none(`${first} travels up to ${worker.travel.maxTripKm} km from home.`);
+  if (safeWorker.travel.mode === "local") return none(`${first} works within ${safeWorker.travel.localRadiusKm} km of home.`);
+  if (safeWorker.travel.mode === "nearby" && distanceKm > safeWorker.travel.maxTripKm)
+    return none(`${first} travels up to ${safeWorker.travel.maxTripKm} km from home.`);
   if (budget < minOrder) {
     return { ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0, distanceKm: rounded, minOrder,
       message: `${first} accepts this distance for orders of ₹${minOrder.toLocaleString("en-IN")} or more.` };
