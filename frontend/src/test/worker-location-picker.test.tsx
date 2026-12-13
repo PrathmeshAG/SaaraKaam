@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocationPinPicker } from "@/components/location-pin-picker";
 import { locate } from "@/lib/place";
@@ -27,5 +27,20 @@ describe("manual customer location fallback", () => {
       />,
     );
     expect(screen.getByRole("textbox", { name: "Search village, town or area" })).toBeTruthy();
+  });
+
+  it("requires an explicit click to reconfirm an existing saved pin", () => {
+    const onPick = vi.fn();
+    render(
+      <LocationPinPicker
+        value={{ lat: 18.5204, lng: 73.8567 }}
+        city="Pune"
+        showCurrentLocation={false}
+        onPick={onPick}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm this pin" }));
+    expect(onPick).toHaveBeenCalledWith({ lat: 18.5204, lng: 73.8567 });
   });
 });
