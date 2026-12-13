@@ -90,13 +90,28 @@ describe("worker registration, database and profile consistency", () => {
       skills: profile.skills,
       bio: profile.bio,
       languages: profile.languages,
+      headline: profile.headline,
+      city: profile.city,
+      area: profile.area,
       price: profile.price,
       dayRate: profile.dayRate,
       visitFee: profile.visitFee,
       priceTiers: profile.priceTiers,
+      responseMins: profile.responseMins,
+      accepting: profile.accepting,
+      availableToday: profile.availableToday,
       workingDays: profile.workingDays,
       hours: profile.hours,
+      busyDates: profile.busyDates,
+      busyUntil: profile.busyUntil,
+      serviceAreas: profile.serviceAreas,
+      acceptsUrgent: profile.acceptsUrgent,
       travel: profile.travel,
+      contact: profile.contact,
+      notify: profile.notify,
+      photo: profile.photo,
+      portfolio: profile.portfolio,
+      voiceIntro: profile.voiceIntro,
     });
 
     // A new login for the same Firebase identity must load the same saved worker values.
@@ -158,5 +173,15 @@ describe("worker registration, database and profile consistency", () => {
       reviews: 12,
       jobsDone: 44,
     });
+    const publicAfterEdit = await s.call("GET", `/workers/${workerId}`, null);
+    expect(publicAfterEdit.body["worker"]).toMatchObject({
+      rating: 4.8,
+      reviews: 12,
+      jobsDone: 44,
+      skills: profile.skills,
+      languages: profile.languages,
+      bio: "Updated about text, still saved on the same worker record.",
+    });
+    expect(publicAfterEdit.body["worker"]).not.toHaveProperty("dateOfBirth");
   });
 });
