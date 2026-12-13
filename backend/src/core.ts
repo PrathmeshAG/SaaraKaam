@@ -1639,7 +1639,7 @@ export class Core {
       // Completion is deliberately not part of this counter; cancelled and not-home visits never reach this branch.
       if (!b.visitedAt && Boolean(out.booking.visitedAt) && b.advance === 0) {
         const used = Math.max(worker.freeVisitsUsed ?? 0, Math.min(worker.jobsDone, settings.newWorkerVisits));
-        await tx.update("workers", worker.id, { freeVisitsUsed: used + 1, updatedAt: at });
+        await tx.update("workers", worker.id, { freeVisitsUsed: Math.min(settings.newWorkerVisits, used + 1), updatedAt: at });
       }
       const cancelRequests: { userId: string; bookingId: string }[] = [];
       // A worker who answered their own request already closes that notification locally.
