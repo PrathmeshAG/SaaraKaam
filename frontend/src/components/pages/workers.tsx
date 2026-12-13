@@ -388,6 +388,9 @@ export function WorkersPage({
             : `Abhi ${city} mein koi ${activeTrade.label.toLowerCase()} worker listed nahi hai. Naye workers judne par yahan dikh jayenge.`}
           action={
             <div className="empty-actions">
+              <Button variant="outline" onClick={() => setLocationPickerOpen(true)}>
+                Change location
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => (
