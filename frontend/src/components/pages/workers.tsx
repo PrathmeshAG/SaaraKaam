@@ -206,7 +206,7 @@ export function WorkersPage({
     const here: Worker[] = [];
     const travelling: Worker[] = [];
     for (const w of base) {
-      const s = activePin ? serveabilityAtPoint(w, activePin, budget, city, area) : serveability(w, city, budget, area);
+      const s = activePin ? serveabilityAtPoint(w, activePin, 0, city, area) : serveability(w, city, budget, area);
       if (w.matchKind === "local" || (!w.matchKind && s.kind === "local")) here.push(w);
       else if (w.matchKind === "outstation" || s.ok) travelling.push(w);
     }
