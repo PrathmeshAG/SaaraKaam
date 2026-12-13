@@ -21,7 +21,7 @@ const trades = parseStringField(resolve("src/lib/workers.ts"), "TRADES", "key");
 const cities = parseStringField(resolve("src/lib/geo.ts"), "CITIES", "name");
 if (!trades.length || !cities.length) throw new Error("Could not read app trade/city configuration for sitemap generation.");
 let serviceSlugs = trades;
-const apiBase = process.env.VITE_API_URL?.replace(/\\/$/, "");
+const apiBase = process.env.VITE_API_URL?.replace(/\/$/, "");
 if (apiBase) {
   try {
     const response = await fetch(`${apiBase}/api/categories`, { cache: "no-store" });
