@@ -5,6 +5,12 @@ import { nearestCity } from "./ranking";
 
 export type Located = { lat: number; lng: number };
 
+/** True only for a finite pin inside India. */
+export function validPin(p: Located): boolean {
+  return Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
+    p.lat >= 6 && p.lat <= 38 && p.lng >= 68 && p.lng <= 98;
+}
+
 /** Asks the browser for a position. Rejects with a short sentence a person can act on. */
 export function locate(): Promise<Located> {
   return new Promise((resolve, reject) => {
