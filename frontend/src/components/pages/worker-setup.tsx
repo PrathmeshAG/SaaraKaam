@@ -397,7 +397,7 @@ export function WorkerSetupPage() {
     price: Math.round(Number(form.priceText)),
     // Preserve legacy full-day pricing on edits without exposing it in the form.
     dayRate: me?.dayRate ?? 0,
-    // Empty means automatic (₹100 to ₹500, worked out from distance and the worker's record).
+    // Empty means automatic (₹100 to ₹500, worked out from experience, rating and reliability).
     visitFee:
       form.visitFeeText !== "" && Number(form.visitFeeText) > 0
         ? Math.min(MAX_VISIT_FEE, Math.max(MIN_VISIT_FEE, Math.round(Number(form.visitFeeText))))
