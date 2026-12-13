@@ -49,7 +49,7 @@ const STEPS = [
   "Where you work",
   "Price & time",
   "Contact & links",
-  "Photos",
+  "ID & Photos",
   "Review",
 ] as const;
 const TRIPS = [50, 100, 150, 250, 400];
@@ -249,17 +249,7 @@ export function WorkerSetupPage() {
         if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
       }
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
-      if (needsId) {
-        const p = idProblem(idType, idNumber);
-        if (p) e["idNumber"] = p;
-        if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
-      }
-      if (form.headline.trim().length < 8)
-        e["headline"] = "Write a short line about your work (8+ characters).";
-      if (form.bio.trim().length < 20)
-        e["bio"] = "Tell customers about your work (20+ characters).";
-      if (form.skills.length < 1) e["skills"] = "Pick at least one skill.";
-      if (form.languages.length < 1) e["languages"] = "Pick at least one language.";
+
     }
     if (i === 1) {
       if (!canSaveWorkerCity(form.city, me?.city)) e["city"] = "Aapka shehar abhi live nahi hai";
@@ -284,7 +274,14 @@ export function WorkerSetupPage() {
       if (pro && form.contact.facebook && !parseFacebook(form.contact.facebook))
         e["facebook"] = "Use your Facebook page name or link.";
     }
-    if (i === 4 && storageOn && !form.photo) e["photo"] = "Add your profile photo. It is required.";
+    if (i === 4) {
+      if (needsId) {
+        const problem = idProblem(idType, idNumber);
+        if (problem) e["idNumber"] = problem;
+        if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
+      }
+      if (storageOn && !form.photo) e["photo"] = "Add your profile photo. It is required.";
+    }
     if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -465,7 +462,6 @@ export function WorkerSetupPage() {
         })}
       </ol>
 
-      <div className="worker-setup-preview-toggle lg:hidden"><Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen((open) => !open)} aria-expanded={previewOpen}>{previewOpen ? "Hide preview" : "Preview"}</Button></div>
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <form
           className="worker-setup-form grid content-start gap-5"
@@ -476,11 +472,9 @@ export function WorkerSetupPage() {
           }}
           noValidate
         >
-          <div className="worker-setup-progress" aria-label={`Step ${step + 1} of 6`}><div className="worker-setup-progress-copy"><span>STEP {step + 1} OF 6</span><span>{Math.round(((step + 1) / STEPS.length) * 100)}%</span></div><div className="worker-setup-progress-track" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={6}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div></div>
-          <header className="worker-setup-step-heading"><h2>{["About you", "Where you work", "Your rates & availability", "Contact details", "Your photos", "Review your profile"][step]}</h2><p>{["Tell customers who you are, what you do and the skills you bring.", "Set your service location and how far you are comfortable travelling.", "Share your starting price, working hours and booking preferences.", "Choose how customers can reach you after booking.", "Add a profile photo and examples of your work.", "Review your details and confirm your profile before submitting."][step]}</p></header>
           {step === 0 && (
             <>
-              <section className="worker-setup-section"><h3>About you</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
+              <section className="worker-setup-section"><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
                 Date of birth
                 <Input
                   type="date"
@@ -515,29 +509,6 @@ export function WorkerSetupPage() {
                 )}
                 {err("name")}
               </label>
-              {needsId && (
-                <fieldset className="grid gap-3 rounded-lg border border-border p-3">
-                  <legend className="px-1 text-sm font-semibold">Government ID (required)</legend>
-                  <p className="text-xs text-muted-foreground">
-                    Customers trust workers whose ID is on file. Give the full ID number and a clear photo of the ID. They are stored
-                    encrypted and only our verification team can see them. The green “ID verified” tick comes after they check it.
-                  </p>
-                  <IdFields
-                    idType={idType}
-                    onIdType={(value) => { setIdType(value); invalidateStep(0); }}
-                    idNumber={idNumber}
-                    onIdNumber={(value) => { setIdNumber(value); invalidateStep(0); }}
-                    image={idImage}
-                    onImage={(value) => { setIdImage(value); invalidateStep(0); }}
-                    numberError={errors["idNumber"]}
-                    imageError={errors["idImage"]}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Name on the ID must be the same as the name above ({form.name.trim() || "your name"}).{" "}
-                    <strong>Once you register, you cannot edit the ID.</strong> To change it later, you will have to contact support.
-                  </p>
-                </fieldset>
-              )}
               {idOnFile && state.verification && (
                 <p className="rounded-lg bg-muted p-3 text-sm">
                   Government ID on file: <strong>{state.verification.idType} ending {state.verification.idLast4}</strong>. It cannot be changed
@@ -565,7 +536,7 @@ export function WorkerSetupPage() {
                   {!categories.some((item) => item.slug === form.trade) && <option value={form.trade}>{tradeOf(form.trade)?.label ?? form.trade}</option>}
                 </select>
               </label>
-              <label className="grid gap-1 text-sm font-medium">
+              {me && <label className="grid gap-1 text-sm font-medium">
                 One line about you
                 <Input
                   value={form.headline}
@@ -575,8 +546,8 @@ export function WorkerSetupPage() {
                   aria-invalid={Boolean(errors["headline"])}
                 />
                 {err("headline")}
-              </label>
-              <label className="grid gap-1 text-sm font-medium">
+              </label>}
+              {me && <label className="grid gap-1 text-sm font-medium">
                 About your work
                 <Textarea
                   rows={4}
@@ -589,17 +560,16 @@ export function WorkerSetupPage() {
                   {form.bio.length}/500
                 </span>
                 {err("bio")}
-              </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Years of experience: {form.experienceYears}
-                <input
-                  type="range"
-                  min={0}
-                  max={40}
-                  value={form.experienceYears}
-                  onChange={(e) => patch({ experienceYears: Number(e.target.value) })}
-                />
-              </label>
+              </label>}
+              <div className="grid gap-2 text-sm font-medium">
+                <span>Years of experience</span>
+                <div className="flex items-center gap-3">
+                  <Button type="button" variant="outline" size="icon" aria-label="Decrease experience" disabled={form.experienceYears <= 0} onClick={() => patch({ experienceYears: Math.max(0, form.experienceYears - 1) })}>−</Button>
+                  <strong className="min-w-10 text-center tabular-nums">{form.experienceYears}</strong>
+                  <Button type="button" variant="outline" size="icon" aria-label="Increase experience" disabled={form.experienceYears >= 40} onClick={() => patch({ experienceYears: Math.min(40, form.experienceYears + 1) })}>+</Button>
+                  <span className="text-xs font-normal text-muted-foreground">years</span>
+                </div>
+              </div>
 </div></section>              <section className="worker-setup-section"><h3>Skills & languages</h3><div className="worker-setup-section-body">              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
                 <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
                 <div className="flex flex-wrap gap-1.5">
@@ -615,7 +585,7 @@ export function WorkerSetupPage() {
                     </button>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">Add a custom skill <span className="worker-setup-optional-tag">Optional</span></p>
+                {me && <><p className="mt-2 text-xs text-muted-foreground">Add a custom skill <span className="worker-setup-optional-tag">Optional</span></p>
                 <Input
                   className="mt-2"
                   placeholder="Add your own skill and press Enter"
@@ -628,10 +598,10 @@ export function WorkerSetupPage() {
                       patch({ skills: [...form.skills, v] });
                     e.currentTarget.value = "";
                   }}
-                />
+                /></>}
                 {err("skills")}
               </fieldset>
-              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["languages"])}>
+              {me && <fieldset tabIndex={-1} aria-invalid={Boolean(errors["languages"])}>
                 <legend className="mb-1.5 text-sm font-medium">Languages you speak</legend>
                 <div className="flex flex-wrap gap-1.5">
                   {LANGUAGES.map((l) => (
@@ -647,7 +617,7 @@ export function WorkerSetupPage() {
                   ))}
                 </div>
                 {err("languages")}
-              </fieldset>
+              </fieldset>}
 </div></section>            </>
           )}
 
@@ -1130,6 +1100,29 @@ export function WorkerSetupPage() {
 
           {step === 4 && (
             <>
+              {needsId && (
+                <fieldset className="grid gap-3 rounded-lg border border-border p-3">
+                  <legend className="px-1 text-sm font-semibold">Government ID (required)</legend>
+                  <p className="text-xs text-muted-foreground">
+                    Customers trust workers whose ID is on file. Give the full ID number and a clear photo of the ID. They are stored
+                    encrypted and only our verification team can see them. The green “ID verified” tick comes after they check it.
+                  </p>
+                  <IdFields
+                    idType={idType}
+                    onIdType={(value) => { setIdType(value); invalidateStep(0); }}
+                    idNumber={idNumber}
+                    onIdNumber={(value) => { setIdNumber(value); invalidateStep(0); }}
+                    image={idImage}
+                    onImage={(value) => { setIdImage(value); invalidateStep(0); }}
+                    numberError={errors["idNumber"]}
+                    imageError={errors["idImage"]}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Name on the ID must be the same as the name above ({form.name.trim() || "your name"}).{" "}
+                    <strong>Once you register, you cannot edit the ID.</strong> To change it later, you will have to contact support.
+                  </p>
+                </fieldset>
+              )}
               <section className="worker-setup-section"><h3>Profile photo</h3><div className="worker-setup-section-body">              <div data-worker-field="photo">
                 <p className="mb-2 text-sm font-medium">
                   Your photo{" "}
@@ -1362,6 +1355,7 @@ export function WorkerSetupPage() {
             <Button
               type="button"
               variant="ghost"
+              className={step === 0 ? "invisible" : undefined}
               disabled={step === 0}
               onClick={() => setStep((s) => Math.max(0, s - 1))}
             >
@@ -1374,14 +1368,14 @@ export function WorkerSetupPage() {
           </div>
         </form>
 
-        <aside className={`worker-setup-preview grid content-start gap-3 ${previewOpen ? "is-open" : ""}`}>
+        {step === 5 && <aside className={`worker-setup-preview grid content-start gap-3 ${previewOpen ? "is-open" : ""}`}>
           <p className="text-sm font-semibold">How customers will see you</p>
           <WorkerCard worker={preview} ctx={{ city: form.city, area: form.area }} />
           <p className="text-xs text-muted-foreground">
             New profiles are checked by the SaaraKaam team, usually within a day. Verified workers
             rank higher.
           </p>
-        </aside>
+        </aside>}
       </div>
       </div>
     </PageFrame>
