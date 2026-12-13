@@ -61,6 +61,36 @@ describe("worker registration needs a government ID with its photo", () => {
     expect((await s.call("GET", "/sync?since=0", w.token)).body["worker"]).toBeNull(); // nothing was created
   });
 
+
+  it("requires complete fields for a new worker but still accepts partial updates after registration", async () => {
+    const s = await setup("memory");
+    const incomplete = await s.login("9811111122");
+    const missingDob = await s.call("PUT", "/me/worker", incomplete.token, {
+      ...profile,
+      dateOfBirth: "",
+      govId: { ...govId, nameOnId: "Person 9811111122" },
+    });
+    expect(missingDob.status).toBe(400);
+    expect(missingDob.body["error"]).toMatch(/date of birth/i);
+    expect((await s.call("GET", "/sync?since=0", incomplete.token)).body["worker"]).toBeNull();
+
+    const existing = await s.login("9811111133");
+    const created = await s.call("PUT", "/me/worker", existing.token, {
+      ...profile,
+      name: "Person 9811111133",
+      govId: { ...govId, nameOnId: "Person 9811111133" },
+    });
+    expect(created.status).toBe(200);
+    const partial = await s.call("PUT", "/me/worker", existing.token, { bio: "Updated profile description." });
+    expect(partial.status).toBe(200);
+    expect(partial.body["worker"]).toMatchObject({
+      name: "Person 9811111133",
+      trade: "plumber",
+      city: "Nagpur",
+      bio: "Updated profile description.",
+    });
+  });
+
   it("registers with number and photo; only the last 4 reach the worker's screen; the badge waits for staff", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
