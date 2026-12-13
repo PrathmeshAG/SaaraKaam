@@ -295,7 +295,7 @@ export function BookingForm({
       )}
       {pinCityUnknown && pin && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950" role="status">
-          Ye pin supported city ke paas nahi hai. Booking city {city} hi rahegi.
+          Ye pin suggested city list ke paas nahi hai. Apna city/town type karein; distance matching exact pin se hoga.
         </p>
       )}
       <ol className="wizard-steps" aria-label="Booking steps">
