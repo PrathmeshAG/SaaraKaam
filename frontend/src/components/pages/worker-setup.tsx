@@ -449,7 +449,8 @@ export function WorkerSetupPage() {
 
   const submit = async () => {
     for (let i = 0; i <= 5; i += 1) {
-      if (me && i !== step) continue;
+      // Existing profiles must explicitly reconfirm stored location data before any save.
+      if (me && i !== step && i !== 1) continue;
       if (!validate(i)) {
         setStep(i);
         toast.error("Please fix the highlighted fields");
