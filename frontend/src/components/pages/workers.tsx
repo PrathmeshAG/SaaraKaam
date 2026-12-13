@@ -8,6 +8,7 @@ import "./workers-hub.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WorkerCard } from "@/components/workers/worker-ui";
+import { LocationPinPicker, type Pin } from "@/components/location-pin-picker";
 import { useDemoState } from "@/lib/demo-state";
 import { api, apiEnabled } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -16,6 +17,7 @@ import { useNow } from "@/lib/use-now";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
+import { locate, reverseGeocode } from "@/lib/place";
 import {
   SORTS,
   type Trade,
@@ -59,6 +61,36 @@ export function WorkersPage({
   const lang = state.settings.language;
   const [query, setQuery] = useState(qParam ?? "");
   const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city));
+  const [customerPin, setCustomerPin] = useState<Pin | null>(() =>
+    typeof state.profile.lat === "number" && typeof state.profile.lng === "number"
+      ? { lat: state.profile.lat, lng: state.profile.lng }
+      : null,
+  );
+  const [customerArea, setCustomerArea] = useState(state.profile.locality ?? "");
+  const [locationPickerOpen, setLocationPickerOpen] = useState(
+    !(typeof state.profile.lat === "number" && typeof state.profile.lng === "number"),
+  );
+  const [locationError, setLocationError] = useState("");
+  const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
+  useEffect(() => {
+    if (cityOverride?.trim() || customerPin) return;
+    let cancelled = false;
+    void locate().then(async (point) => {
+      if (cancelled) return;
+      setCustomerPin(point);
+      const place = await reverseGeocode(point);
+      if (cancelled) return;
+      if (place?.city) setCity(place.city);
+      setCustomerArea(place?.area ?? "");
+      setLocationPickerOpen(false);
+      setLocationError("");
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      setLocationError(error instanceof Error ? error.message : "Allow location or search for a place.");
+      setLocationPickerOpen(true);
+    });
+    return () => { cancelled = true; };
+  }, [cityOverride, customerPin]);
   useEffect(() => {
     if (cityOverride?.trim()) setCity(cityOverride.trim());
     const sync = () => {
@@ -87,7 +119,7 @@ export function WorkersPage({
 
   const budgetOk = isValidBudget(budgetText);
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
-  const ctx = { city, area, budget };
+  const ctx = { city, area, budget, ...(activePin ? { lat: activePin.lat, lng: activePin.lng } : {}) };
 
   const activeTrade = trade;
   useEffect(() => {
@@ -96,34 +128,46 @@ export function WorkersPage({
   }, [activeTrade]);
   const isSeoRoute = Boolean(cityOverride?.trim());
   // Seed profiles are demo examples, not real availability for SEO landing pages.
-  const cityWorkers = seoPage ? workers.filter((w) => w.source !== "seed") : workers;
+  const cityWorkers = seoPage ? workers.filter((w) => w.source !== "seed") : (matchedWorkers ?? workers);
   const seoWorkerCount = isSeoRoute && activeTrade
     ? cityWorkers.filter((w) => w.accepting && w.trade === activeTrade.key && serveability(w, city, 0, area).ok).length
     : 0;
 
   useEffect(() => {
-    if (!activeTrade || !city) {
+    if (!activeTrade || (!city && !activePin)) {
       setMatchingWorkerCount(0);
+      setMatchedWorkers(null);
       return;
     }
-    const localCount = cityWorkers.filter(
+    const localCount = workers.filter(
       (w) => w.trade === activeTrade.key && serveability(w, city, 0, area).ok,
     ).length;
     if (!apiEnabled) {
+      setMatchedWorkers(null);
       setMatchingWorkerCount(localCount);
       return;
     }
     let cancelled = false;
+    const params = new URLSearchParams({ trade: activeTrade.key });
+    if (city) params.set("city", city);
+    if (activePin) {
+      params.set("lat", String(activePin.lat));
+      params.set("lng", String(activePin.lng));
+    }
     setMatchingWorkerCount(0);
-    void api<{ matchingCount: number }>(
-      `/workers?city=${encodeURIComponent(city)}&trade=${encodeURIComponent(activeTrade.key)}`,
-    ).then((result) => {
-      if (!cancelled) setMatchingWorkerCount(result.matchingCount);
-    }).catch(() => {
-      if (!cancelled) setMatchingWorkerCount(localCount);
-    });
+    void api<{ workers: Worker[]; matchingCount: number }>(`/workers?${params.toString()}`)
+      .then((result) => {
+        if (cancelled) return;
+        setMatchedWorkers(result.workers);
+        setMatchingWorkerCount(result.matchingCount);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setMatchedWorkers(null);
+        setMatchingWorkerCount(localCount);
+      });
     return () => { cancelled = true; };
-  }, [activeTrade?.key, city, workers, seoPage]);
+  }, [activeTrade?.key, city, activePin?.lat, activePin?.lng, workers, area]);
 
   useEffect(() => {
     if (!isSeoRoute) return;
@@ -159,17 +203,17 @@ export function WorkersPage({
     const travelling: Worker[] = [];
     for (const w of base) {
       const s = serveability(w, city, budget, area);
-      if (s.kind === "local") here.push(w);
-      else if (s.ok) travelling.push(w);
+      if (w.matchKind === "local" || (!w.matchKind && s.kind === "local")) here.push(w);
+      else if (w.matchKind === "outstation" || s.ok) travelling.push(w);
     }
     return {
-      here: sortWorkers(here, sort, ctx),
-      travelling: sortWorkers(travelling, sort, ctx),
+      here: sortWorkers(here, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? Number.POSITIVE_INFINITY)),
+      travelling: sortWorkers(travelling, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? Number.POSITIVE_INFINITY)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, city, area, budget, sort]);
 
-  const featured = useMemo(() => here.filter((w) => isPremium(w)), [here]);
+  const featured = useMemo(() => activePin ? [] : here.filter((w) => isPremium(w)), [here, activePin]);
   const choose = (key: string | null) => {
     if (key) {
       const url = getServiceUrl(key, city || "Wardha");
@@ -199,21 +243,50 @@ export function WorkersPage({
 
   if (!hasLocation) {
     return (
-      <PageFrame title="Pehle apni location chunein" description="Workers dekhne ke liye header se browse city choose karein.">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Browse city set nahi hai. Header picker se supported city choose karein.</p>
-          <Button size="lg" className="mt-3" onClick={openHeaderLocationPicker}>Choose location</Button>
+      <PageFrame title="Choose your location" description="Use your current location or search for your village, town or area to find nearby workers.">
+        <div className="rounded-xl border border-border bg-card p-4 grid gap-3">
+          {locationError && <p className="form-error" role="alert">{locationError}</p>}
+          <LocationPinPicker
+            value={customerPin}
+            city={city}
+            onPick={(point, _label, selectedArea, selectedCity) => {
+              setCustomerPin(point);
+              setCustomerArea(selectedArea ?? "");
+              if (selectedCity?.trim()) setCity(selectedCity.trim());
+              setLocationPickerOpen(false);
+              setLocationError("");
+            }}
+          />
         </div>
       </PageFrame>
     );
   }
 
   const locationLine = (
-    <p className="mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-      Showing workers in <strong className="font-semibold text-foreground">{city}</strong>
-      {" — "}
-      <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={openHeaderLocationPicker}>Change</button>
-    </p>
+    <>
+      <p className="mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        Showing workers {activePin ? "near" : "in"} <strong className="font-semibold text-foreground">{city || "your selected place"}</strong>
+        {activePin ? " · approximate distance" : ""}
+        {" — "}
+        <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={() => cityOverride?.trim() ? openHeaderLocationPicker() : setLocationPickerOpen((open) => !open)}>Change location</button>
+      </p>
+      {locationPickerOpen && !cityOverride?.trim() && (
+        <div className="mb-4 grid gap-2 rounded-xl border border-border bg-card p-3">
+          {locationError && <p className="form-error" role="alert">{locationError}</p>}
+          <LocationPinPicker
+            value={customerPin}
+            city={city}
+            onPick={(point, _label, selectedArea, selectedCity) => {
+              setCustomerPin(point);
+              setCustomerArea(selectedArea ?? "");
+              if (selectedCity?.trim()) setCity(selectedCity.trim());
+              setLocationPickerOpen(false);
+              setLocationError("");
+            }}
+          />
+        </div>
+      )}
+    </>
   );
 
   // ----- Category hub -----
