@@ -210,7 +210,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
         </span>
         <span>
           <small>Visit charge</small>
-          <strong>{freeVisit ? `Free · then ${formatINR(visitCharge(worker, worker.matchDistanceKm ?? null))}` : formatINR(visitCharge(worker, worker.matchDistanceKm ?? null))}</strong>
+          <strong>{freeVisit ? `Free · then ${formatINR(visitCharge(worker))}` : formatINR(visitCharge(worker))}</strong>
         </span>
         <em>
           Book <ChevronRight size={14} />
