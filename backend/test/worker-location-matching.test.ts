@@ -110,7 +110,8 @@ describe("pin-based worker discovery", () => {
     const response = await s.call("GET", "/workers?city=Kamthi&trade=plumber&lat=21.2333&lng=79.2", null);
     expect(response.status).toBe(200);
     const listed = (response.body["workers"] as Record<string, unknown>[]).find((item) => item["id"] === worker.id);
-    expect(listed).toMatchObject({ matchKind: "local", matchMinOrder: undefined });
+    expect(listed?.["matchKind"]).toBe("local");
+    expect(listed).not.toHaveProperty("matchMinOrder");
     expect(listed).toHaveProperty("matchDistanceKm");
     expect(listed).not.toHaveProperty("lat");
     expect(listed).not.toHaveProperty("lng");
