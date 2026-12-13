@@ -60,7 +60,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
   // Step 2: empty location is blocked; then pin the worker's home location.
   await page.getByRole("button", { name: /^Next/ }).click();
-  await page.getByText("Choose your location and place the pin.").waitFor({ state: "visible" });
+  await page.getByText("Choose or confirm your location pin.").waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Use my current location" }).click();
   // GPS supplies only the pin; city and area are explicit user-entered profile text.
   await page.getByLabel("City / town").fill("Nagpur");
