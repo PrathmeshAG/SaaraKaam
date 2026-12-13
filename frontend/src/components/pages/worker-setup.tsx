@@ -146,11 +146,9 @@ function formFrom(
 export function WorkerSetupPage() {
   const { state, me, saveWorker } = useDemoState();
   const { categories } = useCategories();
-  const [categorySearch, setCategorySearch] = useState("");
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: Boolean(me?.travel.outstationNote) });
   const toggleOptional = (key: string) => setOptionalOpen((current) => ({ ...current, [key]: !current[key] }));
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
@@ -517,24 +515,21 @@ export function WorkerSetupPage() {
               )}
 </div></section>              <section className="worker-setup-section"><h3>Your work</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
                 Your work
-                <Input aria-label="Search service category" value={categorySearch} onChange={(e) => setCategorySearch(e.target.value)} placeholder="Search your service…" />
-                <select
-                  className="full-select"
-                  value={form.trade}
+                <Input
+                  aria-label="Search and select your work type"
+                  list="worker-work-types"
+                  value={selectedCategory?.name ?? trade?.label ?? form.trade}
+                  placeholder="Search your service…"
                   onChange={(e) => {
-                    const key = e.target.value;
-                    if (!isTradeKey(key)) return;
-                    const pricingKey = categories.find((item) => item.slug === key)?.pricingLike ?? key;
-                    patch({ trade: key as TradeKey, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
+                    const selected = categories.find((item) => item.name.toLowerCase() === e.target.value.toLowerCase() || item.slug === e.target.value);
+                    if (!selected || !isTradeKey(selected.slug)) return;
+                    const pricingKey = selected.pricingLike ?? selected.slug;
+                    patch({ trade: selected.slug as TradeKey, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
                   }}
-                >
-                  {Array.from(new Set(categories.filter((item) => item.name.toLowerCase().includes(categorySearch.toLowerCase()) || item.group.toLowerCase().includes(categorySearch.toLowerCase()) || item.keywords.some((word) => word.toLowerCase().includes(categorySearch.toLowerCase()))).map((item) => item.group))).map((group) => (
-                    <optgroup key={group} label={group}>
-                      {categories.filter((item) => item.group === group && (item.name.toLowerCase().includes(categorySearch.toLowerCase()) || item.group.toLowerCase().includes(categorySearch.toLowerCase()) || item.keywords.some((word) => word.toLowerCase().includes(categorySearch.toLowerCase())))).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-                    </optgroup>
-                  ))}
-                  {!categories.some((item) => item.slug === form.trade) && <option value={form.trade}>{tradeOf(form.trade)?.label ?? form.trade}</option>}
-                </select>
+                />
+                <datalist id="worker-work-types">
+                  {categories.map((item) => <option key={item.slug} value={item.name} />)}
+                </datalist>
               </label>
               {me && <label className="grid gap-1 text-sm font-medium">
                 One line about you
@@ -1109,11 +1104,11 @@ export function WorkerSetupPage() {
                   </p>
                   <IdFields
                     idType={idType}
-                    onIdType={(value) => { setIdType(value); invalidateStep(0); }}
+                    onIdType={(value) => { setIdType(value); invalidateStep(4); }}
                     idNumber={idNumber}
-                    onIdNumber={(value) => { setIdNumber(value); invalidateStep(0); }}
+                    onIdNumber={(value) => { setIdNumber(value); invalidateStep(4); }}
                     image={idImage}
-                    onImage={(value) => { setIdImage(value); invalidateStep(0); }}
+                    onImage={(value) => { setIdImage(value); invalidateStep(4); }}
                     numberError={errors["idNumber"]}
                     imageError={errors["idImage"]}
                   />
@@ -1268,8 +1263,8 @@ export function WorkerSetupPage() {
                 </div>
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
-                  <div><span>Starting price</span><strong>{formatINR(Number(form.priceText)||0)}</strong></div>
-                  <div><span>Visit fee</span><strong>{form.visitFeeText ? formatINR(Number(form.visitFeeText)) : "Auto-calculated"}</strong></div>
+                  <div><span>Starting price</span><strong>{formatINR(startFrom({ price: Number(form.priceText) || 0, priceTiers: form.tiers.map((t) => ({ label: t.label, from: Number(t.from) || 0 })) }).amount)}</strong></div>
+                  <div><span>Visit fee</span><strong>{form.visitFeeText ? formatINR(Number(form.visitFeeText)) : "Auto-calculated · first 3 visits free"}</strong></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>
@@ -1352,15 +1347,16 @@ export function WorkerSetupPage() {
           )}
 
           <div className="worker-setup-actions flex justify-between gap-2 border-t border-border pt-4">
+            {step > 0 && (
             <Button
               type="button"
               variant="ghost"
-              className={step === 0 ? "invisible" : undefined}
               disabled={step === 0}
               onClick={() => setStep((s) => Math.max(0, s - 1))}
             >
               Back
             </Button>
+            )}
             <Button type="submit" disabled={busy} className="worker-setup-next">
               {step === STEPS.length - 1 ? (me ? "Save profile" : "Submit for review") : "Next"}{" "}
               <ArrowRight size={14} />
