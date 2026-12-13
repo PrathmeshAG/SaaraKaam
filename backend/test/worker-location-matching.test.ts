@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
-import { bookingProblem } from "../src/domain/engine.js";
+import { bookingProblem, buildBooking } from "../src/domain/engine.js";
 import { defaultAdminSettings } from "../src/shared/admin-data.js";
 import { haversineKm } from "../src/shared/geo.js";
 import { seedWorkers, serveabilityAtPoint, type Worker, type TravelMode } from "../src/shared/workers.js";
@@ -82,6 +82,12 @@ describe("pin-based worker discovery", () => {
       };
       expect(bookingProblem(worker, "customer-1", input, defaultAdminSettings(), false)).toContain("₹500");
       expect(bookingProblem(worker, "customer-1", { ...input, estimate: 500 }, defaultAdminSettings(), false)).toBeNull();
+      const built = buildBooking(worker, { id: "customer-1", name: "Customer", phone: "9000000001" }, {
+        id: "booking-location-1", at: "2026-10-27T10:00:00.000Z", ...input,
+        estimate: 500, kind: "fixed", urgent: true, date: "2026-10-27", time: "ASAP",
+        sizeLabel: "Small", problem: "Repair a leaking pipe", note: "",
+      }, defaultAdminSettings(), "booking-location-1", "group-location-1");
+      expect("error" in built ? built.error : built.booking.status).toBe("Requested");
     }
   });
 
