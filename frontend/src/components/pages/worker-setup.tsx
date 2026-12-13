@@ -122,9 +122,7 @@ export function formFrom(
   accountName = "",
 ): Form {
   const trade = worker?.trade ?? "";
-  const savedRadius = worker?.travel?.localRadiusKm ?? 10;
-  const localRadiusKm = [10, 25, 50, 75].reduce((best, value) =>
-    Math.abs(value - savedRadius) < Math.abs(best - savedRadius) ? value : best, 10);
+  const localRadiusKm = worker?.travel?.localRadiusKm ?? 10;
   return {
     // A new worker starts with the name from their Google / sign-in account, so it is not typed twice.
     name: worker?.name ?? accountName,
@@ -195,6 +193,9 @@ export function WorkerSetupPage() {
       state.profile.locality,
       state.signedIn ? state.profile.name.trim() : "",
     ),
+  );
+  const [customRadiusOpen, setCustomRadiusOpen] = useState(
+    () => ![10, 25, 50, 75].includes(form.travel.localRadiusKm),
   );
   const accountName = state.signedIn ? state.profile.name.trim() : "";
   // The account can finish loading after this page opens: fill the name in then, if still empty.
@@ -301,7 +302,8 @@ export function WorkerSetupPage() {
       const hasPin = validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN });
       if ((!me || !form.city.trim() || hasPin) && (!hasPin || !locationPinConfirmed)) e["location"] = "Choose or confirm your location pin.";
       if ((form.area.trim() || form.city.trim()) && !locationTextConfirmed) e["locationText"] = "Confirm the area and city text you want saved.";
-      if (![10, 25, 50, 75].includes(form.travel.localRadiusKm)) e["localRadius"] = "Choose how far from home you will work.";
+      if (!Number.isInteger(form.travel.localRadiusKm) || form.travel.localRadiusKm < 1 || form.travel.localRadiusKm > 200)
+        e["localRadius"] = "Enter a distance between 1 and 200 km";
       if (!form.travel.mode) e["travelMode"] = "Choose your travel preference.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
@@ -752,13 +754,27 @@ export function WorkerSetupPage() {
                     <legend className="mb-1.5 text-sm font-medium">How far from home will you work? <span className="text-destructive">*</span></legend>
                     <div className="flex flex-wrap gap-2" role="group" aria-label="Distance from home">
                       {[10, 25, 50, 75].map((km) => (
-                        <button key={km} type="button" aria-pressed={form.travel.localRadiusKm === km}
-                          onClick={() => patch({ travel: { ...form.travel, localRadiusKm: km } })}
-                          className={`rounded-full border px-4 py-2 text-sm ${form.travel.localRadiusKm === km ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                        <button key={km} type="button" aria-pressed={!customRadiusOpen && form.travel.localRadiusKm === km}
+                          onClick={() => { setCustomRadiusOpen(false); patch({ travel: { ...form.travel, localRadiusKm: km } }); }}
+                          className={`rounded-full border px-4 py-2 text-sm ${!customRadiusOpen && form.travel.localRadiusKm === km ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
                           {km} km
                         </button>
                       ))}
+                      <button type="button" aria-pressed={customRadiusOpen}
+                        onClick={() => setCustomRadiusOpen(true)}
+                        className={`rounded-full border px-4 py-2 text-sm ${customRadiusOpen ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                        Custom
+                      </button>
                     </div>
+                    {customRadiusOpen && (
+                      <label className="mt-2 grid max-w-xs gap-1 text-sm font-medium">
+                        Distance from home (km)
+                        <Input type="number" inputMode="numeric" min={1} max={200} step={1}
+                          value={form.travel.localRadiusKm || ""}
+                          onChange={(e) => patch({ travel: { ...form.travel, localRadiusKm: e.target.value === "" ? 0 : Number(e.target.value) } })}
+                          aria-invalid={Boolean(errors["localRadius"])} placeholder="Enter 1–200 km" />
+                      </label>
+                    )}
                     {err("localRadius")}
                   </fieldset>
                   <fieldset>

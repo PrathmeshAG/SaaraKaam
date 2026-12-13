@@ -27,4 +27,16 @@ describe("worker setup legacy records", () => {
     expect(form.contact.whatsapp).toBe("9876543210");
     expect(form.languages).toEqual(["Marathi"]);
   });
+
+  it("preserves an exact custom home radius when an existing worker profile is edited", () => {
+    const worker = {
+      id: "custom-radius-worker", name: "Custom Radius Worker", trade: "plumber",
+      city: "Nagpur", area: "", experienceYears: 4, skills: ["Leak repair"],
+      languages: ["Marathi"], price: 300, photo: "", portfolio: [], priceTiers: [],
+      travel: { mode: "local", localRadiusKm: 37, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+    } as unknown as Worker;
+    const form = formFrom(worker, "9876543210", "Nagpur", "", "Custom Radius Worker");
+    expect(form.travel.localRadiusKm).toBe(37);
+  });
 });
+
