@@ -761,9 +761,10 @@ export class Core {
       const today = new Date(this.clock());
       const todayDay = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
       const birthDay = Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate());
+      const oldestAllowedDay = Date.UTC(today.getUTCFullYear() - 80, today.getUTCMonth(), today.getUTCDate());
       let age = today.getUTCFullYear() - parsed.getUTCFullYear();
       if (today.getUTCMonth() < parsed.getUTCMonth() || (today.getUTCMonth() === parsed.getUTCMonth() && today.getUTCDate() < parsed.getUTCDate())) age -= 1;
-      if (birthDay > todayDay || age > 80) throw new HttpError(400, "Enter a valid date of birth.");
+      if (birthDay > todayDay || birthDay < oldestAllowedDay || age > 80) throw new HttpError(400, "Enter a valid date of birth.");
       if (age < 18) throw new HttpError(400, "You must be 18 or older to register");
     }
     const record: WorkerDoc = withMediaKept(
