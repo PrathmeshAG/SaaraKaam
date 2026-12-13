@@ -1302,7 +1302,7 @@ export function WorkerSetupPage() {
                 <div className="worker-review-summary-title">Profile snapshot</div>
                 <div className="worker-review-person">
                   {form.photo ? <img src={form.photo} alt="" /> : <span className="worker-review-avatar">{form.name.trim().slice(0,1).toUpperCase() || "W"}</span>}
-                  <div><strong>{form.name || "Your name"}</strong><span>{trade?.label || form.trade} · {form.experienceYears} yrs experience</span><small>{form.area ? form.area + ", " : ""}{form.city}</small></div>
+                  <div><strong>{form.name || "Your name"}</strong><span>{trade?.label || form.trade} · {form.experienceYears} yrs experience</span><small>{[form.area, form.city].filter(Boolean).join(", ") || "Location not set"}</small></div>
                 </div>
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
