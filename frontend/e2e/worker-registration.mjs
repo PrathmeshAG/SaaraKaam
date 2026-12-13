@@ -58,7 +58,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: "Your location" }).waitFor({ state: "visible" });
 
-  // Step 2: pin the worker's home location, choose the local radius and travel option.
+  // Step 2: empty location is blocked; then pin the worker's home location.
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByText("Choose your location and place the pin.").waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Use my current location" }).click();
   await page.getByText(/City: Nagpur/).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "10 km" }).click();
