@@ -30,5 +30,5 @@ jobs:
           done
           cat /tmp/worker-vite.log
           exit 1
-      - name: Verify work dropdown on mobile and desktop
+      - name: Verify all six registration steps and Submit on mobile and laptop
         run: node e2e/worker-registration.mjs
