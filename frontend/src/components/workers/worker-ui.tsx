@@ -180,7 +180,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
       </div>
       <p className="wc-headline">{worker.bio || worker.headline}</p>
       <div className="wc-meta">
-        {typeof worker.matchDistanceKm === "number" && <span>{worker.matchDistanceKm} km away</span>}
+        {typeof worker.matchDistanceKm === "number" && <span>~{worker.matchDistanceKm} km away</span>}
         {typeof worker.matchMinOrder === "number" && worker.matchMinOrder > 0 && <span>Min. order {formatINR(worker.matchMinOrder)}</span>}
         <TravelNote
           worker={worker}
