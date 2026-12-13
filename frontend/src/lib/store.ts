@@ -705,7 +705,6 @@ export type Action =
           | "availableToday"
           | "acceptsUrgent"
           | "serviceAreas"
-          | "voiceIntro"
         >
       >;
     }
@@ -972,7 +971,6 @@ export function sanitizeSaved(data: unknown): Partial<AppState> {
         busyUntil: "",
         serviceAreas: [],
         proUntil: "",
-        voiceIntro: "",
         acceptsUrgent: false,
         ...(w as Partial<Worker>),
       }))
@@ -1935,10 +1933,7 @@ export function reducer(state: AppState, action: Action): AppState {
         jobsDone: existing?.jobsDone ?? 0,
         leadCredits: existing?.leadCredits ?? state.adminSettings.freeLeads,
         createdAt: existing?.createdAt ?? action.at,
-        voiceIntro:
-          incoming.voiceIntro === "" || incoming.voiceIntro.startsWith("data:audio/")
-            ? incoming.voiceIntro
-            : (existing?.voiceIntro ?? ""),
+        ...(existing?.voiceIntro ? { voiceIntro: existing.voiceIntro } : {}),
         serviceAreas: [
           ...new Set(incoming.serviceAreas.map((a) => cleanText(a, 30)).filter(Boolean)),
         ].slice(0, 15),
@@ -2456,11 +2451,6 @@ export function reducer(state: AppState, action: Action): AppState {
         patch.serviceAreas = [
           ...new Set(p.serviceAreas.map((a) => cleanText(a, 30)).filter(Boolean)),
         ].slice(0, 15);
-      if (typeof p.voiceIntro === "string")
-        patch.voiceIntro =
-          p.voiceIntro === "" || p.voiceIntro.startsWith("data:audio/")
-            ? p.voiceIntro
-            : me.voiceIntro;
       return {
         ...state,
         workers: state.workers.map((w) => (w.id === me.id ? { ...w, ...patch } : w)),

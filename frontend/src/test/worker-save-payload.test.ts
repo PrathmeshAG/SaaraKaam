@@ -72,8 +72,8 @@ describe("worker profile save payload", () => {
         notify: worker.notify,
         photo: worker.photo,
         portfolio: worker.portfolio,
-        voiceIntro: worker.voiceIntro,
       },
     });
+    expect(profileCall?.[1]?.body).not.toHaveProperty("voiceIntro");
   });
 });

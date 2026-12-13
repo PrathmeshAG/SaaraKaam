@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Illustration } from "@/components/illustration";
-import { VoiceRecorder } from "@/components/workers/worker-tools";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LocationPinPicker } from "@/components/location-pin-picker";
@@ -35,7 +34,7 @@ import {
   canShowSocial,
   profileChecks,
   profilePercent,
-  startFrom,
+  visitCharge,
   tradeOf,
   workPhotoLimit,
 } from "@/lib/workers";
@@ -82,6 +81,7 @@ type Form = Omit<
   | "verified"
   | "responseMins"
   | "dayRate"
+  | "voiceIntro"
 > & {
   priceText: string;
   visitFeeText: string;
@@ -152,7 +152,6 @@ export function formFrom(
     busyUntil: worker?.busyUntil ?? "",
     serviceAreas: worker?.serviceAreas ?? [],
     proUntil: worker?.proUntil ?? "",
-    voiceIntro: worker?.voiceIntro ?? "",
     acceptsUrgent: worker?.acceptsUrgent ?? false,
   };
 }
@@ -170,7 +169,7 @@ export function WorkerSetupPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
-  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: Boolean(me?.travel?.outstationNote) });
+  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ social: Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: Boolean(me?.travel?.outstationNote) });
   const toggleOptional = (key: string) => setOptionalOpen((current) => ({ ...current, [key]: !current[key] }));
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
@@ -208,7 +207,7 @@ export function WorkerSetupPage() {
   const invalidateStep = (index: number) => setCompletedSteps((done) => done.filter((completed) => completed !== index));
   const patch = (p: Partial<Form>) => {
     setForm((f) => ({ ...f, ...p }));
-    const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", priceText: "price" };
+    const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", priceText: "price", visitFeeText: "visitFee" };
     setErrors((current) => {
       const next = { ...current };
       for (const key of Object.keys(p)) { delete next[key]; delete next[keys[key] ?? ""]; }
@@ -258,7 +257,7 @@ export function WorkerSetupPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [step, errors, optionalOpen]);
   useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
-  useEffect(() => { setOptionalOpen((current) => ({ ...current, voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current.travelNote || Boolean(me?.travel?.outstationNote) })); }, [me]);
+  useEffect(() => { setOptionalOpen((current) => ({ ...current, social: current.social || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current.travelNote || Boolean(me?.travel?.outstationNote) })); }, [me]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -308,6 +307,8 @@ export function WorkerSetupPage() {
     if (i === 2) {
       if (!(Number(form.priceText) >= 50 && Number(form.priceText) <= 500000))
         e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
+      if (form.visitFeeText !== "" && !(Number(form.visitFeeText) >= MIN_VISIT_FEE && Number(form.visitFeeText) <= MAX_VISIT_FEE))
+        e["visitFee"] = `Enter a visit charge between ₹${MIN_VISIT_FEE} and ₹${MAX_VISIT_FEE}, or leave it empty.`;
       if (!form.workingDays.trim()) e["workingDays"] = "Choose your working days.";
       if (!form.hours.trim()) e["hours"] = "Choose your working hours.";
 
@@ -419,7 +420,6 @@ export function WorkerSetupPage() {
     proUntil: form.proUntil,
     plan: me?.plan ?? "",
     planLeft: me?.planLeft ?? 0,
-    voiceIntro: form.voiceIntro,
     acceptsUrgent: form.acceptsUrgent,
     travel: {
       ...form.travel,
@@ -855,43 +855,34 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Pricing</h3><div className="worker-setup-section-body">
                 <label className="grid gap-1 text-sm font-medium">
-                  <span>Starting price (₹) <span className="text-destructive">*</span> <span className="font-normal text-muted-foreground">{trade?.unit}</span></span>
+                  <span>Starting price (₹) <span className="text-destructive">*</span></span>
                   <Input
                     inputMode="numeric"
                     value={form.priceText}
                     onChange={(e) => patch({ priceText: digitsOnly(e.target.value, 6) })}
                     aria-invalid={Boolean(errors["price"])}
                   />
+                  <small className="font-normal text-muted-foreground">Your work price starts from this.</small>
                   {err("price")}
                 </label>
               <label className="grid gap-1 text-sm font-medium">
                 Visit charge (₹) <span className="worker-setup-optional-tag">Optional</span>
-                <span className="text-xs font-normal text-muted-foreground">Automatic calculation is available if left empty.</span>
+                <span className="text-xs font-normal text-muted-foreground">Leave empty and we calculate it.</span>
                 <Input
                   inputMode="numeric"
-                  placeholder="Leave empty: worked out for you"
+                  placeholder="₹100–₹500"
                   value={form.visitFeeText}
                   onChange={(e) => patch({ visitFeeText: digitsOnly(e.target.value, 3) })}
+                  aria-invalid={Boolean(errors["visitFee"])}
                 />
                 <small className="font-normal text-muted-foreground">
-                  The charge stays between ₹100 and ₹500. New or low-history workers do not get a
-                  distance add-on. For established workers, distance is counted only up to the local
-                  travel radius selected above. Completed jobs, ratings/reviews and failed jobs set
-                  the platform's maximum. You may request an amount from ₹100 to ₹500, but it cannot
-                  exceed that maximum. The first 3 visits are free for customers.
+                  Calculated visit charge (before customer-distance adjustment): {formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined, travel: form.travel }, null))}.
+                  First 3 visits are free for customers.
                 </small>
+                {err("visitFee")}
               </label>
-              <p className="text-xs text-muted-foreground">
-                Customers see “Start from{" "}
-                {formatINR(
-                  startFrom({
-                    price: Number(form.priceText) || 0,
-                    priceTiers: [],
-                  }).amount,
-                )}
-                ”. New workmen do the first visits free. The work price is agreed and paid directly
-                with the customer. No commission.
-              </p>
+              <p className="text-xs text-muted-foreground">First 3 visits are free for customers.</p>
+              <p className="text-xs text-muted-foreground">No commission; customers pay you directly for the work.</p>
 </div></section>              <section className="worker-setup-section"><h3>Working hours</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
                   <span>Working days <span className="text-destructive">*</span></span>
@@ -918,22 +909,7 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
               </div>
-</div></section>              <section className="worker-setup-section"><h3>Service preferences</h3><div className="worker-setup-section-body">              <div>{optionalIsOpen("voiceIntro", form.voiceIntro) ? <div data-worker-field="voiceIntro">
-                <span className="text-sm font-medium">Voice introduction <span className="worker-setup-optional-tag">Optional</span></span>
-                <VoiceRecorder
-                  value={form.voiceIntro}
-                  onChange={(v) =>
-                    void storeMedia("voice", v)
-                      .then((url) => patch({ voiceIntro: url }))
-                      .catch((e: unknown) =>
-                        toast.error(
-                          e instanceof Error ? e.message : "Could not save the recording",
-                        ),
-                      )
-                  }
-                />
-              </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("voiceIntro")}>+ Add voice intro</button>}</div>
-              <label className="worker-setup-toggle-row">
+</div></section>              <section className="worker-setup-section"><h3>Service preferences</h3><div className="worker-setup-section-body">              <label className="worker-setup-toggle-row">
                 <span>
                   <strong className="block">Take “Abhi chahiye” (urgent) jobs</strong>
                   <small className="text-muted-foreground">Only while you are on duty.</small>
@@ -1262,7 +1238,7 @@ export function WorkerSetupPage() {
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
                   <div><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
-                  <div><span>Visit fee</span><strong>{form.visitFeeText ? formatINR(Number(form.visitFeeText)) : "Auto-calculated · first 3 visits free"}</strong></div>
+                  <div><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined, travel: form.travel }, null))} · first 3 visits free</strong></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>

@@ -35,7 +35,7 @@ const profile = {
   notify: { push: true, whatsapp: true, telegram: false, sms: false },
   photo: "",
   portfolio: [],
-  voiceIntro: "",
+  voiceIntro: "https://cdn.example.test/legacy-intro.mp3",
 };
 const oldRequireId = config.requireWorkerId;
 
@@ -81,12 +81,14 @@ describe("worker registration, database and profile consistency", () => {
       contact: profile.contact,
       notify: profile.notify,
     });
+    expect(stored).not.toHaveProperty("voiceIntro");
     expect(stored).not.toHaveProperty("govId");
     expect(stored).not.toHaveProperty("idNumber");
     expect(stored).not.toHaveProperty("idImage");
 
     // Owner sync is the source used by the worker dashboard and edit form.
     const ownerSnapshot = await s.call("GET", "/sync?since=0", account.token);
+    expect(ownerSnapshot.body["worker"]).not.toHaveProperty("voiceIntro");
     expect(ownerSnapshot.body["worker"]).toMatchObject({
       dateOfBirth: profile.dateOfBirth,
       trade: profile.trade,
@@ -117,7 +119,6 @@ describe("worker registration, database and profile consistency", () => {
       notify: profile.notify,
       photo: profile.photo,
       portfolio: profile.portfolio,
-      voiceIntro: profile.voiceIntro,
     });
 
     // A new login for the same Firebase identity must load the same saved worker values.
@@ -144,6 +145,7 @@ describe("worker registration, database and profile consistency", () => {
       languages: profile.languages,
     });
     const publicJson = JSON.stringify(publicResponse.body);
+    expect(publicResponse.body["worker"]).not.toHaveProperty("voiceIntro");
     expect(publicResponse.body["worker"]).not.toHaveProperty("dateOfBirth");
     expect(publicResponse.body["worker"]).not.toHaveProperty("lat");
     expect(publicResponse.body["worker"]).not.toHaveProperty("lng");
@@ -168,12 +170,13 @@ describe("worker registration, database and profile consistency", () => {
     expect(activeCustomerView.body["worker"]).not.toHaveProperty("selfie");
 
     // A partial edit must preserve unrelated saved fields and server-owned reputation counters.
-    await s.store.update("workers", workerId, { rating: 4.8, reviews: 12, jobsDone: 44 } as Partial<WorkerDoc>);
+    await s.store.update("workers", workerId, { rating: 4.8, reviews: 12, jobsDone: 44, voiceIntro: "https://cdn.example.test/legacy-intro.mp3" } as Partial<WorkerDoc>);
     const updated = await s.store.get<WorkerDoc>("workers", workerId);
     if (updated) s.core.workers.upsert(updated);
     const edit = await s.call("PUT", "/me/worker", signedInAgain.token, { bio: "Updated about text, still saved on the same worker record." });
     expect(edit.status).toBe(200);
     const afterEdit = await s.store.get<WorkerDoc>("workers", workerId);
+    expect(afterEdit?.voiceIntro).toBe("https://cdn.example.test/legacy-intro.mp3");
     expect(afterEdit).toMatchObject({
       bio: "Updated about text, still saved on the same worker record.",
       skills: profile.skills,
@@ -184,6 +187,7 @@ describe("worker registration, database and profile consistency", () => {
       jobsDone: 44,
     });
     const publicAfterEdit = await s.call("GET", `/workers/${workerId}`, null);
+    expect(publicAfterEdit.body["worker"]).not.toHaveProperty("voiceIntro");
     expect(publicAfterEdit.body["worker"]).toMatchObject({
       rating: 4.8,
       reviews: 12,

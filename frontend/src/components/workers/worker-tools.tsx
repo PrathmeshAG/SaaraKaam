@@ -1,5 +1,5 @@
-import { Mic, Plus, Square, Trash2, X, Zap } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Plus, X, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PurchaseCheckout } from "@/components/checkout/purchase-checkout";
 import { SectionHeading } from "@/components/sabkaam-shell";
@@ -17,126 +17,8 @@ import { availabilityText, formatDay, isoDate, isReachableNow, parseIsoDate } fr
 import { HOURS_OPTIONS, WEEKDAY_OPTIONS, type Worker, planTier } from "@/lib/workers";
 
 type SchedulePatch = Extract<Action, { type: "setWorkerSchedule" }>["patch"];
-const MAX_VOICE_BYTES = 500_000;
-const MAX_VOICE_SECONDS = 30;
+/** Hours, days, busy dates, "I am out for an hour", service areas and urgent jobs. */
 
-/** Record a short spoken introduction. Falls back to picking an audio file when the browser cannot record. */
-export function VoiceRecorder({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-}) {
-  const [recording, setRecording] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const timer = useRef<number | null>(null);
-  const canRecord =
-    typeof window !== "undefined" &&
-    "MediaRecorder" in window &&
-    Boolean(navigator.mediaDevices?.getUserMedia);
-
-  const cleanup = () => {
-    if (timer.current) window.clearInterval(timer.current);
-    timer.current = null;
-    stream.current?.getTracks().forEach((t) => t.stop());
-    stream.current = null;
-  };
-  useEffect(() => cleanup, []);
-
-  const toData = (blob: Blob) => {
-    if (blob.size > MAX_VOICE_BYTES) {
-      toast.error("That recording is too long. Keep it under 30 seconds.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string" && reader.result.startsWith("data:audio/"))
-        onChange(reader.result);
-      else toast.error("That file is not an audio recording.");
-    };
-    reader.readAsDataURL(blob);
-  };
-
-  const start = async () => {
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.current = s;
-      const r = new MediaRecorder(s);
-      const chunks: Blob[] = [];
-      r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      r.onstop = () => {
-        cleanup();
-        setRecording(false);
-        toData(new Blob(chunks, { type: r.mimeType || "audio/webm" }));
-      };
-      recorder.current = r;
-      r.start();
-      setSeconds(0);
-      setRecording(true);
-      timer.current = window.setInterval(() => {
-        setSeconds((n) => {
-          if (n + 1 >= MAX_VOICE_SECONDS && r.state === "recording") r.stop();
-          return n + 1;
-        });
-      }, 1000);
-    } catch {
-      cleanup();
-      toast.error("Could not use the microphone", {
-        description: "Allow the microphone in your browser, or choose an audio file instead.",
-      });
-    }
-  };
-  const stop = () => recorder.current?.state === "recording" && recorder.current.stop();
-
-  return (
-    <div className="grid gap-2">
-      {value && (
-        <div className="flex flex-wrap items-center gap-2">
-          <audio controls src={value} className="max-w-full">
-            <track kind="captions" />
-          </audio>
-          <Button type="button" variant="outline" size="sm" onClick={() => onChange("")}>
-            <Trash2 size={14} /> Delete
-          </Button>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        {canRecord &&
-          (recording ? (
-            <Button type="button" size="sm" variant="destructive" onClick={stop}>
-              <Square size={14} /> Stop ({seconds}s)
-            </Button>
-          ) : (
-            <Button type="button" size="sm" variant="outline" onClick={() => void start()}>
-              <Mic size={14} /> {value ? "Record again" : "Record introduction"}
-            </Button>
-          ))}
-        <label className="text-xs text-muted-foreground">
-          <span className="mr-1">{canRecord ? "or" : "Choose"} an audio file:</span>
-          <input
-            type="file"
-            accept="audio/*"
-            aria-label="Choose an audio file"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) toData(file);
-              e.target.value = "";
-            }}
-          />
-        </label>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Say your name, your work, how long you have done it and where you go. Up to 30 seconds. No
-        phone number.
-      </p>
-    </div>
-  );
-}
-
-/** Hours, days, busy dates, "I am out for an hour", service areas, urgent and voice. */
 export function ScheduleTab({ me }: { me: Worker }) {
   const { dispatch, state } = useDemoState();
   const [now, setNow] = useState<Date | null>(null);
@@ -350,10 +232,6 @@ export function ScheduleTab({ me }: { me: Worker }) {
         )}
       </div>
 
-      <div>
-        <h3 className="text-sm font-semibold">Voice introduction</h3>
-        <VoiceRecorder value={me.voiceIntro} onChange={(v) => set({ voiceIntro: v })} />
-      </div>
       <p className="text-xs text-muted-foreground">
         Every booking request gives you {Math.min(10, state.adminSettings.scheduledResponseMins)} minutes
         or less to accept, planned or urgent. Urgent ones only reach you while you are on duty.

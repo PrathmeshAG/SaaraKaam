@@ -1,4 +1,4 @@
-// Upload photos and voice intros. The file goes to the server, which checks it and stores it in Cloudflare R2.
+// Upload profile and work photos. The server checks each file and stores it in Cloudflare R2.
 import { z } from "zod";
 import { bad } from "../errors.js";
 import { RateLimit } from "../domain/social.js";
@@ -17,7 +17,7 @@ import {
 } from "../media.js";
 import type { Module } from "./index.js";
 
-const kinds = z.enum(["photo", "work", "voice"]);
+const kinds = z.enum(["photo", "work"]);
 
 export const mediaModule: Module = {
   name: "media",
@@ -28,7 +28,7 @@ export const mediaModule: Module = {
 
     app.get("/uploads/config", async (_req, reply) => {
       void reply.header("cache-control", "public, max-age=300");
-      return { enabled: mediaEnabled(), imageMaxKb: Math.round(maxBytes("photo") / 1024), audioMaxKb: Math.round(maxBytes("voice") / 1024) };
+      return { enabled: mediaEnabled(), imageMaxKb: Math.round(maxBytes("photo") / 1024) };
     });
 
     app.post("/uploads/:kind", { bodyLimit: 800 * 1024 }, async (req) => {
@@ -39,11 +39,11 @@ export const mediaModule: Module = {
       await core.mustUser(a.userId);
       if (!mediaEnabled()) bad("Photo upload is not switched on yet.", 503);
       const type = baseType(String(req.headers["content-type"] ?? ""));
-      if (!allowedType(kind, type)) bad(kind === "voice" ? "Use a short voice recording." : "Use a JPG, PNG or WebP photo.", 415);
+      if (!allowedType(kind, type)) bad("Use a JPG, PNG or WebP photo.", 415);
       const body = req.body as Buffer | undefined;
       if (!Buffer.isBuffer(body) || body.length < 32) bad("The file is empty.");
       if (body.length > maxBytes(kind)) bad(`The file is too big (limit ${Math.round(maxBytes(kind) / 1024)} KB).`, 413);
-      if (!looksLike(type, body)) bad("That file is not a real photo or recording.", 415);
+      if (!looksLike(type, body)) bad("That file is not a real photo.", 415);
       if (!limit.allow(a.userId)) bad("Too many uploads today. Try again tomorrow.", 429);
       // Keep onboarding uploads in the authenticated user's own media folder.
       const key = keyFor(a.userId, kind, type, newId("m").slice(2, 10));

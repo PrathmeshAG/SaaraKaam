@@ -226,7 +226,7 @@ export function WorkerDetailPage({
                 <dt>Visit</dt>
                 <dd>
                   {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-                    ? "First visit free"
+                    ? "First 3 visits free"
                     : formatINR(visitCharge(worker, km))}
                 </dd>
               </div>
@@ -241,16 +241,6 @@ export function WorkerDetailPage({
           <section className="detail-section">
             <h3>About {first}</h3>
             <p>{worker.bio || worker.headline}</p>
-            {worker.voiceIntro && (
-              <div className="mt-3">
-                <p className="mb-1 text-xs text-muted-foreground">
-                  Hear {first} introduce themselves
-                </p>
-                <audio controls preload="none" src={worker.voiceIntro} className="w-full max-w-sm">
-                  <track kind="captions" />
-                </audio>
-              </div>
-            )}
             <div className="mt-3 flex flex-wrap gap-1.5">
               {worker.skills.map((s) => (
                 <span key={s} className="skill-chip">
@@ -409,9 +399,8 @@ export function WorkerDetailPage({
         <aside className="booking-panel" id="book-panel">
           <span className="panel-kicker">Book {first}</span>
           <div className="service-price-large">
-            <small className="block text-xs font-normal text-muted-foreground">Start from</small>
-            {formatINR(from.amount)}{" "}
-            <span>{from.tier ? `· ${from.tier}` : `/ ${trade?.unit.replace("per ", "per ")}`}</span>
+            <small className="block text-xs font-normal text-muted-foreground">Starting price</small>
+            {formatINR(from.amount)}
           </div>
           {mine ? (
             <div className="application-note">
@@ -454,8 +443,8 @@ export function WorkerDetailPage({
           <strong>{first}</strong>
           <span>
             {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-              ? "Free visit"
-              : `${formatINR(visitCharge(worker, km))}/visit`}
+              ? "First 3 visits free"
+              : formatINR(visitCharge(worker, km))}
           </span>
         </div>
         <Button

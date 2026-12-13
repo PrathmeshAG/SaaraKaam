@@ -51,11 +51,12 @@ const isData = (s: string) => s.startsWith("data:");
 const workerContactDefaults = { phone: "", whatsapp: "", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true };
 const withoutMedia = (w: Worker): Worker => {
   const contact = { ...workerContactDefaults, ...(w.contact ?? {}) };
+  const apiWorker = { ...w };
+  delete apiWorker.voiceIntro;
   return {
-    ...w,
+    ...apiWorker,
     photo: isData(w.photo) ? "" : w.photo,
     portfolio: (w.portfolio ?? []).filter((p) => !isData(p)),
-    voiceIntro: isData(w.voiceIntro) ? "" : w.voiceIntro,
     contact: isPro(w) ? contact : { ...contact, instagram: "", facebook: "" },
   };
 };
@@ -65,6 +66,7 @@ const withoutMedia = (w: Worker): Worker => {
  */
 const noContact = (w: Worker): Worker => {
   const { dateOfBirth: _privateDateOfBirth, lat: _privateLat, lng: _privateLng, ...publicWorker } = w;
+  delete publicWorker.voiceIntro;
   return {
   ...publicWorker,
   // Public profiles only expose the active plan's photo allowance and social links.
@@ -735,7 +737,6 @@ export class Core {
         proUntil: "",
         photo: "",
         portfolio: [],
-        voiceIntro: "",
         busyDates: [],
         busyUntil: "",
         serviceAreas: [],
@@ -759,12 +760,6 @@ export class Core {
       !media || incoming.portfolio === undefined
         ? base.portfolio
         : [...new Set(incoming.portfolio.filter((u) => isOwnMedia(u, userId)))].slice(0, workPhotoLimit(base));
-    const voiceIntro =
-      !media || incoming.voiceIntro === undefined
-        ? base.voiceIntro
-        : incoming.voiceIntro === "" || isOwnMedia(incoming.voiceIntro, userId)
-          ? incoming.voiceIntro
-          : base.voiceIntro;
     // A profile photo is compulsory: customers should see who is coming to their door.
     if (media && (!existing || incoming.photo !== undefined) && !photo)
       throw new HttpError(400, "Add your profile photo. It is required so customers can trust who is coming.");
@@ -801,7 +796,6 @@ export class Core {
         dateOfBirth,
         photo,
         portfolio,
-        voiceIntro,
         // One name everywhere: the Google sign-in name is the worker name.
         name: user.name ? cleanText(user.name, 60) : text(incoming.name, 60, base.name),
         trade: incoming.trade ?? base.trade,
@@ -852,9 +846,10 @@ export class Core {
     }
     // Delete the files the worker removed, so storage stays small.
     const kept = new Set([record.photo, record.voiceIntro, ...record.portfolio]);
-    void deleteMedia([base.photo, base.voiceIntro, ...base.portfolio].filter((u) => u && !kept.has(u)), userId);
+    // Legacy voice recordings stay retained even though the app no longer exposes or edits them.
+    void deleteMedia([base.photo, ...base.portfolio].filter((u) => u && !kept.has(u)), userId);
     // Also remove anything else this person left in storage: earlier uploads that were never saved.
-    void pruneMedia(userId, [...kept].filter(Boolean));
+    void pruneMedia(userId, [...kept].filter((url): url is string => typeof url === "string" && Boolean(url)));
     // Saving an edit to a live profile needs no notification; a first submission, or one that goes back to review, does.
     if (!existing || status === "Pending review")
       await this.notify(userId, {

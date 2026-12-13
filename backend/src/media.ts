@@ -1,22 +1,17 @@
-// Photos and voice intros live in Cloudflare R2. The server checks every file (type, size, real file signature)
+// Profile and work photos live in Cloudflare R2. The server checks every file (type, size, real file signature)
 // and stores it under the person's own folder, so a worker can only ever point their profile at their own files.
 import { AwsClient } from "aws4fetch";
 import { config } from "./config.js";
 
-export type MediaKind = "photo" | "work" | "voice";
+export type MediaKind = "photo" | "work";
 
 const IMAGE_TYPES = ["image/jpeg", "image/webp", "image/png"] as const;
-const AUDIO_TYPES = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg"] as const;
 const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/webp": "webp",
   "image/png": "png",
-  "audio/webm": "webm",
-  "audio/ogg": "ogg",
-  "audio/mp4": "m4a",
-  "audio/mpeg": "mp3",
 };
-export const MEDIA_TYPES: string[] = [...IMAGE_TYPES, ...AUDIO_TYPES];
+export const MEDIA_TYPES: string[] = [...IMAGE_TYPES];
 
 export const mediaEnabled = () => {
   const m = config.media;
@@ -26,11 +21,11 @@ export const mediaEnabled = () => {
 /** The content type, without parameters such as ";codecs=opus", lower-cased. */
 export const baseType = (t: string) => (t.split(";")[0] ?? "").trim().toLowerCase();
 
-export function allowedType(kind: MediaKind, type: string): boolean {
+export function allowedType(_kind: MediaKind, type: string): boolean {
   const t = baseType(type);
-  return kind === "voice" ? (AUDIO_TYPES as readonly string[]).includes(t) : (IMAGE_TYPES as readonly string[]).includes(t);
+  return (IMAGE_TYPES as readonly string[]).includes(t);
 }
-export const maxBytes = (kind: MediaKind) => (kind === "voice" ? config.media.audioMaxBytes : config.media.imageMaxBytes);
+export const maxBytes = (_kind: MediaKind) => config.media.imageMaxBytes;
 
 /** Does the file really start like the type it says it is? Stops renamed scripts and other files. */
 export function looksLike(type: string, b: Uint8Array): boolean {
@@ -40,10 +35,6 @@ export function looksLike(type: string, b: Uint8Array): boolean {
     case "image/jpeg": return at(0, 0xff, 0xd8, 0xff);
     case "image/png": return at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
     case "image/webp": return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50);
-    case "audio/webm": return at(0, 0x1a, 0x45, 0xdf, 0xa3);
-    case "audio/ogg": return at(0, 0x4f, 0x67, 0x67, 0x53);
-    case "audio/mp4": return at(4, 0x66, 0x74, 0x79, 0x70);
-    case "audio/mpeg": return at(0, 0x49, 0x44, 0x33) || (b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0);
     default: return false;
   }
 }
@@ -59,7 +50,7 @@ export function isOwnMedia(url: string, userId: string): boolean {
   const prefix = `${config.media.publicBase}/${folder(userId)}`;
   if (!url.startsWith(prefix) || url.length > 300) return false;
   const rest = url.slice(prefix.length);
-  return /^[a-z]+-[a-z0-9]+-[A-Za-z0-9_-]+\.(jpg|webp|png|webm|ogg|m4a|mp3)$/.test(rest);
+  return /^[a-z]+-[a-z0-9]+-[A-Za-z0-9_-]+\.(jpg|webp|png)$/.test(rest);
 }
 export const keyOf = (url: string) => url.slice(config.media.publicBase.length + 1);
 
@@ -102,6 +93,7 @@ export function unusedMedia(keys: string[], keep: ReadonlySet<string>, now: numb
     if (!m) return false; // not one of our files: never touch it
     const url = publicUrl(k);
     const at = parseInt(m[1]!, 36);
+    if (k.includes("/voice-")) return false; // Never auto-delete legacy voice recordings.
     return !keep.has(url) && Number.isFinite(at) && now - at >= minAgeMs;
   });
 }
