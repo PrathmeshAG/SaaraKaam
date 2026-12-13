@@ -150,7 +150,7 @@ export function WorkerSetupPage() {
   const [workTypeOpen, setWorkTypeOpen] = useState(false);
   const [otherOpen, setOtherOpen] = useState(false);
   const [customJobText, setCustomJobText] = useState("");
-  const initialAboutText = [me?.headline, me?.bio].filter(Boolean).join("\\n\\n").slice(0, 500);
+  const initialAboutText = [me?.headline, me?.bio].filter(Boolean).join("\n\n").slice(0, 500);
   const [aboutText, setAboutText] = useState(initialAboutText);
   const [aboutTextDirty, setAboutTextDirty] = useState(false);
   const navigate = useNavigate();
@@ -193,7 +193,7 @@ export function WorkerSetupPage() {
   const predefinedJobs = trade?.problems ?? [];
   const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
   const addCustomJob = () => {
-    const value = customJobText.trim().replace(/\\s+/g, " ").slice(0, 40);
+    const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);
     if (!value || form.skills.length >= 12 || form.skills.some((job) => job.toLowerCase() === value.toLowerCase())) return;
     patch({ skills: [...form.skills, value] });
     setCustomJobText("");
