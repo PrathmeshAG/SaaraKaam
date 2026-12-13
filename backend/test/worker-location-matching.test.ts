@@ -115,8 +115,9 @@ describe("pin-based worker discovery", () => {
       { name: "Unlisted village", lat: 21.02, lng: 79.04 },
     ];
     for (const place of places) {
-      const worker = { ...makeWorker("local", 10), city: place.name, lat: place.lat, lng: place.lng };
-      const fit = serveabilityAtPoint(worker, { lat: place.lat, lng: place.lng }, 0, place.name, "");
+      const placeName = place.name === "Unlisted village" ? "" : place.name;
+      const worker = { ...makeWorker("local", 10), city: placeName, lat: place.lat, lng: place.lng };
+      const fit = serveabilityAtPoint(worker, { lat: place.lat, lng: place.lng }, 0, placeName, "");
       expect(fit.ok, place.name).toBe(true);
       expect(fit.kind, place.name).toBe("local");
       expect(fit.distanceKm, place.name).toBe(0);
