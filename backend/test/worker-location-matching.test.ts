@@ -66,6 +66,20 @@ describe("pin-based worker discovery", () => {
     }
   });
 
+  it("enforces the Nearby distance cap while Anywhere can go farther for its minimum order", () => {
+    const farPoint = { lat: 22.1, lng: 79.0882 }; // roughly 106 km north of Nagpur
+    for (const radius of radiusOptions) {
+      const local = serveabilityAtPoint(makeWorker("local", radius), farPoint, 0, "Nagpur", "");
+      const nearby = serveabilityAtPoint(makeWorker("nearby", radius, 75), farPoint, 0, "Nagpur", "");
+      const anywhere = serveabilityAtPoint(makeWorker("anywhere", radius), farPoint, 0, "Nagpur", "");
+      expect(local.ok).toBe(false);
+      expect(nearby.ok).toBe(false);
+      expect(anywhere.ok).toBe(true);
+      expect(anywhere.needsBudget).toBe(true);
+      expect(anywhere.minOrder).toBe(500);
+    }
+  });
+
   it("labels nearby and anywhere travel with the minimum order and rejects under-budget bookings", () => {
     const point = towns.find((town) => town.name === "Katol")!;
     for (const mode of ["nearby", "anywhere"] as const) {
