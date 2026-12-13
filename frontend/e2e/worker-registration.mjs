@@ -13,9 +13,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text()); });
   await page.goto(base + "/welcome?next=%2Fworker%2Fsetup", { waitUntil: "networkidle" });
   const overlay = page.locator("vite-error-overlay");
-  if (await overlay.count()) throw new Error("Vite runtime error on welcome page: " + (await overlay.innerText()).slice(0, 4000));
+  if (await overlay.isVisible()) {
+    const detail = await overlay.evaluate(element => element.shadowRoot?.textContent ?? element.textContent ?? "No overlay text");
+    throw new Error("Vite runtime error on welcome page: " + detail.slice(0, 4000));
+  }
   if (errors.length) throw new Error("Welcome page JS error: " + errors.join(" | "));
   await page.getByRole("button", { name: /Continue in demo mode/i }).click();
   await page.waitForTimeout(250);
