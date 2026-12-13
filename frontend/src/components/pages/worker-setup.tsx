@@ -13,7 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
-import { areasOf, normalizeCityName } from "@/lib/geo";
+import { CITIES, areasOf, normalizeCityName } from "@/lib/geo";
+import { nearestCity } from "@/lib/ranking";
 import { validPin } from "@/lib/place";
 import { compressImage, imageProblem } from "@/lib/image";
 import { mediaEnabled, storeMedia } from "@/lib/upload";
@@ -713,7 +714,7 @@ export function WorkerSetupPage() {
                       lat: point.lat,
                       lng: point.lng,
                       area: area ?? "",
-                      city: city?.trim() || form.city,
+                      city: city?.trim() || nearestCity(point, CITIES, 35)?.name || form.city,
                     })}
                   />
                   {(form.area || form.city) && (
