@@ -659,7 +659,7 @@ export class Core {
   }
 
   // ---------- workers ----------
-  async listWorkers(f: { city?: string | undefined; trade?: string | undefined; lat?: number | undefined; lng?: number | undefined }): Promise<{ version: number; items: (Worker & { matchDistanceKm?: number; matchKind?: "local" | "outstation"; matchMinOrder?: number })[]; matchingCount: number }> {
+  async listWorkers(f: { city?: string | undefined; trade?: string | undefined; lat?: number | undefined; lng?: number | undefined }): Promise<{ version: number; items: (Worker & { matchDistanceKm?: number | undefined; matchKind?: "local" | "outstation" | undefined; matchMinOrder?: number | undefined })[]; matchingCount: number }> {
     await this.workers.ready();
     const city = f.city?.toLowerCase();
     const hasPoint = typeof f.lat === "number" && typeof f.lng === "number" &&
@@ -680,7 +680,7 @@ export class Core {
       .map(({ worker, fit }) => ({
         ...noContact(withoutMedia(worker)),
         ...(fit.distanceKm !== null ? { matchDistanceKm: Math.round(fit.distanceKm) } : {}),
-        matchKind: fit.kind === "none" ? undefined : fit.kind,
+        ...(fit.kind !== "none" ? { matchKind: fit.kind } : {}),
         ...(fit.minOrder > 0 ? { matchMinOrder: fit.minOrder } : {}),
       }));
     const matchingCount = hasPoint
