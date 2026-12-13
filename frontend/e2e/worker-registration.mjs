@@ -91,15 +91,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: /You're almost ready to get discovered/ }).waitFor({ state: "visible" });
 
-  // Step 6: review and submit in demo mode.
+  // Step 6: review, verify responsive preview, and submit in demo mode.
+  if (viewport.width < 1024 && await page.locator(".worker-setup-preview").isVisible()) throw new Error("Preview is visible on mobile.");
+  if (viewport.width >= 1024 && !(await page.locator(".worker-setup-preview").isVisible())) throw new Error("Preview is hidden on laptop.");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Submit for review" }).click();
   await page.waitForURL("**/worker", { timeout: 20000 });
 
   if (errors.length) throw new Error("Worker registration JS errors: " + errors.join(" | "));
   if (await page.getByText("This page didn't load").count()) throw new Error("Worker setup displayed the page-load error.");
-  if (viewport.width < 1024 && await page.locator(".worker-setup-preview").isVisible()) throw new Error("Preview is visible on mobile.");
-  if (viewport.width >= 1024 && !(await page.locator(".worker-setup-preview").isVisible())) throw new Error("Preview is hidden on laptop.");
   console.log(`Six-step registration and Submit passed at ${viewport.width}px width.`);
   await context.close();
 }
