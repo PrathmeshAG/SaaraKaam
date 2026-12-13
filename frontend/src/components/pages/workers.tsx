@@ -18,6 +18,8 @@ import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import { locate, reverseGeocode } from "@/lib/place";
+import { CITIES } from "@/lib/geo";
+import { nearestCity } from "@/lib/ranking";
 import {
   SORTS,
   type Trade,
@@ -82,7 +84,7 @@ export function WorkersPage({
       setCustomerPin(point);
       const place = await reverseGeocode(point);
       if (cancelled) return;
-      if (place?.city) setCity(place.city);
+      if (place?.city || nearestCity(point, CITIES, 35)?.name) setCity(place?.city || nearestCity(point, CITIES, 35)!.name);
       setCustomerArea(place?.area ?? "");
       setLocationPickerOpen(false);
       setLocationError("");
