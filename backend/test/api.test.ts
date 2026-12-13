@@ -158,6 +158,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
       const arrived = await s.call("POST", `/bookings/${booking.id}/verify`, worker.token, { code });
       expect(arrived.status).toBe(200);
       expect(arrived.body["booking"].visitedAt).toBeTruthy();
+      expect((await s.call("POST", `/bookings/${booking.id}/verify`, worker.token, { code })).status).toBe(400);
 
       const stored = await s.store.get<any>("workers", wid);
       expect(stored.freeVisitsUsed).toBe(i);
