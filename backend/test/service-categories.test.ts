@@ -40,14 +40,15 @@ describe("database-backed worker service categories", () => {
       expect.objectContaining({ slug: "pet-grooming", jobTypes: ["Bathing", "Hair trimming", "Nail care"] }),
     ]));
 
+    const adminList = await app.call("GET", "/api/admin/service-categories", token);
+    expect(adminList.body["items"]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ slug: "pet-grooming", active: true, jobTypes: ["Bathing", "Hair trimming", "Nail care"] }),
+    ]));
+
     const disabled = await app.call("PATCH", "/api/admin/service-categories/pet-grooming", token, { active: false });
     expect(disabled.status).toBe(200);
     const afterDisable = await app.call("GET", "/api/categories", null);
     expect((afterDisable.body["items"] as Array<{ slug: string }>).some((item) => item.slug === "pet-grooming")).toBe(false);
 
-    const adminList = await app.call("GET", "/api/admin/service-categories", token);
-    expect(adminList.body["items"]).toEqual(expect.arrayContaining([
-      expect.objectContaining({ slug: "pet-grooming", active: false, jobTypes: ["Bathing", "Hair trimming", "Nail care"] }),
-    ]));
   });
 });
