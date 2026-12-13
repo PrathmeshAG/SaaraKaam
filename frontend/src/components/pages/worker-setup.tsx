@@ -394,6 +394,8 @@ export function WorkerSetupPage() {
     bio: (aboutTextDirty ? aboutText : form.bio).trim().slice(0, 500),
     city: normalizeCityName(form.city),
     area: form.area.trim().replace(/\s+/g, " "),
+    lat: validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN }) ? form.lat : undefined,
+    lng: validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN }) ? form.lng : undefined,
     experienceYears: Math.max(0, Math.min(60, Math.round(form.experienceYears))),
     languages: form.languages,
     skills: form.skills,
