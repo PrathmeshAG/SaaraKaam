@@ -37,6 +37,7 @@ import {
   profilePercent,
   startFrom,
   tradeOf,
+  isTradeKey,
   workPhotoLimit,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
@@ -120,7 +121,7 @@ function formFrom(
     workingDays: worker?.workingDays ?? "Mon – Sat",
     hours: worker?.hours ?? "9 AM – 6 PM",
     travel: worker?.travel ?? { ...DEFAULT_TRAVEL },
-    minOrderText: String(worker?.travel.minOutstationOrder || ""),
+    minOrderText: String(worker?.travel?.minOutstationOrder || ""),
     contact: worker?.contact ?? {
       phone,
       whatsapp: phone,
@@ -155,7 +156,7 @@ export function WorkerSetupPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
-  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: Boolean(me?.travel.outstationNote) });
+  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: Boolean(me?.travel?.outstationNote) });
   const toggleOptional = (key: string) => setOptionalOpen((current) => ({ ...current, [key]: !current[key] }));
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
@@ -189,7 +190,7 @@ export function WorkerSetupPage() {
   const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
   const trade = tradeOf((selectedCategory?.pricingLike ?? form.trade) as TradeKey);
-  const predefinedJobs = selectedCategory?.jobTypes?.length ? selectedCategory.jobTypes : trade?.problems ?? [];
+  const predefinedJobs = selectedCategory?.jobTypes ?? [];
   const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
   const addCustomJob = () => {
     const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);

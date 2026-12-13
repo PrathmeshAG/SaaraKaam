@@ -67,7 +67,7 @@ const noContact = (w: Worker): Worker => {
   // Public profiles only expose the active plan's photo allowance and social links.
   portfolio: w.portfolio.slice(0, workPhotoLimit(w)),
   contact: {
-    ...w.contact,
+    ...(w.contact ?? { phone: "", whatsapp: "", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true }),
     phone: "",
     whatsapp: "",
     ...(isPro(w) ? {} : { instagram: "", facebook: "" }),
@@ -694,7 +694,7 @@ export class Core {
     if (!activeBooking || viewerId === null) return publicView;
     return {
       ...publicView,
-      contact: { ...publicView.contact, phone: w.contact.phone, whatsapp: w.contact.whatsapp },
+      contact: { ...publicView.contact, phone: w.contact?.phone ?? "", whatsapp: w.contact?.whatsapp ?? "" },
     };
   }
   async saveWorker(userId: string, incoming: Partial<Worker>): Promise<Worker> {
@@ -748,7 +748,7 @@ export class Core {
     // A profile photo is compulsory: customers should see who is coming to their door.
     if (media && (!existing || incoming.photo !== undefined) && !photo)
       throw new HttpError(400, "Add your profile photo. It is required so customers can trust who is coming.");
-    const rawContact = incoming.contact ?? base.contact;
+    const rawContact = { phone: "", whatsapp: "", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true, ...(base.contact ?? {}), ...(incoming.contact ?? {}) };
     const dateOfBirth = incoming.dateOfBirth ?? base.dateOfBirth ?? "";
     if (incoming.dateOfBirth !== undefined) {
       const parsed = new Date(`${incoming.dateOfBirth}T00:00:00.000Z`);
@@ -1438,7 +1438,7 @@ export class Core {
               customerPhone: user.phone,
               recent: mine,
               otherAccountsOnPhone,
-              workerPhones: [w.contact.phone, w.contact.whatsapp].filter(Boolean),
+              workerPhones: [w.contact?.phone ?? "", w.contact?.whatsapp ?? ""].filter(Boolean),
             })
           : undefined;
         // Booking your own profile (same phone) is never allowed. It is how refunds and wallets get cycled.
@@ -2200,7 +2200,7 @@ export class Core {
           };
           const eligible = workers.filter((w) =>
             !alreadyAsked.has(w.id) &&
-            ![w.contact.phone, w.contact.whatsapp].some((phone) => normalizeIndianMobile(phone) === parent.customerPhone) &&
+            ![(w.contact?.phone ?? ""), (w.contact?.whatsapp ?? "")].some((phone) => normalizeIndianMobile(phone) === parent.customerPhone) &&
             !engine.bookingProblem(w, parent.customerId, input, settings, false, input.urgent) &&
             !engine.scheduleProblem(w, { date: input.date, time: input.time, urgent: input.urgent, at }),
           );
@@ -2455,8 +2455,8 @@ export class Core {
         customerName: b.customerName || u?.name || "",
         customerPhone: b.customerPhone || u?.phone || "",
         customerEmail: u?.email ?? "",
-        workerPhone: w?.contact.phone ?? "",
-        workerWhatsapp: w?.contact.whatsapp ?? "",
+        workerPhone: w?.contact?.phone ?? "",
+        workerWhatsapp: w?.contact?.whatsapp ?? "",
       };
     });
   }
