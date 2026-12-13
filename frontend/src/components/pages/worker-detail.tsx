@@ -175,7 +175,7 @@ export function WorkerDetailPage({
     <PageFrame
       eyebrow={trade?.label ?? "Worker"}
       title={worker.name}
-      description={`${worker.headline} · ${worker.area}, ${worker.city}`}
+      description={`${worker.area}, ${worker.city}`}
       action={
         <Button asChild variant="outline">
           <Link to="/workers" search={{ trade: worker.trade }}>
