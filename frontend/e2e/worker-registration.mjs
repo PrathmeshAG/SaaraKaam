@@ -22,8 +22,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   }
   if (errors.length) throw new Error("Welcome page JS error: " + errors.join(" | "));
   await page.getByRole("button", { name: /Continue in demo mode/i }).click();
-  await page.waitForTimeout(250);
-  await page.goto(base + "/worker/setup", { waitUntil: "networkidle" });
+  await page.waitForURL("**/worker/setup", { timeout: 15000 });
+  await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
   const work = page.getByRole("combobox", { name: "Search and select your work type" });
   await work.click();
   await page.getByRole("option", { name: "Plumber" }).click();
