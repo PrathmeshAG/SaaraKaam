@@ -285,6 +285,8 @@ export function WorkerSetupPage() {
     if (i === 2) {
       if (!(Number(form.priceText) >= 50 && Number(form.priceText) <= 500000))
         e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
+      if (!form.workingDays.trim()) e["workingDays"] = "Choose your working days.";
+      if (!form.hours.trim()) e["hours"] = "Choose your working hours.";
       if (!form.dayRate || !(Number(form.dayRate) >= 100))
         e["dayRate"] = "Enter a full-day rate of at least ₹100."; 
       if (!form.tiers.length || form.tiers.some((tier) => !tier.label.trim() || !(Number(tier.from) >= 50)))
@@ -1174,11 +1176,11 @@ export function WorkerSetupPage() {
                   </p>
                   <IdFields
                     idType={idType}
-                    onIdType={(value) => { setIdType(value); invalidateStep(4); }}
+                    onIdType={(value) => { setIdType(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
                     idNumber={idNumber}
-                    onIdNumber={(value) => { setIdNumber(value); invalidateStep(4); }}
+                    onIdNumber={(value) => { setIdNumber(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
                     image={idImage}
-                    onImage={(value) => { setIdImage(value); invalidateStep(4); }}
+                    onImage={(value) => { setIdImage(value); setErrors((current) => { const next = { ...current }; delete next["idImage"]; return next; }); invalidateStep(4); }}
                     numberError={errors["idNumber"]}
                     imageError={errors["idImage"]}
                   />
@@ -1301,6 +1303,7 @@ export function WorkerSetupPage() {
                   {!pro &&
                     ` Pro workmen can show ${workPhotoLimit({ proUntil: "2999-01-01" })} photos.`}
                 </p>
+                {err("portfolio")}
               </div>
 </div></section>            </>
           )}
