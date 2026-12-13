@@ -33,7 +33,6 @@ import {
   type Worker,
   WEEKDAY_OPTIONS,
   canShowSocial,
-  isTradeKey,
   profileChecks,
   profilePercent,
   startFrom,
@@ -189,7 +188,7 @@ export function WorkerSetupPage() {
   const invalidateStep = (index: number) => setCompletedSteps((done) => done.filter((completed) => completed !== index));
   const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
-  const trade = tradeOf(selectedCategory?.pricingLike ?? form.trade);
+  const trade = tradeOf((selectedCategory?.pricingLike ?? form.trade) as TradeKey);
   const predefinedJobs = trade?.problems ?? [];
   const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
   const addCustomJob = () => {
@@ -350,7 +349,7 @@ export function WorkerSetupPage() {
     ownerId: "u-you",
     dateOfBirth: dob,
     name: form.name.trim().replace(/\s+/g, " ").slice(0, 60),
-    trade: form.trade,
+    trade: form.trade as TradeKey,
     headline: form.headline.trim().slice(0, 90),
     bio: (aboutTextDirty ? aboutText : form.bio).trim().slice(0, 500),
     city: normalizeCityName(form.city),
