@@ -92,7 +92,7 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
 
 ## 2. What we collect
 - **Account:** name, email and profile picture from Google sign-in (or the email you register with); phone number if you add it.
-- **Location:** coordinates from your device GPS only after you choose “Use my live location”, or from a map pin you explicitly place or confirm; city and area text you type or confirm; and the exact booking address you enter. Google Geocoding search results are used only to move the Google map. We do not save Geocoding-returned formatted addresses, address components, area/city text or coordinates.
+- **Location:** coordinates from your device GPS only after you grant the browser location permission or press “Use my live location”, or from a map pin you explicitly place or confirm; city and area text you type or confirm; and the exact booking address you enter. Google Geocoding search results are used only to move the Google map. We do not save Geocoding-returned formatted addresses, address components, area/city text or coordinates.
 - **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick (the type of ID, the full ID number, a photo of the ID and the name on it). The ID number and the photo are stored encrypted and are opened only by our verification staff, and each time is recorded. We use them only to check who you are, never for any other purpose.
 - **Bookings and payments:** bookings, amounts, payment and refund records, withdrawal requests and the UPI ID you give. We do not store full card or UPI credentials. Our payment partner does.
 - **Messages and reports:** chat, reports and support requests.
