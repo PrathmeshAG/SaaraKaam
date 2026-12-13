@@ -130,6 +130,18 @@ describe("worker registration, database and profile consistency", () => {
     expect(publicJson).not.toContain(idNumber);
     expect(publicJson).not.toContain(TEST_ID_IMAGE.slice(30, 80));
 
+    // Even an active-booking customer may only receive contact numbers, not private identity data.
+    const customer = await s.login("9000000102");
+    await s.store.set("bookings", {
+      id: "booking-privacy-1", customerId: customer.id, workerId, status: "Confirmed",
+    } as never);
+    const activeCustomerView = await s.call("GET", `/workers/${workerId}`, customer.token);
+    expect(activeCustomerView.body["worker"]).not.toHaveProperty("dateOfBirth");
+    expect(activeCustomerView.body["worker"].contact.phone).toBe(profile.contact.phone);
+    expect(activeCustomerView.body["worker"]).not.toHaveProperty("idNumber");
+    expect(activeCustomerView.body["worker"]).not.toHaveProperty("idImage");
+    expect(activeCustomerView.body["worker"]).not.toHaveProperty("selfie");
+
     // A partial edit must preserve unrelated saved fields and server-owned reputation counters.
     await s.store.update("workers", workerId, { rating: 4.8, reviews: 12, jobsDone: 44 } as Partial<WorkerDoc>);
     const updated = await s.store.get<WorkerDoc>("workers", workerId);
