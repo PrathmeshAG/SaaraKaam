@@ -525,7 +525,7 @@ export function WorkerSetupPage() {
                         aria-expanded={workTypeOpen}
                         aria-controls="worker-work-type-options"
                         aria-autocomplete="list"
-                        value={workTypeSearch || selectedCategory?.name || ""}
+                        value={workTypeSearch || selectedCategory?.name || (form.trade ? trade?.label ?? form.trade : "")}
                         placeholder="Select your work"
                         onFocus={() => { setWorkTypeSearch(""); setWorkTypeOpen(true); }}
                         onClick={() => { setWorkTypeSearch(""); setWorkTypeOpen(true); }}
