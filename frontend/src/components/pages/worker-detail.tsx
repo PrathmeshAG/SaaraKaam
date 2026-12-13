@@ -175,7 +175,7 @@ export function WorkerDetailPage({
     <PageFrame
       eyebrow={trade?.label ?? "Worker"}
       title={worker.name}
-      description={`${worker.headline} · ${worker.area}, ${worker.city}`}
+      description={`${worker.area}, ${worker.city}`}
       action={
         <Button asChild variant="outline">
           <Link to="/workers" search={{ trade: worker.trade }}>
@@ -240,7 +240,7 @@ export function WorkerDetailPage({
 
           <section className="detail-section">
             <h3>About {first}</h3>
-            <p>{worker.bio}</p>
+            <p>{worker.bio || worker.headline}</p>
             {worker.voiceIntro && (
               <div className="mt-3">
                 <p className="mb-1 text-xs text-muted-foreground">

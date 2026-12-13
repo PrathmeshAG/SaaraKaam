@@ -20,12 +20,28 @@ const parseStringField = (filePath, variableName, fieldName) => {
 const trades = parseStringField(resolve("src/lib/workers.ts"), "TRADES", "key");
 const cities = parseStringField(resolve("src/lib/geo.ts"), "CITIES", "name");
 if (!trades.length || !cities.length) throw new Error("Could not read app trade/city configuration for sitemap generation.");
+let serviceSlugs = trades;
+const apiBase = process.env.VITE_API_URL?.replace(/\/$/, "");
+if (apiBase) {
+  try {
+    const response = await fetch(`${apiBase}/api/categories`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Category API returned ${response.status}`);
+    const data = await response.json();
+    const activeSlugs = Array.isArray(data.items)
+      ? data.items.filter((item) => item && item.active && typeof item.slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)).map((item) => item.slug)
+      : [];
+    if (activeSlugs.length) serviceSlugs = [...new Set(activeSlugs)];
+    else console.warn("Category API returned no active service categories; using legacy sitemap slugs.");
+  } catch (error) {
+    console.warn("Could not load active service categories for sitemap; using legacy sitemap slugs.", error);
+  }
+}
 const slugify = (value) => value.trim().toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const origin = "https://saarakaam.in";
 const staticPaths = ["/", "/about", "/explore", "/workers", "/careers", "/locations"];
-const landingPaths = trades.flatMap((trade) => cities.map((city) => `/${trade}-in-${slugify(city)}`));
+const landingPaths = serviceSlugs.flatMap((trade) => cities.map((city) => `/${trade}-in-${slugify(city)}`));
 const paths = [...new Set([...staticPaths, ...landingPaths])];
 const escapeXml = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...paths.map((path) => `  <url><loc>${escapeXml(origin + path)}</loc></url>`), "</urlset>", ""].join("\n");
 writeFileSync(resolve("public/sitemap.xml"), xml, "utf8");
-console.log(`Generated sitemap.xml with ${paths.length} URLs from ${trades.length} trades and ${cities.length} supported cities.`);
+console.log(`Generated sitemap.xml with ${paths.length} URLs from ${serviceSlugs.length} active service categories and ${cities.length} supported cities.`);

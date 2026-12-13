@@ -149,7 +149,7 @@ export function WorkerSetupPage() {
   const [workTypeOpen, setWorkTypeOpen] = useState(false);
   const [otherOpen, setOtherOpen] = useState(false);
   const [customJobText, setCustomJobText] = useState("");
-  const initialAboutText = [me?.headline, me?.bio].filter(Boolean).join("\n\n").slice(0, 500);
+  const initialAboutText = (me?.bio ?? "").slice(0, 500);
   const [aboutText, setAboutText] = useState(initialAboutText);
   const [aboutTextDirty, setAboutTextDirty] = useState(false);
   const navigate = useNavigate();
@@ -189,7 +189,7 @@ export function WorkerSetupPage() {
   const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
   const trade = tradeOf((selectedCategory?.pricingLike ?? form.trade) as TradeKey);
-  const predefinedJobs = trade?.problems ?? [];
+  const predefinedJobs = selectedCategory?.jobTypes?.length ? selectedCategory.jobTypes : trade?.problems ?? [];
   const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
   const addCustomJob = () => {
     const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);

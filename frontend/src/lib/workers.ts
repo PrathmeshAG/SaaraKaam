@@ -23,7 +23,7 @@ export type TradeKey =
   | "event-helper";
 
 export type Trade = {
-  key: TradeKey;
+  key: string;
   label: string;
   /** Hindi and Marathi names, shown when the app language is switched. */
   hi: string;

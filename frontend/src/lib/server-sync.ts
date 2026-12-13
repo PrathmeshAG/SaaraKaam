@@ -192,6 +192,7 @@ export async function sendToServer(
           price: w.price,
           dayRate: w.dayRate,
           ...(typeof w.visitFee === "number" ? { visitFee: w.visitFee } : {}),
+          priceTiers: w.priceTiers ?? [],
           responseMins: w.responseMins,
           accepting: w.accepting,
           availableToday: w.availableToday,

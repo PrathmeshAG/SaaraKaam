@@ -688,10 +688,14 @@ export class Core {
     const activeBooking = rows.some((b) =>
       ["Confirmed", "Quote sent", "In progress", "Awaiting confirmation"].includes(b.status),
     );
-    // Contact details are never public. Only the profile owner or a customer with an active,
-    // confirmed booking may receive the worker's phone / WhatsApp number.
-    const open = mine || (viewerId !== null && activeBooking);
-    return open ? withoutMedia(w) : noContact(withoutMedia(w));
+    // Date of birth and verification material are private for every non-owner, including
+    // customers with an active booking. A confirmed booking only unlocks contact numbers.
+    const publicView = noContact(withoutMedia(w));
+    if (!activeBooking || viewerId === null) return publicView;
+    return {
+      ...publicView,
+      contact: { ...publicView.contact, phone: w.contact.phone, whatsapp: w.contact.whatsapp },
+    };
   }
   async saveWorker(userId: string, incoming: Partial<Worker>): Promise<Worker> {
     const user = await this.mustUser(userId);

@@ -34,6 +34,7 @@ export function ServiceCategoriesAdmin() {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [keywordText, setKeywordText] = useState("");
+  const [jobTypeText, setJobTypeText] = useState("");
   const groups = useMemo(() => ["All", ...Array.from(new Set(items.map((item) => item.group)))], [items]);
 
   const load = async () => {
@@ -44,13 +45,14 @@ export function ServiceCategoriesAdmin() {
   };
   useEffect(() => { void load(); }, []);
 
-  const reset = () => { setDraft({ ...blank, order: items.length * 10 + 10 }); setEditing(null); setKeywordText(""); };
+  const reset = () => { setDraft({ ...blank, order: items.length * 10 + 10 }); setEditing(null); setKeywordText(""); setJobTypeText(""); };
   const save = async () => {
     if (!draft.name.trim() || !draft.group.trim()) return toast.error("Name and group are required.");
     setBusy(true);
     try {
       const body = {
         name: draft.name, group: draft.group, subtitle: draft.subtitle, keywords: keywordText.split(",").map((word) => word.trim()).filter(Boolean),
+        jobTypes: jobTypeText.split(",").map((word) => word.trim()).filter(Boolean),
         imageUrl: draft.imageUrl, icon: draft.icon, popular: draft.popular, order: draft.order, active: draft.active,
         ...(draft.pricingLike ? { pricingLike: draft.pricingLike } : {}),
       };
@@ -101,6 +103,7 @@ export function ServiceCategoriesAdmin() {
         <label className="grid gap-1 text-sm">Group (existing or new)<Input value={draft.group} onChange={(e)=>setDraft((old)=>({...old,group:e.target.value}))} list="service-category-groups"/><datalist id="service-category-groups">{groups.filter((item)=>item!=="All").map((item)=><option key={item} value={item}/>)}</datalist></label>
         <label className="grid gap-1 text-sm">Subtitle<Input value={draft.subtitle ?? ""} onChange={(e)=>setDraft((old)=>({...old,subtitle:e.target.value}))}/></label>
         <label className="grid gap-1 text-sm sm:col-span-2">Keywords (comma-separated)<Input value={keywordText} onChange={(e)=>setKeywordText(e.target.value)} placeholder="repair, service, technician"/></label>
+        <label className="grid gap-1 text-sm sm:col-span-2">Registration job types / chips (comma-separated)<Input value={jobTypeText} onChange={(e)=>setJobTypeText(e.target.value)} placeholder="Tap repair, Pipe fitting, Drain cleaning"/></label>
         <label className="grid gap-1 text-sm">Icon / emoji<Input value={draft.icon ?? ""} onChange={(e)=>setDraft((old)=>({...old,icon:e.target.value}))}/></label>
         <label className="grid gap-1 text-sm">Pricing like<select className="h-10 rounded-md border bg-background px-3" value={draft.pricingLike ?? ""} onChange={(e)=>setDraft((old)=>({...old,pricingLike:e.target.value}))}><option value="">Generic default</option>{TRADES.map((trade)=><option key={trade.key} value={trade.key}>{trade.label}</option>)}</select></label>
         <label className="grid gap-1 text-sm">Image (WebP, max 900px / 300 KB)<input type="file" accept="image/*" disabled={uploading} onChange={(e)=>void uploadImage(e.target.files?.[0])}/>{uploading && <small>Converting and uploading…</small>}{draft.imageUrl && <div className="flex items-center gap-3"><img src={draft.imageUrl} alt="Category preview" className="h-16 w-16 rounded-lg object-cover"/><Button type="button" size="sm" variant="outline" onClick={()=>setDraft((old)=>({...old,imageUrl:""}))}>Remove image</Button></div>}</label>
@@ -113,11 +116,11 @@ export function ServiceCategoriesAdmin() {
       <div className="mb-3 flex flex-wrap gap-2">{groups.map((item)=><Button key={item} size="sm" variant={group===item?"default":"outline"} onClick={()=>setGroup(item)}>{item}</Button>)}</div>
       <div className="divide-y">{filtered.map((item)=>{const index=items.slice().sort((a,b)=>a.order-b.order).findIndex((x)=>x.slug===item.slug);return <div key={item.slug} className="flex flex-wrap items-center gap-3 py-3">
         {item.imageUrl?<img src={item.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover"/>:<span className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted">{item.icon||"✦"}</span>}
-        <div className="min-w-0 flex-1"><strong>{item.name}</strong><p className="text-xs text-muted-foreground">{item.group} · {item.slug} · {item.pricingLike||"generic"}</p></div>
+        <div className="min-w-0 flex-1"><strong>{item.name}</strong><p className="text-xs text-muted-foreground">{item.group} · {item.slug} · {item.pricingLike||"generic"}</p>{(item.jobTypes?.length ?? 0) > 0 && <p className="text-xs text-muted-foreground">Job types: {item.jobTypes!.join(" · ")}</p>}</div>
         <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={item.popular} onChange={(e)=>void patch(item.slug,{popular:e.target.checked})}/>Popular</label>
         <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={item.active} onChange={(e)=>void patch(item.slug,{active:e.target.checked})}/>Active</label>
         <Button size="sm" variant="outline" onClick={()=>void move(index,-1)}>↑</Button><Button size="sm" variant="outline" onClick={()=>void move(index,1)}>↓</Button>
-        <Button size="sm" variant="outline" onClick={()=>{setEditing(item.slug);setDraft({...item});setKeywordText(item.keywords.join(", "));}}>Edit</Button>
+        <Button size="sm" variant="outline" onClick={()=>{setEditing(item.slug);setDraft({...item});setKeywordText(item.keywords.join(", "));setJobTypeText((item.jobTypes ?? []).join(", "));}}>Edit</Button>
       </div>;})}</div>
     </section>
   </div>;
