@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE, apiEnabled } from "@/lib/api";
-import { TRADES } from "@/lib/workers";
 
 export type ServiceCategory = {
   id: string;
@@ -15,15 +14,12 @@ export type ServiceCategory = {
   order: number;
   active: boolean;
   pricingLike?: string;
+  jobTypes?: string[];
 };
 
 const CACHE_KEY = "saarakaam:service-categories:v1";
-const CACHE_MS = 15 * 60 * 1000;
-const fallback: ServiceCategory[] = TRADES.map((trade, order) => ({
-  id: trade.key, slug: trade.key, name: trade.label, group: "Home services",
-  subtitle: trade.blurb, keywords: [], icon: trade.art, popular: order < 8,
-  order, active: true, pricingLike: trade.key,
-}));
+const CACHE_MS = 30 * 1000;
+const fallback: ServiceCategory[] = [];
 
 function readCache(): ServiceCategory[] | null {
   try {
@@ -41,12 +37,12 @@ export async function getCategories(force = false): Promise<ServiceCategory[]> {
     if (cached) return cached;
   }
   if (!apiEnabled) return fallback;
-  inFlight ??= fetch(`${API_BASE}/api/categories`, { headers: { accept: "application/json" } })
+  inFlight ??= fetch(`${API_BASE}/api/categories`, { cache: "no-store", headers: { accept: "application/json" } })
     .then(async (response) => {
       if (!response.ok) throw new Error("Categories unavailable");
       const data = await response.json() as { items?: ServiceCategory[] };
       if (!Array.isArray(data.items)) throw new Error("Invalid categories response");
-      const items = data.items.filter((item) => item.active).map((item) => ({ ...item, id: item.id || item.slug })).sort((a, b) => a.order - b.order);
+      const items = data.items.filter((item) => item.active).map((item) => ({ ...item, id: item.id || item.slug, jobTypes: item.jobTypes ?? [] })).sort((a, b) => a.order - b.order);
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), items })); } catch { /* storage optional */ }
       return items;
     })
