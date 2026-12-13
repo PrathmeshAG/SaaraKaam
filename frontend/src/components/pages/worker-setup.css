@@ -66,3 +66,6 @@
 .worker-language-picker>summary::-webkit-details-marker{display:none}
 .worker-language-picker[open] .worker-language-options{position:relative;z-index:10;max-height:14rem;overflow-y:auto;margin-top:.35rem;border:1px solid var(--border);border-radius:10px;background:var(--card);padding:.65rem .85rem}
 @media(max-width:1023px){.worker-setup-preview{display:none!important}}
+
+.worker-work-combobox .worker-work-clear{position:absolute;inset-inline-end:.55rem;top:50%;z-index:2;display:grid;width:2rem;height:2rem;place-items:center;transform:translateY(-50%);border:0;border-radius:999px;background:var(--muted);color:var(--muted-foreground)}
+.worker-work-combobox input{padding-inline-end:2.8rem}
