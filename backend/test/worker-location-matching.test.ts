@@ -105,17 +105,17 @@ describe("pin-based worker discovery", () => {
     }
   });
 
-  it("matches pin-based workers across major Indian cities and an unlisted village", () => {
+  it("matches pin-based workers across major Indian cities and Venawadi village (unlisted in the city table)", () => {
     const places = [
       { name: "Pune", lat: 18.5204, lng: 73.8567 },
       { name: "Delhi", lat: 28.6139, lng: 77.209 },
       { name: "Chennai", lat: 13.0827, lng: 80.2707 },
       { name: "Guwahati", lat: 26.1445, lng: 91.7362 },
-      // An intentionally unlisted small village: matching must depend on its pin, not a city table.
-      { name: "Unlisted village", lat: 21.02, lng: 79.04 },
+      // Venawadi, a village in Bhor taluka, Pune district; intentionally absent from CITIES.
+      { name: "Venawadi village", lat: 18.1457, lng: 73.8245 },
     ];
     for (const place of places) {
-      const placeName = place.name === "Unlisted village" ? "" : place.name;
+      const placeName = place.name === "Venawadi village" ? "" : place.name;
       const worker = { ...makeWorker("local", 10), city: placeName, lat: place.lat, lng: place.lng };
       const fit = serveabilityAtPoint(worker, { lat: place.lat, lng: place.lng }, 0, placeName, "");
       expect(fit.ok, place.name).toBe(true);
