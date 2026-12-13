@@ -355,6 +355,13 @@ export type Worker = {
   bio: string;
   city: string;
   area: string;
+  /** Private worker home pin. Public API responses intentionally omit these fields. */
+  lat?: number | undefined;
+  lng?: number | undefined;
+  /** Ephemeral server-calculated discovery metadata; never saved to the worker document. */
+  matchDistanceKm?: number | undefined;
+  matchKind?: "local" | "outstation" | undefined;
+  matchMinOrder?: number | undefined;
   experienceYears: number;
   languages: string[];
   skills: string[];
