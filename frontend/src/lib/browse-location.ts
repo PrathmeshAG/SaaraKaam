@@ -1,5 +1,4 @@
 import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
-import { TRADES } from "@/lib/workers";
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
 export function readBrowseCity(profileCity: string): string {
   if (typeof window !== "undefined") {
@@ -27,7 +26,7 @@ export function writeBrowseCity(value: string): boolean {
 export function getServiceUrl(trade: string, city: string): string | undefined {
   const normalizedTrade = trade.trim().toLowerCase();
   const normalizedCity = normalizeCityName(city);
-  if (!TRADES.some((item) => item.key === normalizedTrade) || !isValidCityName(normalizedCity)) return undefined;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedTrade) || !isValidCityName(normalizedCity)) return undefined;
   const citySlug = normalizedCity.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return citySlug ? `/${normalizedTrade}-in-${citySlug}` : undefined;
 }
