@@ -33,8 +33,6 @@ import {
   serveabilityAtPoint,
   tradeOf,
   visitCharge,
-  visitFor,
-  workerDistanceKm,
 } from "../shared/workers.js";
 import type { BookingDoc, BookingStatus } from "./docs.js";
 
@@ -234,6 +232,7 @@ export function buildBooking(
   settings: AdminSettings,
   bookingId: string,
   groupId: string,
+  freeVisitAvailable = isFreeVisit(worker, settings.newWorkerVisits),
 ): { booking: BookingDoc; notice: Notice } | { error: string } {
   const schedule = scheduleProblem(worker, input);
   if (schedule) return { error: schedule };
@@ -247,8 +246,7 @@ export function buildBooking(
     if (!zone.open) return { error: zoneMessage(zone, where) };
   }
   const visit = input.kind === "visit";
-  const km = workerDistanceKm(worker, { city: input.city, area: input.area, lat: input.lat, lng: input.lng });
-  const estimate = visit ? visitCharge(worker, km) : Math.max(Math.round(input.estimate), worker.price);
+  const estimate = visit ? visitCharge(worker) : Math.max(Math.round(input.estimate), worker.price);
   const fit = serveabilityAtPoint(
     worker,
     { lat: input.lat, lng: input.lng },
@@ -258,7 +256,7 @@ export function buildBooking(
   );
   if (!fit.ok || (visit && fit.kind === "outstation"))
     return { error: fit.ok ? "Visit-first jobs are for the same city only." : fit.message };
-  const quote = visitQuote(visitFor(worker, settings.newWorkerVisits, km), settings.platformCharge);
+  const quote = visitQuote(freeVisitAvailable ? 0 : visitCharge(worker), settings.platformCharge);
   const plan = replyPlan(worker, new Date(input.at), {
     urgent: input.urgent,
     urgentMins: settings.workerResponseMins,
