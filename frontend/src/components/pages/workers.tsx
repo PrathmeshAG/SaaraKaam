@@ -76,15 +76,18 @@ export function WorkersPage({
   );
   const [locationError, setLocationError] = useState("");
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
+  const autoLocationAttempted = useRef(false);
   useEffect(() => {
-    if (cityOverride?.trim() || customerPin) return;
+    if (cityOverride?.trim() || autoLocationAttempted.current) return;
+    autoLocationAttempted.current = true;
     let cancelled = false;
     void locate().then(async (point) => {
       if (cancelled) return;
       setCustomerPin(point);
       const place = await reverseGeocode(point);
       if (cancelled) return;
-      if (place?.city || nearestCity(point, CITIES, 35)?.name) setCity(place?.city || nearestCity(point, CITIES, 35)!.name);
+      const nearbyCity = nearestCity(point, CITIES, 35)?.name;
+      if (place?.city || nearbyCity) setCity(place?.city || nearbyCity!);
       setCustomerArea(place?.area ?? "");
       setLocationPickerOpen(false);
       setLocationError("");
@@ -94,7 +97,7 @@ export function WorkersPage({
       setLocationPickerOpen(true);
     });
     return () => { cancelled = true; };
-  }, [cityOverride, customerPin]);
+  }, [cityOverride]);
   useEffect(() => {
     if (cityOverride?.trim()) setCity(cityOverride.trim());
     const sync = () => {
