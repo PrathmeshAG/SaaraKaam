@@ -530,7 +530,7 @@ export function WorkerSetupPage() {
                 <h3>Personal details</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="name">
-                    Your name <span className="text-destructive">*</span>
+                    <span>Your name <span className="text-destructive">*</span></span>
                     <span className="text-xs font-normal text-muted-foreground">Name should be the same as on your ID.</span>
                     <Input value={form.name} maxLength={60}
                       onChange={(e) => patch({ name: e.target.value })}
@@ -540,7 +540,7 @@ export function WorkerSetupPage() {
                     {err("name")}
                   </label>
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
-                    Date of birth <span className="text-destructive">*</span>
+                    <span>Date of birth <span className="text-destructive">*</span></span>
                     <Input type="date" value={dob} min={workerDobBounds().min} max={workerDobBounds().max}
                       onChange={(e) => { const value = e.target.value; setDob(value); const message = workerDobError(value); setErrors((current) => { const next = { ...current }; if (message) next["dob"] = message; else delete next["dob"]; return next; }); invalidateStep(0); }}
                       aria-invalid={Boolean(errors["dob"])} />
@@ -554,7 +554,7 @@ export function WorkerSetupPage() {
                 <h3>Your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="trade">
-                    Your work <span className="text-destructive">*</span>
+                    <span>Your work <span className="text-destructive">*</span></span>
                     <div className="worker-work-combobox">
                       <Input
                         role="combobox"
@@ -654,7 +654,7 @@ export function WorkerSetupPage() {
                 <h3>About you and your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium">
-                    About you and your work <span className="text-destructive">*</span>
+                    <span>About you and your work <span className="text-destructive">*</span></span>
                     <Textarea rows={4} maxLength={500} value={aboutText} aria-invalid={Boolean(errors["bio"])}
                       placeholder="Share your experience, the work you do and what customers can expect."
                       onChange={(e) => { setAboutText(e.target.value); setAboutTextDirty(true); setErrors((current) => { const next = { ...current }; delete next["bio"]; return next; }); invalidateStep(0); }} />
@@ -803,7 +803,7 @@ export function WorkerSetupPage() {
                 <div className="worker-setup-inline-group">
                   {form.travel.mode === "nearby" && (
                     <label className="grid gap-1 text-sm font-medium">
-                      Farthest city (straight-line distance) <span className="text-destructive">*</span>
+                      <span>Farthest city (straight-line distance) <span className="text-destructive">*</span></span>
                       <select
                         className="full-select"
                         aria-invalid={Boolean(errors["trip"])}
@@ -822,7 +822,7 @@ export function WorkerSetupPage() {
                     </label>
                   )}
                   <label className="grid gap-1 text-sm font-medium">
-                    Smallest order you will travel for (₹) <span className="text-destructive">*</span>
+                    <span>Smallest order you will travel for (₹) <span className="text-destructive">*</span></span>
                     <Input
                       inputMode="numeric"
                       value={form.minOrderText}
@@ -977,7 +977,7 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Your numbers</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
                 <label className="grid gap-1 text-sm font-medium">
-                  Mobile number <span className="text-destructive">*</span>
+                  <span>Mobile number <span className="text-destructive">*</span></span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
@@ -993,7 +993,7 @@ export function WorkerSetupPage() {
                   {err("phone")}
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  WhatsApp number <span className="text-destructive">*</span>
+                  <span>WhatsApp number <span className="text-destructive">*</span></span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
