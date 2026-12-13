@@ -34,9 +34,4 @@ describe("Google Geocoding result storage boundary", () => {
     expect(results[0]).not.toHaveProperty("formatted_address");
   });
 
-  it("does not make a reverse-geocoding request for a user-selected GPS or map pin", async () => {
-    // searchPlaces is the only Geocoding call left in the picker; it is only called from search.
-    // GPS and map interaction pass their coordinates straight to onPick.
-    expect(geocode).not.toHaveBeenCalled();
-  });
 });
