@@ -114,11 +114,26 @@ export function TravelNote({
   city: string;
   budget?: number;
 }) {
+  const place = [worker.area, worker.city].filter(Boolean).join(", ") || "Location not specified";
+  if (worker.matchKind === "local") {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <MapPin size={12} /> {place}
+      </span>
+    );
+  }
+  if (worker.matchKind === "outstation") {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-sky-800">
+        <Plane size={12} /> Travels to {city} for larger orders
+      </span>
+    );
+  }
   const s = serveability(worker, city, budget);
   if (s.kind === "local")
     return (
       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <MapPin size={12} /> {worker.area}, {worker.city}
+        <MapPin size={12} /> {place}
       </span>
     );
   return (
