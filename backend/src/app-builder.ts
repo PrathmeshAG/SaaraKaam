@@ -75,7 +75,7 @@ const workerBody = z
     city: z.string().max(40),
     area: z.string().max(60),
     experienceYears: z.number(),
-    languages: z.array(z.string().max(30)).max(8).optional(),
+    languages: z.array(z.string().max(30)).min(1).max(8).optional(),
     skills: z.array(z.string().max(40)).max(12).optional(),
     price: money,
     dayRate: money,
