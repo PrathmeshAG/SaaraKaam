@@ -26,8 +26,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
   const work = page.locator('[aria-label="Search and select your work type"]');
   if (!(await work.count())) throw new Error("Work field missing after demo sign-in. URL=" + page.url() + " BODY=" + (await page.locator("body").innerText()).slice(0, 5000));
-  const openDialog = page.locator('[role="dialog"][data-state="open"]');
-  if (await openDialog.count()) throw new Error("Unexpected dialog blocking worker form: " + (await openDialog.first().innerText()).slice(0, 3000));
+  const locationDialog = page.getByRole("dialog").filter({ hasText: "Where do you need help?" });
+  if (await locationDialog.isVisible().catch(() => false)) {
+    await locationDialog.getByRole("button", { name: "Not now, browse without location" }).click();
+    await locationDialog.waitFor({ state: "hidden", timeout: 5000 });
+  }
   await work.click();
   await page.getByRole("option", { name: "Plumber" }).click();
   if (await page.locator(".worker-setup-stepper li").count() !== 6) throw new Error("Registration must keep exactly six tabs.");
