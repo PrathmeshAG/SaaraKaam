@@ -150,7 +150,7 @@ export function WorkerSetupPage() {
   const [workTypeOpen, setWorkTypeOpen] = useState(false);
   const [otherOpen, setOtherOpen] = useState(false);
   const [customJobText, setCustomJobText] = useState("");
-  const initialAboutText = [me?.headline, me?.bio].filter(Boolean).join("\n\n").slice(0, 500);
+  const initialAboutText = (me?.bio ?? "").slice(0, 500);
   const [aboutText, setAboutText] = useState(initialAboutText);
   const [aboutTextDirty, setAboutTextDirty] = useState(false);
   const navigate = useNavigate();
