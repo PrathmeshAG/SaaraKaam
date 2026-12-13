@@ -6,7 +6,7 @@ import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, serveability, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, serveability, serveabilityAtPoint, workPhotoLimit, type Worker } from "./shared/workers.js";
 import { deleteMedia, isOwnMedia, mediaEnabled, pruneMedia } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
@@ -64,7 +64,7 @@ const withoutMedia = (w: Worker): Worker => {
  * the area and city they chose, never an exact position. Social links and expanded portfolio are plan-gated.
  */
 const noContact = (w: Worker): Worker => {
-  const { dateOfBirth: _privateDateOfBirth, ...publicWorker } = w;
+  const { dateOfBirth: _privateDateOfBirth, lat: _privateLat, lng: _privateLng, ...publicWorker } = w;
   return {
   ...publicWorker,
   // Public profiles only expose the active plan's photo allowance and social links.
@@ -659,20 +659,36 @@ export class Core {
   }
 
   // ---------- workers ----------
-  async listWorkers(f: { city?: string | undefined; trade?: string | undefined }): Promise<{ version: number; items: Worker[]; matchingCount: number }> {
+  async listWorkers(f: { city?: string | undefined; trade?: string | undefined; lat?: number | undefined; lng?: number | undefined }): Promise<{ version: number; items: (Worker & { matchDistanceKm?: number; matchKind?: "local" | "outstation"; matchMinOrder?: number })[]; matchingCount: number }> {
     await this.workers.ready();
     const city = f.city?.toLowerCase();
-    const items = this.workers
-      .all()
-      // Preserve existing credit eligibility; the same rule applies to owners and every visitor.
-      .filter((w) => w.accepting && w.leadCredits >= 1 && (!city || w.city.trim().toLowerCase() === city.trim()) && (!f.trade || w.trade === f.trade))
-      .map((w) => noContact(withoutMedia(w)));
-    // Keep paid-plan placement consistent with the frontend Best match rule at the API boundary.
-    const ranked = sortWorkers(items, "Best match", { city: f.city ?? "", area: "", budget: 0 });
-    const matchingCount = f.city && f.trade
-      ? (await this.store.query<WorkerDoc>("workers", { where: [["trade", "==", f.trade]] }))
-          .filter((w) => serveability(w, f.city!, 0).ok).length
-      : items.length;
+    const hasPoint = typeof f.lat === "number" && typeof f.lng === "number" &&
+      Number.isFinite(f.lat) && Number.isFinite(f.lng);
+    const base = this.workers.all().filter((w) =>
+      w.accepting && w.leadCredits >= 1 && (!f.trade || w.trade === f.trade) &&
+      (hasPoint || !city || w.city.trim().toLowerCase() === city.trim())
+    );
+    const matches = hasPoint
+      ? base.map((worker) => ({
+          worker,
+          fit: serveabilityAtPoint(worker, { lat: f.lat!, lng: f.lng! }, 0, f.city ?? "", ""),
+        })).filter(({ fit }) => fit.ok)
+      : base.map((worker) => ({ worker, fit: serveability(worker, f.city ?? worker.city, 0) }))
+          .filter(({ fit }) => fit.ok);
+    const ranked = matches
+      .sort((a, b) => (a.fit.distanceKm ?? Number.POSITIVE_INFINITY) - (b.fit.distanceKm ?? Number.POSITIVE_INFINITY))
+      .map(({ worker, fit }) => ({
+        ...noContact(withoutMedia(worker)),
+        ...(fit.distanceKm !== null ? { matchDistanceKm: Math.round(fit.distanceKm) } : {}),
+        matchKind: fit.kind === "none" ? undefined : fit.kind,
+        ...(fit.minOrder > 0 ? { matchMinOrder: fit.minOrder } : {}),
+      }));
+    const matchingCount = hasPoint
+      ? ranked.length
+      : f.city && f.trade
+        ? (await this.store.query<WorkerDoc>("workers", { where: [["trade", "==", f.trade]] }))
+            .filter((w) => serveability(w, f.city!, 0).ok).length
+        : ranked.length;
     return { version: this.workers.version, items: ranked, matchingCount };
   }
   /** One worker. Phone and social links only reach the owner, or a customer with a paid booking. */
