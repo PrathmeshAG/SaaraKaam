@@ -98,8 +98,7 @@ export function BookingForm({
 
   const size = sizes[sizeIdx];
   const visit = Boolean(size?.visit);
-  // Only the booking pin is used for distance; it never writes to browse or profile location.
-  const from = pin;
+  // The booking pin is used for distance-based matching, never for visit pricing or profile location.
   // Customer-facing work estimates come only from SaaraKaam's service-and-size price catalog.
   // A worker's personal starting price must never change the platform estimate.
   const platformWorkEstimate = size ? sizeEstimate(size) : 0;
