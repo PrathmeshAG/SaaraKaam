@@ -775,7 +775,10 @@ export class Core {
         (workerLat !== undefined && !engine.validPin(workerLat, workerLng))) {
       throw new HttpError(400, "Choose a valid location pin in India.");
     }
-    const travel = incoming.travel ?? base.travel ?? { mode: "local", localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" };
+    const travel = {
+      ...(base.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" }),
+      ...(incoming.travel ?? {}),
+    };
     if (!Number.isInteger(travel.localRadiusKm) || travel.localRadiusKm < 1 || travel.localRadiusKm > 200)
       throw new HttpError(400, "Enter a distance between 1 and 200 km");
     const dateOfBirth = incoming.dateOfBirth ?? base.dateOfBirth ?? "";
