@@ -36,6 +36,7 @@ import {
   profilePercent,
   startFrom,
   tradeOf,
+  isTradeKey,
   workPhotoLimit,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
@@ -118,17 +119,9 @@ export function formFrom(
     availableToday: worker?.availableToday ?? true,
     workingDays: worker?.workingDays ?? "Mon – Sat",
     hours: worker?.hours ?? "9 AM – 6 PM",
-    travel: worker?.travel ?? { ...DEFAULT_TRAVEL },
-    minOrderText: String(worker?.travel.minOutstationOrder || ""),
-    contact: worker?.contact ?? {
-      phone,
-      whatsapp: phone,
-      instagram: "",
-      facebook: "",
-      allowCall: true,
-      allowSms: true,
-      allowWhatsapp: true,
-    },
+    travel: { ...DEFAULT_TRAVEL, ...(worker?.travel ?? {}) },
+    minOrderText: String(worker?.travel?.minOutstationOrder || ""),
+    contact: { phone, whatsapp: phone, instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true, ...(worker?.contact ?? {}) },
     notify: worker?.notify ?? { ...DEFAULT_NOTIFY },
     portfolio: worker?.portfolio ?? [],
     photo: worker?.photo ?? "",
@@ -154,7 +147,7 @@ export function WorkerSetupPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
-  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: Boolean(me?.travel.outstationNote) });
+  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: Boolean(me?.travel?.outstationNote) });
   const toggleOptional = (key: string) => setOptionalOpen((current) => ({ ...current, [key]: !current[key] }));
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");

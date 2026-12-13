@@ -20,7 +20,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   const work = page.getByRole("combobox", { name: "Search and select your work type" });
   await work.click();
   await page.getByRole("option", { name: "Plumber" }).click();
-  if (errors.length) throw new Error("Worker setup crashed after choosing work: " + errors.join(" | "));
+  if (errors.length) throw new Error("Worker setup crashed after selecting work: " + errors.join(" | "));
   if (await page.getByText("This page didn't load").count()) throw new Error("Worker setup displayed the page-load error.");
   if (viewport.width < 1024 && await page.locator(".worker-setup-preview").isVisible()) throw new Error("Preview is visible on mobile.");
   if (viewport.width >= 1024 && !(await page.locator(".worker-setup-preview").isVisible())) throw new Error("Preview is hidden on desktop.");
