@@ -96,8 +96,6 @@ export function BookingForm({
   const [addressLabel, setAddressLabel] = useState<AddressLabel | undefined>(undefined);
   const [addressLabelNote, setAddressLabelNote] = useState("");
   const pinCityPrompted = useRef(false);
-  const autoLocateStarted = useRef(false);
-  const hasInitialPin = useRef(Boolean(pin));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const size = sizes[sizeIdx];
@@ -132,21 +130,7 @@ export function BookingForm({
     return h.start === 0 && h.end === 24 ? "any time of day" : worker.hours;
   })();
 
-  // Start the map at the live location for Me bookings. This only sets the booking pin.
-  useEffect(() => {
-    if (forOther || previous?.id || hasInitialPin.current || autoLocateStarted.current) return;
-    autoLocateStarted.current = true;
-    let cancelled = false;
-    void locate().then((position) => {
-      if (cancelled) return;
-      // GPS contributes coordinates only. City, area and the exact address are user-entered.
-      setPin(position);
-    }).catch(() => {
-      // GPS is optional; the customer can search or move the map manually.
-    });
-    return () => { cancelled = true; };
-  }, [forOther, previous?.id]);
-
+  // GPS is requested only after the customer presses "Use my current location" in the visible pin picker.
   // Pick the first free day once the chips exist.
   useEffect(() => {
     if (date || !chips.length) return;
