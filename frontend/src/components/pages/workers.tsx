@@ -52,7 +52,7 @@ export function WorkersPage({
 }) {
   const { state, workers } = useDemoState();
   const { categories } = useCategories();
-  const toTrade = (category: ServiceCategory): Trade => ({ key: category.slug, label: category.name, hi: category.name, mr: category.name, art: "plumber", tone: "mint", unit: "per visit", from: tradeOf(category.pricingLike ?? category.slug)?.from ?? 0, blurb: category.subtitle ?? "", keywords: new RegExp(category.keywords.join("|") || category.name, "i"), problems: [] });
+  const toTrade = (category: ServiceCategory): Trade => ({ key: category.slug, label: category.name, hi: category.name, mr: category.name, art: "plumber", tone: "mint", unit: "per visit", from: tradeOf(category.pricingLike ?? category.slug)?.from ?? 0, blurb: category.subtitle ?? "", keywords: new RegExp(category.keywords.join("|") || category.name, "i"), problems: category.jobTypes?.length ? category.jobTypes : tradeOf(category.pricingLike ?? category.slug)?.problems ?? [] });
   const trade = tradeParam && isTradeKey(tradeParam) ? (tradeOf(tradeParam) ?? (categories.find((item) => item.slug === tradeParam) ? toTrade(categories.find((item) => item.slug === tradeParam)!) : undefined)) : undefined;
   const navigate = useNavigate();
   const t = useT();
