@@ -175,7 +175,7 @@ export function WorkerDetailPage({
     <PageFrame
       eyebrow={trade?.label ?? "Worker"}
       title={worker.name}
-      description={`${worker.area}, ${worker.city}`}
+      description={[worker.area, worker.city].filter(Boolean).join(", ") || "Location not specified"}
       action={
         <Button asChild variant="outline">
           <Link to="/workers" search={{ trade: worker.trade }}>
@@ -226,7 +226,7 @@ export function WorkerDetailPage({
                 <dt>Visit</dt>
                 <dd>
                   {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-                    ? "₹0 (new)"
+                    ? "First visit free"
                     : formatINR(visitCharge(worker, km))}
                 </dd>
               </div>
