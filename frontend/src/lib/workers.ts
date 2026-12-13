@@ -369,7 +369,7 @@ export type Worker = {
   price: number;
   /** Full-day rate, 0 when the worker does not quote one. */
   dayRate: number;
-  /** What the worker charges just to come and see the work, in rupees. 0 = free visit. Missing = worked out from the price. */
+  /** Worker-selected visit fee in rupees. 0 = free visit. Missing = platform-calculated from experience, rating and reliability. */
   visitFee?: number | undefined;
   /** Other prices the worker wants to show, for example "20 to 50 people" from ₹10,000. The card shows the lowest as "Start from". */
   priceTiers?: PriceTier[] | undefined;
