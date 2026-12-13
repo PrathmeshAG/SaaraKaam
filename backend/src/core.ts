@@ -769,6 +769,12 @@ export class Core {
     if (media && (!existing || incoming.photo !== undefined) && !photo)
       throw new HttpError(400, "Add your profile photo. It is required so customers can trust who is coming.");
     const rawContact = { ...workerContactDefaults, ...(base.contact ?? {}), ...(incoming.contact ?? {}) };
+    const workerLat = incoming.lat ?? base.lat;
+    const workerLng = incoming.lng ?? base.lng;
+    if ((workerLat === undefined) !== (workerLng === undefined) ||
+        (workerLat !== undefined && !engine.validPin(workerLat, workerLng))) {
+      throw new HttpError(400, "Choose a valid location pin in India.");
+    }
     const dateOfBirth = incoming.dateOfBirth ?? base.dateOfBirth ?? "";
     if (incoming.dateOfBirth !== undefined) {
       const parsed = new Date(`${incoming.dateOfBirth}T00:00:00.000Z`);
@@ -797,6 +803,7 @@ export class Core {
         bio: text(incoming.bio, 600, base.bio),
         city: text(incoming.city, 40, base.city),
         area: text(incoming.area, 60, base.area),
+        ...(workerLat !== undefined && workerLng !== undefined ? { lat: workerLat, lng: workerLng } : {}),
         experienceYears: clampInt(incoming.experienceYears, 0, 60, base.experienceYears),
         languages: (incoming.languages ?? base.languages).slice(0, 8),
         skills: (incoming.skills ?? base.skills).map((s) => cleanText(s, 40)).slice(0, 12),
