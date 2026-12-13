@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, Lock, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, Lock, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageFrame } from "@/components/sabkaam-shell";
@@ -98,7 +98,7 @@ function formFrom(
   area: string,
   accountName = "",
 ): Form {
-  const trade = worker?.trade ?? "plumber";
+  const trade = worker?.trade ?? "";
   return {
     // A new worker starts with the name from their Google / sign-in account, so it is not typed twice.
     name: worker?.name ?? accountName,
@@ -108,7 +108,7 @@ function formFrom(
     city: worker?.city ?? city,
     area: worker?.area ?? area,
     experienceYears: worker?.experienceYears ?? 1,
-    languages: worker?.languages ?? ["Hindi"],
+    languages: worker?.languages ?? [],
     skills: worker?.skills ?? [],
     price: worker?.price ?? tradeOf(trade)?.from ?? 300,
     priceText: String(worker?.price ?? tradeOf(trade)?.from ?? 300),
@@ -253,6 +253,7 @@ export function WorkerSetupPage() {
   const validate = (i: number) => {
     const e: Record<string, string> = {};
     if (i === 0) {
+      if (!form.trade) e["trade"] = "Select your work to continue.";
       if (!dob) e["dob"] = "Enter your date of birth.";
       else {
         const birth = new Date(`${dob}T00:00:00`);
@@ -490,6 +491,30 @@ export function WorkerSetupPage() {
           {step === 0 && (
             <>
               <section className="worker-setup-section">
+                <h3>Personal details</h3>
+                <div className="worker-setup-section-body">
+                  <label className="grid gap-1 text-sm font-medium" data-worker-field="name">
+                    Your name
+                    <Input value={form.name} maxLength={60}
+                      onChange={(e) => patch({ name: e.target.value })}
+                      aria-invalid={Boolean(errors["name"])} autoComplete="name"
+                      readOnly={idOnFile} className={idOnFile ? "bg-muted" : undefined} />
+                    {idOnFile && <span className="text-xs text-muted-foreground">Your name is linked to your government ID. To change it, <Link to="/support" className="underline">contact support</Link>.</span>}
+                    {err("name")}
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
+                    Date of birth
+                    <Input type="date" value={dob} min="1940-01-01"
+                      max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); })()}
+                      onChange={(e) => { setDob(e.target.value); invalidateStep(0); }}
+                      aria-invalid={Boolean(errors["dob"])} />
+                    <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
+                    {err("dob")}
+                  </label>
+                </div>
+              </section>
+
+              <section className="worker-setup-section">
                 <h3>Your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="trade">
@@ -501,16 +526,17 @@ export function WorkerSetupPage() {
                         aria-expanded={workTypeOpen}
                         aria-controls="worker-work-type-options"
                         aria-autocomplete="list"
-                        value={workTypeSearch || selectedCategory?.name || trade?.label || form.trade}
-                        placeholder="Choose or search your work type"
-                        onFocus={() => setWorkTypeOpen(true)}
-                        onClick={() => setWorkTypeOpen(true)}
-                        onChange={(e) => { setWorkTypeSearch(e.target.value); setWorkTypeOpen(true); }}
+                        value={workTypeSearch || selectedCategory?.name || ""}
+                        placeholder="Select your work"
+                        onFocus={() => { setWorkTypeSearch(""); setWorkTypeOpen(true); }}
+                        onClick={() => { setWorkTypeSearch(""); setWorkTypeOpen(true); }}
+                        onChange={(e) => { setWorkTypeSearch(e.target.value); setForm((f) => ({ ...f, trade: "" })); setWorkTypeOpen(true); invalidateStep(0); }}
                         onKeyDown={(e) => { if (e.key === "Escape") setWorkTypeOpen(false); }}
                       />
+                      {(workTypeSearch || form.trade) && <button type="button" aria-label="Clear selected work" className="worker-work-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setWorkTypeSearch(""); patch({ trade: "" }); setWorkTypeOpen(false); }}><X size={16} /></button>}
                       {workTypeOpen && (
                         <div id="worker-work-type-options" role="listbox" className="worker-work-options">
-                          {categories.filter((item) => isTradeKey(item.slug) && (!workTypeSearch.trim() || item.name.toLowerCase().includes(workTypeSearch.trim().toLowerCase()))).map((item) => (
+                          {categories.filter((item) => (!workTypeSearch.trim() || item.name.toLowerCase().includes(workTypeSearch.trim().toLowerCase()))).map((item) => (
                             <button
                               key={item.slug}
                               type="button"
@@ -519,9 +545,9 @@ export function WorkerSetupPage() {
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => {
                                 const pricingKey = item.pricingLike ?? item.slug;
-                                setWorkTypeSearch(item.name);
+                                setWorkTypeSearch("");
                                 setWorkTypeOpen(false);
-                                patch({ trade: item.slug as TradeKey, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
+                                patch({ trade: item.slug, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
                               }}
                             >{item.name}</button>
                           ))}
@@ -533,6 +559,12 @@ export function WorkerSetupPage() {
                     </div>
                     {err("trade")}
                   </label>
+               </div>
+              </section>
+
+              <section className="worker-setup-section">
+                <h3>Experience</h3>
+                <div className="worker-setup-section-body">
                   <div className="grid gap-2 text-sm font-medium" data-worker-field="experience">
                     <span>Experience</span>
                     <div className="flex items-center gap-3">
@@ -542,6 +574,7 @@ export function WorkerSetupPage() {
                       <span className="text-xs font-normal text-muted-foreground">years</span>
                     </div>
                   </div>
+ 
                 </div>
               </section>
 
@@ -607,7 +640,7 @@ export function WorkerSetupPage() {
                             <input type="checkbox" checked={form.languages.includes(language)}
                               onChange={(e) => patch({ languages: e.target.checked
                                 ? [...form.languages, language]
-                                : form.languages.length > 1 ? form.languages.filter((item) => item !== language) : form.languages })}
+                                : form.languages.filter((item) => item !== language) })}
                               />{language}
                           </label>
                         ))}
@@ -617,36 +650,11 @@ export function WorkerSetupPage() {
                       {form.languages.map((language) => (
                         <button key={language} type="button" className="rounded-full border border-primary bg-primary px-3 py-1 text-xs text-primary-foreground"
                           aria-label={`Remove ${language}`}
-                          disabled={form.languages.length <= 1}
                           onClick={() => patch({ languages: form.languages.filter((item) => item !== language) })}>{language} ×</button>
                       ))}
                     </div>
                     {err("languages")}
                   </div>
-                </div>
-              </section>
-
-              <section className="worker-setup-section">
-                <h3>Personal details</h3>
-                <div className="worker-setup-section-body">
-                  <label className="grid gap-1 text-sm font-medium" data-worker-field="name">
-                    Your name
-                    <Input value={form.name} maxLength={60}
-                      onChange={(e) => patch({ name: e.target.value })}
-                      aria-invalid={Boolean(errors["name"])} autoComplete="name"
-                      readOnly={idOnFile} className={idOnFile ? "bg-muted" : undefined} />
-                    {idOnFile && <span className="text-xs text-muted-foreground">Your name is linked to your government ID. To change it, <Link to="/support" className="underline">contact support</Link>.</span>}
-                    {err("name")}
-                  </label>
-                  <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
-                    Date of birth
-                    <Input type="date" value={dob} min="1940-01-01"
-                      max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); })()}
-                      onChange={(e) => { setDob(e.target.value); invalidateStep(0); }}
-                      aria-invalid={Boolean(errors["dob"])} />
-                    <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
-                    {err("dob")}
-                  </label>
                 </div>
               </section>
             </>
