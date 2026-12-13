@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formFrom } from "../components/pages/worker-setup";
+import { serveability, startFrom } from "../lib/workers";
 import type { Worker } from "../lib/workers";
 
 describe("worker setup legacy records", () => {
@@ -37,6 +38,22 @@ describe("worker setup legacy records", () => {
     } as unknown as Worker;
     const form = formFrom(worker, "9876543210", "Nagpur", "", "Custom Radius Worker");
     expect(form.travel.localRadiusKm).toBe(37);
+  });
+
+  it("does not let saved legacy mohallas limit same-city matching", () => {
+    const worker = {
+      id: "legacy-area-worker", name: "Legacy Area Worker", trade: "plumber",
+      city: "Nagpur", area: "Dharampeth", serviceAreas: ["Other Mohalla"],
+      travel: { mode: "local", localRadiusKm: 25, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+      price: 500,
+    } as unknown as Worker;
+    expect(serveability(worker, "Nagpur", 500, "Dharampeth").ok).toBe(true);
+  });
+
+  it("shows only the starting price while retaining legacy tier data", () => {
+    expect(startFrom({ price: 850, priceTiers: [{ label: "Old extra price", from: 100 }] })).toEqual({
+      amount: 850, tier: "",
+    });
   });
 });
 

@@ -214,5 +214,16 @@ describe("pin-based worker discovery", () => {
       })).rejects.toThrow("Enter a distance between 1 and 200 km");
     }
   });
+  it("ignores legacy saved mohallas for same-city discovery and booking", () => {
+    const legacy = { ...makeWorker("local", 25), serviceAreas: ["Other Mohalla"] };
+    const fit = serveabilityAtPoint(legacy, home, 250, "Nagpur", "Dharampeth");
+    expect(fit.ok).toBe(true);
+    expect(fit.kind).toBe("local");
+    const input = {
+      city: "Nagpur", area: "Dharampeth", address: "Near main market",
+      lat: home.lat, lng: home.lng, estimate: 250,
+    };
+    expect(bookingProblem(legacy, "customer-legacy-area", input, defaultAdminSettings(), false)).toBeNull();
+  });
 });
 

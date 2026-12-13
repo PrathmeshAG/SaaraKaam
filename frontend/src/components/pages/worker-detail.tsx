@@ -272,12 +272,8 @@ export function WorkerDetailPage({
                 <dd className="font-medium">{now ? availabilityText(worker, now) : "…"}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Goes to</dt>
-                <dd className="font-medium">
-                  {worker.serviceAreas.length
-                    ? worker.serviceAreas.join(", ")
-                    : `All of ${worker.city}`}
-                </dd>
+                <dt className="text-xs text-muted-foreground">Work radius</dt>
+                <dd className="font-medium">Within {worker.travel.localRadiusKm} km of home</dd>
               </div>
               <div>
                 <dt className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -417,22 +413,6 @@ export function WorkerDetailPage({
             {formatINR(from.amount)}{" "}
             <span>{from.tier ? `· ${from.tier}` : `/ ${trade?.unit.replace("per ", "per ")}`}</span>
           </div>
-          {(worker.priceTiers?.length ?? 0) > 0 && (
-            <ul className="mb-3 grid gap-1 text-sm" aria-label="Prices">
-              {worker.price > 0 && (
-                <li className="flex justify-between gap-2">
-                  <span>{trade?.label ?? "Standard"}</span>
-                  <strong>from {formatINR(worker.price)}</strong>
-                </li>
-              )}
-              {worker.priceTiers!.map((t) => (
-                <li key={t.label} className="flex justify-between gap-2">
-                  <span>{t.label}</span>
-                  <strong>from {formatINR(t.from)}</strong>
-                </li>
-              ))}
-            </ul>
-          )}
           {mine ? (
             <div className="application-note">
               <strong>This is your own profile.</strong>

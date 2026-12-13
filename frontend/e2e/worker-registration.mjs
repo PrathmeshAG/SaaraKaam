@@ -71,13 +71,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: "Pricing" }).waitFor({ state: "visible" });
 
-  // Step 3: starting price, day rate, price tier and hours.
-  await page.getByRole("button", { name: "+ Add full-day rate" }).click();
-  await page.locator('[data-worker-field="dayRate"] input').fill("1500");
-  await page.getByRole("button", { name: "+ Add another price" }).click(); // expand the required price-tier section
-  await page.getByRole("button", { name: "+ Add another price" }).click(); // add the first tier
-  await page.getByLabel("Price 1 name").fill("Tap repair");
-  await page.getByLabel("Price 1 amount").fill("300");
+  // Step 3: only the starting price is editable; legacy full-day/extra prices are hidden.
+  if (await page.getByRole("button", { name: /Add full-day rate|Add another price/ }).count())
+    throw new Error("Legacy full-day or extra-price controls are still visible.");
+  if (await page.getByText("Mohallas you go to in").count() || await page.getByLabel("Add your own mohalla or area").count())
+    throw new Error("Legacy mohalla controls are still visible.");
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: "Your numbers" }).waitFor({ state: "visible" });
 

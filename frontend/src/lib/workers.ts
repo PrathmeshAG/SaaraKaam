@@ -466,29 +466,18 @@ export type Serveability = {
  * Same city: always. Another city: only if the worker travels, the city is within their range and
  * the order is big enough. A budget of 0 means "not told yet", which is reported as `needsBudget`.
  */
-export function serveability(worker: Worker, city: string, budget = 0, area = ""): Serveability {
+export function serveability(worker: Worker, city: string, budget = 0, _area = ""): Serveability {
   // Match backend bookingProblem(): worker starting price contributes to outstation minimum-order eligibility.
   budget = Math.max(budget, worker.price);
   const { travel } = worker;
   if (worker.city.toLowerCase() === city.trim().toLowerCase()) {
-    if (area && worker.serviceAreas.length && !worker.serviceAreas.includes(area))
-      return {
-        ok: false,
-        kind: "none",
-        needsBudget: false,
-        distanceKm: 0,
-        minOrder: 0,
-        message: `${worker.name.split(" ")[0]} does not come to ${area}. Goes to ${worker.serviceAreas.join(", ")}.`,
-      };
     return {
       ok: true,
       kind: "local",
       needsBudget: false,
       distanceKm: 0,
       minOrder: 0,
-      message: worker.serviceAreas.length
-        ? `Goes to ${worker.serviceAreas.join(", ")}`
-        : `Works in ${worker.city}, goes up to ${travel.localRadiusKm} km`,
+      message: `Works in ${worker.city}, goes up to ${travel.localRadiusKm} km`,
     };
   }
   const distanceKm = cityDistanceKm(worker.city, city);
@@ -544,7 +533,6 @@ export function serveabilityAtPoint(
   const safeWorker = {
     ...worker,
     travel: worker.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
-    serviceAreas: worker.serviceAreas ?? [],
   };
   if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number") {
     const legacyFit = serveability(safeWorker, city, budget, area);
@@ -620,9 +608,8 @@ export const workPhotoLimit = (w: PlanFields, now: Date = new Date()) =>
   isPro(w, now) ? PRO_WORK_PHOTOS : FREE_WORK_PHOTOS;
 /** Instagram and Facebook links are a Pro feature. */
 export const canShowSocial = (w: PlanFields, now: Date = new Date()) => isPro(w, now);
-/** Does the worker go to this neighbourhood? A worker with no list goes anywhere in the city. */
-export const servesArea = (w: Pick<Worker, "serviceAreas" | "area">, area: string) =>
-  w.serviceAreas.length ? w.serviceAreas.includes(area) : w.area === area;
+/** Legacy neighbourhood preferences are retained but never restrict discovery or booking. */
+export const servesArea = (_w: Pick<Worker, "serviceAreas" | "area">, _area: string) => true;
 /**
  * The visit charge ("come and see the job first") is worked out by the platform, between ₹100 and ₹500.
  * A worker does not have to enter anything. A worker who wants a fixed amount can set one between ₹100 and ₹500.
@@ -706,15 +693,12 @@ export const visitFor = (
   distanceKm: number | null = null,
 ) => (isFreeVisit(w, newWorkerVisits) ? 0 : visitCharge(w, distanceKm));
 
-/** The one "Start from" number a customer sees: the cheapest of the worker's base price and any price tiers they added. */
+/** Customer-facing starting price. Legacy extra prices remain stored but are not displayed. */
 export function startFrom(w: Pick<Worker, "price"> & { priceTiers?: PriceTier[] | undefined }): {
   amount: number;
   tier: string;
 } {
-  let best = { amount: w.price > 0 ? w.price : Infinity, tier: "" };
-  for (const t of w.priceTiers ?? [])
-    if (t.from > 0 && t.from < best.amount) best = { amount: t.from, tier: t.label };
-  return best.amount === Infinity ? { amount: 0, tier: "" } : best;
+  return { amount: w.price > 0 ? w.price : 0, tier: "" };
 }
 
 export type RankContext = {
