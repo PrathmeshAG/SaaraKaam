@@ -145,6 +145,8 @@ describe("worker registration, database and profile consistency", () => {
     });
     const publicJson = JSON.stringify(publicResponse.body);
     expect(publicResponse.body["worker"]).not.toHaveProperty("dateOfBirth");
+    expect(publicResponse.body["worker"]).not.toHaveProperty("lat");
+    expect(publicResponse.body["worker"]).not.toHaveProperty("lng");
     expect(publicResponse.body["worker"]).not.toHaveProperty("idNumber");
     expect(publicResponse.body["worker"]).not.toHaveProperty("idImage");
     expect(publicResponse.body["worker"]).not.toHaveProperty("selfie");
@@ -158,6 +160,8 @@ describe("worker registration, database and profile consistency", () => {
     } as never);
     const activeCustomerView = await s.call("GET", `/workers/${workerId}`, customer.token);
     expect(activeCustomerView.body["worker"]).not.toHaveProperty("dateOfBirth");
+    expect(activeCustomerView.body["worker"]).not.toHaveProperty("lat");
+    expect(activeCustomerView.body["worker"]).not.toHaveProperty("lng");
     expect(activeCustomerView.body["worker"].contact.phone).toBe(profile.contact.phone);
     expect(activeCustomerView.body["worker"]).not.toHaveProperty("idNumber");
     expect(activeCustomerView.body["worker"]).not.toHaveProperty("idImage");
