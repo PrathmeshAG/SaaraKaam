@@ -91,6 +91,20 @@ describe("worker registration needs a government ID with its photo", () => {
     });
   });
 
+  it("accepts a custom job type entered through Other as the required registration skill", async () => {
+    const s = await setup("memory");
+    const w = await s.login("9811111144");
+    const customSkill = "Custom modular kitchen fitting";
+    const result = await s.call("PUT", "/me/worker", w.token, {
+      ...profile,
+      name: "Person 9811111144",
+      skills: [customSkill],
+      govId: { ...govId, nameOnId: "Person 9811111144" },
+    });
+    expect(result.status).toBe(200);
+    expect(result.body["worker"].skills).toEqual([customSkill]);
+  });
+
   it("registers with number and photo; only the last 4 reach the worker's screen; the badge waits for staff", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
