@@ -552,7 +552,7 @@ export function WorkerSetupPage() {
                     <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
                     <div className="flex flex-wrap gap-1.5">
                       {predefinedJobs.map((job) => (
-                        <button key={job} type="button" aria-pressed={form.skills.includes(job)}
+                        <button key={job} type="button" aria-pressed={form.skills.includes(job)} disabled={!form.skills.includes(job) && form.skills.length >= 12}
                           onClick={() => patch({ skills: toggle(form.skills, job) })}
                           className={`rounded-full border px-3 py-1 text-xs ${form.skills.includes(job) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{job}</button>
                       ))}
