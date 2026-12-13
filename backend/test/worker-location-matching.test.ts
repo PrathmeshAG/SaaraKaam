@@ -1,0 +1,118 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { config } from "../src/config.js";
+import { bookingProblem } from "../src/domain/engine.js";
+import { defaultAdminSettings } from "../src/shared/admin-data.js";
+import { haversineKm } from "../src/shared/geo.js";
+import { seedWorkers, serveabilityAtPoint, type Worker, type TravelMode } from "../src/shared/workers.js";
+import { setup } from "./helpers.js";
+
+const home = { lat: 21.1458, lng: 79.0882 }; // Nagpur
+const towns = [
+  { name: "Nagpur", lat: 21.1458, lng: 79.0882 },
+  { name: "Kamthi", lat: 21.2333, lng: 79.2 },
+  { name: "Umred", lat: 20.85, lng: 79.33 },
+  { name: "Ramtek", lat: 21.4, lng: 79.33 },
+  { name: "Katol", lat: 21.27, lng: 78.58 },
+];
+const radiusOptions = [10, 25, 50, 75] as const;
+const makeWorker = (mode: TravelMode, localRadiusKm: number, maxTripKm = 75): Worker => ({
+  ...seedWorkers()[0]!,
+  id: "location-test-worker",
+  ownerId: "worker-owner",
+  city: "Nagpur",
+  area: "Dharampeth",
+  lat: home.lat,
+  lng: home.lng,
+  price: 250,
+  accepting: true,
+  leadCredits: 1,
+  status: "Live",
+  travel: {
+    mode,
+    localRadiusKm,
+    maxTripKm,
+    minOutstationOrder: mode === "local" ? 0 : 500,
+    outstationNote: "",
+  },
+});
+
+const oldSeedSample = config.seedSample;
+afterEach(() => { config.seedSample = oldSeedSample; });
+
+describe("pin-based worker discovery", () => {
+  it.each(radiusOptions)("applies each home radius (%i km) across Nagpur, Kamthi, Umred, Ramtek and Katol for all travel options", (radius) => {
+    for (const mode of ["local", "nearby", "anywhere"] as const) {
+      const worker = makeWorker(mode, radius);
+      for (const town of towns) {
+        const distance = haversineKm(home, town);
+        const fit = serveabilityAtPoint(worker, town, 500, town.name, "");
+        if (distance <= radius) {
+          expect(fit.ok, `${mode} / ${radius} km / ${town.name}`).toBe(true);
+          expect(fit.kind).toBe("local");
+        } else if (mode === "local") {
+          expect(fit.ok, `${mode} / ${radius} km / ${town.name}`).toBe(false);
+        } else if (mode === "nearby") {
+          expect(fit.ok, `${mode} / ${radius} km / ${town.name}`).toBe(distance <= 75);
+          if (fit.ok) {
+            expect(fit.kind).toBe("outstation");
+            expect(fit.minOrder).toBe(500);
+          }
+        } else {
+          expect(fit.ok, `${mode} / ${radius} km / ${town.name}`).toBe(true);
+          expect(fit.kind).toBe("outstation");
+          expect(fit.minOrder).toBe(500);
+        }
+      }
+    }
+  });
+
+  it("labels nearby and anywhere travel with the minimum order and rejects under-budget bookings", () => {
+    const point = towns.find((town) => town.name === "Katol")!;
+    for (const mode of ["nearby", "anywhere"] as const) {
+      const worker = makeWorker(mode, 10, 75);
+      const fit = serveabilityAtPoint(worker, point, 0, "Katol", "");
+      expect(fit.ok).toBe(true);
+      expect(fit.needsBudget).toBe(true);
+      expect(fit.minOrder).toBe(500);
+      expect(fit.message).toContain("₹500");
+
+      const input = {
+        city: "Katol", area: "", address: "Main market, Katol",
+        lat: point.lat, lng: point.lng, estimate: 499,
+      };
+      expect(bookingProblem(worker, "customer-1", input, defaultAdminSettings(), false)).toContain("₹500");
+      expect(bookingProblem(worker, "customer-1", { ...input, estimate: 500 }, defaultAdminSettings(), false)).toBeNull();
+    }
+  });
+
+  it("keeps legacy workers without coordinates discoverable by city", () => {
+    const legacy = { ...makeWorker("local", 25), lat: undefined, lng: undefined, city: "Nagpur" };
+    const fit = serveabilityAtPoint(legacy, home, 0, "Nagpur", "");
+    expect(fit.ok).toBe(true);
+    expect(fit.kind).toBe("local");
+  });
+
+  it("returns approximate distance metadata but never the worker's home coordinates from the public API", async () => {
+    config.seedSample = false;
+    const s = await setup("memory");
+    await s.core.saveSettings({ requireWorkerReview: false }, "location-test");
+    const owner = await s.login("9000000191");
+    const worker = await s.core.saveWorker(owner.id, {
+      trade: "plumber",
+      city: "Nagpur",
+      area: "Dharampeth",
+      lat: home.lat,
+      lng: home.lng,
+      price: 250,
+      accepting: true,
+      travel: { mode: "nearby", localRadiusKm: 25, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
+    });
+    const response = await s.call("GET", "/workers?city=Kamthi&trade=plumber&lat=21.2333&lng=79.2", null);
+    expect(response.status).toBe(200);
+    const listed = (response.body["workers"] as Record<string, unknown>[]).find((item) => item["id"] === worker.id);
+    expect(listed).toMatchObject({ matchKind: "local", matchMinOrder: undefined });
+    expect(listed).toHaveProperty("matchDistanceKm");
+    expect(listed).not.toHaveProperty("lat");
+    expect(listed).not.toHaveProperty("lng");
+  });
+});
