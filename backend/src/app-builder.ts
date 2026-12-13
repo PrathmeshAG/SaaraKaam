@@ -385,9 +385,9 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { settings: await core.settings() };
   });
   app.get("/workers", async (req, reply) => {
-    const q = parse(z.object({ city: z.string().max(40).optional(), trade: z.string().max(60).optional() }), req.query);
+    const q = parse(z.object({ city: z.string().max(40).optional(), trade: z.string().max(60).optional(), lat: z.coerce.number().min(6).max(38).optional(), lng: z.coerce.number().min(68).max(98).optional() }).superRefine((v, ctx) => { if ((v.lat === undefined) !== (v.lng === undefined)) ctx.addIssue({ code: "custom", path: ["lat"], message: "Latitude and longitude must be supplied together." }); }), req.query);
     const { version, items, matchingCount } = await core.listWorkers(q);
-    const etag = `W/"w${version}-${items.length}-${matchingCount}-${q.city ?? ""}-${q.trade ?? ""}"`;
+    const etag = `W/"w${version}-${items.length}-${matchingCount}-${q.city ?? ""}-${q.trade ?? ""}-${q.lat ?? ""}-${q.lng ?? ""}"`;
     void reply.header("etag", etag).header("cache-control", "public, max-age=15");
     if (req.headers["if-none-match"] === etag) return reply.code(304).send();
     return { workers: items, matchingCount };
