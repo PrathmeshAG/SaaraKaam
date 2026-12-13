@@ -105,6 +105,42 @@ describe("pin-based worker discovery", () => {
     }
   });
 
+  it("matches pin-based workers across major Indian cities and an unlisted village", () => {
+    const places = [
+      { name: "Pune", lat: 18.5204, lng: 73.8567 },
+      { name: "Delhi", lat: 28.6139, lng: 77.209 },
+      { name: "Chennai", lat: 13.0827, lng: 80.2707 },
+      { name: "Guwahati", lat: 26.1445, lng: 91.7362 },
+      // An intentionally unlisted small village: matching must depend on its pin, not a city table.
+      { name: "Unlisted village", lat: 21.02, lng: 79.04 },
+    ];
+    for (const place of places) {
+      const worker = { ...makeWorker("local", 10), city: place.name, lat: place.lat, lng: place.lng };
+      const fit = serveabilityAtPoint(worker, { lat: place.lat, lng: place.lng }, 0, place.name, "");
+      expect(fit.ok, place.name).toBe(true);
+      expect(fit.kind, place.name).toBe("local");
+      expect(fit.distanceKm, place.name).toBe(0);
+    }
+  });
+
+  it("matches a Nearby worker across state borders using coordinates alone", () => {
+    // Kolhapur, Maharashtra -> Sankeshwar, Karnataka: a short cross-state trip.
+    const workerPin = { lat: 16.705, lng: 74.243 };
+    const customerPin = { lat: 16.26, lng: 74.48 };
+    const distance = haversineKm(workerPin, customerPin);
+    expect(distance).toBeLessThan(75);
+    const worker = {
+      ...makeWorker("nearby", 10, 75),
+      city: "Kolhapur",
+      lat: workerPin.lat,
+      lng: workerPin.lng,
+    };
+    const fit = serveabilityAtPoint(worker, customerPin, 500, "Sankeshwar", "");
+    expect(fit.ok).toBe(true);
+    expect(fit.kind).toBe("outstation");
+    expect(fit.minOrder).toBe(500);
+  });
+
   it("keeps legacy workers without coordinates discoverable by city", () => {
     const legacy = { ...makeWorker("local", 25), lat: undefined, lng: undefined, city: "Nagpur" };
     const fit = serveabilityAtPoint(legacy, home, 0, "Nagpur", "");
