@@ -547,7 +547,11 @@ export function serveabilityAtPoint(
     serviceAreas: worker.serviceAreas ?? [],
   };
   if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number") {
-    return serveability(safeWorker, city, budget, area);
+    const legacyFit = serveability(safeWorker, city, budget, area);
+    // Same-city legacy workers remain discoverable, but their actual distance is unknown.
+    if (legacyFit.ok && city.trim().toLowerCase() === safeWorker.city.trim().toLowerCase())
+      return { ...legacyFit, distanceKm: null };
+    return legacyFit;
   }
   const distanceKm = haversineKm(point, { lat: safeWorker.lat, lng: safeWorker.lng });
   const rounded = Math.max(0, Math.round(distanceKm));
