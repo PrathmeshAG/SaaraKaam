@@ -475,7 +475,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
         [Boolean(body.skills?.length), "Select at least one job type."],
         [Boolean(body.bio?.trim()), "Tell customers about you and your work."],
         [Boolean(body.city?.trim()), "Select your city."],
-        [Boolean(body.area?.trim()), "Enter your area."],
+        [Boolean(body.city?.trim() && typeof body.lat === "number" && typeof body.lng === "number"), "Choose your location and place the pin."],
         [Boolean(body.price && body.price > 0), "Enter your starting price."],
         [Boolean(body.workingDays?.trim()), "Choose your working days."],
         [Boolean(body.hours?.trim()), "Choose your working hours."],
@@ -486,6 +486,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       if (missing) throw new HttpError(400, missing[1]);
       if (!body.travel || !["local", "nearby", "anywhere"].includes(body.travel.mode))
         throw new HttpError(400, "Choose your travel preference.");
+      if (![10, 25, 50, 75].includes(Number(body.travel["localRadiusKm"])))
+        throw new HttpError(400, "Choose a distance from home.");
       if (body.travel.mode !== "local" && !(Number(body.travel["minOutstationOrder"]) >= 500))
         throw new HttpError(400, "Set a minimum order of at least ₹500 for outstation work.");
       if (body.travel.mode === "nearby" && !(Number(body.travel["maxTripKm"]) >= 20))
