@@ -39,7 +39,6 @@ import {
   tradeOf,
   visitCharge,
   visitFor,
-  workerDistanceKm,
 } from "@/lib/workers";
 
 /** The whole "book this worker" form: where, what size, when (today / tomorrow / any date), address. */
@@ -102,11 +101,10 @@ export function BookingForm({
   const visit = Boolean(size?.visit);
   // Only the booking pin is used for distance; it never writes to browse or profile location.
   const from = pin;
-  const km = from ? workerDistanceKm(worker, { city, area, lat: from.lat, lng: from.lng }) : null;
   // Customer-facing work estimates come only from SaaraKaam's service-and-size price catalog.
   // A worker's personal starting price must never change the platform estimate.
   const platformWorkEstimate = size ? sizeEstimate(size) : 0;
-  const estimate = visit ? visitCharge(worker, km) : platformWorkEstimate;
+  const estimate = visit ? visitCharge(worker) : platformWorkEstimate;
 
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
@@ -148,11 +146,11 @@ export function BookingForm({
     setTime(!timeProblem(worker, date, "10:00 AM", now) ? "10:00 AM" : to12h(window24.min));
   }, [window24, date, time, worker, now]);
 
-  const freeVisit = visitFor(worker, state.adminSettings.newWorkerVisits, km) === 0;
+  const freeVisit = visitFor(worker, state.adminSettings.newWorkerVisits) === 0;
   const quote = useMemo(
     () =>
       visitQuote(
-        visitFor(worker, state.adminSettings.newWorkerVisits, km),
+        visitFor(worker, state.adminSettings.newWorkerVisits),
         state.adminSettings.platformCharge,
       ),
     [worker, state.adminSettings, km],
