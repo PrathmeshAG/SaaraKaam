@@ -65,9 +65,9 @@ describe("worker registration needs a government ID with its photo", () => {
   it("requires complete fields for a new worker but still accepts partial updates after registration", async () => {
     const s = await setup("memory");
     const incomplete = await s.login("9811111122");
+    const { dateOfBirth: _dateOfBirth, ...withoutDob } = profile;
     const missingDob = await s.call("PUT", "/me/worker", incomplete.token, {
-      ...profile,
-      dateOfBirth: "",
+      ...withoutDob,
       govId: { ...govId, nameOnId: "Person 9811111122" },
     });
     expect(missingDob.status).toBe(400);
