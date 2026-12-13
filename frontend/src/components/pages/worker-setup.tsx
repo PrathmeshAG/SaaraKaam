@@ -122,6 +122,9 @@ export function formFrom(
   accountName = "",
 ): Form {
   const trade = worker?.trade ?? "";
+  const savedRadius = worker?.travel?.localRadiusKm ?? 10;
+  const localRadiusKm = [10, 25, 50, 75].reduce((best, value) =>
+    Math.abs(value - savedRadius) < Math.abs(best - savedRadius) ? value : best, 10);
   return {
     // A new worker starts with the name from their Google / sign-in account, so it is not typed twice.
     name: worker?.name ?? accountName,
@@ -145,7 +148,7 @@ export function formFrom(
     availableToday: worker?.availableToday ?? true,
     workingDays: worker?.workingDays ?? "Mon – Sat",
     hours: worker?.hours ?? "9 AM – 6 PM",
-    travel: { ...DEFAULT_TRAVEL, ...(worker?.travel ?? {}) },
+    travel: { ...DEFAULT_TRAVEL, ...(worker?.travel ?? {}), localRadiusKm },
     minOrderText: String(worker?.travel?.minOutstationOrder || ""),
     contact: { phone, whatsapp: phone, instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true, ...(worker?.contact ?? {}) },
     notify: worker?.notify ?? { ...DEFAULT_NOTIFY },
