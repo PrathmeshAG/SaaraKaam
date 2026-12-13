@@ -68,7 +68,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   // Step 3: starting price, day rate, price tier and hours.
   await page.getByRole("button", { name: "+ Add full-day rate" }).click();
   await page.locator('[data-worker-field="dayRate"] input').fill("1500");
-  await page.getByRole("button", { name: "+ Add another price" }).click();
+  await page.getByRole("button", { name: "+ Add another price" }).click(); // expand the required price-tier section
+  await page.getByRole("button", { name: "+ Add another price" }).click(); // add the first tier
   await page.getByLabel("Price 1 name").fill("Tap repair");
   await page.getByLabel("Price 1 amount").fill("300");
   await page.getByRole("button", { name: /^Next/ }).click();
