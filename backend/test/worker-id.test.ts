@@ -6,8 +6,8 @@ import { TEST_ID_IMAGE, aadhaar, setup } from "./helpers.js";
 
 const PASS = "correct-horse-battery";
 const profile = {
-  name: "Person 9811111111", trade: "plumber", headline: "Leaks fixed fast", bio: "Ten years of work.", city: "Nagpur", area: "Dharampeth",
-  experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true,
+  name: "Person 9811111111", dateOfBirth: "1990-01-01", trade: "plumber", headline: "Leaks fixed fast", bio: "Ten years of work.", city: "Nagpur", area: "Dharampeth",
+  experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true, travel: { mode: "local" }, contact: { phone: "9811111111", whatsapp: "9811111111", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
   availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
 };
 const govId = { idType: "Aadhaar", idNumber: aadhaar(), nameOnId: "Person 9811111111", image: TEST_ID_IMAGE };
@@ -59,6 +59,36 @@ describe("worker registration needs a government ID with its photo", () => {
     const wrong = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: "Someone Else" } });
     expect(wrong.status).toBe(400);
     expect((await s.call("GET", "/sync?since=0", w.token)).body["worker"]).toBeNull(); // nothing was created
+  });
+
+
+  it("requires complete fields for a new worker but still accepts partial updates after registration", async () => {
+    const s = await setup("memory");
+    const incomplete = await s.login("9811111122");
+    const { dateOfBirth: _dateOfBirth, ...withoutDob } = profile;
+    const missingDob = await s.call("PUT", "/me/worker", incomplete.token, {
+      ...withoutDob,
+      govId: { ...govId, nameOnId: "Person 9811111122" },
+    });
+    expect(missingDob.status).toBe(400);
+    expect(missingDob.body["error"]).toMatch(/date of birth/i);
+    expect((await s.call("GET", "/sync?since=0", incomplete.token)).body["worker"]).toBeNull();
+
+    const existing = await s.login("9811111133");
+    const created = await s.call("PUT", "/me/worker", existing.token, {
+      ...profile,
+      name: "Person 9811111133",
+      govId: { ...govId, nameOnId: "Person 9811111133" },
+    });
+    expect(created.status).toBe(200);
+    const partial = await s.call("PUT", "/me/worker", existing.token, { bio: "Updated profile description." });
+    expect(partial.status).toBe(200);
+    expect(partial.body["worker"]).toMatchObject({
+      name: "Person 9811111133",
+      trade: "plumber",
+      city: "Nagpur",
+      bio: "Updated profile description.",
+    });
   });
 
   it("registers with number and photo; only the last 4 reach the worker's screen; the badge waits for staff", async () => {

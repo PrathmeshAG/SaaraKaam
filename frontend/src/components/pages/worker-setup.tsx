@@ -37,6 +37,7 @@ import {
   profilePercent,
   startFrom,
   tradeOf,
+  isTradeKey,
   workPhotoLimit,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
@@ -90,7 +91,7 @@ type Form = Omit<
   tiers: { label: string; from: string }[];
 };
 
-function formFrom(
+export function formFrom(
   worker: Worker | undefined,
   phone: string,
   city: string,
@@ -119,17 +120,9 @@ function formFrom(
     availableToday: worker?.availableToday ?? true,
     workingDays: worker?.workingDays ?? "Mon – Sat",
     hours: worker?.hours ?? "9 AM – 6 PM",
-    travel: worker?.travel ?? { ...DEFAULT_TRAVEL },
-    minOrderText: String(worker?.travel.minOutstationOrder || ""),
-    contact: worker?.contact ?? {
-      phone,
-      whatsapp: phone,
-      instagram: "",
-      facebook: "",
-      allowCall: true,
-      allowSms: true,
-      allowWhatsapp: true,
-    },
+    travel: { ...DEFAULT_TRAVEL, ...(worker?.travel ?? {}) },
+    minOrderText: String(worker?.travel?.minOutstationOrder || ""),
+    contact: { phone, whatsapp: phone, instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true, ...(worker?.contact ?? {}) },
     notify: worker?.notify ?? { ...DEFAULT_NOTIFY },
     portfolio: worker?.portfolio ?? [],
     photo: worker?.photo ?? "",
@@ -155,7 +148,7 @@ export function WorkerSetupPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
-  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: Boolean(me?.travel.outstationNote) });
+  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: Boolean(me?.travel?.outstationNote) });
   const toggleOptional = (key: string) => setOptionalOpen((current) => ({ ...current, [key]: !current[key] }));
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
@@ -186,10 +179,21 @@ export function WorkerSetupPage() {
   const photoRef = useRef<HTMLInputElement>(null);
   const workRef = useRef<HTMLInputElement>(null);
   const invalidateStep = (index: number) => setCompletedSteps((done) => done.filter((completed) => completed !== index));
-  const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
+  const patch = (p: Partial<Form>) => {
+    setForm((f) => ({ ...f, ...p }));
+    const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", priceText: "price" };
+    setErrors((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(p)) { delete next[key]; delete next[keys[key] ?? ""]; }
+      if (p.travel) for (const key of ["trip", "minOrder", "localRadius", "travelMode"]) delete next[key];
+      if (p.contact) for (const key of ["phone", "whatsapp", "instagram", "facebook"]) delete next[key];
+      return next;
+    });
+    invalidateStep(step);
+  };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
   const trade = tradeOf((selectedCategory?.pricingLike ?? form.trade) as TradeKey);
-  const predefinedJobs = selectedCategory?.jobTypes?.length ? selectedCategory.jobTypes : trade?.problems ?? [];
+  const predefinedJobs = selectedCategory?.jobTypes ?? [];
   const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
   const addCustomJob = () => {
     const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);
@@ -225,8 +229,8 @@ export function WorkerSetupPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [step, errors, optionalOpen]);
-  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
-  useEffect(() => { setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(me?.dayRate), tiers: current.tiers || Boolean(me?.priceTiers?.length), voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: current.travelNote || Boolean(me?.travel.outstationNote) })); }, [me]);
+  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), tiers: current.tiers || Boolean(errors["tiers"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
+  useEffect(() => { setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(me?.dayRate), tiers: current.tiers || Boolean(me?.priceTiers?.length), voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current.travelNote || Boolean(me?.travel?.outstationNote) })); }, [me]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -263,11 +267,16 @@ export function WorkerSetupPage() {
         if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
       }
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
-      if (!form.languages.length) e["languages"] = "Select at least one language.";
+      if (!Number.isFinite(form.experienceYears) || form.experienceYears < 0) e["experience"] = "Enter your experience."; 
+      if (!form.skills.length) e["skills"] = "Select at least one job type or add one with Other.";
+      if (!((aboutTextDirty ? aboutText : form.bio).trim())) e["bio"] = "Tell customers about you and your work.";
 
     }
     if (i === 1) {
       if (!canSaveWorkerCity(form.city, me?.city)) e["city"] = "Aapka shehar abhi live nahi hai";
+      if (!form.area.trim()) e["area"] = "Enter your area.";
+      if (form.travel.localRadiusKm < 2 || form.travel.localRadiusKm > 40) e["localRadius"] = "Choose a local travel radius.";
+      if (!form.travel.mode) e["travelMode"] = "Choose your travel preference.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
       if (form.travel.mode === "nearby" && form.travel.maxTripKm < 20)
@@ -276,14 +285,18 @@ export function WorkerSetupPage() {
     if (i === 2) {
       if (!(Number(form.priceText) >= 50 && Number(form.priceText) <= 500000))
         e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
-      if (form.dayRate && !(Number(form.dayRate) >= 100))
-        e["dayRate"] = "Day rate must be at least ₹100, or leave it empty.";
+      if (!form.workingDays.trim()) e["workingDays"] = "Choose your working days.";
+      if (!form.hours.trim()) e["hours"] = "Choose your working hours.";
+      if (!form.dayRate || !(Number(form.dayRate) >= 100))
+        e["dayRate"] = "Enter a full-day rate of at least ₹100."; 
+      if (!form.tiers.length || form.tiers.some((tier) => !tier.label.trim() || !(Number(tier.from) >= 50)))
+        e["tiers"] = "Add at least one price tier with a name and amount of ₹50 or more.";
     }
     if (i === 3) {
       if (!normalizeIndianMobile(form.contact.phone))
         e["phone"] = "Enter a 10-digit mobile number starting with 6–9.";
-      if (form.contact.whatsapp && !normalizeIndianMobile(form.contact.whatsapp))
-        e["whatsapp"] = "Enter a valid WhatsApp number or leave it empty.";
+      if (!normalizeIndianMobile(form.contact.whatsapp))
+        e["whatsapp"] = "Enter a valid WhatsApp number.";
       if (pro && form.contact.instagram && !parseInstagram(form.contact.instagram))
         e["instagram"] = "Use your Instagram username or profile link.";
       if (pro && form.contact.facebook && !parseFacebook(form.contact.facebook))
@@ -295,7 +308,8 @@ export function WorkerSetupPage() {
         if (problem) e["idNumber"] = problem;
         if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
       }
-      if (storageOn && !form.photo) e["photo"] = "Add your profile photo. It is required.";
+      if (!form.photo) e["photo"] = "Add your profile photo. It is required.";
+      if (!form.portfolio.length) e["portfolio"] = "Add at least one photo of your work.";
     }
     if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
     setErrors(e);
@@ -410,6 +424,7 @@ export function WorkerSetupPage() {
 
   const submit = async () => {
     for (let i = 0; i <= 5; i += 1) {
+      if (me && i !== step) continue;
       if (!validate(i)) {
         setStep(i);
         toast.error("Please fix the highlighted fields");
@@ -493,7 +508,8 @@ export function WorkerSetupPage() {
                 <h3>Personal details</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="name">
-                    Your name
+                    Your name <span className="text-destructive">*</span>
+                    <span className="text-xs font-normal text-muted-foreground">Name should be the same as on your ID.</span>
                     <Input value={form.name} maxLength={60}
                       onChange={(e) => patch({ name: e.target.value })}
                       aria-invalid={Boolean(errors["name"])} autoComplete="name"
@@ -502,10 +518,10 @@ export function WorkerSetupPage() {
                     {err("name")}
                   </label>
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
-                    Date of birth
+                    Date of birth <span className="text-destructive">*</span>
                     <Input type="date" value={dob} min="1940-01-01"
                       max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); })()}
-                      onChange={(e) => { setDob(e.target.value); invalidateStep(0); }}
+                      onChange={(e) => { setDob(e.target.value); setErrors((current) => { const next = { ...current }; delete next["dob"]; return next; }); invalidateStep(0); }}
                       aria-invalid={Boolean(errors["dob"])} />
                     <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
                     {err("dob")}
@@ -517,7 +533,7 @@ export function WorkerSetupPage() {
                 <h3>Your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="trade">
-                    Your work
+                    Your work <span className="text-destructive">*</span>
                     <div className="worker-work-combobox">
                       <Input
                         role="combobox"
@@ -565,7 +581,7 @@ export function WorkerSetupPage() {
                 <h3>Experience</h3>
                 <div className="worker-setup-section-body">
                   <div className="grid gap-2 text-sm font-medium" data-worker-field="experience">
-                    <span>Experience</span>
+                    <span>Experience <span className="text-destructive">*</span></span>
                     <div className="flex items-center gap-3">
                       <Button type="button" variant="outline" size="icon" aria-label="Decrease experience" disabled={form.experienceYears <= 0} onClick={() => patch({ experienceYears: Math.max(0, form.experienceYears - 1) })}>−</Button>
                       <strong className="min-w-10 text-center tabular-nums">{form.experienceYears}</strong>
@@ -581,7 +597,7 @@ export function WorkerSetupPage() {
                 <h3>Job types</h3>
                 <div className="worker-setup-section-body">
                   <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
-                    <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
+                    <legend className="mb-1.5 text-sm font-medium">What jobs do you take? <span className="text-destructive">*</span></legend>
                     <div className="flex flex-wrap gap-1.5">
                       {predefinedJobs.map((job) => (
                         <button key={job} type="button" aria-pressed={form.skills.includes(job)}
@@ -617,20 +633,22 @@ export function WorkerSetupPage() {
                 <h3>About you and your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium">
-                    About you and your work <span className="worker-setup-optional-tag">Optional</span>
-                    <Textarea rows={4} maxLength={500} value={aboutText}
+                    About you and your work <span className="text-destructive">*</span>
+                    <Textarea rows={4} maxLength={500} value={aboutText} aria-invalid={Boolean(errors["bio"])}
                       placeholder="Share your experience, the work you do and what customers can expect."
-                      onChange={(e) => { setAboutText(e.target.value); setAboutTextDirty(true); invalidateStep(0); }} />
+                      onChange={(e) => { setAboutText(e.target.value); setAboutTextDirty(true); setErrors((current) => { const next = { ...current }; delete next["bio"]; return next; }); invalidateStep(0); }} />
+                    {err("bio")}
                     <span className="text-xs font-normal text-muted-foreground">{aboutText.length}/500</span>
                   </label>
                 </div>
               </section>
 
+              {me && (
               <section className="worker-setup-section">
-                <h3>Languages</h3>
+                <h3>Languages <span className="worker-setup-optional-tag">Optional</span></h3>
                 <div className="worker-setup-section-body">
                   <div className="grid gap-2" data-worker-field="languages">
-                    <label className="text-sm font-medium">Languages you speak <span className="text-destructive">*</span></label>
+                    <label className="text-sm font-medium">Languages you speak <span className="worker-setup-optional-tag">Optional</span></label>
                     <details className="worker-language-picker">
                       <summary className="full-select">Select languages ({form.languages.length} selected)</summary>
                       <div className="worker-language-options">
@@ -656,6 +674,7 @@ export function WorkerSetupPage() {
                   </div>
                 </div>
               </section>
+              )}
             </>
           )}
 
@@ -663,7 +682,7 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Your service area</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium" data-worker-field="city">
-                  City
+                  City <span className="text-destructive">*</span>
                   <CityCombobox
                     value={form.city}
                     placeholder="Search supported cities"
@@ -676,19 +695,21 @@ export function WorkerSetupPage() {
                     )}
                   {err("city")}
                 </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  Your area <span className="worker-setup-optional-tag">Optional</span>
+                <label className="grid gap-1 text-sm font-medium" data-worker-field="area">
+                  Your area <span className="text-destructive">*</span>
                   <input
                     className="full-select"
                     value={form.area}
+                    aria-invalid={Boolean(errors["area"])}
                     onChange={(e) => patch({ area: e.target.value })}
                     list="sk-area-list"
                     autoComplete="off"
                   />
+                  {err("area")}
                 </label>
               </div>
 </div></section>              <section className="worker-setup-section"><h3>Travel preferences</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
-                How far do you go inside {form.city}? {form.travel.localRadiusKm} km
+                How far do you go inside {form.city}? <span className="text-destructive">*</span> {form.travel.localRadiusKm} km
                 <input
                   type="range"
                   min={2}
@@ -700,7 +721,7 @@ export function WorkerSetupPage() {
                 />
               </label>
               <fieldset>
-                <legend className="mb-1.5 text-sm font-medium">Do you go to other cities?</legend>
+                <legend className="mb-1.5 text-sm font-medium">Do you go to other cities? <span className="text-destructive">*</span></legend>
                 <div className="grid gap-2">
                   {MODES.map((m) => (
                     <label
@@ -733,7 +754,7 @@ export function WorkerSetupPage() {
                 <div className="worker-setup-inline-group">
                   {form.travel.mode === "nearby" && (
                     <label className="grid gap-1 text-sm font-medium">
-                      Farthest city (straight-line distance)
+                      Farthest city (straight-line distance) <span className="text-destructive">*</span>
                       <select
                         className="full-select"
                         aria-invalid={Boolean(errors["trip"])}
@@ -752,7 +773,7 @@ export function WorkerSetupPage() {
                     </label>
                   )}
                   <label className="grid gap-1 text-sm font-medium">
-                    Smallest order you will travel for (₹)
+                    Smallest order you will travel for (₹) <span className="text-destructive">*</span>
                     <Input
                       inputMode="numeric"
                       value={form.minOrderText}
@@ -785,7 +806,7 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Pricing</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
-                  Starting price (₹){" "}
+                  Starting price (₹) <span className="text-destructive">*</span>{" "}
                   <span className="font-normal text-muted-foreground">{trade?.unit}</span>
                   <Input
                     inputMode="numeric"
@@ -796,7 +817,7 @@ export function WorkerSetupPage() {
                   {err("price")}
                 </label>
                 {optionalIsOpen("dayRate", form.dayRate) ? <label className="grid gap-1 text-sm font-medium" data-worker-field="dayRate">
-                  Full-day rate (₹) <span className="worker-setup-optional-tag">Optional</span>
+                  Full-day rate (₹) <span className="text-destructive">*</span>
                   <Input
                     inputMode="numeric"
                     value={form.dayRate}
@@ -808,7 +829,7 @@ export function WorkerSetupPage() {
               </div>
               {optionalIsOpen("tiers", form.tiers.length) ? <div className="grid gap-2" data-worker-field="tiers">
                 <p className="text-sm font-medium">
-                  Other prices <span className="worker-setup-optional-tag">Optional</span>
+                  Other prices <span className="text-destructive">*</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
                   For example “20 to 50 people” from ₹10,000, “50 to 100 people” from ₹3,000. The
@@ -853,6 +874,7 @@ export function WorkerSetupPage() {
                     </Button>
                   </div>
                 ))}
+                {err("tiers")}
                 {form.tiers.length < MAX_PRICE_TIERS_UI ? (
                   <Button
                     type="button"
@@ -900,7 +922,7 @@ export function WorkerSetupPage() {
               </p>
 </div></section>              <section className="worker-setup-section"><h3>Working hours</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
-                  Working days
+                  Working days <span className="text-destructive">*</span>
                   <select
                     className="full-select"
                     value={form.workingDays}
@@ -912,7 +934,7 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  Hours
+                  Hours <span className="text-destructive">*</span>
                   <select
                     className="full-select"
                     value={form.hours}
@@ -1030,7 +1052,7 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Your numbers</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
                 <label className="grid gap-1 text-sm font-medium">
-                  Mobile number
+                  Mobile number <span className="text-destructive">*</span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
@@ -1046,7 +1068,7 @@ export function WorkerSetupPage() {
                   {err("phone")}
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  WhatsApp number <span className="worker-setup-optional-tag">Optional</span>
+                  WhatsApp number <span className="text-destructive">*</span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
@@ -1154,11 +1176,11 @@ export function WorkerSetupPage() {
                   </p>
                   <IdFields
                     idType={idType}
-                    onIdType={(value) => { setIdType(value); invalidateStep(4); }}
+                    onIdType={(value) => { setIdType(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
                     idNumber={idNumber}
-                    onIdNumber={(value) => { setIdNumber(value); invalidateStep(4); }}
+                    onIdNumber={(value) => { setIdNumber(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
                     image={idImage}
-                    onImage={(value) => { setIdImage(value); invalidateStep(4); }}
+                    onImage={(value) => { setIdImage(value); setErrors((current) => { const next = { ...current }; delete next["idImage"]; return next; }); invalidateStep(4); }}
                     numberError={errors["idNumber"]}
                     imageError={errors["idImage"]}
                   />
@@ -1171,8 +1193,8 @@ export function WorkerSetupPage() {
               <section className="worker-setup-section"><h3>Profile photo</h3><div className="worker-setup-section-body">              <div data-worker-field="photo">
                 <p className="mb-2 text-sm font-medium">
                   Your photo{" "}
-                  <span className="font-normal text-muted-foreground">
-                    {storageOn ? "required · a clear face photo" : "optional"}
+                  <span className="text-destructive">*</span> <span className="font-normal text-muted-foreground">
+                    {storageOn ? "required · a clear face photo" : "required · a clear face photo"}
                   </span>
                 </p>
                 <div className="flex items-center gap-4">
@@ -1225,9 +1247,9 @@ export function WorkerSetupPage() {
                 )}
                 {err("photo")}
               </div>
-</div></section>              <section className="worker-setup-section"><h3>Work portfolio <span className="worker-setup-optional-tag">Optional</span></h3><div className="worker-setup-section-body">              <div>
+</div></section>              <section className="worker-setup-section"><h3>Work portfolio <span className="text-destructive">*</span></h3><div className="worker-setup-section-body">              <div data-worker-field="portfolio">
                 <p className="mb-2 text-sm font-medium">
-                  Photos of your work <span className="worker-setup-optional-tag">Optional</span>{" "}
+                  Photos of your work <span className="text-destructive">*</span>{" "}
                   <span className="font-normal text-muted-foreground">
                     {form.portfolio.length} of {photoLimit}
                     {pro ? " (Premium)" : ""}
@@ -1281,6 +1303,7 @@ export function WorkerSetupPage() {
                   {!pro &&
                     ` Pro workmen can show ${workPhotoLimit({ proUntil: "2999-01-01" })} photos.`}
                 </p>
+                {err("portfolio")}
               </div>
 </div></section>            </>
           )}
@@ -1355,18 +1378,6 @@ export function WorkerSetupPage() {
                 <div className="worker-review-checklist-heading"><strong>Profile quality check</strong><span>{profileChecks(preview).filter(c=>c.done).length}/{profileChecks(preview).length} complete</span></div>
                 <div>
                 <p className="mb-1.5 text-sm font-medium">Profile strength: {completeness}%</p>
-                <div
-                  className="h-2 overflow-hidden rounded-full bg-muted"
-                  role="progressbar"
-                  aria-valuenow={completeness}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className="h-full bg-primary transition-all"
-                    style={{ width: `${completeness}%` }}
-                  />
-                </div>
                 <ul className="mt-2 grid gap-1 text-xs text-muted-foreground">
                   {profileChecks(preview)
                     .filter((c) => !c.done)

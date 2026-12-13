@@ -43,7 +43,7 @@ export function IdFields({
   return (
     <>
       <label className="grid gap-1 text-sm font-medium">
-        ID type
+        ID type <span className="text-destructive">*</span>
         <select
           className="full-select"
           value={idType}
@@ -57,7 +57,7 @@ export function IdFields({
         </select>
       </label>
       <label className="grid gap-1 text-sm font-medium">
-        {idType} number
+        {idType} number <span className="text-destructive">*</span>
         <Input
           value={idNumber}
           maxLength={24}
@@ -75,7 +75,7 @@ export function IdFields({
         )}
       </label>
       <div className="grid gap-2 text-sm font-medium">
-        Photo of the ID (required)
+        Photo of the ID <span className="text-destructive">*</span>
         <input
           ref={pick}
           type="file"

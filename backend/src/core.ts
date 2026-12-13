@@ -48,14 +48,17 @@ export function referralCodeFor(seed: string): string {
 
 const isData = (s: string) => s.startsWith("data:");
 /** Images and audio are not stored yet, so inline data never leaves or enters the server. */
-const withoutMedia = (w: Worker): Worker => ({
-  ...w,
-  photo: isData(w.photo) ? "" : w.photo,
-  portfolio: w.portfolio.filter((p) => !isData(p)),
-  voiceIntro: isData(w.voiceIntro) ? "" : w.voiceIntro,
-  // Instagram and Facebook links are a Pro feature: they disappear when Pro ends.
-  contact: isPro(w) ? w.contact : { ...w.contact, instagram: "", facebook: "" },
-});
+const workerContactDefaults = { phone: "", whatsapp: "", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true };
+const withoutMedia = (w: Worker): Worker => {
+  const contact = { ...workerContactDefaults, ...(w.contact ?? {}) };
+  return {
+    ...w,
+    photo: isData(w.photo) ? "" : w.photo,
+    portfolio: (w.portfolio ?? []).filter((p) => !isData(p)),
+    voiceIntro: isData(w.voiceIntro) ? "" : w.voiceIntro,
+    contact: isPro(w) ? contact : { ...contact, instagram: "", facebook: "" },
+  };
+};
 /**
  * What a customer may see before a booking is confirmed: no phone or WhatsApp number. A worker's place is only ever
  * the area and city they chose, never an exact position. Social links and expanded portfolio are plan-gated.
@@ -67,7 +70,8 @@ const noContact = (w: Worker): Worker => {
   // Public profiles only expose the active plan's photo allowance and social links.
   portfolio: w.portfolio.slice(0, workPhotoLimit(w)),
   contact: {
-    ...w.contact,
+    ...workerContactDefaults,
+    ...(w.contact ?? {}),
     phone: "",
     whatsapp: "",
     ...(isPro(w) ? {} : { instagram: "", facebook: "" }),
@@ -694,7 +698,7 @@ export class Core {
     if (!activeBooking || viewerId === null) return publicView;
     return {
       ...publicView,
-      contact: { ...publicView.contact, phone: w.contact.phone, whatsapp: w.contact.whatsapp },
+      contact: { ...publicView.contact, phone: w.contact?.phone ?? "", whatsapp: w.contact?.whatsapp ?? "" },
     };
   }
   async saveWorker(userId: string, incoming: Partial<Worker>): Promise<Worker> {
@@ -748,7 +752,7 @@ export class Core {
     // A profile photo is compulsory: customers should see who is coming to their door.
     if (media && (!existing || incoming.photo !== undefined) && !photo)
       throw new HttpError(400, "Add your profile photo. It is required so customers can trust who is coming.");
-    const rawContact = incoming.contact ?? base.contact;
+    const rawContact = { ...workerContactDefaults, ...(base.contact ?? {}), ...(incoming.contact ?? {}) };
     const dateOfBirth = incoming.dateOfBirth ?? base.dateOfBirth ?? "";
     if (incoming.dateOfBirth !== undefined) {
       const parsed = new Date(`${incoming.dateOfBirth}T00:00:00.000Z`);
@@ -790,7 +794,7 @@ export class Core {
         // 0 or empty means "worked out by the platform". A number is the worker's own choice, kept within ₹100 to ₹500.
         visitFee: incoming.visitFee === undefined ? base.visitFee : incoming.visitFee <= 0 ? 0 : clampInt(incoming.visitFee, MIN_VISIT_FEE, MAX_VISIT_FEE, MIN_VISIT_FEE),
         priceTiers: incoming.priceTiers === undefined ? base.priceTiers : cleanTiers(incoming.priceTiers),
-        travel: incoming.travel ?? base.travel,
+        travel: incoming.travel ?? base.travel ?? { mode: "local", localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
         // Instagram and Facebook links are for Pro workers only.
         contact: pro ? rawContact : { ...rawContact, instagram: "", facebook: "" },
         notify: incoming.notify ?? base.notify,
@@ -1438,7 +1442,7 @@ export class Core {
               customerPhone: user.phone,
               recent: mine,
               otherAccountsOnPhone,
-              workerPhones: [w.contact.phone, w.contact.whatsapp].filter(Boolean),
+              workerPhones: [w.contact?.phone ?? "", w.contact?.whatsapp ?? ""].filter(Boolean),
             })
           : undefined;
         // Booking your own profile (same phone) is never allowed. It is how refunds and wallets get cycled.
@@ -2200,7 +2204,7 @@ export class Core {
           };
           const eligible = workers.filter((w) =>
             !alreadyAsked.has(w.id) &&
-            ![w.contact.phone, w.contact.whatsapp].some((phone) => normalizeIndianMobile(phone) === parent.customerPhone) &&
+            ![(w.contact?.phone ?? ""), (w.contact?.whatsapp ?? "")].some((phone) => normalizeIndianMobile(phone) === parent.customerPhone) &&
             !engine.bookingProblem(w, parent.customerId, input, settings, false, input.urgent) &&
             !engine.scheduleProblem(w, { date: input.date, time: input.time, urgent: input.urgent, at }),
           );
@@ -2455,8 +2459,8 @@ export class Core {
         customerName: b.customerName || u?.name || "",
         customerPhone: b.customerPhone || u?.phone || "",
         customerEmail: u?.email ?? "",
-        workerPhone: w?.contact.phone ?? "",
-        workerWhatsapp: w?.contact.whatsapp ?? "",
+        workerPhone: w?.contact?.phone ?? "",
+        workerWhatsapp: w?.contact?.whatsapp ?? "",
       };
     });
   }

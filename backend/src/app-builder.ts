@@ -71,11 +71,11 @@ const workerBody = z
     voiceIntro: mediaUrl,
     trade: z.string().max(60),
     headline: z.string().max(100).optional(),
-    bio: z.string().max(600).optional(),
+    bio: z.string().max(500).optional(),
     city: z.string().max(40),
     area: z.string().max(60),
     experienceYears: z.number(),
-    languages: z.array(z.string().max(30)).min(1).max(8).optional(),
+    languages: z.array(z.string().max(30)).max(8).optional(),
     skills: z.array(z.string().max(40)).max(12).optional(),
     price: money,
     dayRate: money,
@@ -463,8 +463,33 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const { govId, ...body } = parse(workerBody, req.body);
     const me = await core.mustUser(a.userId);
     const registering = !me.workerId;
-    // A government ID is needed to register. The "verified" badge still comes later, after the team checks it.
-    if (registering && config.requireWorkerId && !govId) throw new HttpError(400, "A government ID is required to register as a worker.");
+    // New registrations are complete; existing worker saves remain partial updates.
+    if (registering && config.requireWorkerId) {
+      const required: Array<[boolean, string]> = [
+        [Boolean(body.name?.trim() && body.name.trim().length >= 3), "Enter your full name."],
+        [Boolean(body.dateOfBirth), "Enter your date of birth."],
+        [Boolean(body.trade?.trim()), "Select your work category."],
+        [typeof body.experienceYears === "number" && body.experienceYears >= 0, "Enter your experience."],
+        [Boolean(body.skills?.length), "Select at least one job type."],
+        [Boolean(body.bio?.trim()), "Tell customers about you and your work."],
+        [Boolean(body.city?.trim()), "Select your city."],
+        [Boolean(body.area?.trim()), "Enter your area."],
+        [Boolean(body.price && body.price > 0), "Enter your starting price."],
+        [Boolean(body.workingDays?.trim()), "Choose your working days."],
+        [Boolean(body.hours?.trim()), "Choose your working hours."],
+        [Boolean(body.contact?.phone && phone.safeParse(body.contact.phone).success), "Enter a valid mobile number."],
+        [Boolean(body.contact?.whatsapp && phone.safeParse(body.contact.whatsapp).success), "Enter a valid WhatsApp number."],
+      ];
+      const missing = required.find(([ok]) => !ok);
+      if (missing) throw new HttpError(400, missing[1]);
+      if (!body.travel || !["local", "nearby", "anywhere"].includes(body.travel.mode))
+        throw new HttpError(400, "Choose your travel preference.");
+      if (body.travel.mode !== "local" && !(Number(body.travel["minOutstationOrder"]) >= 500))
+        throw new HttpError(400, "Set a minimum order of at least ₹500 for outstation work.");
+      if (body.travel.mode === "nearby" && !(Number(body.travel["maxTripKm"]) >= 20))
+        throw new HttpError(400, "Choose how far you will travel.");
+      if (!govId) throw new HttpError(400, "A government ID is required to register as a worker.");
+    }
     if (govId) {
       if (!registering) throw new HttpError(409, ID_LOCKED);
       if (!sameName(govId.nameOnId, me.name || body.name || "")) throw new HttpError(400, `The name on the ID must match your name: ${me.name || body.name}.`);
