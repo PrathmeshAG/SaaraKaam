@@ -72,7 +72,8 @@ export function BookingForm({
   useEffect(() => setNow(new Date()), []);
 
   const [city, setCity] = useState(previous?.city ?? readBrowseCity(state.profile.city));
-  const [area, setArea] = useState(previous?.area ?? "");
+  const [area, setArea] = useState("");
+  const [locationTextConfirmed, setLocationTextConfirmed] = useState(false);
   const [sizeIdx, setSizeIdx] = useState(0);
   const urgent = urgentMode;
   const [date, setDate] = useState("");
@@ -190,6 +191,7 @@ export function BookingForm({
   const validate = () => {
     const next: Record<string, string> = {};
     if (!city.trim()) next["city"] = "Enter the city where the work is needed.";
+    if (!locationTextConfirmed) next["locationText"] = "Confirm the city and area text.";
     if (address.trim().length < 8)
       next["address"] = "Add the full address: house/shop, street, landmark.";
     if (!normalizeIndianMobile(phone))
@@ -288,7 +290,7 @@ export function BookingForm({
         <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950" role="status">
           <p>Ye pin {suggestedCity} ke paas hai. City badal dein?</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => { setCity(suggestedCity); setSuggestedCity(null); }}>City {suggestedCity} kar dein</Button>
+            <Button type="button" size="sm" onClick={() => { setCity(suggestedCity); setLocationTextConfirmed(true); setSuggestedCity(null); }}>City {suggestedCity} kar dein</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => setSuggestedCity(null)}>Nahi, rehne do</Button>
           </div>
         </div>
@@ -450,7 +452,7 @@ export function BookingForm({
             <span className="text-xs font-semibold">Booking for:</span>
             <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5" role="radiogroup" aria-label="Booking for">
               <Button type="button" variant={!forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
-              <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setCity(""); setArea(""); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
+              <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setCity(""); setArea(""); setLocationTextConfirmed(false); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1">
@@ -467,7 +469,7 @@ export function BookingForm({
               <Input
                 value={city}
                 maxLength={80}
-                onChange={(e) => setCity(e.target.value)}
+                onChange={(e) => { setCity(e.target.value); setLocationTextConfirmed(false); }}
                 placeholder="Type your city or town"
                 aria-invalid={Boolean(errors["city"])}
               />
@@ -477,12 +479,17 @@ export function BookingForm({
               <Input
                 value={area}
                 maxLength={60}
-                onChange={(e) => setArea(e.target.value)}
+                onChange={(e) => { setArea(e.target.value); setLocationTextConfirmed(false); }}
                 placeholder="Type your area or locality"
               />
             </label>
           </div>
           {err("city")}
+          <label className="flex items-start gap-2 text-xs">
+            <input type="checkbox" checked={locationTextConfirmed} onChange={(e) => setLocationTextConfirmed(e.target.checked)} />
+            <span>I confirm this city and area. Google search results only move the map and are not saved as location text or coordinates.</span>
+          </label>
+          {err("locationText")}
           {addressLabel === "other" && (
             <div className="w-full">
               <Input aria-label="Custom address label" placeholder="Name this address (max 30 characters)" value={addressLabelNote} maxLength={30} onChange={(e) => setAddressLabelNote(e.target.value.slice(0, 30))} aria-invalid={Boolean(errors["addressLabelNote"])} />
