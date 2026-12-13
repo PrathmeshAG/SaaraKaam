@@ -34,7 +34,6 @@ import {
 import { bookingProblem, scheduleProblem } from "@/lib/store";
 import {
   type Worker,
-  serveability,
   sizeEstimate,
   sizesOf,
   tradeOf,
