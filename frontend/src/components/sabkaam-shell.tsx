@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cleanText } from "@/lib/contact";
-import { locate, placeFromPosition } from "@/lib/place";
+import { locate } from "@/lib/place";
 import { SocialLinks } from "@/components/social-links";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
@@ -47,7 +47,7 @@ import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { TranslationNotice } from "@/lib/gtranslate";
 import { CITIES, CITY_NAMES, isValidCityName, normalizeCityName } from "@/lib/geo";
-import { getServiceUrl, gpsBrowseCity, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
+import { getServiceUrl, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
 import { tradeFromText } from "@/lib/workers";
 
 const navItems = [
@@ -90,19 +90,9 @@ function PlaceActions({ onDone }: { onDone: () => void }) {
     setBusy(true);
     try {
       const pos = await locate();
-      const p = placeFromPosition(pos, state.profile);
-      const detectedCity = gpsBrowseCity(p.city, p.known);
-      if (!detectedCity) {
-        toast.error("Is shehar mein SaaraKaam abhi available nahi hai");
-        return;
-      }
-      if (!writeBrowseCity(detectedCity)) {
-        toast.error("Could not save your browse city. Please choose it again.");
-        return;
-      }
-      // One-time profile bootstrap only: never overwrite a non-empty profile city or its locality/pin.
-      if (!state.profile.city.trim()) dispatch({ type: "updateProfile", patch: { city: detectedCity } });
-      toast.success(`Browse city set to ${detectedCity}`);
+      // Persist only the device-provided coordinates. Never infer or save city/area text from GPS.
+      dispatch({ type: "updateProfile", patch: { lat: pos.lat, lng: pos.lng } });
+      toast.success("Your device location is set for nearby matching.");
       onDone();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not get your location.");
@@ -116,7 +106,7 @@ function PlaceActions({ onDone }: { onDone: () => void }) {
         <LocateFixed size={15} /> {busy ? "Finding you…" : "Use my live location"}
       </Button>
       <p className="text-center text-[11px] text-muted-foreground">
-        Used only to show who is closest. The exact address and pin are set when you book.
+        Your device GPS pin is used to find nearby workers. City and area text are saved only when you enter or confirm them.
       </p>
     </div>
   );
