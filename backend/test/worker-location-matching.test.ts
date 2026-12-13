@@ -196,6 +196,17 @@ describe("pin-based worker discovery", () => {
       accepting: true,
       travel: { mode: "nearby", localRadiusKm: 25, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
     });
+    const customRadiusSave = await s.call("PUT", "/me/worker", owner.token, {
+      travel: { mode: "nearby", localRadiusKm: 37, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
+    });
+    expect(customRadiusSave.status).toBe(200);
+    expect((await s.store.get<Worker>("workers", worker.id))?.travel.localRadiusKm).toBe(37);
+    for (const invalidRadius of [0, 201, 37.5]) {
+      const invalid = await s.call("PUT", "/me/worker", owner.token, {
+        travel: { mode: "nearby", localRadiusKm: invalidRadius, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
+      });
+      expect(invalid.status).toBe(400);
+    }
     const response = await s.call("GET", "/workers?city=Kamthi&trade=plumber&lat=21.2333&lng=79.2", null);
     expect(response.status).toBe(200);
     const listed = (response.body["workers"] as Record<string, unknown>[]).find((item) => item["id"] === worker.id);
