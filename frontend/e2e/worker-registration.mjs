@@ -7,6 +7,8 @@ const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   const context = await browser.newContext({ viewport });
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 21.1458, longitude: 79.0882 });
   await context.addInitScript(() => {
     sessionStorage.setItem("saarakaam:service-categories:v1", JSON.stringify({
       at: Date.now(),
@@ -54,13 +56,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: "Leak repair" }).click();
   await page.locator("textarea").fill("I repair taps, pipes and household leaks.");
   await page.getByRole("button", { name: /^Next/ }).click();
-  await page.getByRole("heading", { name: "Your service area" }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Your location" }).waitFor({ state: "visible" });
 
-  // Step 2: service area and travel.
-  const city = page.getByPlaceholder("Search supported cities");
-  await city.fill("Nagpur");
-  await page.getByRole("option", { name: "Nagpur" }).click();
-  await page.locator('[data-worker-field="area"] input').fill("Dharampeth");
+  // Step 2: pin the worker's home location, choose the local radius and travel option.
+  await page.getByRole("button", { name: "Use my current location" }).click();
+  await page.getByText(/City: Nagpur/).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "10 km" }).click();
   await page.getByRole("radio", { name: /Only in my city/ }).check();
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: "Pricing" }).waitFor({ state: "visible" });
