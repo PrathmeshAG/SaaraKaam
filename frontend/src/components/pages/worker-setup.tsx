@@ -7,14 +7,14 @@ import { Illustration } from "@/components/illustration";
 import { VoiceRecorder } from "@/components/workers/worker-tools";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CityCombobox } from "@/components/ui/city-combobox";
+import { LocationPinPicker } from "@/components/location-pin-picker";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
-import { areasOf, findCity, normalizeCityName } from "@/lib/geo";
-import { canSaveWorkerCity } from "@/lib/worker-city";
+import { areasOf, normalizeCityName } from "@/lib/geo";
+import { validPin } from "@/lib/place";
 import { compressImage, imageProblem } from "@/lib/image";
 import { mediaEnabled, storeMedia } from "@/lib/upload";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
@@ -130,6 +130,8 @@ export function formFrom(
     bio: worker?.bio ?? "",
     city: worker?.city ?? city,
     area: worker?.area ?? area,
+    lat: worker?.lat,
+    lng: worker?.lng,
     experienceYears: worker?.experienceYears ?? 1,
     languages: worker?.languages ?? [],
     skills: worker?.skills ?? [],
@@ -290,9 +292,8 @@ export function WorkerSetupPage() {
 
     }
     if (i === 1) {
-      if (!canSaveWorkerCity(form.city, me?.city)) e["city"] = "Aapka shehar abhi live nahi hai";
-      if (!form.area.trim()) e["area"] = "Enter your area.";
-      if (form.travel.localRadiusKm < 2 || form.travel.localRadiusKm > 40) e["localRadius"] = "Choose a local travel radius.";
+      if (!form.city.trim() || (!me && !validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN }))) e["location"] = "Choose your location and place the pin.";
+      if (![10, 25, 50, 75].includes(form.travel.localRadiusKm)) e["localRadius"] = "Choose how far from home you will work.";
       if (!form.travel.mode) e["travelMode"] = "Choose your travel preference.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
@@ -696,48 +697,46 @@ export function WorkerSetupPage() {
 
           {step === 1 && (
             <>
-              <section className="worker-setup-section"><h3>Your service area</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
-                <label className="grid gap-1 text-sm font-medium" data-worker-field="city">
-                  City <span className="text-destructive">*</span>
-                  <CityCombobox
-                    value={form.city}
-                    placeholder="Search supported cities"
-                    onChange={(city) => patch({ city, area: areasOf(city)[0] ?? "" })}
-                    required
+              <section className="worker-setup-section">
+                <h3>Your location</h3>
+                <div className="worker-setup-section-body grid gap-2">
+                  <label className="text-sm font-medium">Your location <span className="text-destructive">*</span></label>
+                  <p className="text-xs text-muted-foreground">Use your current location, or search your village, town or area and place the pin. We only need the map pin, area and city — no house or street address.</p>
+                  <LocationPinPicker
+                    value={typeof form.lat === "number" && typeof form.lng === "number" ? { lat: form.lat, lng: form.lng } : null}
+                    city={form.city}
+                    onPick={(point, _label, area, city) => patch({
+                      lat: point.lat,
+                      lng: point.lng,
+                      area: area ?? "",
+                      city: city?.trim() || form.city,
+                    })}
                   />
-                  {me?.city && !findCity(me.city) &&
-                    normalizeCityName(form.city).toLocaleLowerCase() === normalizeCityName(me.city).toLocaleLowerCase() && (
-                      <p className="text-xs text-muted-foreground">Aapka shehar abhi live nahi hai</p>
-                    )}
-                  {err("city")}
-                </label>
-                <label className="grid gap-1 text-sm font-medium" data-worker-field="area">
-                  Your area <span className="text-destructive">*</span>
-                  <input
-                    className="full-select"
-                    value={form.area}
-                    aria-invalid={Boolean(errors["area"])}
-                    onChange={(e) => patch({ area: e.target.value })}
-                    list="sk-area-list"
-                    autoComplete="off"
-                  />
-                  {err("area")}
-                </label>
-              </div>
-</div></section>              <section className="worker-setup-section"><h3>Travel preferences</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
-                How far do you go inside {form.city}? <span className="text-destructive">*</span> {form.travel.localRadiusKm} km
-                <input
-                  type="range"
-                  min={2}
-                  max={40}
-                  value={form.travel.localRadiusKm}
-                  onChange={(e) =>
-                    patch({ travel: { ...form.travel, localRadiusKm: Number(e.target.value) } })
-                  }
-                />
-              </label>
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-medium">Do you go to other cities? <span className="text-destructive">*</span></legend>
+                  {(form.area || form.city) && (
+                    <p className="text-xs text-muted-foreground">Area: {form.area || "Not identified"} · City: {form.city || "Not identified"}</p>
+                  )}
+                  {err("location")}
+                </div>
+              </section>
+              <section className="worker-setup-section">
+                <h3>Work radius</h3>
+                <div className="worker-setup-section-body grid gap-2">
+                  <fieldset>
+                    <legend className="mb-1.5 text-sm font-medium">How far from home will you work? <span className="text-destructive">*</span></legend>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Distance from home">
+                      {[10, 25, 50, 75].map((km) => (
+                        <button key={km} type="button" aria-pressed={form.travel.localRadiusKm === km}
+                          onClick={() => patch({ travel: { ...form.travel, localRadiusKm: km } })}
+                          className={`rounded-full border px-4 py-2 text-sm ${form.travel.localRadiusKm === km ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                          {km} km
+                        </button>
+                      ))}
+                    </div>
+                    {err("localRadius")}
+                  </fieldset>
+                  <fieldset>
+                    <legend className="mb-1.5 text-sm font-medium">Do you go to other cities? <span className="text-destructive">*</span></legend>
+
                 <div className="grid gap-2">
                   {MODES.map((m) => (
                     <label
