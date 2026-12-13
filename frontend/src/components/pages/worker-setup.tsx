@@ -91,6 +91,29 @@ type Form = Omit<
   tiers: { label: string; from: string }[];
 };
 
+export function workerDobBounds(now = new Date()) {
+  const date = (year: number) => {
+    const value = new Date(now.getFullYear() - year, now.getMonth(), now.getDate());
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+  };
+  return { min: date(80), max: date(18) };
+}
+
+export function workerDobError(value: string, now = new Date()): string {
+  if (!value) return "Enter your date of birth.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Enter a valid date of birth.";
+  const [year, month, day] = value.split("-").map(Number);
+  const birth = new Date(year, month - 1, day);
+  if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day)
+    return "Enter a valid date of birth.";
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const bounds = workerDobBounds(today);
+  if (value > `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}` || value < bounds.min)
+    return "Enter a valid date of birth.";
+  if (value > bounds.max) return "You must be 18 or older to register";
+  return "";
+}
+
 export function formFrom(
   worker: Worker | undefined,
   phone: string,
@@ -258,15 +281,8 @@ export function WorkerSetupPage() {
     const e: Record<string, string> = {};
     if (i === 0) {
       if (!form.trade) e["trade"] = "Select your work to continue.";
-      if (!dob) e["dob"] = "Enter your date of birth.";
-      else {
-        const birth = new Date(`${dob}T00:00:00`);
-        const today = new Date();
-        let age = today.getFullYear() - birth.getFullYear();
-        const monthDiff = today.getMonth() - birth.getMonth();
-        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) age -= 1;
-        if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
-      }
+      const dobError = workerDobError(dob);
+      if (dobError) e["dob"] = dobError;
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
       if (!Number.isFinite(form.experienceYears) || form.experienceYears < 0) e["experience"] = "Enter your experience."; 
       if (!form.skills.length) e["skills"] = "Select at least one job type or add one with Other.";
@@ -520,9 +536,8 @@ export function WorkerSetupPage() {
                   </label>
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
                     Date of birth <span className="text-destructive">*</span>
-                    <Input type="date" value={dob} min="1940-01-01"
-                      max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); })()}
-                      onChange={(e) => { setDob(e.target.value); setErrors((current) => { const next = { ...current }; delete next["dob"]; return next; }); invalidateStep(0); }}
+                    <Input type="date" value={dob} min={workerDobBounds().min} max={workerDobBounds().max}
+                      onChange={(e) => { const value = e.target.value; setDob(value); const message = workerDobError(value); setErrors((current) => { const next = { ...current }; if (message) next["dob"] = message; else delete next["dob"]; return next; }); invalidateStep(0); }}
                       aria-invalid={Boolean(errors["dob"])} />
                     <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
                     {err("dob")}

@@ -91,6 +91,34 @@ describe("worker registration needs a government ID with its photo", () => {
     });
   });
 
+  it("enforces the 18-to-80 age range on new worker registrations", async () => {
+    const s = await setup("memory");
+    const register = async (phoneNumber: string, dateOfBirth: string) => {
+      const w = await s.login(phoneNumber);
+      return s.call("PUT", "/me/worker", w.token, {
+        ...profile,
+        name: `Person ${phoneNumber}`,
+        dateOfBirth,
+        govId: { ...govId, nameOnId: `Person ${phoneNumber}` },
+      });
+    };
+
+    const exactly18 = await register("9811111151", "2008-10-27");
+    expect(exactly18.status).toBe(200);
+
+    const oneDayShort = await register("9811111152", "2008-10-28");
+    expect(oneDayShort.status).toBe(400);
+    expect(oneDayShort.body["error"]).toBe("You must be 18 or older to register");
+
+    const future = await register("9811111153", "2026-10-28");
+    expect(future.status).toBe(400);
+    expect(future.body["error"]).toBe("Enter a valid date of birth.");
+
+    const over80 = await register("9811111154", "1946-10-26");
+    expect(over80.status).toBe(400);
+    expect(over80.body["error"]).toBe("Enter a valid date of birth.");
+  });
+
   it("accepts a custom job type entered through Other as the required registration skill", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111144");
