@@ -46,7 +46,7 @@ export function placeFromPosition(
   };
 }
 
-export type PlaceHit = { lat: number; lng: number; label: string };
+export type PlaceHit = { lat: number; lng: number; label: string; area?: string; city?: string };
 export type Reversed = { area: string; city: string; line: string };
 
 const geocode = async (req: google.maps.GeocoderRequest): Promise<google.maps.GeocoderResult[]> => {
@@ -92,11 +92,17 @@ export async function searchPlaces(query: string): Promise<PlaceHit[]> {
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    }).slice(0, 3).map((r) => ({
-      lat: r.geometry.location.lat(),
-      lng: r.geometry.location.lng(),
-      label: r.formatted_address.replace(/, India$/, ""),
-    }));
+    }).slice(0, 3).map((r) => {
+      const area = part(r, "sublocality_level_1", "sublocality", "neighborhood", "locality");
+      const city = part(r, "locality", "administrative_area_level_2");
+      return {
+        lat: r.geometry.location.lat(),
+        lng: r.geometry.location.lng(),
+        label: r.formatted_address.replace(/, India$/, ""),
+        area,
+        city,
+      };
+    });
   } catch {
     return [];
   }
