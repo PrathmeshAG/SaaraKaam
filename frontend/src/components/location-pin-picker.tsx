@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findCity } from "@/lib/geo";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
-import { type PlaceHit, locate, reverseGeocode, searchPlaces, validPin } from "@/lib/place";
+import { locate, searchPlaces, validPin } from "@/lib/place";
 
 export type Pin = { lat: number; lng: number };
 
@@ -51,7 +51,7 @@ function MapUnavailable({ small = false, showCurrentLocation = true }: { small?:
   return (
     <div className={`pin-map ${small ? "pin-map--small" : ""} pin-map--off`} role="note">
       <span>
-        The map is not available right now. You can still type the full address and choose a spot manually.
+        The map is not available right now. Try again to search or place a pin; current-location GPS is still available.
         {showCurrentLocation ? " You can also try your current location." : ""}
       </span>
     </div>
@@ -85,24 +85,22 @@ export function LocationPinPicker({
   const [hits, setHits] = useState<PlaceHit[]>([]);
   const [busy, setBusy] = useState<"" | "gps" | "search">("");
   const [named, setNamed] = useState("");
-  const [gpsError, setGpsError] = useState("");
+  const [gpsError, setGpsError] = useState("");\n  const [searchNotice, setSearchNotice] = useState("");
   const searchSeq = useRef(0);
 
-  const settle = async (p: Pin, center = true) => {
+  // This is called only for browser GPS or an explicit map interaction by the user.
+  // Never reverse-geocode a saved pin or copy Google address components into profile fields.
+  const settle = (p: Pin, center = true) => {
     if (!validPin(p)) {
       toast.error("That spot is outside India. Pick a spot in India.");
       return;
     }
-    // The pin stays in the middle; moving the map is how the spot changes.
-    // The map's own "moveend" then reports the new centre, which is the pin.
     if (center && handles.current) {
       handles.current.map.setCenter({ lat: p.lat, lng: p.lng });
       handles.current.map.setZoom(17);
-
     }
-    const r = await reverseGeocode(p);
-    setNamed(showPinAddress ? (r?.line ?? "") : [r?.area, r?.city].filter(Boolean).join(", "));
-    pickRef.current(p, r?.line, r?.area ?? "", r?.city ?? "");
+    pickRef.current(p);
+    setSearchNotice("");
   };
 
   useEffect(() => {
@@ -150,23 +148,24 @@ export function LocationPinPicker({
       setBusy("");
     }
   };
-  const find = async () => {
-    const q = query.trim();
-    if (q.length < 3) return;
-    const seq = ++searchSeq.current;
-    setBusy("search");
-    const results = await searchPlaces(q);
-    const safeResults = showPinAddress ? results : results.map((hit) => ({
-      ...hit,
-      label: [hit.area, hit.city].filter(Boolean).join(", ") || "Selected area",
-    }));
-    if (seq === searchSeq.current) setHits(safeResults.slice(0, 3));
-    setBusy("");
+  // This is called only for browser GPS or an explicit map interaction by the user.
+  // Never reverse-geocode a saved pin or copy Google address components into profile fields.
+  const settle = (p: Pin, center = true) => {
+    if (!validPin(p)) {
+      toast.error("That spot is outside India. Pick a spot in India.");
+      return;
+    }
+    if (center && handles.current) {
+      handles.current.map.setCenter({ lat: p.lat, lng: p.lng });
+      handles.current.map.setZoom(17);
+    }
+    pickRef.current(p);
+    setSearchNotice("");
   };
 
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 3) { setHits([]); return; }
+    if (q.length < 3) { setSearchNotice(""); return; }
     const timer = window.setTimeout(() => void find(), 350);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,27 +208,7 @@ export function LocationPinPicker({
           {busy === "search" ? <span className="spinner" /> : <Search size={14} />} Search
         </Button>
       </div>
-      {hits.length > 0 && (
-        <ul
-          className="grid gap-1 rounded-md border border-border bg-card p-1 text-xs"
-          aria-label="Top 3 location suggestions"
-        >
-          {hits.slice(0, 3).map((h) => (
-            <li key={`${h.lat},${h.lng}`}>
-              <button
-                type="button"
-                className="w-full rounded px-2 py-1.5 text-left hover:bg-muted"
-                onClick={() => {
-                  setHits([]);
-                  void settle(h);
-                }}
-              >
-                {h.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {searchNotice && <p className="text-xs text-muted-foreground" role="status">{searchNotice}</p>}
       {mapFailed ? (
         <MapUnavailable showCurrentLocation={showCurrentLocation} />
       ) : (
@@ -256,7 +235,7 @@ export function LocationPinPicker({
         </span>
       </div>
       {gpsError && showCurrentLocation && <p className="text-xs text-destructive" role="alert">{gpsError} Manual address and pin selection are still available.</p>}
-      {showPinAddress && named && value && <p className="text-xs text-muted-foreground">Pin is near: {named}</p>}
+      
     </div>
   );
 }
