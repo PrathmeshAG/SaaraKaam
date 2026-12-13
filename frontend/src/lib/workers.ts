@@ -541,7 +541,6 @@ export function serveabilityAtPoint(
   city = "",
   area = "",
 ): Serveability {
-  budget = Math.max(budget, worker.price);
   const safeWorker = {
     ...worker,
     travel: worker.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
