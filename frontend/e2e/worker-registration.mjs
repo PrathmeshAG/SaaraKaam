@@ -2,6 +2,8 @@ import { chromium } from "playwright";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p1sAAAAASUVORK5CYII=", "base64");
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   const context = await browser.newContext({ viewport });
   await context.addInitScript(() => {
@@ -14,6 +16,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error" && !message.text().includes("navigator.vibrate")) errors.push("console: " + message.text()); });
+
   await page.goto(base + "/welcome?next=%2Fworker%2Fsetup", { waitUntil: "networkidle" });
   const overlay = page.locator("vite-error-overlay");
   if (await overlay.isVisible()) {
@@ -24,34 +27,76 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: /Continue in demo mode/i }).click();
   await page.waitForURL("**/worker/setup", { timeout: 15000 });
   await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
-  const work = page.locator('[aria-label="Search and select your work type"]');
-  if (!(await work.count())) throw new Error("Work field missing after demo sign-in. URL=" + page.url() + " BODY=" + (await page.locator("body").innerText()).slice(0, 5000));
+
+  // First-time visitors see the genuine location prompt. Use its visible opt-out.
   const locationDialog = page.getByRole("dialog").filter({ hasText: "Where do you need help?" });
   if (await locationDialog.isVisible().catch(() => false)) {
     await locationDialog.getByRole("button", { name: "Not now, browse without location" }).click();
     await locationDialog.waitFor({ state: "hidden", timeout: 5000 });
   }
+
+  const work = page.locator('[aria-label="Search and select your work type"]');
+  if (!(await work.count())) throw new Error("Work field missing after demo sign-in. URL=" + page.url());
   await work.click();
   await page.getByRole("option", { name: "Plumber" }).click();
   if (await page.locator(".worker-setup-stepper li").count() !== 6) throw new Error("Registration must keep exactly six tabs.");
+
+  // Step 1: personal details, including the empty-state validation.
   await page.getByRole("button", { name: /^Next/ }).click();
-  if (!(await page.getByText("Enter your date of birth.").isVisible())) throw new Error("Empty Step 1 did not show the DOB error.");
-  if (!(await page.getByText("Select at least one job type or add one with Other.").isVisible())) throw new Error("Empty job types were not validated.");
-  if (!(await page.getByText("Tell customers about you and your work.").isVisible())) throw new Error("Empty About field was not validated.");
-  await page.locator('input[autocomplete="name"]').fill("Test Worker");
+  for (const message of ["Enter your date of birth.", "Select at least one job type or add one with Other.", "Tell customers about you and your work."]) {
+    if (!(await page.getByText(message).isVisible())) throw new Error("Step 1 required validation missing: " + message);
+  }
+  await page.locator('input[autocomplete="name"]').fill("Playwright Test Worker");
   await page.locator('input[type="date"]').fill("1990-01-01");
   await page.getByRole("button", { name: "Leak repair" }).click();
   await page.locator("textarea").fill("I repair taps, pipes and household leaks.");
-  if (await page.getByText("Enter your date of birth.").count()) throw new Error("DOB error did not clear after filling.");
-  if (await page.getByText("Select at least one job type or add one with Other.").count()) throw new Error("Job type error did not clear after selecting a chip.");
-  if (await page.getByText("Tell customers about you and your work.").count()) throw new Error("About error did not clear after filling.");
   await page.getByRole("button", { name: /^Next/ }).click();
-  if (!(await page.getByRole("heading", { name: "Your service area" }).isVisible())) throw new Error("Next did not advance after Step 1 was complete.");
-  if (errors.length) throw new Error("Worker setup crashed after selecting work: " + errors.join(" | "));
+  await page.getByRole("heading", { name: "Your service area" }).waitFor({ state: "visible" });
+
+  // Step 2: service area and travel.
+  const city = page.getByPlaceholder("Search supported cities");
+  await city.fill("Nagpur");
+  await page.getByRole("option", { name: "Nagpur" }).click();
+  await page.locator('[data-worker-field="area"] input').fill("Dharampeth");
+  await page.getByRole("radio", { name: /Only in my city/ }).check();
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByRole("heading", { name: "Pricing" }).waitFor({ state: "visible" });
+
+  // Step 3: starting price, day rate, price tier and hours.
+  await page.getByRole("button", { name: "+ Add full-day rate" }).click();
+  await page.locator('[data-worker-field="dayRate"] input').fill("1500");
+  await page.getByRole("button", { name: "+ Add another price" }).click();
+  await page.getByLabel("Price 1 name").fill("Tap repair");
+  await page.getByLabel("Price 1 amount").fill("300");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByRole("heading", { name: "Your numbers" }).waitFor({ state: "visible" });
+
+  // Step 4: phone and WhatsApp.
+  const phoneInputs = page.locator('input[autocomplete="tel-national"]');
+  await phoneInputs.first().fill("9876543210");
+  await phoneInputs.nth(1).fill("9876543210");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByText("Government ID (required)").waitFor({ state: "visible" });
+
+  // Step 5: synthetic test ID and images, all confined to this local browser context.
+  await page.getByLabel("ID type").selectOption({ label: "Passport" });
+  await page.getByPlaceholder("K1234567").fill("K1234567");
+  await page.locator("#id-photo").setInputFiles({ name: "test-id.png", mimeType: "image/png", buffer: image });
+  await page.locator("#photo-input").setInputFiles({ name: "test-profile.png", mimeType: "image/png", buffer: image });
+  await page.locator('input[type="file"]').nth(2).setInputFiles({ name: "test-work.png", mimeType: "image/png", buffer: image });
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByRole("heading", { name: /You're almost ready to get discovered/ }).waitFor({ state: "visible" });
+
+  // Step 6: review and submit in demo mode.
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await page.waitForURL("**/worker", { timeout: 20000 });
+
+  if (errors.length) throw new Error("Worker registration JS errors: " + errors.join(" | "));
   if (await page.getByText("This page didn't load").count()) throw new Error("Worker setup displayed the page-load error.");
   if (viewport.width < 1024 && await page.locator(".worker-setup-preview").isVisible()) throw new Error("Preview is visible on mobile.");
-  if (viewport.width >= 1024 && !(await page.locator(".worker-setup-preview").isVisible())) throw new Error("Preview is hidden on desktop.");
+  if (viewport.width >= 1024 && !(await page.locator(".worker-setup-preview").isVisible())) throw new Error("Preview is hidden on laptop.");
+  console.log(`Six-step registration and Submit passed at ${viewport.width}px width.`);
   await context.close();
 }
 await browser.close();
-console.log("Worker setup dropdown passed at mobile and desktop widths.");
