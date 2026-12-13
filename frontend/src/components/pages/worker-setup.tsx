@@ -296,7 +296,7 @@ export function WorkerSetupPage() {
 
     }
     if (i === 1) {
-      if (!validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN })) e["location"] = "Choose your location and place the pin.";
+      if ((!me || !form.city.trim()) && !validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN })) e["location"] = "Choose your location and place the pin.";
       if (![10, 25, 50, 75].includes(form.travel.localRadiusKm)) e["localRadius"] = "Choose how far from home you will work.";
       if (!form.travel.mode) e["travelMode"] = "Choose your travel preference.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
