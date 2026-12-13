@@ -36,11 +36,9 @@ export async function searchPlaces(query: string): Promise<PlaceHit[]> {
   if (q.length < 3) return [];
   try {
     const results = await geocode({ address: q, componentRestrictions: { country: "IN" } });
-    const usefulTypes = new Set(["street_address", "premise", "subpremise", "establishment", "point_of_interest", "route", "intersection", "neighborhood", "sublocality", "sublocality_level_1", "locality", "administrative_area_level_3"]);
-    const useful = results.filter((r) => r.types.some((t) => usefulTypes.has(t)));
-    const source = useful.length ? useful : results;
+    // Use the first geocoder result as a temporary map centre only; do not filter or display its content.
     // Do not return formatted addresses or address components to the UI/profile layer.
-    return source.slice(0, 3).map((r) => ({
+    return results.slice(0, 1).map((r) => ({
       lat: r.geometry.location.lat(),
       lng: r.geometry.location.lng(),
     }));
