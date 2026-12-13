@@ -182,7 +182,13 @@ export function WorkerSetupPage() {
   const patch = (p: Partial<Form>) => {
     setForm((f) => ({ ...f, ...p }));
     const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", priceText: "price" };
-    setErrors((current) => { const next = { ...current }; for (const key of Object.keys(p)) { delete next[key]; delete next[keys[key] ?? ""]; } return next; });
+    setErrors((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(p)) { delete next[key]; delete next[keys[key] ?? ""]; }
+      if (p.travel) for (const key of ["trip", "minOrder", "localRadius", "travelMode"]) delete next[key];
+      if (p.contact) for (const key of ["phone", "whatsapp", "instagram", "facebook"]) delete next[key];
+      return next;
+    });
     invalidateStep(step);
   };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
@@ -223,8 +229,8 @@ export function WorkerSetupPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [step, errors, optionalOpen]);
-  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
-  useEffect(() => { setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(me?.dayRate), tiers: current.tiers || Boolean(me?.priceTiers?.length), voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact.instagram || me?.contact.facebook), travelNote: current.travelNote || Boolean(me?.travel.outstationNote) })); }, [me]);
+  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), tiers: current.tiers || Boolean(errors["tiers"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
+  useEffect(() => { setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(me?.dayRate), tiers: current.tiers || Boolean(me?.priceTiers?.length), voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current.travelNote || Boolean(me?.travel?.outstationNote) })); }, [me]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -279,8 +285,10 @@ export function WorkerSetupPage() {
     if (i === 2) {
       if (!(Number(form.priceText) >= 50 && Number(form.priceText) <= 500000))
         e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
-      if (form.dayRate && !(Number(form.dayRate) >= 100))
-        e["dayRate"] = "Day rate must be at least ₹100, or leave it empty.";
+      if (!form.dayRate || !(Number(form.dayRate) >= 100))
+        e["dayRate"] = "Enter a full-day rate of at least ₹100."; 
+      if (!form.tiers.length || form.tiers.some((tier) => !tier.label.trim() || !(Number(tier.from) >= 50)))
+        e["tiers"] = "Add at least one price tier with a name and amount of ₹50 or more.";
     }
     if (i === 3) {
       if (!normalizeIndianMobile(form.contact.phone))
@@ -299,6 +307,7 @@ export function WorkerSetupPage() {
         if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
       }
       if (!form.photo) e["photo"] = "Add your profile photo. It is required.";
+      if (!form.portfolio.length) e["portfolio"] = "Add at least one photo of your work.";
     }
     if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
     setErrors(e);
@@ -806,7 +815,7 @@ export function WorkerSetupPage() {
                   {err("price")}
                 </label>
                 {optionalIsOpen("dayRate", form.dayRate) ? <label className="grid gap-1 text-sm font-medium" data-worker-field="dayRate">
-                  Full-day rate (₹) <span className="worker-setup-optional-tag">Optional</span>
+                  Full-day rate (₹) <span className="text-destructive">*</span>
                   <Input
                     inputMode="numeric"
                     value={form.dayRate}
@@ -818,7 +827,7 @@ export function WorkerSetupPage() {
               </div>
               {optionalIsOpen("tiers", form.tiers.length) ? <div className="grid gap-2" data-worker-field="tiers">
                 <p className="text-sm font-medium">
-                  Other prices <span className="worker-setup-optional-tag">Optional</span>
+                  Other prices <span className="text-destructive">*</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
                   For example “20 to 50 people” from ₹10,000, “50 to 100 people” from ₹3,000. The
@@ -863,6 +872,7 @@ export function WorkerSetupPage() {
                     </Button>
                   </div>
                 ))}
+                {err("tiers")}
                 {form.tiers.length < MAX_PRICE_TIERS_UI ? (
                   <Button
                     type="button"
@@ -1181,8 +1191,8 @@ export function WorkerSetupPage() {
               <section className="worker-setup-section"><h3>Profile photo</h3><div className="worker-setup-section-body">              <div data-worker-field="photo">
                 <p className="mb-2 text-sm font-medium">
                   Your photo{" "}
-                  <span className="font-normal text-muted-foreground">
-                    {storageOn ? "required · a clear face photo" : "optional"}
+                  <span className="text-destructive">*</span> <span className="font-normal text-muted-foreground">
+                    {storageOn ? "required · a clear face photo" : "required · a clear face photo"}
                   </span>
                 </p>
                 <div className="flex items-center gap-4">
@@ -1235,9 +1245,9 @@ export function WorkerSetupPage() {
                 )}
                 {err("photo")}
               </div>
-</div></section>              <section className="worker-setup-section"><h3>Work portfolio <span className="worker-setup-optional-tag">Optional</span></h3><div className="worker-setup-section-body">              <div>
+</div></section>              <section className="worker-setup-section"><h3>Work portfolio <span className="text-destructive">*</span></h3><div className="worker-setup-section-body">              <div data-worker-field="portfolio">
                 <p className="mb-2 text-sm font-medium">
-                  Photos of your work <span className="worker-setup-optional-tag">Optional</span>{" "}
+                  Photos of your work <span className="text-destructive">*</span>{" "}
                   <span className="font-normal text-muted-foreground">
                     {form.portfolio.length} of {photoLimit}
                     {pro ? " (Premium)" : ""}
