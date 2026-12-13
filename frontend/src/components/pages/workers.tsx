@@ -115,7 +115,7 @@ export function WorkersPage({
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
   }, [state.profile.city, cityOverride, tradeParam, navigate]);
   const area = "";
-  const hasLocation = Boolean(city.trim());
+  const hasLocation = Boolean(city.trim() || customerPin);
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
