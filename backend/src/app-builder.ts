@@ -463,7 +463,6 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const { govId, ...body } = parse(workerBody, req.body);
     const me = await core.mustUser(a.userId);
     const registering = !me.workerId;
-    if (registering && !body.languages?.length) throw new HttpError(400, "Select at least one language.");
     // A government ID is needed to register. The "verified" badge still comes later, after the team checks it.
     if (registering && config.requireWorkerId && !govId) throw new HttpError(400, "A government ID is required to register as a worker.");
     if (govId) {
