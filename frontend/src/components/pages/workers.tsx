@@ -210,7 +210,7 @@ export function WorkersPage({
     }
     return {
       here: sortWorkers(here, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? workerDistanceKm(a, ctx) ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? workerDistanceKm(b, ctx) ?? Number.POSITIVE_INFINITY)),
-      travelling: sortWorkers(travelling, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? Number.POSITIVE_INFINITY)),
+      travelling: sortWorkers(travelling, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? workerDistanceKm(a, ctx) ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? workerDistanceKm(b, ctx) ?? Number.POSITIVE_INFINITY)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, city, area, budget, sort]);
