@@ -182,11 +182,11 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
     const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
     const times = slotsFor(wk, date, new Date(s.clock.t));
-    const make = async (id: string, time: string) => {
+    const make = async (id: string, time: string, bookingDate = date) => {
       const made = await s.call("POST", "/bookings", customer.token, {
         id, workerIds: [wid], city: "Nagpur", area: "Dharampeth",
         address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882,
-        date, time, estimate: 300, kind: "fixed", problem: "Tap leaking",
+        date: bookingDate, time, estimate: 300, kind: "fixed", problem: "Tap leaking",
       });
       expect(made.status).toBe(200);
       return made.body["bookings"][0] as { id: string; advance: number };
@@ -217,7 +217,9 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const stored = await s.store.get<any>("workers", wid);
     expect(stored.freeVisitsUsed ?? 0).toBe(0);
 
-    const afterNotHome = await make("free_reserve_6", times[5]!);
+    const laterDate = new Date(Date.parse(`${date}T12:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
+    const laterTime = slotsFor(wk, laterDate, new Date(s.clock.t))[0];
+    const afterNotHome = await make("free_reserve_6", laterTime!, laterDate);
     expect(afterNotHome.advance).toBe(0); // disputed not-home visit did not consume or reserve a slot
   });
 
