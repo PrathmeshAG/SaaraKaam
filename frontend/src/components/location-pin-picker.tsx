@@ -178,6 +178,7 @@ export function LocationPinPicker({
 
   return (
     <div className="grid gap-2">
+      <p className="text-xs text-muted-foreground">Your GPS or manually placed pin is used for location matching. Google search results only move this map; returned addresses and coordinates are not saved.</p>
       <div className="flex gap-2">
         <Input
           aria-label={showPinAddress ? "Search the address on the map" : "Search village, town or area"}
