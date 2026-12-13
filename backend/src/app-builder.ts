@@ -13,6 +13,7 @@ import { reportError } from "./monitoring.js";
 import { signToken, verifyToken } from "./security.js";
 import { RateLimit } from "./domain/social.js";
 import { defaultAdminSettings } from "./shared/admin-data.js";
+import { isValidLocalRadiusKm } from "./shared/workers.js";
 import { ID_BODY_LIMIT, ID_LOCKED, govIdBody, sameName, submitWorkerId } from "./modules/verification.js";
 
 const phone = z.string().regex(/^([6-9]\d{9})?$/, "Enter a 10-digit Indian mobile number.");
@@ -92,7 +93,10 @@ const workerBody = z
     busyUntil: z.string().max(40),
     serviceAreas: z.array(z.string().max(30)).max(15),
     acceptsUrgent: z.boolean(),
-    travel: z.object({ mode: z.enum(["local", "nearby", "anywhere"]) }).passthrough(),
+    travel: z.object({
+      mode: z.enum(["local", "nearby", "anywhere"]),
+      localRadiusKm: z.number().refine(isValidLocalRadiusKm, { message: "Enter a distance between 1 and 200 km" }),
+    }).passthrough(),
     contact: z
       .object({
         phone: z.string().max(20),
@@ -485,8 +489,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       if (missing) throw new HttpError(400, missing[1]);
       if (!body.travel || !["local", "nearby", "anywhere"].includes(body.travel.mode))
         throw new HttpError(400, "Choose your travel preference.");
-      if (![10, 25, 50, 75].includes(Number(body.travel["localRadiusKm"])))
-        throw new HttpError(400, "Choose a distance from home.");
+      if (!isValidLocalRadiusKm(body.travel["localRadiusKm"]))
+        throw new HttpError(400, "Enter a distance between 1 and 200 km");
       if (body.travel.mode !== "local" && !(Number(body.travel["minOutstationOrder"]) >= 500))
         throw new HttpError(400, "Set a minimum order of at least ₹500 for outstation work.");
       if (body.travel.mode === "nearby" && !(Number(body.travel["maxTripKm"]) >= 20))
