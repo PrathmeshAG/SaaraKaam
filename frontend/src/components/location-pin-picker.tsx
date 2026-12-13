@@ -109,15 +109,17 @@ export function LocationPinPicker({
     const el = box.current;
     if (!el) return;
     const c = findCity(city);
+    // Start at an India-wide neutral view when no city or pin is known.
+    // Never silently seed an unselected worker/customer location as Nagpur.
     const start =
       value && validPin(value)
         ? value
         : c
           ? { lat: c.lat, lng: c.lng }
-          : { lat: 21.1458, lng: 79.0882 };
+          : { lat: 22.5, lng: 79 };
     let gone = false;
     if (!mapsConfigured) return;
-    void draw(el, start, value ? 17 : 12, (p) => void settle(p, false))
+    void draw(el, start, value ? 17 : (c ? 12 : 5), (p) => void settle(p, false))
       .then((h) => {
         if (gone) return;
         handles.current = h;
