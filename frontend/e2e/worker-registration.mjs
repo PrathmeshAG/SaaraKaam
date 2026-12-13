@@ -14,6 +14,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(base + "/welcome?next=%2Fworker%2Fsetup", { waitUntil: "networkidle" });
+  const overlay = page.locator("vite-error-overlay");
+  if (await overlay.count()) throw new Error("Vite runtime error on welcome page: " + (await overlay.innerText()).slice(0, 4000));
+  if (errors.length) throw new Error("Welcome page JS error: " + errors.join(" | "));
   await page.getByRole("button", { name: /Continue in demo mode/i }).click();
   await page.waitForTimeout(250);
   await page.goto(base + "/worker/setup", { waitUntil: "networkidle" });
