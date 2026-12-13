@@ -774,7 +774,17 @@ export function WorkerSetupPage() {
                           step={1}
                           inputMode="numeric"
                           value={form.travel.localRadiusKm > 0 ? String(form.travel.localRadiusKm) : ""}
-                          onChange={(event) => patch({ travel: { ...form.travel, localRadiusKm: event.target.value === "" ? 0 : Number(event.target.value) } })}
+                          onChange={(event) => {
+                            const value = event.target.value === "" ? 0 : Number(event.target.value);
+                            patch({ travel: { ...form.travel, localRadiusKm: value } });
+                            setErrors((current) => {
+                              const next = { ...current };
+                              if (!Number.isInteger(value) || value < 1 || value > 200)
+                                next["localRadius"] = "Enter a distance between 1 and 200 km";
+                              else delete next["localRadius"];
+                              return next;
+                            });
+                          }}
                           aria-invalid={Boolean(errors["localRadius"])}
                           placeholder="Enter kilometres"
                         />
