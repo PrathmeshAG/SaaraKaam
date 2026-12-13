@@ -71,7 +71,7 @@ describe("pin-based worker discovery", () => {
     for (const mode of ["nearby", "anywhere"] as const) {
       const worker = makeWorker(mode, 10, 75);
       const fit = serveabilityAtPoint(worker, point, 0, "Katol", "");
-      expect(fit.ok).toBe(true);
+      expect(fit.ok, `${mode}: ${fit.distanceKm} km — ${fit.message}`).toBe(true);
       expect(fit.needsBudget).toBe(true);
       expect(fit.minOrder).toBe(500);
       expect(fit.message).toContain("₹500");
