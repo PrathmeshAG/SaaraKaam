@@ -542,13 +542,18 @@ export function serveabilityAtPoint(
   area = "",
 ): Serveability {
   budget = Math.max(budget, worker.price);
-  if (typeof worker.lat !== "number" || typeof worker.lng !== "number") {
-    return serveability(worker, city, budget, area);
+  const safeWorker = {
+    ...worker,
+    travel: worker.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+    serviceAreas: worker.serviceAreas ?? [],
+  };
+  if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number") {
+    return serveability(safeWorker, city, budget, area);
   }
-  const distanceKm = haversineKm(point, { lat: worker.lat, lng: worker.lng });
+  const distanceKm = haversineKm(point, { lat: safeWorker.lat, lng: safeWorker.lng });
   const rounded = Math.max(0, Math.round(distanceKm));
-  const first = worker.name.split(" ")[0] ?? "This worker";
-  const minOrder = Math.max(0, worker.travel.minOutstationOrder || 0);
+  const first = safeWorker.name.split(" ")[0] ?? "This worker";
+  const minOrder = Math.max(0, safeWorker.travel.minOutstationOrder || 0);
   const none = (message: string): Serveability => ({
     ok: false, kind: "none", needsBudget: false, distanceKm: rounded, minOrder, message,
   });
