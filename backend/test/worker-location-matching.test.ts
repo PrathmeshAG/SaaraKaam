@@ -184,4 +184,35 @@ describe("pin-based worker discovery", () => {
     expect(listed).not.toHaveProperty("lat");
     expect(listed).not.toHaveProperty("lng");
   });
+
+  it("uses an exact custom home radius for discovery and booking, and persists edits", async () => {
+    const custom = makeWorker("local", 35);
+    const within = { lat: home.lat + 0.25, lng: home.lng };
+    const outside = { lat: home.lat + 0.4, lng: home.lng };
+    expect(haversineKm(home, within)).toBeLessThan(35);
+    expect(haversineKm(home, outside)).toBeGreaterThan(35);
+    expect(serveabilityAtPoint(custom, within, 0, "Nagpur", "").ok).toBe(true);
+    expect(serveabilityAtPoint(custom, outside, 0, "Nagpur", "").ok).toBe(false);
+    const withinBooking = { city: "Nagpur", area: "", address: "Near home", lat: within.lat, lng: within.lng, estimate: 300 };
+    const outsideBooking = { ...withinBooking, lat: outside.lat, lng: outside.lng };
+    expect(bookingProblem(custom, "customer-custom", withinBooking, defaultAdminSettings(), false)).toBeNull();
+    expect(bookingProblem(custom, "customer-custom", outsideBooking, defaultAdminSettings(), false)).toContain("35 km");
+
+    config.seedSample = false;
+    const s = await setup("memory");
+    const owner = await s.login("9000000192");
+    const saved = await s.core.saveWorker(owner.id, {
+      trade: "plumber", city: "Nagpur", area: "Dharampeth",
+      travel: { mode: "local", localRadiusKm: 35, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+    });
+    expect(saved.travel.localRadiusKm).toBe(35);
+    const edited = await s.core.saveWorker(owner.id, { travel: { ...saved.travel, localRadiusKm: 123 } });
+    expect(edited.travel.localRadiusKm).toBe(123);
+    for (const invalid of [0, 1.5, 201]) {
+      await expect(s.core.saveWorker(owner.id, {
+        travel: { ...edited.travel, localRadiusKm: invalid },
+      })).rejects.toThrow("Enter a distance between 1 and 200 km");
+    }
+  });
 });
+

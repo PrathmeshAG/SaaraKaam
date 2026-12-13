@@ -775,6 +775,9 @@ export class Core {
         (workerLat !== undefined && !engine.validPin(workerLat, workerLng))) {
       throw new HttpError(400, "Choose a valid location pin in India.");
     }
+    const travel = incoming.travel ?? base.travel ?? { mode: "local", localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" };
+    if (!Number.isInteger(travel.localRadiusKm) || travel.localRadiusKm < 1 || travel.localRadiusKm > 200)
+      throw new HttpError(400, "Enter a distance between 1 and 200 km");
     const dateOfBirth = incoming.dateOfBirth ?? base.dateOfBirth ?? "";
     if (incoming.dateOfBirth !== undefined) {
       const parsed = new Date(`${incoming.dateOfBirth}T00:00:00.000Z`);
@@ -821,7 +824,7 @@ export class Core {
         // 0 or empty means "worked out by the platform". A number is the worker's own choice, kept within ₹100 to ₹500.
         visitFee: incoming.visitFee === undefined ? base.visitFee : incoming.visitFee <= 0 ? 0 : clampInt(incoming.visitFee, MIN_VISIT_FEE, MAX_VISIT_FEE, MIN_VISIT_FEE),
         priceTiers: incoming.priceTiers === undefined ? base.priceTiers : cleanTiers(incoming.priceTiers),
-        travel: incoming.travel ?? base.travel ?? { mode: "local", localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+        travel,
         // Instagram and Facebook links are for Pro workers only.
         contact: pro ? rawContact : { ...rawContact, instagram: "", facebook: "" },
         notify: incoming.notify ?? base.notify,
