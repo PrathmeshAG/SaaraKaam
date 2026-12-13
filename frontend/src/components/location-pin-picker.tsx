@@ -70,7 +70,7 @@ export function LocationPinPicker({
 }: {
   value: Pin | null;
   city: string;
-  onPick: (p: Pin, suggestedAddress?: string, area?: string) => void;
+  onPick: (p: Pin, suggestedAddress?: string, area?: string, city?: string) => void;
   showCurrentLocation?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -99,7 +99,7 @@ export function LocationPinPicker({
     }
     const r = await reverseGeocode(p);
     setNamed(r?.line ?? "");
-    pickRef.current(p, r?.line, r?.area ?? "");
+    pickRef.current(p, r?.line, r?.area ?? "", r?.city ?? "");
   };
 
   useEffect(() => {
