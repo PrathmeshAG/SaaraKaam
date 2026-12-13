@@ -484,9 +484,9 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       if (missing) throw new HttpError(400, missing[1]);
       if (!body.travel || !["local", "nearby", "anywhere"].includes(body.travel.mode))
         throw new HttpError(400, "Choose your travel preference.");
-      if (body.travel.mode !== "local" && !(Number(body.travel.minOutstationOrder) >= 500))
+      if (body.travel.mode !== "local" && !(Number(body.travel["minOutstationOrder"]) >= 500))
         throw new HttpError(400, "Set a minimum order of at least ₹500 for outstation work.");
-      if (body.travel.mode === "nearby" && !(Number(body.travel.maxTripKm) >= 20))
+      if (body.travel.mode === "nearby" && !(Number(body.travel["maxTripKm"]) >= 20))
         throw new HttpError(400, "Choose how far you will travel.");
       if (!govId) throw new HttpError(400, "A government ID is required to register as a worker.");
     }

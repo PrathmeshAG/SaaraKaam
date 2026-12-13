@@ -1359,18 +1359,6 @@ export function WorkerSetupPage() {
                 <div className="worker-review-checklist-heading"><strong>Profile quality check</strong><span>{profileChecks(preview).filter(c=>c.done).length}/{profileChecks(preview).length} complete</span></div>
                 <div>
                 <p className="mb-1.5 text-sm font-medium">Profile strength: {completeness}%</p>
-                <div
-                  className="h-2 overflow-hidden rounded-full bg-muted"
-                  role="progressbar"
-                  aria-valuenow={completeness}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className="h-full bg-primary transition-all"
-                    style={{ width: `${completeness}%` }}
-                  />
-                </div>
                 <ul className="mt-2 grid gap-1 text-xs text-muted-foreground">
                   {profileChecks(preview)
                     .filter((c) => !c.done)
