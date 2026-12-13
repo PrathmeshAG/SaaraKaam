@@ -86,7 +86,7 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
     "Privacy Policy",
     `
 ## 1. What this covers
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 {{companyName}} ("SaaraKaam", "we") respects your privacy. This policy explains what we collect, why, who sees it, and your choices. It follows Indian law, including the Digital Personal Data Protection Act, 2023.
 
@@ -138,7 +138,7 @@ We keep a small amount of data in your browser (for example, to keep you signed 
     "Refund & Cancellation Policy",
     `
 ## 1. The two charges
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 When you book a worker you pay a **visit charge** and a **platform charge**, both shown before you pay. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed under the applicable policy. Rating the worker is separate and does not affect it. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
 
@@ -182,7 +182,7 @@ Write to {{grievanceEmail}} or call {{grievancePhone}}. Please send the booking 
     "disclaimer",
     "Disclaimer",
     `
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 SaaraKaam is a platform that connects customers with independent workers. We do not employ workers, supervise their work, or guarantee the quality, price, safety, timing or result of any service.
 
@@ -202,7 +202,7 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
     "Rules & Regulations",
     `
 ## For everyone
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 - Be polite. No abuse, threats, hate, harassment or sexual remarks.
 - Use your own account, your own photo and true details.
@@ -233,7 +233,7 @@ We may remove content, warn, limit features, pause or close the account, hold or
     "grievance",
     "Grievance Redressal",
     `
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 If you have a complaint about a booking, a payment, a refund, a worker, content on SaaraKaam, or your data, write to our Grievance Officer.
 
