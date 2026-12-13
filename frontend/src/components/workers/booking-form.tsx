@@ -153,7 +153,7 @@ export function BookingForm({
         visitFor(worker, state.adminSettings.newWorkerVisits),
         state.adminSettings.platformCharge,
       ),
-    [worker, state.adminSettings, km],
+    [worker, state.adminSettings],
   );
   const credit = Math.min(state.referral.credit, quote.fee);
   const plan = useMemo(
