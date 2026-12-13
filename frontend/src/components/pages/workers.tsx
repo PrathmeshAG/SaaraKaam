@@ -31,6 +31,8 @@ import {
   matchesWorker,
   pickForMe,
   serveability,
+  serveabilityAtPoint,
+  workerDistanceKm,
   sortWorkers,
   tradeOf,
 } from "@/lib/workers";
@@ -140,7 +142,7 @@ export function WorkersPage({
       return;
     }
     const localCount = workers.filter(
-      (w) => w.trade === activeTrade.key && serveability(w, city, 0, area).ok,
+      (w) => w.trade === activeTrade.key && (activePin ? serveabilityAtPoint(w, activePin, 0, city, area) : serveability(w, city, 0, area)).ok,
     ).length;
     if (!apiEnabled) {
       setMatchedWorkers(null);
@@ -202,12 +204,12 @@ export function WorkersPage({
     const here: Worker[] = [];
     const travelling: Worker[] = [];
     for (const w of base) {
-      const s = serveability(w, city, budget, area);
+      const s = activePin ? serveabilityAtPoint(w, activePin, budget, city, area) : serveability(w, city, budget, area);
       if (w.matchKind === "local" || (!w.matchKind && s.kind === "local")) here.push(w);
       else if (w.matchKind === "outstation" || s.ok) travelling.push(w);
     }
     return {
-      here: sortWorkers(here, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? Number.POSITIVE_INFINITY)),
+      here: sortWorkers(here, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? workerDistanceKm(a, ctx) ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? workerDistanceKm(b, ctx) ?? Number.POSITIVE_INFINITY)),
       travelling: sortWorkers(travelling, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? Number.POSITIVE_INFINITY)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
