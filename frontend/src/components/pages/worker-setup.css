@@ -55,3 +55,14 @@
 .worker-setup-radio-row input{accent-color:var(--primary)}
 .worker-setup-section-body .worker-review-summary{border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
 .worker-setup-section-body .worker-review-checklist{border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
+
+/* Worker setup Step 1 controls and desktop-only preview. */
+.worker-work-combobox{position:relative;z-index:30}
+.worker-work-combobox .worker-work-options{position:absolute;z-index:60;inset-inline:0;top:calc(100% + .35rem);max-height:min(18rem,45vh);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:.35rem;box-shadow:0 12px 32px rgb(15 23 42 / 16%)}
+.worker-work-options button{display:block;width:100%;min-height:42px;border:0;border-radius:8px;background:transparent;padding:.55rem .7rem;color:var(--foreground);font-size:.875rem;text-align:left}
+.worker-work-options button:hover,.worker-work-options button[aria-selected=true]{background:color-mix(in srgb,var(--primary) 10%,var(--card));color:var(--primary)}
+.worker-language-picker{position:relative}
+.worker-language-picker>summary{display:flex;min-height:48px;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;padding:.7rem .85rem}
+.worker-language-picker>summary::-webkit-details-marker{display:none}
+.worker-language-picker[open] .worker-language-options{position:relative;z-index:10;max-height:14rem;overflow-y:auto;margin-top:.35rem;border:1px solid var(--border);border-radius:10px;background:var(--card);padding:.65rem .85rem}
+@media(max-width:1023px){.worker-setup-preview{display:none!important}}

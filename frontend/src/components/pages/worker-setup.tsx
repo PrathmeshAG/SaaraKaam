@@ -147,6 +147,12 @@ export function WorkerSetupPage() {
   const { state, me, saveWorker } = useDemoState();
   const { categories } = useCategories();
   const [workTypeSearch, setWorkTypeSearch] = useState("");
+  const [workTypeOpen, setWorkTypeOpen] = useState(false);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [customJobText, setCustomJobText] = useState("");
+  const initialAboutText = [me?.headline, me?.bio].filter(Boolean).join("\n\n").slice(0, 500);
+  const [aboutText, setAboutText] = useState(initialAboutText);
+  const [aboutTextDirty, setAboutTextDirty] = useState(false);
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
@@ -184,6 +190,15 @@ export function WorkerSetupPage() {
   const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
   const trade = tradeOf(selectedCategory?.pricingLike ?? form.trade);
+  const predefinedJobs = trade?.problems ?? [];
+  const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
+  const addCustomJob = () => {
+    const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!value || form.skills.length >= 12 || form.skills.some((job) => job.toLowerCase() === value.toLowerCase())) return;
+    patch({ skills: [...form.skills, value] });
+    setCustomJobText("");
+    setOtherOpen(true);
+  };
 
   // Karigar and Ustaad unlock 10 work photos and social links while customer credits remain.
   const planAccess = {
@@ -248,6 +263,7 @@ export function WorkerSetupPage() {
         if (birth > today || age < 18) e["dob"] = "Workers must be at least 18 years old to register.";
       }
       if (form.name.trim().length < 3) e["name"] = "Enter your full name.";
+      if (!form.languages.length) e["languages"] = "Select at least one language.";
 
     }
     if (i === 1) {
@@ -335,7 +351,7 @@ export function WorkerSetupPage() {
     name: form.name.trim().replace(/\s+/g, " ").slice(0, 60),
     trade: form.trade,
     headline: form.headline.trim().slice(0, 90),
-    bio: form.bio.trim().slice(0, 500),
+    bio: (aboutTextDirty ? aboutText : form.bio).trim().slice(0, 500),
     city: normalizeCityName(form.city),
     area: form.area.trim().replace(/\s+/g, " "),
     experienceYears: Math.max(0, Math.min(60, Math.round(form.experienceYears))),
@@ -473,145 +489,167 @@ export function WorkerSetupPage() {
         >
           {step === 0 && (
             <>
-              <section className="worker-setup-section"><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
-                Date of birth
-                <Input
-                  type="date"
-                  value={dob}
-                  min="1940-01-01"
-                  max={(() => {
-                    const d = new Date();
-                    d.setFullYear(d.getFullYear() - 18);
-                    return d.toISOString().slice(0, 10);
-                  })()}
-                  onChange={(e) => { setDob(e.target.value); invalidateStep(0); }}
-                  aria-invalid={Boolean(errors["dob"])}
-                />
-                <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
-                {err("dob")}
-              </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Your name
-                <Input
-                  value={form.name}
-                  maxLength={60}
-                  onChange={(e) => patch({ name: e.target.value })}
-                  aria-invalid={Boolean(errors["name"])}
-                  autoComplete="name"
-                  readOnly={idOnFile}
-                  className={idOnFile ? "bg-muted" : undefined}
-                />
-                {idOnFile && (
-                  <span className="text-xs text-muted-foreground">
-                    Your name is linked to your government ID. To change it, <Link to="/support" className="underline">contact support</Link>.
-                  </span>
-                )}
-                {err("name")}
-              </label>
+              <section className="worker-setup-section">
+                <h3>Your work</h3>
+                <div className="worker-setup-section-body">
+                  <label className="grid gap-1 text-sm font-medium" data-worker-field="trade">
+                    Your work
+                    <div className="worker-work-combobox">
+                      <Input
+                        role="combobox"
+                        aria-label="Search and select your work type"
+                        aria-expanded={workTypeOpen}
+                        aria-controls="worker-work-type-options"
+                        aria-autocomplete="list"
+                        value={workTypeSearch || selectedCategory?.name || trade?.label || form.trade}
+                        placeholder="Choose or search your work type"
+                        onFocus={() => setWorkTypeOpen(true)}
+                        onClick={() => setWorkTypeOpen(true)}
+                        onChange={(e) => { setWorkTypeSearch(e.target.value); setWorkTypeOpen(true); }}
+                        onKeyDown={(e) => { if (e.key === "Escape") setWorkTypeOpen(false); }}
+                      />
+                      {workTypeOpen && (
+                        <div id="worker-work-type-options" role="listbox" className="worker-work-options">
+                          {categories.filter((item) => isTradeKey(item.slug) && (!workTypeSearch.trim() || item.name.toLowerCase().includes(workTypeSearch.trim().toLowerCase()))).map((item) => (
+                            <button
+                              key={item.slug}
+                              type="button"
+                              role="option"
+                              aria-selected={form.trade === item.slug}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                const pricingKey = item.pricingLike ?? item.slug;
+                                setWorkTypeSearch(item.name);
+                                setWorkTypeOpen(false);
+                                patch({ trade: item.slug as TradeKey, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
+                              }}
+                            >{item.name}</button>
+                          ))}
+                          {categories.filter((item) => isTradeKey(item.slug) && (!workTypeSearch.trim() || item.name.toLowerCase().includes(workTypeSearch.trim().toLowerCase()))).length === 0 && (
+                            <p className="px-3 py-2 text-sm text-muted-foreground">No matching work type found.</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {err("trade")}
+                  </label>
+                  <div className="grid gap-2 text-sm font-medium" data-worker-field="experience">
+                    <span>Experience</span>
+                    <div className="flex items-center gap-3">
+                      <Button type="button" variant="outline" size="icon" aria-label="Decrease experience" disabled={form.experienceYears <= 0} onClick={() => patch({ experienceYears: Math.max(0, form.experienceYears - 1) })}>−</Button>
+                      <strong className="min-w-10 text-center tabular-nums">{form.experienceYears}</strong>
+                      <Button type="button" variant="outline" size="icon" aria-label="Increase experience" disabled={form.experienceYears >= 40} onClick={() => patch({ experienceYears: Math.min(40, form.experienceYears + 1) })}>+</Button>
+                      <span className="text-xs font-normal text-muted-foreground">years</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
 
-</div></section>              <section className="worker-setup-section"><h3>Your work</h3><div className="worker-setup-section-body">              <label className="grid gap-1 text-sm font-medium">
-                Your work
-                <Input
-                  aria-label="Search and select your work type"
-                  list="worker-work-types"
-                  value={workTypeSearch || selectedCategory?.name || trade?.label || form.trade}
-                  placeholder="Search your service…"
-                  onChange={(e) => {
-                    setWorkTypeSearch(e.target.value);
-                    const selected = categories.find((item) => item.name.toLowerCase() === e.target.value.toLowerCase() || item.slug === e.target.value);
-                    if (!selected || !isTradeKey(selected.slug)) return;
-                    const pricingKey = selected.pricingLike ?? selected.slug;
-                    setWorkTypeSearch(selected.name);
-                    patch({ trade: selected.slug as TradeKey, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
-                  }}
-                />
-                <datalist id="worker-work-types">
-                  {categories.map((item) => <option key={item.slug} value={item.name} />)}
-                </datalist>
-              </label>
-              {me && <label className="grid gap-1 text-sm font-medium">
-                One line about you <span className="worker-setup-optional-tag">Optional</span>
-                <Input
-                  value={form.headline}
-                  maxLength={90}
-                  placeholder="e.g. 10 years in home wiring, same-day visits"
-                  onChange={(e) => patch({ headline: e.target.value })}
-                  aria-invalid={Boolean(errors["headline"])}
-                />
-                {err("headline")}
-              </label>}
-              {me && <label className="grid gap-1 text-sm font-medium">
-                About your work <span className="worker-setup-optional-tag">Optional</span>
-                <Textarea
-                  rows={4}
-                  maxLength={500}
-                  value={form.bio}
-                  onChange={(e) => patch({ bio: e.target.value })}
-                  aria-invalid={Boolean(errors["bio"])}
-                />
-                <span className="text-xs font-normal text-muted-foreground">
-                  {form.bio.length}/500
-                </span>
-                {err("bio")}
-              </label>}
-              <div className="grid gap-2 text-sm font-medium">
-                <span>Years of experience</span>
-                <div className="flex items-center gap-3">
-                  <Button type="button" variant="outline" size="icon" aria-label="Decrease experience" disabled={form.experienceYears <= 0} onClick={() => patch({ experienceYears: Math.max(0, form.experienceYears - 1) })}>−</Button>
-                  <strong className="min-w-10 text-center tabular-nums">{form.experienceYears}</strong>
-                  <Button type="button" variant="outline" size="icon" aria-label="Increase experience" disabled={form.experienceYears >= 40} onClick={() => patch({ experienceYears: Math.min(40, form.experienceYears + 1) })}>+</Button>
-                  <span className="text-xs font-normal text-muted-foreground">years</span>
+              <section className="worker-setup-section">
+                <h3>Job types</h3>
+                <div className="worker-setup-section-body">
+                  <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
+                    <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
+                    <div className="flex flex-wrap gap-1.5">
+                      {predefinedJobs.map((job) => (
+                        <button key={job} type="button" aria-pressed={form.skills.includes(job)}
+                          onClick={() => patch({ skills: toggle(form.skills, job) })}
+                          className={`rounded-full border px-3 py-1 text-xs ${form.skills.includes(job) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{job}</button>
+                      ))}
+                      <button type="button" aria-pressed={otherOpen || hasCustomJob}
+                        onClick={() => setOtherOpen((open) => !open)}
+                        className={`rounded-full border px-3 py-1 text-xs ${otherOpen || hasCustomJob ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>Other</button>
+                    </div>
+                    {(otherOpen || hasCustomJob) && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Input value={customJobText} maxLength={40} placeholder="Type your job and add it"
+                          onChange={(e) => setCustomJobText(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomJob(); } }} />
+                        <Button type="button" variant="outline" onClick={addCustomJob} disabled={!customJobText.trim() || form.skills.length >= 12}>Add job</Button>
+                      </div>
+                    )}
+                    {form.skills.filter((job) => !predefinedJobs.includes(job)).length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Your added job types">
+                        {form.skills.filter((job) => !predefinedJobs.includes(job)).map((job) => (
+                          <button key={job} type="button" className="rounded-full border border-primary bg-primary px-3 py-1 text-xs text-primary-foreground"
+                            onClick={() => patch({ skills: form.skills.filter((item) => item !== job) })}>{job} ×</button>
+                        ))}
+                      </div>
+                    )}
+                    {err("skills")}
+                  </fieldset>
                 </div>
-              </div>
-</div></section>              <section className="worker-setup-section"><h3>{me ? "Skills & languages" : "Job types"}</h3><div className="worker-setup-section-body">              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
-                <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
-                <div className="flex flex-wrap gap-1.5">
-                  {[...new Set([...(trade?.problems ?? []), ...form.skills])].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      aria-pressed={form.skills.includes(s)}
-                      onClick={() => patch({ skills: toggle(form.skills, s) })}
-                      className={`rounded-full border px-3 py-1 text-xs ${form.skills.includes(s) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
-                    >
-                      {s}
-                    </button>
-                  ))}
+              </section>
+
+              <section className="worker-setup-section">
+                <h3>About you and your work</h3>
+                <div className="worker-setup-section-body">
+                  <label className="grid gap-1 text-sm font-medium">
+                    About you and your work <span className="worker-setup-optional-tag">Optional</span>
+                    <Textarea rows={4} maxLength={500} value={aboutText}
+                      placeholder="Share your experience, the work you do and what customers can expect."
+                      onChange={(e) => { setAboutText(e.target.value); setAboutTextDirty(true); invalidateStep(0); }} />
+                    <span className="text-xs font-normal text-muted-foreground">{aboutText.length}/500</span>
+                  </label>
                 </div>
-                {me && <><p className="mt-2 text-xs text-muted-foreground">Add a custom skill <span className="worker-setup-optional-tag">Optional</span></p>
-                <Input
-                  className="mt-2"
-                  placeholder="Add your own skill and press Enter"
-                  maxLength={30}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter") return;
-                    e.preventDefault();
-                    const v = e.currentTarget.value.trim();
-                    if (v && form.skills.length < 10 && !form.skills.includes(v))
-                      patch({ skills: [...form.skills, v] });
-                    e.currentTarget.value = "";
-                  }}
-                /></>}
-                {err("skills")}
-              </fieldset>
-              {me && <fieldset tabIndex={-1} aria-invalid={Boolean(errors["languages"])}>
-                <legend className="mb-1.5 text-sm font-medium">Languages you speak <span className="worker-setup-optional-tag">Optional</span></legend>
-                <div className="flex flex-wrap gap-1.5">
-                  {LANGUAGES.map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      aria-pressed={form.languages.includes(l)}
-                      onClick={() => patch({ languages: toggle(form.languages, l) })}
-                      className={`rounded-full border px-3 py-1 text-xs ${form.languages.includes(l) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
-                    >
-                      {l}
-                    </button>
-                  ))}
+              </section>
+
+              <section className="worker-setup-section">
+                <h3>Languages</h3>
+                <div className="worker-setup-section-body">
+                  <div className="grid gap-2" data-worker-field="languages">
+                    <label className="text-sm font-medium">Languages you speak <span className="text-destructive">*</span></label>
+                    <details className="worker-language-picker">
+                      <summary className="full-select">Select languages ({form.languages.length} selected)</summary>
+                      <div className="worker-language-options">
+                        {LANGUAGES.map((language) => (
+                          <label key={language} className="flex items-center gap-2 py-1.5 text-sm">
+                            <input type="checkbox" checked={form.languages.includes(language)}
+                              onChange={(e) => patch({ languages: e.target.checked
+                                ? [...form.languages, language]
+                                : form.languages.length > 1 ? form.languages.filter((item) => item !== language) : form.languages })}
+                              />{language}
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+                    <div className="flex flex-wrap gap-1.5">
+                      {form.languages.map((language) => (
+                        <button key={language} type="button" className="rounded-full border border-primary bg-primary px-3 py-1 text-xs text-primary-foreground"
+                          aria-label={`Remove ${language}`}
+                          disabled={form.languages.length <= 1}
+                          onClick={() => patch({ languages: form.languages.filter((item) => item !== language) })}>{language} ×</button>
+                      ))}
+                    </div>
+                    {err("languages")}
+                  </div>
                 </div>
-                {err("languages")}
-              </fieldset>}
-</div></section>            </>
+              </section>
+
+              <section className="worker-setup-section">
+                <h3>Personal details</h3>
+                <div className="worker-setup-section-body">
+                  <label className="grid gap-1 text-sm font-medium" data-worker-field="name">
+                    Your name
+                    <Input value={form.name} maxLength={60}
+                      onChange={(e) => patch({ name: e.target.value })}
+                      aria-invalid={Boolean(errors["name"])} autoComplete="name"
+                      readOnly={idOnFile} className={idOnFile ? "bg-muted" : undefined} />
+                    {idOnFile && <span className="text-xs text-muted-foreground">Your name is linked to your government ID. To change it, <Link to="/support" className="underline">contact support</Link>.</span>}
+                    {err("name")}
+                  </label>
+                  <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
+                    Date of birth
+                    <Input type="date" value={dob} min="1940-01-01"
+                      max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); })()}
+                      onChange={(e) => { setDob(e.target.value); invalidateStep(0); }}
+                      aria-invalid={Boolean(errors["dob"])} />
+                    <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
+                    {err("dob")}
+                  </label>
+                </div>
+              </section>
+            </>
           )}
 
           {step === 1 && (
@@ -1264,7 +1302,7 @@ export function WorkerSetupPage() {
                 <div className="worker-review-summary-title">Profile snapshot</div>
                 <div className="worker-review-person">
                   {form.photo ? <img src={form.photo} alt="" /> : <span className="worker-review-avatar">{form.name.trim().slice(0,1).toUpperCase() || "W"}</span>}
-                  <div><strong>{form.name || "Your name"}</strong><span>{trade?.label || form.trade} · {form.experienceYears} yrs experience</span><small>{form.area ? form.area + ", " : ""}{form.city}</small></div>
+                  <div><strong>{form.name || "Your name"}</strong><span>{trade?.label || form.trade} · {form.experienceYears} yrs experience</span><small>{[form.area, form.city].filter(Boolean).join(", ") || "Location not set"}</small></div>
                 </div>
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
@@ -1369,14 +1407,14 @@ export function WorkerSetupPage() {
           </div>
         </form>
 
-        {step === 5 && <aside className="worker-setup-preview grid content-start gap-3">
+        <aside className="worker-setup-preview grid content-start gap-3">
           <p className="text-sm font-semibold">How customers will see you</p>
           <WorkerCard worker={preview} ctx={{ city: form.city, area: form.area }} />
           <p className="text-xs text-muted-foreground">
             New profiles are checked by the SaaraKaam team, usually within a day. Verified workers
             rank higher.
           </p>
-        </aside>}
+        </aside>
       </div>
       </div>
     </PageFrame>
