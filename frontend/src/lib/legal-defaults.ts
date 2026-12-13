@@ -41,7 +41,7 @@ SaaraKaam includes Google Maps features and content for map display and place se
 2. The worker accepts or declines within the time shown on the request, which is never more than 10 minutes. Nothing is charged until the worker accepts. For an **urgent booking** your request goes to up to three suitable workers at once, and to more workers if none accepts in time. The first worker who accepts gets the job and you see only that worker. The others are not told anything about you and nothing is charged for them.
 3. After the worker accepts, you pay within the time shown. You pay two things: the **visit charge** (held safely and released to the worker after the job is finished) and a **platform charge** (our service fee). Both are shown before you pay.
 4. When the worker arrives, you give the 4-digit **visit code**. This confirms the visit happened.
-5. The **visit charge is a separate fee for the worker’s visit, travel/arrival and initial assessment**. It is not free labour and is not included in, deducted from, adjusted against, or merged with the final work/service payment.
+5. The **visit charge is a separate fee for the worker’s visit and initial assessment**. Distance does not affect this charge; it is used only to match and rank nearby workers. It is not free labour and is not included in, deducted from, adjusted against, or merged with the final work/service payment.
 6. The **work price** is agreed with the worker separately and paid to the worker directly (cash or UPI). SaaraKaam takes no commission on the work price and does not collect it. The visit charge remains separate from the final service bill.
 7. After the work, tap **Confirm** if it is fine. If you do nothing, the job is accepted automatically **3 hours** after the worker marks the work done, and the visit charge goes to the worker. If something went wrong, report a problem within those 3 hours instead. Rating the worker is separate and optional: it neither releases nor holds the visit charge, and you can rate after the job is complete.
 The platform charge is not refunded, except in the cases in the Refund & Cancellation Policy.
@@ -99,7 +99,7 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
 - **Device and usage:** basic technical data, notification settings and security logs.
 
 ## 3. Why we use it
-To run bookings, show nearby workers, take payments and refunds, send alerts, keep the service safe (fraud checks, ID checks, reviews, reports), give support, meet legal duties, and improve the service.
+To run bookings, use approximate distance for nearby-worker matching and ranking (not visit-charge calculation), take payments and refunds, send alerts, keep the service safe (fraud checks, ID checks, reviews, reports), give support, meet legal duties, and improve the service.
 
 ## 3A. Website translation
 When you choose a language other than English, SaaraKaam uses the GTranslate website translation widget to machine-translate visible page text. GTranslate and the translation service provider it uses may process that text and related technical information to provide the feature. The widget may store a googtrans cookie in your browser to remember your language choice. Translation is provided for convenience only; the English version is official and automated translations may contain errors. You can return to English using the Language selector.
@@ -140,7 +140,7 @@ We keep a small amount of data in your browser (for example, to keep you signed 
 ## 1. The two charges
 **Last updated: 13 December 2026**
 
-When you book a worker you pay a **visit charge** and a **platform charge**, both shown before you pay. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed under the applicable policy. Rating the worker is separate and does not affect it. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
+When you book a worker you pay a **visit charge** and a **platform charge**, both shown before you pay. The visit charge is compensation for the worker’s visit and initial assessment; it is a separate fee and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. The visit charge is held safely and goes to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed under the applicable policy. Rating the worker is separate and does not affect it. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
 
 ## 2. Repeat Booking Perks
 Visit Code Safety and the Service Guarantee are available only when you book through the SaaraKaam app or website. If you contact or hire a worker directly outside the SaaraKaam app or website, SaaraKaam is not responsible or liable for that service, and these protections do not apply.
@@ -157,7 +157,7 @@ If the worker does not reply, declines, or you do not pay in time, nothing is ch
 If the worker has not entered the visit code within **one hour after the booked time** (for urgent bookings: within two hours after you pay), the booking is cancelled automatically and you get a **full refund: the visit charge and the platform charge**. The worker is penalised and you see an alert on the booking. You do not need to do anything.
 
 ## 6. After the worker has arrived (visit code entered)
-Once the visit code is entered, the visit has happened. The visit charge is compensation for the worker’s visit, travel/arrival and initial assessment; it is separate from the final work/service price and will not be included in, deducted from, or adjusted against that final payment. From then on:
+Once the visit code is entered, the visit has happened. The visit charge is compensation for the worker’s visit and initial assessment; it is separate from the final work/service price and will not be included in, deducted from, or adjusted against that final payment. From then on:
 - The **platform charge is never refunded**, even if the booking is cancelled or closed afterwards.
 - The **visit charge** is released to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed. Rating the worker is separate and does not affect it.
 - If the worker **reaches your address and you are not available**, the app asks you to confirm. If you were not available, the visit charge goes to the worker and the platform charge is not refunded. If you were home, our team checks with both sides and you are refunded in full, including the platform charge.
@@ -213,13 +213,13 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 ## Customers
 - Give the right address and be there at the booked time.
 - Book only for a genuine service need and be available for the visit. Do not summon workers unnecessarily or expect free visits/assessment.
-- The visit charge pays for the worker’s visit, travel/arrival and initial assessment. It is separate and is not included in or deducted from the final work/service payment.
+- The visit charge pays for the worker’s visit and initial assessment. It is separate and is not included in or deducted from the final work/service payment.
 - Share the visit code only when the worker arrives.
 - Pay the agreed work price to the worker after the work. Do not cancel after the worker has come only to avoid paying.
 
 ## Workers
 - Do the work you listed, at the price you agreed.
-- The visit charge is separate compensation for your travel/arrival and initial assessment. Do not present it as part of, include it in, or deduct it from your final work/service price. Clearly agree the final service price separately with the customer.
+- The visit charge is separate compensation for your visit and initial assessment. Do not present it as part of, include it in, or deduct it from your final work/service price. Clearly agree the final service price separately with the customer.
 - Reach the customer on time. One hour after the booked time without the visit code, the booking is cancelled and fully refunded, you lose 1 customer and a missed booking is recorded. Three missed bookings pause your profile.
 - Give your own government ID when you register. It cannot be changed afterwards; for a correction contact support.
 - Keep your profile photo clear and real. Work photos must be your own work (5 photos; 10 with Pro or Premium).
