@@ -8,7 +8,7 @@ import { keyFor, looksLike, mediaEnabled, publicUrl, putMedia } from "../media.j
 
 type ServiceCategory = {
   slug: string; name: string; group: string; subtitle?: string; keywords: string[];
-  imageUrl?: string; icon?: string; popular: boolean; order: number; active: boolean; pricingLike?: string;
+  imageUrl?: string; icon?: string; popular: boolean; order: number; active: boolean; pricingLike?: string; jobTypes?: string[];
 };
 type CategoryConfig = Row & { items: ServiceCategory[]; updatedAt?: string };
 const configId = "categories";
@@ -34,12 +34,13 @@ const schema = z.object({
   order: z.number().int().min(0).max(10000).default(100),
   active: z.boolean().default(true),
   pricingLike: z.string().max(60).optional(),
+  jobTypes: z.array(z.string().trim().min(1).max(60)).max(40).default([]),
 }).strict();
 
 async function load(core: Core) {
   if (cache && cache.expires > Date.now()) return cache;
   const doc = await core.store.get<CategoryConfig>("config", configId);
-  const items = (doc?.items ?? seedItems).filter((x) => x && typeof x.slug === "string").sort((a,b) => a.order-b.order);
+  const items = (doc?.items ?? seedItems).filter((x) => x && typeof x.slug === "string").map((x) => ({ ...x, jobTypes: x.jobTypes ?? [] })).sort((a,b) => a.order-b.order);
   const etag = `"${createHash("sha1").update(JSON.stringify(items)).digest("hex")}"`;
   cache = { expires: Date.now() + 5 * 60_000, items, etag };
   return cache;
@@ -62,14 +63,14 @@ export const serviceCategoriesModule: Module = {
     });
     app.get("/api/categories", async (req, reply) => {
       const result = await load(core);
-      void reply.header("cache-control", "public, max-age=300, s-maxage=300, stale-while-revalidate=60").header("etag", result.etag);
+      void reply.header("cache-control", "no-store").header("etag", result.etag);
       if (req.headers["if-none-match"] === result.etag) return reply.code(304).send();
       return { items: result.items.filter((item) => item.active) };
     });
     app.get("/api/admin/service-categories", async (req) => {
       h.admin(req, "admin");
       const doc = await core.store.get<CategoryConfig>("config", configId);
-      return { items: (doc?.items ?? seedItems).sort((a,b) => a.order-b.order) };
+      return { items: (doc?.items ?? seedItems).map((item) => ({ ...item, jobTypes: item.jobTypes ?? [] })).sort((a,b) => a.order-b.order) };
     });
     app.post("/api/admin/service-categories", async (req, reply) => {
       h.admin(req, "admin");
