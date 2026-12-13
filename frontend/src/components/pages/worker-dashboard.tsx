@@ -324,8 +324,82 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           </div>
         )}
         {tabParam === "profile" && (
-          <section className="worker-dash-card grid gap-3">
-            <SectionHeading title="Make your profile stronger" />
+          <section className="worker-dash-card grid gap-4">
+            <SectionHeading title="Your saved work profile" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="mb-2 text-sm font-semibold">Personal details</h3>
+                <dl className="grid gap-2 text-sm">
+                  <div><dt className="text-xs text-muted-foreground">Name</dt><dd className="font-medium">{me.name}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Date of birth (private)</dt><dd className="font-medium">{me.dateOfBirth || "Not added"}</dd></div>
+                </dl>
+              </div>
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="mb-2 text-sm font-semibold">Work details</h3>
+                <dl className="grid gap-2 text-sm">
+                  <div><dt className="text-xs text-muted-foreground">Category</dt><dd className="font-medium">{trade?.label ?? category?.name ?? me.trade}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Experience</dt><dd className="font-medium">{me.experienceYears} years</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Job types</dt><dd className="font-medium">{me.skills.length ? me.skills.join(", ") : "Not added"}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">About you and your work</dt><dd className="whitespace-pre-wrap font-medium">{me.bio || "Not added"}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Languages</dt><dd className="font-medium">{me.languages.join(", ") || "Not added"}</dd></div>
+                </dl>
+              </div>
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="mb-2 text-sm font-semibold">Location & travel</h3>
+                <dl className="grid gap-2 text-sm">
+                  <div><dt className="text-xs text-muted-foreground">City and area</dt><dd className="font-medium">{me.area}, {me.city}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Service areas</dt><dd className="font-medium">{me.serviceAreas.length ? me.serviceAreas.join(", ") : `All of ${me.city}`}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Travel mode</dt><dd className="font-medium">{me.travel.mode}{me.travel.mode === "nearby" ? ` · up to ${me.travel.maxTripKm} km` : ""}</dd></div>
+                  {me.travel.mode !== "local" && <div><dt className="text-xs text-muted-foreground">Minimum outstation order</dt><dd className="font-medium">{formatINR(me.travel.minOutstationOrder)}</dd></div>}
+                  {me.travel.outstationNote && <div><dt className="text-xs text-muted-foreground">Travel note</dt><dd className="font-medium">{me.travel.outstationNote}</dd></div>}
+                </dl>
+              </div>
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="mb-2 text-sm font-semibold">Price & availability</h3>
+                <dl className="grid gap-2 text-sm">
+                  <div><dt className="text-xs text-muted-foreground">Starting price</dt><dd className="font-medium">{formatINR(me.price)}</dd></div>
+                  {me.dayRate > 0 && <div><dt className="text-xs text-muted-foreground">Day rate</dt><dd className="font-medium">{formatINR(me.dayRate)}</dd></div>}
+                  {typeof me.visitFee === "number" && me.visitFee > 0 && <div><dt className="text-xs text-muted-foreground">Visit fee</dt><dd className="font-medium">{formatINR(me.visitFee)}</dd></div>}
+                  {(me.priceTiers ?? []).map((tier) => <div key={tier.label}><dt className="text-xs text-muted-foreground">{tier.label}</dt><dd className="font-medium">From {formatINR(tier.from)}</dd></div>)}
+                  <div><dt className="text-xs text-muted-foreground">Working days & hours</dt><dd className="font-medium">{me.workingDays} · {me.hours}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Taking bookings</dt><dd className="font-medium">{me.accepting ? "Online" : "Offline"}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Urgent work</dt><dd className="font-medium">{me.acceptsUrgent ? "Accepted" : "Not accepted"}</dd></div>
+                </dl>
+              </div>
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="mb-2 text-sm font-semibold">Contact & preferences</h3>
+                <dl className="grid gap-2 text-sm">
+                  <div><dt className="text-xs text-muted-foreground">Phone</dt><dd className="font-medium">{me.contact.phone || "Not added"}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">WhatsApp</dt><dd className="font-medium">{me.contact.whatsapp || "Not added"}</dd></div>
+                  {me.contact.instagram && <div><dt className="text-xs text-muted-foreground">Instagram</dt><dd className="font-medium">{me.contact.instagram}</dd></div>}
+                  {me.contact.facebook && <div><dt className="text-xs text-muted-foreground">Facebook</dt><dd className="font-medium">{me.contact.facebook}</dd></div>}
+                  <div><dt className="text-xs text-muted-foreground">Notifications</dt><dd className="font-medium">{Object.entries(me.notify).filter(([, enabled]) => enabled).map(([key]) => key).join(", ") || "Off"}</dd></div>
+                </dl>
+              </div>
+              <div className="rounded-lg border border-border p-3">
+                <h3 className="mb-2 text-sm font-semibold">Photos & introduction</h3>
+                <dl className="grid gap-2 text-sm">
+                  <div><dt className="text-xs text-muted-foreground">Profile photo</dt><dd className="font-medium">{me.photo ? "Added" : "Not added"}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Work photos</dt><dd className="font-medium">{me.portfolio.length} added</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Voice introduction</dt><dd className="font-medium">{me.voiceIntro ? "Added" : "Not added"}</dd></div>
+                </dl>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
+              <Button variant="outline" onClick={async () => {
+                const url = `${window.location.origin}/workers/${me.id}`;
+                try {
+                  if (navigator.share) await navigator.share({ title: `${me.name} on SaaraKaam`, url });
+                  else { await navigator.clipboard.writeText(url); toast.success("Profile link copied", { description: "Share it on WhatsApp or Instagram to get bookings." }); }
+                } catch { /* share sheet closed */ }
+              }}><Share2 size={14} /> Share my profile</Button>
+            </div>
+            <IdCheckCard verified={me.verified} name={me.name} />
+            <SectionHeading title="Profile completeness" />
+            <ProfileChecklist me={me} />
+          </section>
+        )}
             <ProfileChecklist me={me} />
             <div className="flex flex-wrap gap-2">
               <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
