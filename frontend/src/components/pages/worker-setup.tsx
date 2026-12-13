@@ -122,9 +122,7 @@ export function formFrom(
   accountName = "",
 ): Form {
   const trade = worker?.trade ?? "";
-  const savedRadius = worker?.travel?.localRadiusKm ?? 10;
-  const localRadiusKm = [10, 25, 50, 75].reduce((best, value) =>
-    Math.abs(value - savedRadius) < Math.abs(best - savedRadius) ? value : best, 10);
+  const localRadiusKm = worker?.travel?.localRadiusKm ?? 10;
   return {
     // A new worker starts with the name from their Google / sign-in account, so it is not typed twice.
     name: worker?.name ?? accountName,
@@ -301,7 +299,8 @@ export function WorkerSetupPage() {
       const hasPin = validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN });
       if ((!me || !form.city.trim() || hasPin) && (!hasPin || !locationPinConfirmed)) e["location"] = "Choose or confirm your location pin.";
       if ((form.area.trim() || form.city.trim()) && !locationTextConfirmed) e["locationText"] = "Confirm the area and city text you want saved.";
-      if (![10, 25, 50, 75].includes(form.travel.localRadiusKm)) e["localRadius"] = "Choose how far from home you will work.";
+      if (!Number.isInteger(form.travel.localRadiusKm) || form.travel.localRadiusKm < 1 || form.travel.localRadiusKm > 200)
+        e["localRadius"] = "Enter a distance between 1 and 200 km";
       if (!form.travel.mode) e["travelMode"] = "Choose your travel preference.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
@@ -758,7 +757,29 @@ export function WorkerSetupPage() {
                           {km} km
                         </button>
                       ))}
+                      <button type="button" aria-pressed={!([10, 25, 50, 75] as number[]).includes(form.travel.localRadiusKm)}
+                        onClick={() => patch({ travel: { ...form.travel, localRadiusKm: 0 } })}
+                        className={`rounded-full border px-4 py-2 text-sm ${!([10, 25, 50, 75] as number[]).includes(form.travel.localRadiusKm) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                        Custom
+                      </button>
                     </div>
+                    {!([10, 25, 50, 75] as number[]).includes(form.travel.localRadiusKm) && (
+                      <div className="mt-2 max-w-xs">
+                        <label htmlFor="worker-custom-radius" className="mb-1 block text-sm font-medium">Custom distance (km)</label>
+                        <Input
+                          id="worker-custom-radius"
+                          type="number"
+                          min={1}
+                          max={200}
+                          step={1}
+                          inputMode="numeric"
+                          value={form.travel.localRadiusKm > 0 ? String(form.travel.localRadiusKm) : ""}
+                          onChange={(event) => patch({ travel: { ...form.travel, localRadiusKm: event.target.value === "" ? 0 : Number(event.target.value) } })}
+                          aria-invalid={Boolean(errors["localRadius"])}
+                          placeholder="Enter kilometres"
+                        />
+                      </div>
+                    )}
                     {err("localRadius")}
                   </fieldset>
                   <fieldset>
