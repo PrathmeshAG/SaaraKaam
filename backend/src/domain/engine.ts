@@ -30,6 +30,7 @@ import {
   type Worker,
   isFreeVisit,
   serveability,
+  serveabilityAtPoint,
   tradeOf,
   visitCharge,
   visitFor,
@@ -208,7 +209,7 @@ export type Customer = { id: string; name: string; phone: string };
 export function bookingProblem(
   worker: Worker | undefined,
   customerId: string,
-  input: Pick<CreateInput, "city" | "estimate" | "address" | "area">,
+  input: Pick<CreateInput, "city" | "estimate" | "address" | "area" | "lat" | "lng">,
   settings: AdminSettings,
   freeVisitUsed: boolean,
   allowUrgentWithoutLeadCredit = false,
@@ -218,7 +219,7 @@ export function bookingProblem(
   if (worker.leadCredits < 1 && !allowUrgentWithoutLeadCredit) return "This worker is not taking new customers right now.";
   if (!worker.accepting) return `${worker.name.split(" ")[0]} is not taking bookings right now.`;
   if (input.address.trim().length < 5) return "Add the address where the work is needed.";
-  const fit = serveability(worker, input.city, Math.max(input.estimate, worker.price), input.area);
+  const fit = serveabilityAtPoint(worker, { lat: input.lat, lng: input.lng }, Math.max(input.estimate, worker.price), input.city, input.area);
   if (!fit.ok || fit.needsBudget) return fit.message;
   // A customer can make as many bookings as they like. They pay the platform charge on each.
   void freeVisitUsed;
