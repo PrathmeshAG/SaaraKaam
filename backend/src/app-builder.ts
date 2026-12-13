@@ -464,7 +464,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const me = await core.mustUser(a.userId);
     const registering = !me.workerId;
     // A government ID is needed to register. The "verified" badge still comes later, after the team checks it.
-    if (registering && !govId) throw new HttpError(400, "A government ID is required to register as a worker.");
+    if (registering && config.requireWorkerId && !govId) throw new HttpError(400, "A government ID is required to register as a worker.");
     if (govId) {
       if (!registering) throw new HttpError(409, ID_LOCKED);
       if (!sameName(govId.nameOnId, me.name || body.name || "")) throw new HttpError(400, `The name on the ID must match your name: ${me.name || body.name}.`);
