@@ -240,7 +240,7 @@ export function WorkerDetailPage({
 
           <section className="detail-section">
             <h3>About {first}</h3>
-            <p>{worker.bio}</p>
+            <p>{worker.bio || worker.headline}</p>
             {worker.voiceIntro && (
               <div className="mt-3">
                 <p className="mb-1 text-xs text-muted-foreground">
