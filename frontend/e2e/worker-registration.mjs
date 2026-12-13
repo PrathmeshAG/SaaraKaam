@@ -24,7 +24,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: /Continue in demo mode/i }).click();
   await page.waitForURL("**/worker/setup", { timeout: 15000 });
   await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
-  const work = page.getByRole("combobox", { name: "Search and select your work type" });
+  const work = page.locator('[aria-label="Search and select your work type"]');
+  if (!(await work.count())) throw new Error("Work field missing after demo sign-in. URL=" + page.url() + " BODY=" + (await page.locator("body").innerText()).slice(0, 5000));
   await work.click();
   await page.getByRole("option", { name: "Plumber" }).click();
   if (await page.locator(".worker-setup-stepper li").count() !== 6) throw new Error("Registration must keep exactly six tabs.");
