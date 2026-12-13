@@ -249,10 +249,11 @@ export function buildBooking(
   const visit = input.kind === "visit";
   const km = workerDistanceKm(worker, { city: input.city, area: input.area, lat: input.lat, lng: input.lng });
   const estimate = visit ? visitCharge(worker, km) : Math.max(Math.round(input.estimate), worker.price);
-  const fit = serveability(
+  const fit = serveabilityAtPoint(
     worker,
+    { lat: input.lat, lng: input.lng },
+    Math.max(estimate, Math.round(input.estimate), worker.price),
     input.city,
-    Math.max(estimate, Math.round(input.estimate)),
     input.area,
   );
   if (!fit.ok || (visit && fit.kind === "outstation"))
