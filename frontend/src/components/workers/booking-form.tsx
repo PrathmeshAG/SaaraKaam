@@ -38,8 +38,6 @@ import {
   sizesOf,
   tradeOf,
   visitCharge,
-  visitFor,
-  workerDistanceKm,
 } from "@/lib/workers";
 
 /** The whole "book this worker" form: where, what size, when (today / tomorrow / any date), address. */
@@ -100,13 +98,11 @@ export function BookingForm({
 
   const size = sizes[sizeIdx];
   const visit = Boolean(size?.visit);
-  // Only the booking pin is used for distance; it never writes to browse or profile location.
-  const from = pin;
-  const km = from ? workerDistanceKm(worker, { city, area, lat: from.lat, lng: from.lng }) : null;
+  // The booking pin is used for distance-based matching, never for visit pricing or profile location.
   // Customer-facing work estimates come only from SaaraKaam's service-and-size price catalog.
   // A worker's personal starting price must never change the platform estimate.
   const platformWorkEstimate = size ? sizeEstimate(size) : 0;
-  const estimate = visit ? visitCharge(worker, km) : platformWorkEstimate;
+  const estimate = visit ? visitCharge(worker) : platformWorkEstimate;
 
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
@@ -148,14 +144,9 @@ export function BookingForm({
     setTime(!timeProblem(worker, date, "10:00 AM", now) ? "10:00 AM" : to12h(window24.min));
   }, [window24, date, time, worker, now]);
 
-  const freeVisit = visitFor(worker, state.adminSettings.newWorkerVisits, km) === 0;
   const quote = useMemo(
-    () =>
-      visitQuote(
-        visitFor(worker, state.adminSettings.newWorkerVisits, km),
-        state.adminSettings.platformCharge,
-      ),
-    [worker, state.adminSettings, km],
+    () => visitQuote(0, state.adminSettings.platformCharge),
+    [state.adminSettings.platformCharge],
   );
   const credit = Math.min(state.referral.credit, quote.fee);
   const plan = useMemo(
@@ -552,11 +543,7 @@ export function BookingForm({
           <div>
             <span>Visit charge to {first}</span>
             <strong>
-              {anonymous
-                ? "Shown when a worker accepts"
-                : freeVisit
-                  ? "₹0 · new worker"
-                  : `${formatINR(quote.advance)} / visit`}
+              {anonymous ? "Shown when a worker accepts" : "Confirmed before payment"}
             </strong>
           </div>
           <div>
@@ -571,7 +558,7 @@ export function BookingForm({
           )}
           <div className="price-total">
             <span>You pay after {first} accepts</span>
-            <strong>{anonymous ? "Visit + platform charge" : formatINR(quote.payNow - credit)}</strong>
+            <strong>{anonymous ? "Visit + platform charge" : "Final amount shown before payment"}</strong>
           </div>
           <div>
             <span>Work price</span>
@@ -586,10 +573,8 @@ export function BookingForm({
         </div>
         <p className="text-xs text-muted-foreground">
           {anonymous
-            ? "The visit charge depends on the worker who accepts and is shown before you pay. It is a separate inspection/connection charge and is not adjusted against the work price. "
-            : freeVisit
-            ? `${first} is new, so the visit is ₹0. `
-            : `The visit charge (${formatINR(quote.advance)}) is a separate inspection/connection charge. It is not part of the final work bill and is not adjusted against the workman's price. Agree the work price directly with ${first} before work starts and pay the workman directly.`}
+            ? "The visit charge depends on the worker who accepts and is shown before you pay. It is a separate visit and assessment charge and is not adjusted against the work price. "
+            : "The platform confirms the visit charge after the request is created and shows the exact amount before payment. It is based on the worker's experience, ratings and reliability, not distance. "}
           {visit
             ? "The final work quote is shared after inspection. You and the worker agree on the work price directly before work begins. The visit charge is separate and is not adjusted against that price. Pay the worker directly for the work."
             : `The starting price is indicative. Agree on the final work price with ${first} before work begins. SaaraKaam only connects you; pay the work amount directly to the workman.`}

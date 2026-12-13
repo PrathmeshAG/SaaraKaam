@@ -45,7 +45,6 @@ import {
   tradeOf,
   travelLabel,
   startFrom,
-  workerDistanceKm,
   type Worker,
 } from "@/lib/workers";
 import { EmptyState, ReportButton, StatusChip } from "./shared";
@@ -67,15 +66,6 @@ export function WorkerDetailPage({
 
   const serviceCategory = worker ? categories.find((item) => item.slug === worker.trade) : undefined;
   const trade = worker ? (tradeOf(serviceCategory?.pricingLike ?? worker.trade) ?? { label: serviceCategory?.name ?? worker.trade, unit: "per visit", tone: "mint", art: "store", blurb: serviceCategory?.subtitle ?? "" }) : undefined;
-  // Distance from the customer's live location decides part of the visit charge.
-  const km = worker
-    ? workerDistanceKm(worker, {
-        city: state.profile.city,
-        area: state.profile.locality,
-        lat: state.profile.lat,
-        lng: state.profile.lng,
-      })
-    : null;
   const from = worker ? startFrom(worker) : { amount: 0, tier: "" };
   const [now, setNow] = useState<Date | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -226,8 +216,8 @@ export function WorkerDetailPage({
                 <dt>Visit</dt>
                 <dd>
                   {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-                    ? "First 3 visits free"
-                    : formatINR(visitCharge(worker, km))}
+                    ? "Up to 3 free visits"
+                    : formatINR(visitCharge(worker))}
                 </dd>
               </div>
             </dl>
@@ -443,8 +433,8 @@ export function WorkerDetailPage({
           <strong>{first}</strong>
           <span>
             {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-              ? "First 3 visits free"
-              : formatINR(visitCharge(worker, km))}
+              ? "Up to 3 free visits"
+              : formatINR(visitCharge(worker))}
           </span>
         </div>
         <Button

@@ -308,7 +308,7 @@ export function WorkerSetupPage() {
       if (!(Number(form.priceText) >= 50 && Number(form.priceText) <= 500000))
         e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
       if (form.visitFeeText !== "" && !(Number(form.visitFeeText) >= MIN_VISIT_FEE && Number(form.visitFeeText) <= MAX_VISIT_FEE))
-        e["visitFee"] = `Enter a visit charge between ₹${MIN_VISIT_FEE} and ₹${MAX_VISIT_FEE}, or leave it empty.`;
+        e["visitFee"] = "Enter a valid visit charge, or leave it empty.";
       if (!form.workingDays.trim()) e["workingDays"] = "Choose your working days.";
       if (!form.hours.trim()) e["hours"] = "Choose your working hours.";
 
@@ -397,7 +397,7 @@ export function WorkerSetupPage() {
     price: Math.round(Number(form.priceText)),
     // Preserve legacy full-day pricing on edits without exposing it in the form.
     dayRate: me?.dayRate ?? 0,
-    // Empty means automatic (₹100 to ₹500, worked out from distance and the worker's record).
+    // Empty means automatic (₹100 to ₹500, worked out from experience, rating and reliability).
     visitFee:
       form.visitFeeText !== "" && Number(form.visitFeeText) > 0
         ? Math.min(MAX_VISIT_FEE, Math.max(MIN_VISIT_FEE, Math.round(Number(form.visitFeeText))))
@@ -870,17 +870,17 @@ export function WorkerSetupPage() {
                 <span className="text-xs font-normal text-muted-foreground">Leave empty and we calculate it.</span>
                 <Input
                   inputMode="numeric"
-                  placeholder="₹100–₹500"
+                  placeholder="Enter amount"
                   value={form.visitFeeText}
                   onChange={(e) => patch({ visitFeeText: digitsOnly(e.target.value, 3) })}
                   aria-invalid={Boolean(errors["visitFee"])}
                 />
                 <small className="font-normal text-muted-foreground">
-                  Calculated visit charge (before customer-distance adjustment): {formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined, travel: form.travel }, null))}.
+                  Calculated visit charge based on your experience, ratings and reliability: {formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))}.
                 </small>
                 {err("visitFee")}
               </label>
-              <p className="text-xs text-muted-foreground">First 3 visits are free for customers.</p>
+              <p className="text-xs text-muted-foreground">First 3 customer-confirmed arrivals are free.</p>
               <p className="text-xs text-muted-foreground">No commission; customers pay you directly for the work.</p>
 </div></section>              <section className="worker-setup-section"><h3>Working hours</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
@@ -1237,7 +1237,7 @@ export function WorkerSetupPage() {
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
                   <div><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
-                  <div><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined, travel: form.travel }, null))} · first 3 visits free</strong></div>
+                  <div><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))} · first 3 confirmed arrivals free</strong></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>

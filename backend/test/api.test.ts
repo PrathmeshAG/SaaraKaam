@@ -5,7 +5,7 @@ import { Core } from "../src/core.js";
 import { defaultAdminSettings } from "../src/shared/admin-data.js";
 import { seedWorkers } from "../src/shared/workers.js";
 import type { BookingDoc } from "../src/domain/docs.js";
-import { slotsFor } from "../src/shared/schedule.js";
+import { appointmentDate, slotsFor } from "../src/shared/schedule.js";
 
 import { type Kind, setup } from "./helpers.js";
 
@@ -123,6 +123,104 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(me.rating).toBe(5);
     // one lead was used when the visit happened: 1 free − 1
     expect(me.leadCredits).toBe(0);
+  });
+
+  it("counts each of the first three free visits at OTP arrival, before work completion", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const worker = await s.login("9000000011");
+    const customer = await s.login("9000000012");
+    const saved = await s.call("PUT", "/me/worker", worker.token, profile());
+    const wid = saved.body["worker"].id as string;
+    await s.store.update("workers", wid, { leadCredits: 10 });
+    await s.core.workers.upsert({ ...(await s.store.get<any>("workers", wid)) });
+
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const time = slotsFor(wk, date, new Date(s.clock.t))[0];
+    expect(time).toBeTruthy();
+    const make = async (id: string) => {
+      const made = await s.call("POST", "/bookings", customer.token, {
+        id, workerIds: [wid], city: "Nagpur", area: "Dharampeth",
+        address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882,
+        date, time, estimate: 300, kind: "fixed", problem: "Tap leaking",
+      });
+      expect(made.status).toBe(200);
+      return made.body["bookings"][0] as { id: string; advance: number };
+    };
+
+    for (let i = 1; i <= 3; i++) {
+      const booking = await make(`free_arrival_${i}`);
+      expect(booking.advance).toBe(0);
+      expect((await s.call("POST", `/bookings/${booking.id}/accept`, worker.token, {})).status).toBe(200);
+      const paid = await s.call("POST", `/bookings/${booking.id}/pay`, customer.token, { method: "UPI" });
+      const code = paid.body["booking"].visitCode as string;
+      const arrived = await s.call("POST", `/bookings/${booking.id}/verify`, worker.token, { code });
+      expect(arrived.status).toBe(200);
+      expect(arrived.body["booking"].visitedAt).toBeTruthy();
+      expect((await s.call("POST", `/bookings/${booking.id}/verify`, worker.token, { code })).status).toBe(400);
+
+      const stored = await s.store.get<any>("workers", wid);
+      expect(stored.freeVisitsUsed).toBe(i);
+      expect(stored.jobsDone).toBe(0); // no completion is required to consume the free visit
+    }
+
+    const fourth = await make("free_arrival_4");
+    expect(fourth.advance).toBe(100); // the fourth confirmed arrival is no longer free
+  });
+
+  it("reserves open free visits and releases reservations for declines and customer-not-home reports", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const worker = await s.login("9000000021");
+    const customer = await s.login("9000000022");
+    const saved = await s.call("PUT", "/me/worker", worker.token, profile());
+    const wid = saved.body["worker"].id as string;
+    await s.store.update("workers", wid, { leadCredits: 10 });
+    await s.core.workers.upsert({ ...(await s.store.get<any>("workers", wid)) });
+
+    const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const times = slotsFor(wk, date, new Date(s.clock.t));
+    const make = async (id: string, time: string, bookingDate = date) => {
+      const made = await s.call("POST", "/bookings", customer.token, {
+        id, workerIds: [wid], city: "Nagpur", area: "Dharampeth",
+        address: "12 Ring Road, Nagpur", lat: 21.1458, lng: 79.0882,
+        date: bookingDate, time, estimate: 300, kind: "fixed", problem: "Tap leaking",
+      });
+      expect(made.status).toBe(200);
+      return made.body["bookings"][0] as { id: string; advance: number };
+    };
+
+    const first = await make("free_reserve_1", times[0]!);
+    const second = await make("free_reserve_2", times[1]!);
+    const third = await make("free_reserve_3", times[2]!);
+    expect([first.advance, second.advance, third.advance]).toEqual([0, 0, 0]);
+    const fourth = await make("free_reserve_4", times[3]!);
+    expect(fourth.advance).toBe(100); // three open free bookings reserve all three slots
+
+    // A worker decline is not an arrival and releases that pending slot.
+    expect((await s.call("POST", `/bookings/${first.id}/decline`, worker.token, {})).status).toBe(200);
+    const afterDecline = await make("free_reserve_5", times[4]!);
+    expect(afterDecline.advance).toBe(0);
+
+    // A customer-not-home report is not an arrival confirmation and must not consume a free visit.
+    expect((await s.call("POST", `/bookings/${second.id}/accept`, worker.token, {})).status).toBe(200);
+    const paid = await s.call("POST", `/bookings/${second.id}/pay`, customer.token, { method: "UPI" });
+    expect(paid.status).toBe(200);
+    expect((await s.call("POST", `/bookings/${second.id}/left`, worker.token, {})).status).toBe(200);
+    const appointment = appointmentDate(date, times[1]!);
+    expect(appointment).toBeTruthy();
+    s.clock.t = appointment!.getTime() + 5 * 60_000;
+    const notHome = await s.call("POST", `/bookings/${second.id}/not-home`, worker.token, {});
+    expect(notHome.body["booking"].status).toBe("Disputed");
+    const stored = await s.store.get<any>("workers", wid);
+    expect(stored.freeVisitsUsed ?? 0).toBe(0);
+
+    const laterDate = new Date(Date.parse(`${date}T12:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
+    const laterTime = slotsFor(wk, laterDate, new Date(s.clock.t))[0];
+    const afterNotHome = await make("free_reserve_6", laterTime!, laterDate);
+    expect(afterNotHome.advance).toBe(0); // disputed not-home visit did not consume or reserve a slot
   });
 
   it("lets only the first of three workers win", async () => {

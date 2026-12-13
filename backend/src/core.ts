@@ -1486,7 +1486,23 @@ export class Core {
           if (dispatch) skipReasons.push(`${w?.name ?? "A worker"}: ${problem}`);
           continue;
         }
-        const built = engine.buildBooking(w!, { id: userId, name: user.name, phone: user.phone }, input, settings, out.length === 0 ? base : `${base}-${out.length + 1}`, groupId);
+        const workerBookings = await tx.query<BookingDoc>("bookings", { where: [["workerId", "==", w!.id]] });
+        const reservedFreeVisits = workerBookings.filter((booking) =>
+          booking.advance === 0 &&
+          !booking.visitedAt &&
+          ["Requested", "Awaiting payment", "Confirmed"].includes(booking.status),
+        ).length;
+        const freeVisitsUsed = Math.max(w!.freeVisitsUsed ?? 0, Math.min(w!.jobsDone, settings.newWorkerVisits));
+        const freeVisitAvailable = freeVisitsUsed + reservedFreeVisits < settings.newWorkerVisits;
+        const built = engine.buildBooking(
+          w!,
+          { id: userId, name: user.name, phone: user.phone },
+          input,
+          settings,
+          out.length === 0 ? base : `${base}-${out.length + 1}`,
+          groupId,
+          freeVisitAvailable,
+        );
         if ("error" in built) {
           if (i === 0 && !dispatch) bad(built.error);
           skipped += 1;
@@ -1619,6 +1635,12 @@ export class Core {
       }
       // First to accept wins. The other workers' requests simply close (no notification: their list updates by itself).
       const refundDocs = await this.persist(tx, out.booking, out.effects, worker as WorkerDoc, customer as UserDoc, siblings, at, touched);
+      // A free visit is consumed exactly once when the worker enters the customer's code.
+      // Completion is deliberately not part of this counter; cancelled and not-home visits never reach this branch.
+      if (!b.visitedAt && Boolean(out.booking.visitedAt) && b.advance === 0) {
+        const used = Math.max(worker.freeVisitsUsed ?? 0, Math.min(worker.jobsDone, settings.newWorkerVisits));
+        await tx.update("workers", worker.id, { freeVisitsUsed: Math.min(settings.newWorkerVisits, used + 1), updatedAt: at });
+      }
       const cancelRequests: { userId: string; bookingId: string }[] = [];
       // A worker who answered their own request already closes that notification locally.
       // Other transitions out of Requested need a cancellation push to the affected worker.
