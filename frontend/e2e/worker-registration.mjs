@@ -72,7 +72,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("heading", { name: "Your numbers" }).waitFor({ state: "visible" });
 
   // Step 4: phone and WhatsApp.
-  const phoneInputs = page.locator('input[autocomplete="tel-national"]');
+  const phoneInputs = page.locator(".phone-input input");
   await phoneInputs.first().fill("9876543210");
   await phoneInputs.nth(1).fill("9876543210");
   await page.getByRole("button", { name: /^Next/ }).click();
