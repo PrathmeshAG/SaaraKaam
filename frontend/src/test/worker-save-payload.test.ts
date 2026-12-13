@@ -36,7 +36,7 @@ describe("worker profile save payload", () => {
       busyDates: ["2026-12-25"],
       serviceAreas: ["Dharampeth", "Sadar"],
       acceptsUrgent: true,
-      travel: { ...base.travel, mode: "nearby" as const, maxTripKm: 80, minOutstationOrder: 2500 },
+      travel: { ...base.travel, mode: "nearby" as const, localRadiusKm: 37, maxTripKm: 80, minOutstationOrder: 2500 },
       contact: { ...base.contact, phone: "9000000101", whatsapp: "9000000101" },
       notify: { ...base.notify, push: true, whatsapp: true },
       portfolio: ["https://cdn.example.test/work-1.jpg"],
