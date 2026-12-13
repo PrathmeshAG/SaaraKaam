@@ -163,7 +163,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
         </div>
         {freeVisit ? <span className="wc-badge is-new">₹0 visit</span> : null}
       </div>
-      <p className="wc-headline">{worker.headline}</p>
+      <p className="wc-headline">{worker.bio || worker.headline}</p>
       <div className="wc-meta">
         <TravelNote
           worker={worker}
