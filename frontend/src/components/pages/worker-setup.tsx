@@ -42,6 +42,7 @@ import {
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
 import { useCategories } from "@/lib/use-categories";
+import { categoryJobTypes, searchServiceCategories } from "@/lib/worker-category-options";
 import "./worker-setup.css";
 
 const STEPS = [
@@ -193,7 +194,8 @@ export function WorkerSetupPage() {
   };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
   const trade = tradeOf((selectedCategory?.pricingLike ?? form.trade) as TradeKey);
-  const predefinedJobs = selectedCategory?.jobTypes ?? [];
+  const predefinedJobs = selectedCategory ? categoryJobTypes(selectedCategory) : [];
+  const matchingCategories = searchServiceCategories(categories, workTypeSearch);
   const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
   const addCustomJob = () => {
     const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);
@@ -551,7 +553,7 @@ export function WorkerSetupPage() {
                       {(workTypeSearch || form.trade) && <button type="button" aria-label="Clear selected work" className="worker-work-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setWorkTypeSearch(""); patch({ trade: "" }); setWorkTypeOpen(false); }}><X size={16} /></button>}
                       {workTypeOpen && (
                         <div id="worker-work-type-options" role="listbox" className="worker-work-options">
-                          {categories.filter((item) => (!workTypeSearch.trim() || item.name.toLowerCase().includes(workTypeSearch.trim().toLowerCase()))).map((item) => (
+                          {matchingCategories.map((item) => (
                             <button
                               key={item.slug}
                               type="button"
@@ -566,7 +568,7 @@ export function WorkerSetupPage() {
                               }}
                             >{item.name}</button>
                           ))}
-                          {categories.filter((item) => isTradeKey(item.slug) && (!workTypeSearch.trim() || item.name.toLowerCase().includes(workTypeSearch.trim().toLowerCase()))).length === 0 && (
+                          {matchingCategories.length === 0 && (
                             <p className="px-3 py-2 text-sm text-muted-foreground">No matching work type found.</p>
                           )}
                         </div>
