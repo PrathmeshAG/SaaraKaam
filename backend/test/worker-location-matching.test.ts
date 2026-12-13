@@ -140,6 +140,17 @@ describe("pin-based worker discovery", () => {
     expect(fit.ok).toBe(true);
     expect(fit.kind).toBe("outstation");
     expect(fit.minOrder).toBe(500);
+    const input = {
+      city: "Sankeshwar", area: "", address: "Main road, Sankeshwar",
+      lat: customerPin.lat, lng: customerPin.lng, estimate: 500,
+    };
+    expect(bookingProblem(worker, "customer-cross-state", input, defaultAdminSettings(), false)).toBeNull();
+    const built = buildBooking(worker, { id: "customer-cross-state", name: "Customer", phone: "9000000002" }, {
+      id: "booking-cross-state", at: "2026-10-27T10:00:00.000Z", ...input,
+      kind: "fixed", urgent: true, date: "2026-10-27", time: "ASAP",
+      sizeLabel: "Small", problem: "Repair a leaking pipe", note: "",
+    }, defaultAdminSettings(), "booking-cross-state", "group-cross-state");
+    expect("error" in built ? built.error : built.booking.status).toBe("Requested");
   });
 
   it("keeps legacy workers without coordinates discoverable by city", () => {
