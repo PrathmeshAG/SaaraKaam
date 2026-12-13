@@ -31,7 +31,7 @@ import {
   to12h,
   to24h,
 } from "@/lib/schedule";
-import { bookingProblem, scheduleProblem } from "@/lib/store";
+import { scheduleProblem } from "@/lib/store";
 import {
   type Worker,
   sizeEstimate,
@@ -598,7 +598,7 @@ export function BookingForm({
           size="lg"
           type="submit"
           loading={submitting}
-          disabled={blocked || !fit.ok || fit.needsBudget || !zone.open}
+          disabled={blocked || !zone.open}
         >
           {submitting ? (
             "Sending your request…"
