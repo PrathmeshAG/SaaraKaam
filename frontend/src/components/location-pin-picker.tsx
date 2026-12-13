@@ -67,11 +67,14 @@ export function LocationPinPicker({
   city,
   onPick,
   showCurrentLocation = true,
+  showPinAddress = true,
 }: {
   value: Pin | null;
   city: string;
   onPick: (p: Pin, suggestedAddress?: string, area?: string, city?: string) => void;
   showCurrentLocation?: boolean;
+  /** Hide full street/house-level labels when only an area/city is needed. */
+  showPinAddress?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const handles = useRef<Handles | null>(null);
@@ -98,7 +101,7 @@ export function LocationPinPicker({
 
     }
     const r = await reverseGeocode(p);
-    setNamed(r?.line ?? "");
+    setNamed(showPinAddress ? (r?.line ?? "") : [r?.area, r?.city].filter(Boolean).join(", "));
     pickRef.current(p, r?.line, r?.area ?? "", r?.city ?? "");
   };
 
@@ -151,7 +154,11 @@ export function LocationPinPicker({
     const seq = ++searchSeq.current;
     setBusy("search");
     const results = await searchPlaces(q);
-    if (seq === searchSeq.current) setHits(results.slice(0, 3));
+    const safeResults = showPinAddress ? results : await Promise.all(results.map(async (hit) => {
+      const place = await reverseGeocode(hit);
+      return { ...hit, label: [place?.area, place?.city].filter(Boolean).join(", ") || "Selected area" };
+    }));
+    if (seq === searchSeq.current) setHits(safeResults.slice(0, 3));
     setBusy("");
   };
 
@@ -179,8 +186,8 @@ export function LocationPinPicker({
     <div className="grid gap-2">
       <div className="flex gap-2">
         <Input
-          aria-label="Search the address on the map"
-          placeholder="Try Dighori, Nagpur or a nearby landmark"
+          aria-label={showPinAddress ? "Search the address on the map" : "Search village, town or area"}
+          placeholder={showPinAddress ? "Try Dighori, Nagpur or a nearby landmark" : "Search village, town or area"}
           value={query}
           maxLength={120}
           onChange={(e) => setQuery(e.target.value)}
@@ -247,7 +254,7 @@ export function LocationPinPicker({
         </span>
       </div>
       {gpsError && showCurrentLocation && <p className="text-xs text-destructive" role="alert">{gpsError} Manual address and pin selection are still available.</p>}
-      {named && value && <p className="text-xs text-muted-foreground">Pin is near: {named}</p>}
+      {showPinAddress && named && value && <p className="text-xs text-muted-foreground">Pin is near: {named}</p>}
     </div>
   );
 }
