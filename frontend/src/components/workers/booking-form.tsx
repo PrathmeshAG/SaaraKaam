@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { zoneDecision, zoneMessage } from "@/lib/zones";
 import { CITIES } from "@/lib/geo";
-import { locate, pinLink, reverseGeocode, validPin } from "@/lib/place";
+import { locate, pinLink, validPin } from "@/lib/place";
 import { readBrowseCity } from "@/lib/browse-location";
 import { addressLabelFields, addressLabelProblem, type AddressLabel } from "@/lib/booking-location";
 import { nearestCity } from "@/lib/ranking";
@@ -136,13 +136,10 @@ export function BookingForm({
     if (forOther || previous?.id || hasInitialPin.current || autoLocateStarted.current) return;
     autoLocateStarted.current = true;
     let cancelled = false;
-    void locate().then(async (position) => {
+    void locate().then((position) => {
       if (cancelled) return;
+      // GPS contributes coordinates only. City, area and the exact address are user-entered.
       setPin(position);
-      const reversed = await reverseGeocode(position);
-      if (cancelled) return;
-      setArea(reversed?.area ?? "");
-      if (reversed?.line) setAddress((current) => current || reversed.line);
     }).catch(() => {
       // GPS is optional; the customer can search or move the map manually.
     });
@@ -453,7 +450,7 @@ export function BookingForm({
             <span className="text-xs font-semibold">Booking for:</span>
             <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5" role="radiogroup" aria-label="Booking for">
               <Button type="button" variant={!forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
-              <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setArea(""); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
+              <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setCity(""); setArea(""); setPin(null); setSuggestedCity(null); setPinCityUnknown(false); }}>Someone else</Button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1">
@@ -464,23 +461,41 @@ export function BookingForm({
               </Button>
             ))}
           </div>
-          <span className="text-xs text-muted-foreground" aria-live="polite">City: {city || "Not selected"}</span>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm font-medium">
+              City / town <span className="text-destructive">*</span>
+              <Input
+                value={city}
+                maxLength={80}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Type your city or town"
+                aria-invalid={Boolean(errors["city"])}
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Area / locality <span className="text-xs font-normal text-muted-foreground">optional</span>
+              <Input
+                value={area}
+                maxLength={60}
+                onChange={(e) => setArea(e.target.value)}
+                placeholder="Type your area or locality"
+              />
+            </label>
+          </div>
+          {err("city")}
           {addressLabel === "other" && (
             <div className="w-full">
               <Input aria-label="Custom address label" placeholder="Name this address (max 30 characters)" value={addressLabelNote} maxLength={30} onChange={(e) => setAddressLabelNote(e.target.value.slice(0, 30))} aria-invalid={Boolean(errors["addressLabelNote"])} />
               {err("addressLabelNote")}
             </div>
           )}
-          {err("city")}
         </div>
         <LocationPinPicker
           value={pin}
           city={city}
           showCurrentLocation={!forOther}
-          onPick={(p, suggestedAddress, reversedArea) => {
+          onPick={(p) => {
             setPin(p);
-            setArea(reversedArea ?? "");
-            if (suggestedAddress) setAddress((current) => current || suggestedAddress);
             if (!pinCityPrompted.current) {
               pinCityPrompted.current = true;
               const closest = nearestCity(p, CITIES, 35);
