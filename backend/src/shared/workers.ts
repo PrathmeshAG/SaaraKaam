@@ -396,8 +396,8 @@ export type Worker = {
   planLeft?: number | undefined;
   /** Booked visits the worker did not turn up for. Three pause the profile. */
   noShows?: number | undefined;
-  /** Short spoken introduction, a small audio data URL. Empty when not recorded. */
-  voiceIntro: string;
+  /** Legacy stored recording retained for compatibility; not accepted or returned by the API. */
+  voiceIntro?: string | undefined;
   /** Takes "Abhi chahiye" (urgent) jobs when on duty. */
   acceptsUrgent: boolean;
   /** Customers the worker can still take. One is free, then ₹100 buys five. */
@@ -1053,7 +1053,6 @@ function build(s: Seed): Worker {
     busyUntil: "",
     serviceAreas: limitedAreas(s.id, s.city, s.area),
     proUntil: "",
-    voiceIntro: "",
     acceptsUrgent: true,
     leadCredits: 99,
     travel: {

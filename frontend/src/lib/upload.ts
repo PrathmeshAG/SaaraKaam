@@ -1,8 +1,8 @@
-// Photos and voice intros go to the server, which stores them in Cloudflare R2 and sends back a link.
+// Photos go to the server, which stores them in Cloudflare R2 and sends back a link.
 // When the server has no storage switched on (or the app runs without a server) the picture stays on the phone as before.
 import { API_BASE, ApiError, apiEnabled, getToken } from "@/lib/api";
 
-export type MediaKind = "photo" | "work" | "voice";
+export type MediaKind = "photo" | "work";
 
 let enabled: Promise<boolean> | null = null;
 /** Is photo storage switched on at the server? Asked once per visit. */
@@ -29,7 +29,7 @@ export async function uploadMedia(kind: MediaKind, file: Blob): Promise<string> 
   return body.url;
 }
 
-/** Same as uploadMedia for a picture or recording that is held as a data: link in the page. */
+/** Same as uploadMedia for a picture that is held as a data: link in the page. */
 export async function uploadDataUrl(kind: MediaKind, dataUrl: string): Promise<string> {
   const blob = await (await fetch(dataUrl)).blob();
   return uploadMedia(kind, blob);

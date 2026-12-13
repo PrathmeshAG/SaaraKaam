@@ -209,7 +209,6 @@ export async function sendToServer(
           // Uploaded R2 URLs must be sent with the profile save; otherwise the backend never stores them.
           photo: w.photo,
           portfolio: w.portfolio,
-          voiceIntro: w.voiceIntro,
           // Only sent with a first registration. The server keeps it locked afterwards.
           ...(a.govId ? { govId: a.govId } : {}),
         },
@@ -222,8 +221,7 @@ export async function sendToServer(
       return true;
     case "setWorkerSchedule": {
       if (!ownWorkerId) return false;
-      const { voiceIntro: _v, ...patch } = a.patch;
-      await post("/me/worker", patch, "PUT");
+      await post("/me/worker", a.patch, "PUT");
       return true;
     }
     case "subscribePro":

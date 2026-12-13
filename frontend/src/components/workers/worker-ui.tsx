@@ -178,7 +178,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
           </p>
           <RatingBadge worker={worker} />
         </div>
-        {freeVisit ? <span className="wc-badge is-new">First visit free</span> : null}
+        {freeVisit ? <span className="wc-badge is-new">First 3 visits free</span> : null}
       </div>
       <p className="wc-headline">{worker.bio || worker.headline}</p>
       <div className="wc-meta">
@@ -205,11 +205,12 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
       )}
       <div className="wc-foot">
         <span>
-          <small>Start from</small>
+          <small>Starting price</small>
           <strong>{formatINR(from.amount)}</strong>
-          <small>
-            {from.tier ? `· ${from.tier}` : trade?.unit.replace("per ", "/")}
-          </small>
+        </span>
+        <span>
+          <small>Visit charge</small>
+          <strong>{freeVisit ? `Free · then ${formatINR(visitCharge(worker, worker.matchDistanceKm ?? null))}` : formatINR(visitCharge(worker, worker.matchDistanceKm ?? null))}</strong>
         </span>
         <em>
           Book <ChevronRight size={14} />
