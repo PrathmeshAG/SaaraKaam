@@ -190,7 +190,7 @@ export function WorkerSetupPage() {
   const patch = (p: Partial<Form>) => { setForm((f) => ({ ...f, ...p })); invalidateStep(step); };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
   const trade = tradeOf(selectedCategory?.pricingLike ?? form.trade);
-  const predefinedJobs = trade?.problems ?? [];
+  const predefinedJobs = selectedCategory?.jobTypes?.length ? selectedCategory.jobTypes : trade?.problems ?? [];
   const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
   const addCustomJob = () => {
     const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);
