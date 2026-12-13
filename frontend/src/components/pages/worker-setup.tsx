@@ -146,6 +146,7 @@ function formFrom(
 export function WorkerSetupPage() {
   const { state, me, saveWorker } = useDemoState();
   const { categories } = useCategories();
+  const [workTypeSearch, setWorkTypeSearch] = useState("");
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
@@ -513,12 +514,14 @@ export function WorkerSetupPage() {
                 <Input
                   aria-label="Search and select your work type"
                   list="worker-work-types"
-                  value={selectedCategory?.name ?? trade?.label ?? form.trade}
+                  value={workTypeSearch || selectedCategory?.name || trade?.label || form.trade}
                   placeholder="Search your service…"
                   onChange={(e) => {
+                    setWorkTypeSearch(e.target.value);
                     const selected = categories.find((item) => item.name.toLowerCase() === e.target.value.toLowerCase() || item.slug === e.target.value);
                     if (!selected || !isTradeKey(selected.slug)) return;
                     const pricingKey = selected.pricingLike ?? selected.slug;
+                    setWorkTypeSearch(selected.name);
                     patch({ trade: selected.slug as TradeKey, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
                   }}
                 />
@@ -560,7 +563,7 @@ export function WorkerSetupPage() {
                   <span className="text-xs font-normal text-muted-foreground">years</span>
                 </div>
               </div>
-</div></section>              <section className="worker-setup-section"><h3>Skills & languages</h3><div className="worker-setup-section-body">              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
+</div></section>              <section className="worker-setup-section"><h3>{me ? "Skills & languages" : "Job types"}</h3><div className="worker-setup-section-body">              <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
                 <legend className="mb-1.5 text-sm font-medium">What jobs do you take?</legend>
                 <div className="flex flex-wrap gap-1.5">
                   {[...new Set([...(trade?.problems ?? []), ...form.skills])].map((s) => (
