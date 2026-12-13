@@ -1918,8 +1918,10 @@ export function reducer(state: AppState, action: Action): AppState {
         : existing.status === "Rejected"
           ? "Pending review"
           : existing.status;
+      const editableIncoming = { ...incoming };
+      delete editableIncoming.voiceIntro;
       const record: Worker = {
-        ...incoming,
+        ...editableIncoming,
         id: existing?.id ?? incoming.id,
         ownerId: YOU_ID,
         source: "user",

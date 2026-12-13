@@ -877,7 +877,6 @@ export function WorkerSetupPage() {
                 />
                 <small className="font-normal text-muted-foreground">
                   Calculated visit charge (before customer-distance adjustment): {formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined, travel: form.travel }, null))}.
-                  First 3 visits are free for customers.
                 </small>
                 {err("visitFee")}
               </label>

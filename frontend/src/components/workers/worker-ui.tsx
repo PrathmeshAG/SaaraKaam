@@ -205,11 +205,12 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
       )}
       <div className="wc-foot">
         <span>
-          <small>Start from</small>
+          <small>Starting price</small>
           <strong>{formatINR(from.amount)}</strong>
-          <small>
-            {from.tier ? `· ${from.tier}` : trade?.unit.replace("per ", "/")}
-          </small>
+        </span>
+        <span>
+          <small>Visit charge</small>
+          <strong>{freeVisit ? `Free · then ${formatINR(visitCharge(worker, worker.matchDistanceKm ?? null))}` : formatINR(visitCharge(worker, worker.matchDistanceKm ?? null))}</strong>
         </span>
         <em>
           Book <ChevronRight size={14} />
