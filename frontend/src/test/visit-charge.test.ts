@@ -111,14 +111,14 @@ describe("the one 'Start from' price on a worker card", () => {
   it("is the base price when there are no tiers", () => {
     expect(startFrom({ price: 257 })).toEqual({ amount: 257, tier: "" });
   });
-  it("is the lowest of the base price and every tier the worker added", () => {
+  it("ignores legacy extra-price tiers and shows only the starting price", () => {
     const tiers = [
       { label: "20 to 50 people", from: 10000 },
       { label: "50 to 100 people", from: 3000 },
       { label: "1000 or more", from: 6000 },
     ];
-    expect(startFrom({ price: 0, priceTiers: tiers })).toEqual({ amount: 3000, tier: "50 to 100 people" });
-    expect(startFrom({ price: 5000, priceTiers: tiers })).toEqual({ amount: 3000, tier: "50 to 100 people" });
+    expect(startFrom({ price: 0, priceTiers: tiers })).toEqual({ amount: 0, tier: "" });
+    expect(startFrom({ price: 5000, priceTiers: tiers })).toEqual({ amount: 5000, tier: "" });
     expect(startFrom({ price: 2500, priceTiers: tiers })).toEqual({ amount: 2500, tier: "" });
   });
   it("ignores empty tiers and shows 0 when there is no price", () => {

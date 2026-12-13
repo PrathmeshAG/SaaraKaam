@@ -71,13 +71,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: "Pricing" }).waitFor({ state: "visible" });
 
-  // Step 3: starting price, day rate, price tier and hours.
-  await page.getByRole("button", { name: "+ Add full-day rate" }).click();
-  await page.locator('[data-worker-field="dayRate"] input').fill("1500");
-  await page.getByRole("button", { name: "+ Add another price" }).click(); // expand the required price-tier section
-  await page.getByRole("button", { name: "+ Add another price" }).click(); // add the first tier
-  await page.getByLabel("Price 1 name").fill("Tap repair");
-  await page.getByLabel("Price 1 amount").fill("300");
+  // Step 3: only the starting price is editable; legacy full-day/extra prices are hidden.
+  if (await page.getByRole("button", { name: /Add full-day rate|Add another price/ }).count())
+    throw new Error("Legacy full-day or extra-price controls are still visible.");
+  if (await page.getByText("Mohallas you go to in").count() || await page.getByLabel("Add your own mohalla or area").count())
+    throw new Error("Legacy mohalla controls are still visible.");
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: "Your numbers" }).waitFor({ state: "visible" });
 
@@ -104,9 +102,19 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: "Submit for review" }).click();
   await page.waitForURL("**/worker", { timeout: 20000 });
 
-  if (errors.length) throw new Error("Worker registration JS errors: " + errors.join(" | "));
+  // Re-open the saved worker to cover the existing-profile edit path as well.
+  await page.goto(base + "/worker/setup", { waitUntil: "networkidle" });
+  await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
+  if (!(await page.locator('input[autocomplete="name"]').inputValue()).includes("Playwright Test Worker"))
+    throw new Error("Saved worker details did not load in edit mode.");
+  if (await page.getByRole("button", { name: /Add full-day rate|Add another price/ }).count())
+    throw new Error("Legacy pricing controls reappeared while editing an existing worker.");
+  if (viewport.width >= 1024 && await page.getByText("Location not specified").count())
+    throw new Error("The edit preview did not reuse the saved Step 2 location.");
+
+  if (errors.length) throw new Error("Worker registration/edit JS errors: " + errors.join(" | "));
   if (await page.getByText("This page didn't load").count()) throw new Error("Worker setup displayed the page-load error.");
-  console.log(`Six-step registration and Submit passed at ${viewport.width}px width.`);
+  console.log(`Six-step registration and existing-worker edit passed at ${viewport.width}px width.`);
   await context.close();
 }
 } finally {

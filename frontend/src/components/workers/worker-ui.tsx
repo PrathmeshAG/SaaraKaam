@@ -108,13 +108,15 @@ export function RatingBadge({ worker }: { worker: Pick<Worker, "rating" | "revie
 export function TravelNote({
   worker,
   city,
+  area,
   budget = 0,
 }: {
   worker: Worker;
   city: string;
+  area?: string;
   budget?: number;
 }) {
-  const place = [worker.area, worker.city].filter(Boolean).join(", ") || "Location not specified";
+  const place = [worker.area || area, worker.city || city].filter(Boolean).join(", ") || "Location not specified";
   if (worker.matchKind === "local") {
     return (
       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -185,6 +187,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
         <TravelNote
           worker={worker}
           city={ctx.city}
+          area={ctx.area}
           {...(ctx.budget ? { budget: ctx.budget } : {})}
         />
         {nowMs > 0 && (

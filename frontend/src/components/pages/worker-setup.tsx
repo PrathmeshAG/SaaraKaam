@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
-import { areasOf, normalizeCityName } from "@/lib/geo";
+import { normalizeCityName } from "@/lib/geo";
 import { validPin } from "@/lib/place";
 import { compressImage, imageProblem } from "@/lib/image";
 import { mediaEnabled, storeMedia } from "@/lib/upload";
@@ -53,7 +53,6 @@ const STEPS = [
   "Review",
 ] as const;
 const TRIPS = [50, 100, 150, 250, 400];
-const MAX_PRICE_TIERS_UI = 3;
 const MODES: { key: TravelMode; title: string; text: string }[] = [
   { key: "local", title: "Only in my city", text: "I do not go to other cities." },
   {
@@ -84,11 +83,9 @@ type Form = Omit<
   | "responseMins"
   | "dayRate"
 > & {
-  dayRate: string;
   priceText: string;
   visitFeeText: string;
   minOrderText: string;
-  tiers: { label: string; from: string }[];
 };
 
 export function workerDobBounds(now = new Date()) {
@@ -139,10 +136,8 @@ export function formFrom(
     skills: worker?.skills ?? [],
     price: worker?.price ?? tradeOf(trade)?.from ?? 300,
     priceText: String(worker?.price ?? tradeOf(trade)?.from ?? 300),
-    dayRate: worker?.dayRate ? String(worker.dayRate) : "",
     visitFeeText:
       typeof worker?.visitFee === "number" && worker.visitFee > 0 ? String(worker.visitFee) : "",
-    tiers: (worker?.priceTiers ?? []).map((t) => ({ label: t.label, from: String(t.from) })),
     accepting: worker?.accepting ?? true,
     availableToday: worker?.availableToday ?? true,
     workingDays: worker?.workingDays ?? "Mon – Sat",
@@ -175,7 +170,7 @@ export function WorkerSetupPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() => me ? STEPS.map((_, index) => index) : []);
-  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ dayRate: Boolean(me?.dayRate), tiers: Boolean(me?.priceTiers?.length), voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: Boolean(me?.travel?.outstationNote) });
+  const [optionalOpen, setOptionalOpen] = useState<Record<string, boolean>>({ voiceIntro: Boolean(me?.voiceIntro), social: Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: Boolean(me?.travel?.outstationNote) });
   const toggleOptional = (key: string) => setOptionalOpen((current) => ({ ...current, [key]: !current[key] }));
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
@@ -262,8 +257,8 @@ export function WorkerSetupPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [step, errors, optionalOpen]);
-  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(errors["dayRate"]), tiers: current.tiers || Boolean(errors["tiers"]), social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
-  useEffect(() => { setOptionalOpen((current) => ({ ...current, dayRate: current.dayRate || Boolean(me?.dayRate), tiers: current.tiers || Boolean(me?.priceTiers?.length), voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current.travelNote || Boolean(me?.travel?.outstationNote) })); }, [me]);
+  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
+  useEffect(() => { setOptionalOpen((current) => ({ ...current, voiceIntro: current.voiceIntro || Boolean(me?.voiceIntro), social: current.social || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current.travelNote || Boolean(me?.travel?.outstationNote) })); }, [me]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -315,10 +310,7 @@ export function WorkerSetupPage() {
         e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
       if (!form.workingDays.trim()) e["workingDays"] = "Choose your working days.";
       if (!form.hours.trim()) e["hours"] = "Choose your working hours.";
-      if (!form.dayRate || !(Number(form.dayRate) >= 100))
-        e["dayRate"] = "Enter a full-day rate of at least ₹100."; 
-      if (!form.tiers.length || form.tiers.some((tier) => !tier.label.trim() || !(Number(tier.from) >= 50)))
-        e["tiers"] = "Add at least one price tier with a name and amount of ₹50 or more.";
+
     }
     if (i === 3) {
       if (!normalizeIndianMobile(form.contact.phone))
@@ -402,16 +394,15 @@ export function WorkerSetupPage() {
     languages: form.languages,
     skills: form.skills,
     price: Math.round(Number(form.priceText)),
-    dayRate: form.dayRate ? Math.round(Number(form.dayRate)) : 0,
+    // Preserve legacy full-day pricing on edits without exposing it in the form.
+    dayRate: me?.dayRate ?? 0,
     // Empty means automatic (₹100 to ₹500, worked out from distance and the worker's record).
     visitFee:
       form.visitFeeText !== "" && Number(form.visitFeeText) > 0
         ? Math.min(MAX_VISIT_FEE, Math.max(MIN_VISIT_FEE, Math.round(Number(form.visitFeeText))))
         : 0,
-    priceTiers: form.tiers
-      .map((t) => ({ label: t.label.trim().slice(0, 40), from: Math.round(Number(t.from)) }))
-      .filter((t) => t.label.length >= 2 && t.from >= 1 && t.from <= 1_000_000)
-      .slice(0, 6),
+    // Preserve legacy extra prices on edits; they are no longer customer-facing.
+    priceTiers: me?.priceTiers ?? [],
     rating: me?.rating ?? 0,
     reviews: me?.reviews ?? 0,
     jobsDone: me?.jobsDone ?? 0,
@@ -539,7 +530,7 @@ export function WorkerSetupPage() {
                 <h3>Personal details</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="name">
-                    Your name <span className="text-destructive">*</span>
+                    <span>Your name <span className="text-destructive">*</span></span>
                     <span className="text-xs font-normal text-muted-foreground">Name should be the same as on your ID.</span>
                     <Input value={form.name} maxLength={60}
                       onChange={(e) => patch({ name: e.target.value })}
@@ -549,7 +540,7 @@ export function WorkerSetupPage() {
                     {err("name")}
                   </label>
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
-                    Date of birth <span className="text-destructive">*</span>
+                    <span>Date of birth <span className="text-destructive">*</span></span>
                     <Input type="date" value={dob} min={workerDobBounds().min} max={workerDobBounds().max}
                       onChange={(e) => { const value = e.target.value; setDob(value); const message = workerDobError(value); setErrors((current) => { const next = { ...current }; if (message) next["dob"] = message; else delete next["dob"]; return next; }); invalidateStep(0); }}
                       aria-invalid={Boolean(errors["dob"])} />
@@ -563,7 +554,7 @@ export function WorkerSetupPage() {
                 <h3>Your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="trade">
-                    Your work <span className="text-destructive">*</span>
+                    <span>Your work <span className="text-destructive">*</span></span>
                     <div className="worker-work-combobox">
                       <Input
                         role="combobox"
@@ -663,7 +654,7 @@ export function WorkerSetupPage() {
                 <h3>About you and your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium">
-                    About you and your work <span className="text-destructive">*</span>
+                    <span>About you and your work <span className="text-destructive">*</span></span>
                     <Textarea rows={4} maxLength={500} value={aboutText} aria-invalid={Boolean(errors["bio"])}
                       placeholder="Share your experience, the work you do and what customers can expect."
                       onChange={(e) => { setAboutText(e.target.value); setAboutTextDirty(true); setErrors((current) => { const next = { ...current }; delete next["bio"]; return next; }); invalidateStep(0); }} />
@@ -812,7 +803,7 @@ export function WorkerSetupPage() {
                 <div className="worker-setup-inline-group">
                   {form.travel.mode === "nearby" && (
                     <label className="grid gap-1 text-sm font-medium">
-                      Farthest city (straight-line distance) <span className="text-destructive">*</span>
+                      <span>Farthest city (straight-line distance) <span className="text-destructive">*</span></span>
                       <select
                         className="full-select"
                         aria-invalid={Boolean(errors["trip"])}
@@ -831,7 +822,7 @@ export function WorkerSetupPage() {
                     </label>
                   )}
                   <label className="grid gap-1 text-sm font-medium">
-                    Smallest order you will travel for (₹) <span className="text-destructive">*</span>
+                    <span>Smallest order you will travel for (₹) <span className="text-destructive">*</span></span>
                     <Input
                       inputMode="numeric"
                       value={form.minOrderText}
@@ -862,10 +853,9 @@ export function WorkerSetupPage() {
 
           {step === 2 && (
             <>
-              <section className="worker-setup-section"><h3>Pricing</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
+              <section className="worker-setup-section"><h3>Pricing</h3><div className="worker-setup-section-body">
                 <label className="grid gap-1 text-sm font-medium">
-                  Starting price (₹) <span className="text-destructive">*</span>{" "}
-                  <span className="font-normal text-muted-foreground">{trade?.unit}</span>
+                  <span>Starting price (₹) <span className="text-destructive">*</span> <span className="font-normal text-muted-foreground">{trade?.unit}</span></span>
                   <Input
                     inputMode="numeric"
                     value={form.priceText}
@@ -874,79 +864,6 @@ export function WorkerSetupPage() {
                   />
                   {err("price")}
                 </label>
-                {optionalIsOpen("dayRate", form.dayRate) ? <label className="grid gap-1 text-sm font-medium" data-worker-field="dayRate">
-                  Full-day rate (₹) <span className="text-destructive">*</span>
-                  <Input
-                    inputMode="numeric"
-                    value={form.dayRate}
-                    onChange={(e) => patch({ dayRate: digitsOnly(e.target.value, 6) })}
-                    aria-invalid={Boolean(errors["dayRate"])}
-                  />
-                  {err("dayRate")}
-                </label> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("dayRate")}>+ Add full-day rate</button>}
-              </div>
-              {optionalIsOpen("tiers", form.tiers.length) ? <div className="grid gap-2" data-worker-field="tiers">
-                <p className="text-sm font-medium">
-                  Other prices <span className="text-destructive">*</span>
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  For example “20 to 50 people” from ₹10,000, “50 to 100 people” from ₹3,000. The
-                  card shows the lowest price as “Start from”, and the profile lists all of them.
-                </p>
-                {form.tiers.map((t, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
-                    <Input
-                      aria-label={`Price ${i + 1} name`}
-                      placeholder="e.g. 20 to 50 people"
-                      maxLength={40}
-                      value={t.label}
-                      onChange={(e) =>
-                        patch({
-                          tiers: form.tiers.map((x, j) =>
-                            j === i ? { ...x, label: e.target.value } : x,
-                          ),
-                        })
-                      }
-                    />
-                    <Input
-                      aria-label={`Price ${i + 1} amount`}
-                      inputMode="numeric"
-                      placeholder="from ₹"
-                      value={t.from}
-                      onChange={(e) =>
-                        patch({
-                          tiers: form.tiers.map((x, j) =>
-                            j === i ? { ...x, from: digitsOnly(e.target.value, 7) } : x,
-                          ),
-                        })
-                      }
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Remove price ${i + 1}`}
-                      onClick={() => patch({ tiers: form.tiers.filter((_, j) => j !== i) })}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                ))}
-                {err("tiers")}
-                {form.tiers.length < MAX_PRICE_TIERS_UI ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="justify-self-start"
-                    onClick={() => patch({ tiers: [...form.tiers, { label: "", from: "" }] })}
-                  >
-                    + Add another price
-                  </Button>
-                ) : (
-                  <p className="text-xs text-muted-foreground">You can add up to 3 prices</p>
-                )}
-              </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("tiers")}>+ Add another price</button>}
               <label className="grid gap-1 text-sm font-medium">
                 Visit charge (₹) <span className="worker-setup-optional-tag">Optional</span>
                 <span className="text-xs font-normal text-muted-foreground">Automatic calculation is available if left empty.</span>
@@ -969,10 +886,7 @@ export function WorkerSetupPage() {
                 {formatINR(
                   startFrom({
                     price: Number(form.priceText) || 0,
-                    priceTiers: form.tiers.map((t) => ({
-                      label: t.label,
-                      from: Number(t.from) || 0,
-                    })),
+                    priceTiers: [],
                   }).amount,
                 )}
                 ”. New workmen do the first visits free. The work price is agreed and paid directly
@@ -980,7 +894,7 @@ export function WorkerSetupPage() {
               </p>
 </div></section>              <section className="worker-setup-section"><h3>Working hours</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
-                  Working days <span className="text-destructive">*</span>
+                  <span>Working days <span className="text-destructive">*</span></span>
                   <select
                     className="full-select"
                     value={form.workingDays}
@@ -992,7 +906,7 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  Hours <span className="text-destructive">*</span>
+                  <span>Hours <span className="text-destructive">*</span></span>
                   <select
                     className="full-select"
                     value={form.hours}
@@ -1004,54 +918,7 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
               </div>
-</div></section>              <section className="worker-setup-section"><h3>Service preferences</h3><div className="worker-setup-section-body">              <div>
-                <span className="text-sm font-medium">Mohallas you go to in {form.city}</span>
-                <p className="text-xs text-muted-foreground">
-                  Choose none to go anywhere in the city.
-                </p>
-                <div
-                  className="mt-1.5 flex flex-wrap gap-1.5"
-                  role="group"
-                  aria-label="Neighbourhoods you go to"
-                >
-                  {[...new Set([...areasOf(form.city), ...form.serviceAreas])].map((a) => {
-                    const on = form.serviceAreas.includes(a);
-                    return (
-                      <button
-                        key={a}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() =>
-                          patch({
-                            serviceAreas: on
-                              ? form.serviceAreas.filter((x) => x !== a)
-                              : [...form.serviceAreas, a],
-                          })
-                        }
-                        className={`slot-chip ${on ? "is-active" : ""}`}
-                      >
-                        {a}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <label className="grid gap-1 text-sm font-medium">
-                Add your own mohalla or area
-                <Input
-                  placeholder="Type a name and press Enter"
-                  list="sk-area-list"
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter") return;
-                    e.preventDefault();
-                    const v = e.currentTarget.value.trim().slice(0, 30);
-                    if (v && !form.serviceAreas.includes(v))
-                      patch({ serviceAreas: [...form.serviceAreas, v].slice(0, 15) });
-                    e.currentTarget.value = "";
-                  }}
-                />
-              </label>
-              <div>{optionalIsOpen("voiceIntro", form.voiceIntro) ? <div data-worker-field="voiceIntro">
+</div></section>              <section className="worker-setup-section"><h3>Service preferences</h3><div className="worker-setup-section-body">              <div>{optionalIsOpen("voiceIntro", form.voiceIntro) ? <div data-worker-field="voiceIntro">
                 <span className="text-sm font-medium">Voice introduction <span className="worker-setup-optional-tag">Optional</span></span>
                 <VoiceRecorder
                   value={form.voiceIntro}
@@ -1110,7 +977,7 @@ export function WorkerSetupPage() {
             <>
               <section className="worker-setup-section"><h3>Your numbers</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
                 <label className="grid gap-1 text-sm font-medium">
-                  Mobile number <span className="text-destructive">*</span>
+                  <span>Mobile number <span className="text-destructive">*</span></span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
@@ -1126,7 +993,7 @@ export function WorkerSetupPage() {
                   {err("phone")}
                 </label>
                 <label className="grid gap-1 text-sm font-medium">
-                  WhatsApp number <span className="text-destructive">*</span>
+                  <span>WhatsApp number <span className="text-destructive">*</span></span>
                   <div className="phone-input">
                     <span>+91</span>
                     <Input
@@ -1394,7 +1261,7 @@ export function WorkerSetupPage() {
                 </div>
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
-                  <div><span>Starting price</span><strong>{formatINR(startFrom({ price: Number(form.priceText) || 0, priceTiers: form.tiers.map((t) => ({ label: t.label, from: Number(t.from) || 0 })) }).amount)}</strong></div>
+                  <div><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
                   <div><span>Visit fee</span><strong>{form.visitFeeText ? formatINR(Number(form.visitFeeText)) : "Auto-calculated · first 3 visits free"}</strong></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>

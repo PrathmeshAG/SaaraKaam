@@ -462,27 +462,16 @@ export type Serveability = {
  * Same city: always. Another city: only if the worker travels, the city is within their range and
  * the order is big enough. A budget of 0 means "not told yet", which is reported as `needsBudget`.
  */
-export function serveability(worker: Worker, city: string, budget = 0, area = ""): Serveability {
+export function serveability(worker: Worker, city: string, budget = 0, _area = ""): Serveability {
   const { travel } = worker;
   if (worker.city.toLowerCase() === city.trim().toLowerCase()) {
-    if (area && worker.serviceAreas.length && !worker.serviceAreas.includes(area))
-      return {
-        ok: false,
-        kind: "none",
-        needsBudget: false,
-        distanceKm: 0,
-        minOrder: 0,
-        message: `${worker.name.split(" ")[0]} does not come to ${area}. Goes to ${worker.serviceAreas.join(", ")}.`,
-      };
     return {
       ok: true,
       kind: "local",
       needsBudget: false,
       distanceKm: 0,
       minOrder: 0,
-      message: worker.serviceAreas.length
-        ? `Goes to ${worker.serviceAreas.join(", ")}`
-        : `Works in ${worker.city}, goes up to ${travel.localRadiusKm} km`,
+      message: `Works in ${worker.city}, goes up to ${travel.localRadiusKm} km`,
     };
   }
   const distanceKm = cityDistanceKm(worker.city, city);
@@ -541,7 +530,6 @@ export function serveabilityAtPoint(
   const safeWorker = {
     ...worker,
     travel: worker.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
-    serviceAreas: worker.serviceAreas ?? [],
   };
   if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number" ||
       !Number.isFinite(safeWorker.lat) || !Number.isFinite(safeWorker.lng)) {
