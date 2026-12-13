@@ -212,8 +212,13 @@ export function LocationPinPicker({
             {busy === "gps" ? <span className="spinner" /> : value ? <Check size={14} /> : <LocateFixed size={14} />} Use my current location
           </Button>
         )}
+        {value && validPin(value) && (
+          <Button type="button" variant="outline" size="sm" onClick={() => settle(value)}>
+            Confirm this pin
+          </Button>
+        )}
         <span className="text-xs text-muted-foreground">
-          {value ? "Your confirmed pin is saved. Drag or tap the map to change it." : "Search only moves the map. Drag or tap to place your own pin."}
+          {value ? "Confirm this pin if it was already saved, or drag/tap the map to choose another." : "Search only moves the map. Drag or tap to place your own pin."}
         </span>
       </div>
       {gpsError && showCurrentLocation && <p className="text-xs text-destructive" role="alert">{gpsError} Search and manual pin placement are still available.</p>}
