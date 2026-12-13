@@ -400,20 +400,6 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             <ProfileChecklist me={me} />
           </section>
         )}
-            <ProfileChecklist me={me} />
-            <div className="flex flex-wrap gap-2">
-              <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
-              <Button variant="outline" onClick={async () => {
-                const url = `${window.location.origin}/workers/${me.id}`;
-                try {
-                  if (navigator.share) await navigator.share({ title: `${me.name} on SaaraKaam`, url });
-                  else { await navigator.clipboard.writeText(url); toast.success("Profile link copied", { description: "Share it on WhatsApp or Instagram to get bookings." }); }
-                } catch { /* share sheet closed */ }
-              }}><Share2 size={14} /> Share my profile</Button>
-            </div>
-            <IdCheckCard verified={me.verified} name={me.name} />
-          </section>
-        )}
         {tabParam === "earnings" && (
           <section className="worker-dash-card worker-earn-section">
             <div className="worker-earn-heading">
