@@ -42,7 +42,7 @@ async function load(core: Core) {
   const doc = await core.store.get<CategoryConfig>("config", configId);
   const items = (doc?.items ?? seedItems).filter((x) => x && typeof x.slug === "string").map((x) => ({ ...x, jobTypes: x.jobTypes ?? [] })).sort((a,b) => a.order-b.order);
   const etag = `"${createHash("sha1").update(JSON.stringify(items)).digest("hex")}"`;
-  cache = { expires: Date.now() + 5 * 60_000, items, etag };
+  cache = { expires: Date.now() + 15_000, items, etag };
   return cache;
 }
 function invalidate() { cache = null; }
