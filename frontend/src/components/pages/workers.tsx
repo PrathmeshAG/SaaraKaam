@@ -251,6 +251,7 @@ export function WorkersPage({
           <LocationPinPicker
             value={customerPin}
             city={city}
+            showPinAddress={false}
             onPick={(point, _label, selectedArea, selectedCity) => {
               setCustomerPin(point);
               setCustomerArea(selectedArea ?? "");
@@ -278,6 +279,7 @@ export function WorkersPage({
           <LocationPinPicker
             value={customerPin}
             city={city}
+            showPinAddress={false}
             onPick={(point, _label, selectedArea, selectedCity) => {
               setCustomerPin(point);
               setCustomerArea(selectedArea ?? "");
