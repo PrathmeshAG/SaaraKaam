@@ -316,6 +316,9 @@ export const tradeFromText = (text: string): Trade | undefined =>
 
 // ---------- Worker model ----------
 export type TravelMode = "local" | "nearby" | "anywhere";
+export const isValidLocalRadiusKm = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 200;
+
 export type Travel = {
   mode: TravelMode;
   /** How far the worker goes inside their own city. */

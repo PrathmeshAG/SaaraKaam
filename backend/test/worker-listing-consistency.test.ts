@@ -24,7 +24,7 @@ const workerProfile = (city: string) => ({
   busyUntil: "",
   serviceAreas: [],
   acceptsUrgent: false,
-  travel: { mode: "local" },
+  travel: { mode: "local", localRadiusKm: 10 },
   contact: { phone: "", whatsapp: "", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
   notify: { push: true, whatsapp: true, telegram: false, sms: false },
   photo: "",

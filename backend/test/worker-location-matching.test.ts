@@ -3,7 +3,7 @@ import { config } from "../src/config.js";
 import { bookingProblem, buildBooking } from "../src/domain/engine.js";
 import { defaultAdminSettings } from "../src/shared/admin-data.js";
 import { haversineKm } from "../src/shared/geo.js";
-import { seedWorkers, serveabilityAtPoint, type Worker, type TravelMode } from "../src/shared/workers.js";
+import { isValidLocalRadiusKm, seedWorkers, serveabilityAtPoint, type Worker, type TravelMode } from "../src/shared/workers.js";
 import { setup } from "./helpers.js";
 
 const home = { lat: 21.1458, lng: 79.0882 }; // Nagpur
@@ -40,6 +40,27 @@ const oldSeedSample = config.seedSample;
 afterEach(() => { config.seedSample = oldSeedSample; });
 
 describe("pin-based worker discovery", () => {
+  it("validates custom home radii as whole kilometres from 1 through 200", () => {
+    for (const value of [1, 37, 199, 200]) expect(isValidLocalRadiusKm(value)).toBe(true);
+    for (const value of [0, 201, 1.5, -1, "37", Number.NaN]) expect(isValidLocalRadiusKm(value)).toBe(false);
+  });
+
+  it("uses the exact custom home radius for customer matching and the booking re-check", () => {
+    const worker = makeWorker("local", 32);
+    const inside = { lat: home.lat + 0.25, lng: home.lng };
+    const outside = { lat: home.lat + 0.31, lng: home.lng };
+    expect(haversineKm(home, inside)).toBeLessThan(32);
+    expect(haversineKm(home, outside)).toBeGreaterThan(32);
+    expect(serveabilityAtPoint(worker, inside, 0, "Nagpur", "").ok).toBe(true);
+    expect(serveabilityAtPoint(worker, outside, 0, "Nagpur", "").ok).toBe(false);
+    const bookingInput = {
+      city: "Nagpur", area: "", address: "12 Ring Road, Nagpur",
+      lat: outside.lat, lng: outside.lng, estimate: 300,
+    };
+    expect(bookingProblem(worker, "customer-custom-radius", bookingInput, defaultAdminSettings(), false))
+      .toContain("32 km");
+  });
+
   it.each(radiusOptions)("applies each home radius (%i km) across Nagpur, Kamthi, Umred, Ramtek and Katol for all travel options", (radius) => {
     for (const mode of ["local", "nearby", "anywhere"] as const) {
       const worker = makeWorker(mode, radius);
@@ -175,6 +196,17 @@ describe("pin-based worker discovery", () => {
       accepting: true,
       travel: { mode: "nearby", localRadiusKm: 25, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
     });
+    const customRadiusSave = await s.call("PUT", "/me/worker", owner.token, {
+      travel: { mode: "nearby", localRadiusKm: 37, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
+    });
+    expect(customRadiusSave.status).toBe(200);
+    expect((await s.store.get<Worker>("workers", worker.id))?.travel.localRadiusKm).toBe(37);
+    for (const invalidRadius of [0, 201, 37.5]) {
+      const invalid = await s.call("PUT", "/me/worker", owner.token, {
+        travel: { mode: "nearby", localRadiusKm: invalidRadius, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
+      });
+      expect(invalid.status).toBe(400);
+    }
     const response = await s.call("GET", "/workers?city=Kamthi&trade=plumber&lat=21.2333&lng=79.2", null);
     expect(response.status).toBe(200);
     const listed = (response.body["workers"] as Record<string, unknown>[]).find((item) => item["id"] === worker.id);
