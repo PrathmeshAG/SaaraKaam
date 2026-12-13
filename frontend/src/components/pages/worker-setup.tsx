@@ -1089,7 +1089,8 @@ export function WorkerSetupPage() {
           )}
 
           {step === 4 && (
-            <>              {idOnFile && state.verification && (
+            <>
+              {idOnFile && state.verification && (
                 <p className="rounded-lg bg-muted p-3 text-sm">
                   Government ID on file: <strong>{state.verification.idType} ending {state.verification.idLast4}</strong>. It cannot be changed
                   here. To change it, <Link to="/support" className="underline">contact support</Link>.
@@ -1365,7 +1366,7 @@ export function WorkerSetupPage() {
           </div>
         </form>
 
-        {step === 5 && <aside className={`worker-setup-preview grid content-start gap-3 ${previewOpen ? "is-open" : ""}`}>
+        {step === 5 && <aside className="worker-setup-preview grid content-start gap-3">
           <p className="text-sm font-semibold">How customers will see you</p>
           <WorkerCard worker={preview} ctx={{ city: form.city, area: form.area }} />
           <p className="text-xs text-muted-foreground">
