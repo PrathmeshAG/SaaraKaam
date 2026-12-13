@@ -74,6 +74,8 @@ const workerBody = z
     bio: z.string().max(500).optional(),
     city: z.string().max(40),
     area: z.string().max(60),
+    lat: z.number().min(6).max(38).optional(),
+    lng: z.number().min(68).max(98).optional(),
     experienceYears: z.number(),
     languages: z.array(z.string().max(30)).max(8).optional(),
     skills: z.array(z.string().max(40)).max(12).optional(),
