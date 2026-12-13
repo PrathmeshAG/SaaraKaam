@@ -216,7 +216,7 @@ export function WorkerDetailPage({
                 <dt>Visit</dt>
                 <dd>
                   {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-                    ? "First 3 confirmed visits free"
+                    ? "Up to 3 free visits"
                     : formatINR(visitCharge(worker))}
                 </dd>
               </div>
@@ -433,7 +433,7 @@ export function WorkerDetailPage({
           <strong>{first}</strong>
           <span>
             {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-              ? "First 3 confirmed visits free"
+              ? "Up to 3 free visits"
               : formatINR(visitCharge(worker))}
           </span>
         </div>
