@@ -6,8 +6,8 @@ import { TEST_ID_IMAGE, aadhaar, setup } from "./helpers.js";
 
 const PASS = "correct-horse-battery";
 const profile = {
-  name: "Person 9811111111", trade: "plumber", headline: "Leaks fixed fast", bio: "Ten years of work.", city: "Nagpur", area: "Dharampeth",
-  experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true,
+  name: "Person 9811111111", dateOfBirth: "1990-01-01", trade: "plumber", headline: "Leaks fixed fast", bio: "Ten years of work.", city: "Nagpur", area: "Dharampeth",
+  experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true, travel: { mode: "local" }, contact: { phone: "9811111111", whatsapp: "9811111111", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
   availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
 };
 const govId = { idType: "Aadhaar", idNumber: aadhaar(), nameOnId: "Person 9811111111", image: TEST_ID_IMAGE };

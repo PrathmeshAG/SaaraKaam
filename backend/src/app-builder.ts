@@ -464,7 +464,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     const me = await core.mustUser(a.userId);
     const registering = !me.workerId;
     // New registrations are complete; existing worker saves remain partial updates.
-    if (registering) {
+    if (registering && config.requireWorkerId) {
       const required: Array<[boolean, string]> = [
         [Boolean(body.name?.trim() && body.name.trim().length >= 3), "Enter your full name."],
         [Boolean(body.dateOfBirth), "Enter your date of birth."],
