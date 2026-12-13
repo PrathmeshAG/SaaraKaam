@@ -109,7 +109,7 @@ export function BookingForm({
   // A worker's personal starting price must never change the platform estimate.
   const platformWorkEstimate = size ? sizeEstimate(size) : 0;
   const estimate = visit ? visitCharge(worker, km) : platformWorkEstimate;
-  const fit = serveability(worker, city, Math.max(estimate, worker.price), area);
+
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
     state.adminSettings.openByDefault ?? true,
@@ -209,7 +209,6 @@ export function BookingForm({
     const labelProblem = addressLabelProblem(addressLabel, addressLabelNote);
     if (labelProblem) next["addressLabelNote"] = labelProblem;
     // An urgent request goes to every suitable worker, so one worker's service area must not block it.
-    if (!anonymous && (!fit.ok || fit.needsBudget)) next["travel"] = fit.message;
     if (!urgent) {
       if (!date || !time) next["when"] = "Pick a day and a time that suits both of you.";
       else {
@@ -365,25 +364,11 @@ export function BookingForm({
       </div>
       <div className="wizard-pane" hidden={step !== 1}>
         <h3 className="text-base font-semibold">Confirm service address</h3>
-        <p
-          className={`rounded-md px-2.5 py-2 text-xs ${fit.ok || anonymous ? "bg-sky-50 text-sky-900" : "bg-destructive/10 text-destructive"}`}
-          role="status"
-        >
+        <p className="rounded-md bg-sky-50 px-2.5 py-2 text-xs text-sky-900" role="status">
           {anonymous
-            ? `We ask workers who come to ${area || city}.`
-            : fit.ok
-              ? `✓ ${fit.kind === "local" ? `${first} can come to ${city}.` : fit.message}`
-              : fit.message}
-          {!fit.ok && !anonymous && (
-            <>
-              {" "}
-              <Link to="/workers" search={{ trade: worker.trade }} className="underline">
-                See who comes to {city}
-              </Link>
-            </>
-          )}
+            ? `We ask suitable workers near ${area || city}.`
+            : "We re-check this worker's distance and minimum order using the exact booking pin before sending your request."}
         </p>
-        {err("travel")}
 
         <span className="field-label">When?</span>
         {urgent ? <p className="rounded-md bg-sky-50 px-2.5 py-2 text-xs text-sky-900">As soon as a suitable worker accepts. No date or time slot is needed.</p> : (
