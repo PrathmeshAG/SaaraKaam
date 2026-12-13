@@ -161,10 +161,12 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
           </p>
           <RatingBadge worker={worker} />
         </div>
-        {freeVisit ? <span className="wc-badge is-new">₹0 visit</span> : null}
+        {freeVisit ? <span className="wc-badge is-new">First visit free</span> : null}
       </div>
       <p className="wc-headline">{worker.bio || worker.headline}</p>
       <div className="wc-meta">
+        {typeof worker.matchDistanceKm === "number" && <span>{worker.matchDistanceKm} km away</span>}
+        {typeof worker.matchMinOrder === "number" && worker.matchMinOrder > 0 && <span>Min. order {formatINR(worker.matchMinOrder)}</span>}
         <TravelNote
           worker={worker}
           city={ctx.city}
