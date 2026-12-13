@@ -679,7 +679,7 @@ export class Core {
       .sort((a, b) => (a.fit.distanceKm ?? Number.POSITIVE_INFINITY) - (b.fit.distanceKm ?? Number.POSITIVE_INFINITY))
       .map(({ worker, fit }) => ({
         ...noContact(withoutMedia(worker)),
-        ...(fit.distanceKm !== null ? { matchDistanceKm: Math.round(fit.distanceKm) } : {}),
+        ...(hasPoint && typeof fit.distanceKm === "number" ? { matchDistanceKm: Math.round(fit.distanceKm) } : {}),
         ...(fit.kind !== "none" ? { matchKind: fit.kind } : {}),
         ...(fit.minOrder > 0 ? { matchMinOrder: fit.minOrder } : {}),
       }));
