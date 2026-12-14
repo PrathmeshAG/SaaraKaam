@@ -63,11 +63,13 @@ export function WorkersPage({
   const lang = state.settings.language;
   const [query, setQuery] = useState(qParam ?? "");
   const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city) || DEFAULT_CITY);
-  const [customerPin, setCustomerPin] = useState<Pin | null>(() =>
-    typeof state.profile.lat === "number" && typeof state.profile.lng === "number"
+  const [customerPin, setCustomerPin] = useState<Pin | null>(() => {
+    const saved = readBrowseLocation(state.profile.city);
+    if (saved?.lat !== null && saved?.lng !== null && saved) return { lat: saved.lat, lng: saved.lng };
+    return typeof state.profile.lat === "number" && typeof state.profile.lng === "number"
       ? { lat: state.profile.lat, lng: state.profile.lng }
-      : null,
-  );
+      : null;
+  });
   const [customerArea, setCustomerArea] = useState(() => readBrowseLocation(state.profile.city)?.area || (state.profile.locality === DEFAULT_AREA ? "" : (state.profile.locality ?? "")));
   // Location is managed from the shared header city selector on this page.
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
