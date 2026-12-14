@@ -19,6 +19,7 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
   const [idType, setIdType] = useState<IdType>("Aadhaar");
   const [idNumber, setIdNumber] = useState("");
   const [image, setImage] = useState("");
+  const [maskConfirmationPending, setMaskConfirmationPending] = useState(false);
   const [selfie, setSelfie] = useState("");
   const [selfieConsent, setSelfieConsent] = useState(false);
   const [numberError, setNumberError] = useState("");
@@ -41,6 +42,13 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
     };
   }, [open, busy]);
 
+  useEffect(() => {
+    if (!open && maskConfirmationPending) {
+      setMaskConfirmationPending(false);
+      setImage("");
+    }
+  }, [open, maskConfirmationPending]);
+
   const cardState = getWorkerVerificationCardState({ verified, verification: v, serverLive: state.serverLive, apiEnabled });
 
   if (cardState === "checking")
@@ -61,7 +69,8 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
     const problem = idProblem(idType as GovIdType, idNumber);
     setNumberError(problem ?? "");
     if (problem) return;
-    if (!image) return setError("Add a clear photo of the ID.");
+    if (maskConfirmationPending) return setError("Black box pehle 8 digits par rakho aur 'Confirm masked photo' dabao.");
+    if (!image) return setError("ID ki photo lagao.");
     if (!selfie) return setError("Capture a live selfie with the front camera.");
     if (!selfieConsent) return setError("Please confirm the selfie consent.");
     if (nameOnId.trim().length < 2) return setError("Set your profile name first.");
@@ -113,11 +122,12 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
                 </p>
                 <IdFields
                   idType={idType as GovIdType}
-                  onIdType={(value) => { setIdType(value as IdType); setIdNumber(""); setImage(""); setNumberError(""); }}
+                  onIdType={(value) => { setIdType(value as IdType); setIdNumber(""); setImage(""); setMaskConfirmationPending(false); setNumberError(""); }}
                   idNumber={idNumber}
                   onIdNumber={setIdNumber}
                   image={image}
                   onImage={setImage}
+                  onMaskConfirmationPending={setMaskConfirmationPending}
                   numberError={numberError}
                   selfie={selfie}
                   onSelfie={setSelfie}

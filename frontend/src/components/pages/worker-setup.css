@@ -27,8 +27,6 @@
 .worker-setup-section-body textarea{padding-top:.75rem}
 .worker-setup-section-body input:focus-visible,.worker-setup-section-body textarea:focus-visible,.worker-setup-section-body select:focus-visible,.worker-setup-section-body button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .worker-setup-optional-tag{display:inline-flex;align-items:center;width:max-content;border-radius:999px;background:color-mix(in srgb,var(--muted) 72%,transparent);padding:.15rem .48rem;color:var(--muted-foreground);font-size:.66rem;font-weight:650;line-height:1.4;vertical-align:middle}
-.worker-setup-add-row{display:flex;min-height:44px;width:100%;align-items:center;justify-content:flex-start;gap:.5rem;border:1px dashed color-mix(in srgb,var(--primary) 35%,var(--border));border-radius:10px;background:color-mix(in srgb,var(--primary) 4%,var(--card));padding:.65rem .8rem;color:var(--primary);font-size:.84rem;font-weight:650;text-align:left}
-.worker-setup-add-row:hover{background:color-mix(in srgb,var(--primary) 8%,var(--card))}
 .worker-setup-toggle-row{display:flex;min-height:60px;width:100%;align-items:center;justify-content:space-between;gap:1rem;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:.65rem .1rem;background:transparent;color:var(--foreground);font-size:.88rem;text-align:left}
 .worker-setup-toggle-row:last-child{border-bottom:0}
 .worker-setup-toggle-row>span{display:grid;gap:.2rem;min-width:0}
@@ -85,11 +83,3 @@
 .worker-review-price-item small{color:var(--muted-foreground);font-size:.72rem;line-height:1.35}
 @media(max-width:420px){.worker-review-summary-grid{grid-template-columns:1fr}}
 
-
-/* Aadhaar masking editor: black pixels are flattened before the image leaves the browser. */
-.worker-aadhaar-mask-preview{position:relative;display:inline-block;max-width:100%;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:#111;line-height:0;touch-action:pan-y}
-.worker-aadhaar-mask-preview>img{display:block;max-width:100%;max-height:22rem;width:auto;height:auto;object-fit:contain}
-.worker-aadhaar-mask-box{position:absolute;display:flex;align-items:center;justify-content:center;border:2px dashed #fff;background:#000;color:#fff;cursor:move;touch-action:none;line-height:1}
-.worker-aadhaar-mask-box:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
-
-.worker-aadhaar-mask-preview video{display:block;max-width:100%;height:auto}

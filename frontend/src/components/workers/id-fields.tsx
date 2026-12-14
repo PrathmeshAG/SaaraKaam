@@ -1,14 +1,15 @@
 import { Camera, Check, Move, RefreshCw, Video } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import "./id-fields.css";
 import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
 import { compressIdPhoto, createAadhaarMaskDraft, maskAadhaarPhoto, type AadhaarMaskBox } from "@/lib/id-photo";
 type Draft = { file: File; previewUrl: string; box: AadhaarMaskBox; autoDetected: boolean };
-export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError, selfie, onSelfie, selfieConsent, onSelfieConsent, selfieError, consentError }: {
+export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError, selfie, onSelfie, selfieConsent, onSelfieConsent, selfieError, consentError, onMaskConfirmationPending }: {
   idType: GovIdType; onIdType: (t: GovIdType) => void; idNumber: string; onIdNumber: (n: string) => void;
   image: string; onImage: (dataUrl: string) => void; numberError?: string; imageError?: string;
   selfie: string; onSelfie: (dataUrl: string) => void; selfieConsent: boolean; onSelfieConsent: (value: boolean) => void;
-  selfieError?: string; consentError?: string;
+  selfieError?: string; consentError?: string; onMaskConfirmationPending: (pending: boolean) => void;
 }) {
   const pick = useRef<HTMLInputElement>(null), previewRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -42,10 +43,10 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
     onSelfie(result);setProblem("");stopCamera();
   };
   const choose=async(file:File|undefined)=>{
-    if(!file)return;setBusy(true);setProblem("");onImage("");
+    if(!file)return;setBusy(true);setProblem("");onImage("");onMaskConfirmationPending(false);
     try{
-      if(idType==="Aadhaar"){if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);setDraft({file,...await createAadhaarMaskDraft(file)});}
-      else{if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);setDraft(null);onImage(await compressIdPhoto(file));}
+      if(idType==="Aadhaar"){if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);setDraft({file,...await createAadhaarMaskDraft(file)});onMaskConfirmationPending(true);}
+      else{if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);setDraft(null);onMaskConfirmationPending(false);onImage(await compressIdPhoto(file));}
     }catch(e){setProblem(e instanceof Error?e.message:"Could not use that picture.");}
     finally{setBusy(false);if(pick.current)pick.current.value="";}
   };
@@ -54,10 +55,10 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
     const x=Math.max(0,Math.min(1-d.box.width,d.box.x+(event.clientX-d.x)/d.width)),y=Math.max(0,Math.min(1-d.box.height,d.box.y+(event.clientY-d.y)/d.height));
     setDraft(cur=>cur?{...cur,box:{...cur.box,x,y}}:cur);
   };
-  const confirmMask=async()=>{if(!draft)return;setBusy(true);setProblem("");try{const masked=await maskAadhaarPhoto(draft.file,draft.box);URL.revokeObjectURL(draft.previewUrl);setDraft(null);onImage(masked);}catch(e){setProblem(e instanceof Error?e.message:"Could not mask this photo.");}finally{setBusy(false);}};
+  const confirmMask=async()=>{if(!draft)return;setBusy(true);setProblem("");try{const masked=await maskAadhaarPhoto(draft.file,draft.box);URL.revokeObjectURL(draft.previewUrl);setDraft(null);onMaskConfirmationPending(false);onImage(masked);}catch(e){setProblem(e instanceof Error?e.message:"Could not mask this photo.");}finally{setBusy(false);}};
   return <>
     <label className="grid gap-1 text-sm font-medium">ID type <span className="text-destructive">*</span>
-      <select aria-label="ID type" className="settings-select w-full" value={idType} onChange={e=>{const value=e.target.value as GovIdType;if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);setDraft(null);onImage("");onIdNumber("");setProblem("");onIdType(value);}}>
+      <select aria-label="ID type" className="settings-select w-full" value={idType} onChange={e=>{const value=e.target.value as GovIdType;if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);setDraft(null);onMaskConfirmationPending(false);onImage("");onIdNumber("");setProblem("");onIdType(value);}}>
         {ID_TYPES.map(t=><option key={t} value={t}>{t}</option>)}
       </select>
     </label>
@@ -77,7 +78,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
             onPointerMove={moveMask} onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}}
             onKeyDown={e=>{const step=.01;if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();setDraft(cur=>cur?{...cur,box:{...cur.box,x:Math.max(0,Math.min(1-cur.box.width,cur.box.x+(e.key==="ArrowLeft"?-step:e.key==="ArrowRight"?step:0))),y:Math.max(0,Math.min(1-cur.box.height,cur.box.y+(e.key==="ArrowUp"?-step:e.key==="ArrowDown"?step:0)))}}:cur);}}}><Move size={14}/></div>
         </div>
-        <div className="flex flex-wrap gap-2"><button type="button" className="worker-setup-add-row" disabled={busy} onClick={()=>void confirmMask()}><Check size={15}/>{busy?"Masking…":"Confirm masked photo"}</button><button type="button" className="text-sm underline" onClick={()=>{URL.revokeObjectURL(draft.previewUrl);setDraft(null);onImage("");}}>Choose another photo</button></div>
+        <div className="flex flex-wrap gap-2"><button type="button" className="worker-id-action-primary" disabled={busy} onClick={()=>void confirmMask()}><Check size={16}/><span>{busy?"Masking…":"Confirm masked photo"}</span></button><button type="button" className="worker-id-action-secondary" disabled={busy} onClick={()=>{URL.revokeObjectURL(draft.previewUrl);setDraft(null);onMaskConfirmationPending(false);onImage("");}}>Choose another photo</button></div>
       </div>}
       {image&&idType==="Aadhaar"&&<span className="text-xs font-normal text-muted-foreground">Only the masked preview is sent. The original photo stays on this device.</span>}
       {idType!=="Aadhaar"&&<span className="text-xs font-normal text-muted-foreground">Upload a clear front-side photo in good light. Only our verification team can see it.</span>}
@@ -85,16 +86,16 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
             <section className="grid gap-2 rounded-lg border border-border p-3">
         <div className="flex items-center gap-2 text-sm font-semibold"><Video size={16}/> Live selfie <span className="text-destructive">*</span></div>
         <p className="text-xs font-normal text-muted-foreground">Take a live photo with your front camera. Gallery uploads are not allowed. Only verification admins can view it.</p>
-        {selfie ? <div className="flex items-center gap-3">
+        {selfie ? <div className="grid gap-3">
           <img src={selfie} alt="Your captured live selfie" className="h-24 w-24 rounded-lg border border-border object-cover"/>
-          <button type="button" className="worker-setup-add-row" onClick={()=>{onSelfie("");void startCamera();}}><RefreshCw size={14}/> Retake selfie</button>
+          <button type="button" className="worker-id-action-primary" onClick={()=>{onSelfie("");void startCamera();}}><RefreshCw size={16}/><span>Retake selfie</span></button>
         </div> : cameraOpen ? <div className="grid gap-2">
           <video ref={videoRef} autoPlay muted playsInline className="w-full max-w-sm rounded-lg bg-black"/>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="worker-setup-add-row" onClick={captureSelfie}><Camera size={14}/> Capture selfie</button>
-            <button type="button" className="text-sm underline" onClick={stopCamera}>Cancel</button>
+            <button type="button" className="worker-id-action-primary" onClick={captureSelfie}><Camera size={16}/><span>Capture selfie</span></button>
+            <button type="button" className="worker-id-action-secondary" onClick={stopCamera}>Cancel</button>
           </div>
-        </div> : <button type="button" className="worker-setup-add-row w-fit" onClick={()=>void startCamera()}><Camera size={14}/> Open front camera</button>}
+        </div> : <button type="button" className="worker-id-action-primary" onClick={()=>void startCamera()}><Camera size={16}/><span>Open front camera</span></button>}
         {selfieError&&<em className="form-error" role="alert">{selfieError}</em>}
         <label className="flex items-start gap-2 text-xs font-normal">
           <input type="checkbox" checked={selfieConsent} onChange={e=>onSelfieConsent(e.target.checked)} className="mt-0.5"/>
