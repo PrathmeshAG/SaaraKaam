@@ -1,7 +1,7 @@
 import { Illustration } from "@/components/illustration";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowRight, Lock, MapPin, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { NeighbourhoodScene } from "@/components/art";
 import { BrandSymbol } from "@/components/brand";
@@ -38,6 +38,12 @@ export function WelcomePage() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("session") === "expired") {
+      toast.error("Please log in again to continue.");
+    }
+  }, []);
 
   const finish = (who: { email?: string; name?: string }, access = false) => {
     signIn(who);
