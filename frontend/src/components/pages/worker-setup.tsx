@@ -47,7 +47,6 @@ const STEPS = [
   "Personal details",
   "Where you work",
   "Price & time",
-  "Contact & links",
   "ID & Photos",
   "Review",
 ] as const;
@@ -292,6 +291,10 @@ export function WorkerSetupPage() {
       if (!Number.isFinite(form.experienceYears) || form.experienceYears < 0) e["experience"] = "Enter your experience."; 
       if (!form.skills.length) e["skills"] = "Select at least one job type or add one with Other.";
       if (!((aboutTextDirty ? aboutText : form.bio).trim())) e["bio"] = "Tell customers about you and your work.";
+      if (!normalizeIndianMobile(form.contact.phone))
+        e["phone"] = "Enter a 10-digit mobile number starting with 6–9.";
+      if (!normalizeIndianMobile(form.contact.whatsapp))
+        e["whatsapp"] = "Enter a valid WhatsApp number.";
 
     }
     if (i === 1) {
@@ -316,16 +319,6 @@ export function WorkerSetupPage() {
 
     }
     if (i === 3) {
-      if (!normalizeIndianMobile(form.contact.phone))
-        e["phone"] = "Enter a 10-digit mobile number starting with 6–9.";
-      if (!normalizeIndianMobile(form.contact.whatsapp))
-        e["whatsapp"] = "Enter a valid WhatsApp number.";
-      if (pro && form.contact.instagram && !parseInstagram(form.contact.instagram))
-        e["instagram"] = "Use your Instagram username or profile link.";
-      if (pro && form.contact.facebook && !parseFacebook(form.contact.facebook))
-        e["facebook"] = "Use your Facebook page name or link.";
-    }
-    if (i === 4) {
       if (needsId) {
         const problem = idProblem(idType, idNumber);
         if (problem) e["idNumber"] = problem;
@@ -336,7 +329,7 @@ export function WorkerSetupPage() {
       if (!form.photo) e["photo"] = "Add your profile photo. It is required.";
       // Work photos are optional and never block registration.
     }
-    if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
+    if (i === 4 && !agree) e["agree"] = "Please accept to continue.";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -448,7 +441,7 @@ export function WorkerSetupPage() {
   });
 
   const submit = async () => {
-    for (let i = 0; i <= 5; i += 1) {
+    for (let i = 0; i <= 4; i += 1) {
       // Existing profiles must explicitly reconfirm stored location data before any save.
       if (me && i !== step && i !== 1) continue;
       if (!validate(i)) {
@@ -543,6 +536,7 @@ export function WorkerSetupPage() {
                     {idOnFile && <span className="text-xs text-muted-foreground">Your name is linked to your government ID. To change it, <Link to="/support" className="underline">contact support</Link>.</span>}
                     {err("name")}
                   </label>
+                  <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="dob">
                     <span>Date of birth <span className="text-destructive">*</span></span>
                     <Input type="date" value={dob} min={workerDobBounds().min} max={workerDobBounds().max}
@@ -551,6 +545,16 @@ export function WorkerSetupPage() {
                     <span className="text-xs text-muted-foreground">Workman registration is available only to people aged 18 or above.</span>
                     {err("dob")}
                   </label>
+                  <div className="grid gap-2 text-sm font-medium" data-worker-field="experience">
+                    <span>Experience <span className="text-destructive">*</span></span>
+                    <div className="flex items-center gap-3">
+                      <Button type="button" variant="outline" size="icon" aria-label="Decrease experience" disabled={form.experienceYears <= 0} onClick={() => patch({ experienceYears: Math.max(0, form.experienceYears - 1) })}>−</Button>
+                      <strong className="min-w-10 text-center tabular-nums">{form.experienceYears}</strong>
+                      <Button type="button" variant="outline" size="icon" aria-label="Increase experience" disabled={form.experienceYears >= 40} onClick={() => patch({ experienceYears: Math.min(40, form.experienceYears + 1) })}>+</Button>
+                      <span className="text-xs font-normal text-muted-foreground">years</span>
+                    </div>
+                  </div>
+                  </div>
                 </div>
               </section>
 
@@ -558,7 +562,7 @@ export function WorkerSetupPage() {
                 <h3>Your work</h3>
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="trade">
-                    <span>Your work <span className="text-destructive">*</span></span>
+                    <span>Work category <span className="text-destructive">*</span></span>
                     <div className="worker-work-combobox">
                       <Input
                         role="combobox"
@@ -605,28 +609,6 @@ export function WorkerSetupPage() {
                     </div>
                     {err("trade")}
                   </label>
-               </div>
-              </section>
-
-              <section className="worker-setup-section">
-                <h3>Experience</h3>
-                <div className="worker-setup-section-body">
-                  <div className="grid gap-2 text-sm font-medium" data-worker-field="experience">
-                    <span>Experience <span className="text-destructive">*</span></span>
-                    <div className="flex items-center gap-3">
-                      <Button type="button" variant="outline" size="icon" aria-label="Decrease experience" disabled={form.experienceYears <= 0} onClick={() => patch({ experienceYears: Math.max(0, form.experienceYears - 1) })}>−</Button>
-                      <strong className="min-w-10 text-center tabular-nums">{form.experienceYears}</strong>
-                      <Button type="button" variant="outline" size="icon" aria-label="Increase experience" disabled={form.experienceYears >= 40} onClick={() => patch({ experienceYears: Math.min(40, form.experienceYears + 1) })}>+</Button>
-                      <span className="text-xs font-normal text-muted-foreground">years</span>
-                    </div>
-                  </div>
- 
-                </div>
-              </section>
-
-              <section className="worker-setup-section">
-                <h3>Job types</h3>
-                <div className="worker-setup-section-body">
                   <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
                     <legend className="mb-1.5 text-sm font-medium">What jobs do you take? <span className="text-destructive">*</span></legend>
                     <div className="flex flex-wrap gap-1.5">
@@ -706,6 +688,43 @@ export function WorkerSetupPage() {
                 </div>
               </section>
               )}
+
+              <section className="worker-setup-section"><h3>Your numbers</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+                <label className="grid gap-1 text-sm font-medium">
+                  <span>Mobile number <span className="text-destructive">*</span></span>
+                  <div className="phone-input">
+                    <span>+91</span>
+                    <Input
+                      inputMode="numeric"
+                      value={form.contact.phone}
+                      onChange={(e) =>
+                        patch({ contact: { ...form.contact, phone: digitsOnly(e.target.value) } })
+                      }
+                      aria-invalid={Boolean(errors["phone"])}
+                      autoComplete="tel-national"
+                    />
+                  </div>
+                  {err("phone")}
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  <span>WhatsApp number <span className="text-destructive">*</span></span>
+                  <div className="phone-input">
+                    <span>+91</span>
+                    <Input
+                      inputMode="numeric"
+                      value={form.contact.whatsapp}
+                      onChange={(e) =>
+                        patch({
+                          contact: { ...form.contact, whatsapp: digitsOnly(e.target.value) },
+                        })
+                      }
+                      aria-invalid={Boolean(errors["whatsapp"])}
+                    />
+                  </div>
+                  {err("whatsapp")}
+                </label>
+              </div>
+</div></section>
             </>
           )}
 
@@ -960,116 +979,6 @@ export function WorkerSetupPage() {
 
           {step === 3 && (
             <>
-              <section className="worker-setup-section"><h3>Your numbers</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-                <label className="grid gap-1 text-sm font-medium">
-                  <span>Mobile number <span className="text-destructive">*</span></span>
-                  <div className="phone-input">
-                    <span>+91</span>
-                    <Input
-                      inputMode="numeric"
-                      value={form.contact.phone}
-                      onChange={(e) =>
-                        patch({ contact: { ...form.contact, phone: digitsOnly(e.target.value) } })
-                      }
-                      aria-invalid={Boolean(errors["phone"])}
-                      autoComplete="tel-national"
-                    />
-                  </div>
-                  {err("phone")}
-                </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  <span>WhatsApp number <span className="text-destructive">*</span></span>
-                  <div className="phone-input">
-                    <span>+91</span>
-                    <Input
-                      inputMode="numeric"
-                      value={form.contact.whatsapp}
-                      onChange={(e) =>
-                        patch({
-                          contact: { ...form.contact, whatsapp: digitsOnly(e.target.value) },
-                        })
-                      }
-                      aria-invalid={Boolean(errors["whatsapp"])}
-                    />
-                  </div>
-                  {err("whatsapp")}
-                </label>
-              </div>
-</div></section>              <section className="worker-setup-section"><h3>Contact preferences</h3><div className="worker-setup-section-body">              <fieldset className="grid gap-2">
-                <legend className="mb-1 text-sm font-medium">
-                  How customers can reach you after they pay (the in-app chat is always on)
-                </legend>
-                {(
-                  [
-                    ["allowCall", "Phone call", "Customers can call after a booking."],
-                    ["allowWhatsapp", "WhatsApp", "Customers can message you after a booking."],
-                  ] as const
-                ).map(([k, label, description]) => (
-                  <label key={k} className="worker-setup-toggle-row">
-                    <span><strong>{label}</strong><small>{description}</small></span>
-                    <Switch
-                      checked={form.contact[k]}
-                      onCheckedChange={(v) => patch({ contact: { ...form.contact, [k]: v } })}
-                      aria-label={label}
-                    />
-                  </label>
-                ))}
-                <p className="text-xs text-muted-foreground">
-                  Your number stays hidden until you accept a booking.
-                </p>
-              </fieldset>
-</div></section>              <section className="worker-setup-section"><h3>Social profiles</h3><div className="worker-setup-section-body">              {optionalIsOpen("social", form.contact.instagram || form.contact.facebook) ? <div data-worker-field="instagram" className={`social-lock ${pro ? "" : "is-locked"}`}>
-                <div className="social-lock-head">
-                  <strong>Instagram and Facebook</strong>
-                  {pro ? (
-                    <span className="pro-mark">Pro</span>
-                  ) : (
-                    <span className="lock-chip">
-                      <Lock size={12} /> Pro only
-                    </span>
-                  )}
-                </div>
-                <label className="grid gap-1 text-sm font-medium">
-                  Instagram <span className="worker-setup-optional-tag">Optional</span>{" "}
-                  <span className="font-normal text-muted-foreground">username or link</span>
-                  <Input
-                    value={pro ? form.contact.instagram : ""}
-                    maxLength={80}
-                    placeholder="@yourname"
-                    disabled={!pro}
-                    onChange={(e) =>
-                      patch({ contact: { ...form.contact, instagram: e.target.value } })
-                    }
-                    aria-invalid={Boolean(errors["instagram"])}
-                  />
-                  {err("instagram")}
-                </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  Facebook <span className="worker-setup-optional-tag">Optional</span>{" "}
-                  <span className="font-normal text-muted-foreground">page name or link</span>
-                  <Input
-                    value={pro ? form.contact.facebook : ""}
-                    maxLength={80}
-                    placeholder="facebook.com/yourpage"
-                    disabled={!pro}
-                    onChange={(e) =>
-                      patch({ contact: { ...form.contact, facebook: e.target.value } })
-                    }
-                    aria-invalid={Boolean(errors["facebook"])}
-                  />
-                  {err("facebook")}
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  {pro
-                    ? "Customers can open these before booking to see your work."
-                    : "Get Pro or Premium to show your Instagram and Facebook on your profile."}
-                </p>
-              </div> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("social")}>+ Add Instagram or Facebook <span className="worker-setup-optional-tag">Optional</span></button>}
-</div></section>            </>
-          )}
-
-          {step === 4 && (
-            <>
               {idOnFile && state.verification && (
                 <p className="rounded-lg bg-muted p-3 text-sm">
                   Government ID on file: <strong>{state.verification.idType} ending {state.verification.idLast4}</strong>. It cannot be changed
@@ -1087,17 +996,17 @@ export function WorkerSetupPage() {
                   </p>
                   <IdFields
                     idType={idType}
-                    onIdType={(value) => { setIdType(value); setIdNumber(""); setIdImage(""); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; delete next["idImage"]; return next; }); invalidateStep(4); }}
+                    onIdType={(value) => { setIdType(value); setIdNumber(""); setIdImage(""); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; delete next["idImage"]; return next; }); invalidateStep(3); }}
                     idNumber={idNumber}
-                    onIdNumber={(value) => { setIdNumber(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
+                    onIdNumber={(value) => { setIdNumber(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(3); }}
                     image={idImage}
-                    onImage={(value) => { setIdImage(value); setErrors((current) => { const next = { ...current }; delete next["idImage"]; return next; }); invalidateStep(4); }}
+                    onImage={(value) => { setIdImage(value); setErrors((current) => { const next = { ...current }; delete next["idImage"]; return next; }); invalidateStep(3); }}
                     numberError={errors["idNumber"]}
                     imageError={errors["idImage"]}
                     selfie={liveSelfie}
-                    onSelfie={(value) => { setLiveSelfie(value); setErrors((current) => { const next = { ...current }; delete next["liveSelfie"]; return next; }); invalidateStep(4); }}
+                    onSelfie={(value) => { setLiveSelfie(value); setErrors((current) => { const next = { ...current }; delete next["liveSelfie"]; return next; }); invalidateStep(3); }}
                     selfieConsent={selfieConsent}
-                    onSelfieConsent={(value) => { setSelfieConsent(value); setErrors((current) => { const next = { ...current }; delete next["selfieConsent"]; return next; }); invalidateStep(4); }}
+                    onSelfieConsent={(value) => { setSelfieConsent(value); setErrors((current) => { const next = { ...current }; delete next["selfieConsent"]; return next; }); invalidateStep(3); }}
                     selfieError={errors["liveSelfie"]}
                     consentError={errors["selfieConsent"]}
                   />
@@ -1224,7 +1133,7 @@ export function WorkerSetupPage() {
 </div></section>            </>
           )}
 
-          {step === 5 && (
+          {step === 4 && (
             <>
               <section className="worker-review-hero">
                 <div className="worker-review-art">
@@ -1258,39 +1167,7 @@ export function WorkerSetupPage() {
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>
               </div>
-              <section className="worker-setup-section"><h3>Booking notifications <span className="worker-setup-optional-tag">Optional</span></h3><div className="worker-setup-section-body">              <div className="worker-review-notify">
-              <div>
-                <p className="mb-2 text-sm font-medium">
-                  How should we tell you about a new booking?
-                </p>
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Pick all that suit you. The app does not need to be open.
-                </p>
-                {(
-                  [
-                    ["push", "Phone alert (install SaaraKaam on your home screen)", "Free"],
-                    ["whatsapp", "WhatsApp message", "Free"],
-                    ["telegram", "Telegram message", "Free"],
-                    ["sms", "SMS", "Backup if you do not answer"],
-                  ] as const
-                ).map(([k, label, tag]) => (
-                  <label
-                    key={k}
-                    className="mb-1.5 flex items-center justify-between gap-3 rounded-lg border border-border p-2.5 text-sm"
-                  >
-                    <span>
-                      {label} <small className="text-muted-foreground">· {tag}</small>
-                    </span>
-                    <Switch
-                      checked={form.notify[k]}
-                      onCheckedChange={(v) => patch({ notify: { ...form.notify, [k]: v } })}
-                      aria-label={label}
-                    />
-                  </label>
-                ))}
-              </div>
-              </div>
-</div></section>              <section className="worker-setup-section"><h3>Final checks</h3><div className="worker-setup-section-body">              <div className="worker-review-checklist">
+              <section className="worker-setup-section"><h3>Final checks</h3><div className="worker-setup-section-body">              <div className="worker-review-checklist">
                 <div className="worker-review-checklist-heading"><strong>Profile quality check</strong><span>{profileChecks(preview).filter(c=>c.done).length}/{profileChecks(preview).length} complete</span></div>
                 <div>
                 <p className="mb-1.5 text-sm font-medium">Profile strength: {completeness}%</p>
@@ -1310,7 +1187,7 @@ export function WorkerSetupPage() {
                   type="checkbox"
                   className="mt-1"
                   checked={agree}
-                  onChange={(e) => { setAgree(e.target.checked); invalidateStep(5); }}
+                  onChange={(e) => { setAgree(e.target.checked); invalidateStep(4); }}
                   aria-invalid={Boolean(errors["agree"])}
                 />
                 <span>

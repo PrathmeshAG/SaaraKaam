@@ -19,6 +19,7 @@ import { Link } from "@tanstack/react-router";
 import { InstallButton } from "./install-button";
 import { AccountPanel } from "./account-panel";
 import { ConfirmDialog } from "./shared";
+import { WorkerSettingsSections } from "./worker-settings-sections";
 
 function Toggle({
   on,
@@ -44,7 +45,7 @@ function Toggle({
 }
 
 export function SettingsPage() {
-  const { state, dispatch, resetDemo } = useDemoState();
+  const { state, dispatch, resetDemo, me } = useDemoState();
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<"signout" | "reset" | null>(null);
   const { language, notificationsOn, profileVisible } = state.settings;
@@ -204,6 +205,7 @@ export function SettingsPage() {
           <ChevronRight size={18} />
         </button>
       </div>
+      {me && <WorkerSettingsSections me={me} />}
       <AccountPanel />
       <ConfirmDialog
         open={dialog === "signout"}
