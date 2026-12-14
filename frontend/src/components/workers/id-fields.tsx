@@ -86,7 +86,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
             <section className="grid gap-2 rounded-lg border border-border p-3">
         <div className="flex items-center gap-2 text-sm font-semibold"><Video size={16}/> Live selfie <span className="text-destructive">*</span></div>
         <p className="text-xs font-normal text-muted-foreground">Take a live photo with your front camera. Gallery uploads are not allowed. Only verification admins can view it.</p>
-        {selfie ? <div className="flex items-center gap-3">
+        {selfie ? <div className="grid gap-3">
           <img src={selfie} alt="Your captured live selfie" className="h-24 w-24 rounded-lg border border-border object-cover"/>
           <button type="button" className="worker-id-action-primary" onClick={()=>{onSelfie("");void startCamera();}}><RefreshCw size={16}/><span>Retake selfie</span></button>
         </div> : cameraOpen ? <div className="grid gap-2">
