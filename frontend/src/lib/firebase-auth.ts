@@ -45,16 +45,20 @@ export type AuthResult =
 /** Refreshes the SaaraKaam session from the already signed-in Firebase user. */
 export async function refreshAppSession(): Promise<boolean> {
   if (!firebaseConfigured) return false;
-  const { instance } = await sdk();
-  // Firebase persistence can still be restoring after the app has hydrated its own saved UI state.
-  // Do not interpret the temporary null currentUser as a signed-out session.
-  await instance.authStateReady();
-  const currentUser = instance.currentUser;
-  if (!currentUser) return false;
-  const idToken = await currentUser.getIdToken(true);
-  const session = await exchangeIdToken(idToken);
-  setToken(session.token);
-  return true;
+  try {
+    const { instance } = await sdk();
+    // Wait for Firebase to finish restoring its persisted user before reading currentUser.
+    await instance.authStateReady();
+    const currentUser = instance.currentUser;
+    if (!currentUser) return false;
+    const idToken = await currentUser.getIdToken(true);
+    const session = await exchangeIdToken(idToken);
+    setToken(session.token);
+    return true;
+  } catch {
+    // The caller must treat every refresh failure as an expired app session.
+    return false;
+  }
 }
 
 /** Clears the stale app session and notifies the app shell to clear its hydrated signed-in state. */
