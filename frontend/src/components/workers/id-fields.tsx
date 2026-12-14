@@ -42,20 +42,28 @@ export function IdFields({
   };
   return (
     <>
-      <label className="grid gap-1 text-sm font-medium">
-        ID type <span className="text-destructive">*</span>
-        <select
-          className="full-select"
-          value={idType}
-          onChange={(e) => {
-            onIdType(e.target.value as GovIdType);
-          }}
-        >
-          {ID_TYPES.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-      </label>
+      <div className="grid gap-1 text-sm font-medium">
+        <span>ID type <span className="text-destructive">*</span></span>
+        <details className="worker-id-type-picker">
+          <summary aria-label="Choose ID type">{idType}</summary>
+          <div className="worker-id-type-options" role="listbox" aria-label="ID type">
+            {ID_TYPES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="option"
+                aria-selected={idType === t}
+                onClick={(e) => {
+                  onIdType(t);
+                  e.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </details>
+      </div>
       <label className="grid gap-1 text-sm font-medium">
         {idType} number <span className="text-destructive">*</span>
         <Input
@@ -94,8 +102,7 @@ export function IdFields({
           {image && <img src={image} alt="The ID photo you chose" className="h-20 w-auto rounded-md border border-border object-contain" />}
         </div>
         <span className="text-xs font-normal text-muted-foreground">
-          Put the ID on a flat surface in good light. All four corners and the text must be readable. Only our verification team can see this
-          photo.
+          Upload a clear front-side photo in good light. Only our verification team can see it.
         </span>
         {(problem || imageError) && (
           <em className="form-error" role="alert">

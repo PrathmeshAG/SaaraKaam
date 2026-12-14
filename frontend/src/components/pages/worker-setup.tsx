@@ -330,7 +330,7 @@ export function WorkerSetupPage() {
         if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
       }
       if (!form.photo) e["photo"] = "Add your profile photo. It is required.";
-      if (!form.portfolio.length) e["portfolio"] = "Add at least one photo of your work.";
+      // Work photos are optional and never block registration.
     }
     if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
     setErrors(e);
@@ -1071,8 +1071,8 @@ export function WorkerSetupPage() {
                 <fieldset className="grid gap-3 rounded-lg border border-border p-3">
                   <legend className="px-1 text-sm font-semibold">Government ID (required)</legend>
                   <p className="text-xs text-muted-foreground">
-                    Customers trust workers whose ID is on file. Give the full ID number and a clear photo of the ID. They are stored
-                    encrypted and only our verification team can see them. The green “ID verified” tick comes after they check it.
+                    Add your ID number and a clear front photo. Only our verification team can see it.
+                    Your verified tick appears after approval.
                   </p>
                   <IdFields
                     idType={idType}
@@ -1116,8 +1116,7 @@ export function WorkerSetupPage() {
                       ref={photoRef}
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
-                      capture="user"
-                      className="sr-only"
+                       className="sr-only"
                       id="photo-input"
                       onChange={(e) => addPhoto(e.target.files, "profile")}
                     />
@@ -1147,9 +1146,9 @@ export function WorkerSetupPage() {
                 )}
                 {err("photo")}
               </div>
-</div></section>              <section className="worker-setup-section"><h3>Work portfolio <span className="text-destructive">*</span></h3><div className="worker-setup-section-body">              <div data-worker-field="portfolio">
+</div></section>              <section className="worker-setup-section"><h3>Work photos <span className="worker-setup-optional-tag">Optional</span></h3><div className="worker-setup-section-body">              <div data-worker-field="portfolio">
                 <p className="mb-2 text-sm font-medium">
-                  Photos of your work <span className="text-destructive">*</span>{" "}
+                  Photos of your work <span className="worker-setup-optional-tag">Optional</span>{" "}
                   <span className="font-normal text-muted-foreground">
                     {form.portfolio.length} of {photoLimit}
                     {pro ? " (Premium)" : ""}
@@ -1236,8 +1235,8 @@ export function WorkerSetupPage() {
                 </div>
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
-                  <div><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
-                  <div><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))} · first 3 confirmed arrivals free</strong></div>
+                  <div className="worker-review-price-item"><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
+                  <div className="worker-review-price-item"><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))}</strong><small>First 3 confirmed arrivals free</small></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>
