@@ -3,6 +3,7 @@ name: Home responsive screenshots
 on:
   pull_request:
     branches: [main]
+    types: [ready_for_review]
 
 permissions:
   contents: read
