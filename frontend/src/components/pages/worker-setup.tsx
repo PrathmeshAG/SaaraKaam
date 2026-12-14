@@ -203,7 +203,6 @@ export function WorkerSetupPage() {
   const [locationPinConfirmed, setLocationPinConfirmed] = useState(false);
   const [agree, setAgree] = useState(Boolean(me));
   const [busy, setBusy] = useState(false);
-  const [idPhotoProcessing, setIdPhotoProcessing] = useState(false);
   const newId = useRef(uid("worker"));
   const photoRef = useRef<HTMLInputElement>(null);
   const workRef = useRef<HTMLInputElement>(null);
@@ -1017,7 +1016,6 @@ export function WorkerSetupPage() {
                     onSelfieConsent={(value) => { setSelfieConsent(value); setErrors((current) => { const next = { ...current }; delete next["selfieConsent"]; return next; }); invalidateStep(3); }}
                     selfieError={errors["liveSelfie"]}
                     consentError={errors["selfieConsent"]}
-                    onProcessingChange={setIdPhotoProcessing}
                   />
                   <p className="text-xs text-muted-foreground">
                     Name on the ID must be the same as the name above ({form.name.trim() || "your name"}).{" "}
@@ -1221,7 +1219,7 @@ export function WorkerSetupPage() {
               Back
             </Button>
             )}
-            <Button type="submit" disabled={busy || idPhotoProcessing} className="worker-setup-next">
+            <Button type="submit" disabled={busy} className="worker-setup-next">
               {step === STEPS.length - 1 ? (me ? "Save profile" : "Submit for review") : "Next"}{" "}
               <ArrowRight size={14} />
             </Button>

@@ -1,7 +1,6 @@
 import { mkdir, readdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 const root = process.cwd(), out = path.join(root, "public", "ocr");
-const walk = async dir => (await readdir(dir, { withFileTypes: true })).flatMap(async entry => entry.isDirectory() ? await walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
 const flatten = async dir => { const entries = await readdir(dir, { withFileTypes: true }); const all = []; for (const e of entries) { const p = path.join(dir, e.name); if (e.isDirectory()) all.push(...await flatten(p)); else all.push(p); } return all; };
 await mkdir(path.join(out, "core"), { recursive: true }); await mkdir(path.join(out, "lang"), { recursive: true });
 await copyFile(path.join(root, "node_modules/tesseract.js/dist/worker.min.js"), path.join(out, "worker.min.js"));
