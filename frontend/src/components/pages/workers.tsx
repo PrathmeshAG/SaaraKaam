@@ -3,12 +3,12 @@ import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Search, UserPlus, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Art } from "@/components/art";
-import { DemoNotice, openHeaderLocationPicker, PageFrame } from "@/components/sabkaam-shell";
+import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
 import "./workers-hub.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WorkerCard } from "@/components/workers/worker-ui";
-import { LocationPinPicker, type Pin } from "@/components/location-pin-picker";
+import type { Pin } from "@/components/location-pin-picker";
 import { useDemoState } from "@/lib/demo-state";
 import { api, apiEnabled } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -17,7 +17,6 @@ import { useNow } from "@/lib/use-now";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
-import { locate } from "@/lib/place";
 import { DEFAULT_AREA, DEFAULT_CITY } from "@/lib/geo";
 import {
   SORTS,
@@ -63,35 +62,15 @@ export function WorkersPage({
   const t = useT();
   const lang = state.settings.language;
   const [query, setQuery] = useState(qParam ?? "");
-  const [city, setCity] = useState(() => cityOverride?.trim() || (state.profile.city === DEFAULT_CITY ? "" : readBrowseCity(state.profile.city)));
+  const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city) || DEFAULT_CITY);
   const [customerPin, setCustomerPin] = useState<Pin | null>(() =>
     typeof state.profile.lat === "number" && typeof state.profile.lng === "number"
       ? { lat: state.profile.lat, lng: state.profile.lng }
       : null,
   );
   const [customerArea, setCustomerArea] = useState(state.profile.locality === DEFAULT_AREA ? "" : (state.profile.locality ?? ""));
-  // A selected browse city is enough to open the category hub. GPS/map is opt-in.
-  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
-  const [locationError, setLocationError] = useState("");
+  // Location is managed from the shared header city selector on this page.
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
-  const autoLocationAttempted = useRef(false);
-  useEffect(() => {
-    if (cityOverride?.trim() || city.trim() || autoLocationAttempted.current) return;
-    autoLocationAttempted.current = true;
-    let cancelled = false;
-    void locate().then((point) => {
-      if (cancelled) return;
-      // Browser GPS is the source of this pin. Do not reverse-geocode it into saved area/city text.
-      setCustomerPin(point);
-      setLocationPickerOpen(false);
-      setLocationError("");
-    }).catch((error: unknown) => {
-      if (cancelled) return;
-      setLocationError(error instanceof Error ? error.message : "Allow location or search for a place.");
-      setLocationPickerOpen(true);
-    });
-    return () => { cancelled = true; };
-  }, [cityOverride, city]);
   useEffect(() => {
     if (cityOverride?.trim()) setCity(cityOverride.trim());
     const sync = () => {
@@ -109,7 +88,6 @@ export function WorkersPage({
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
   }, [state.profile.city, cityOverride, tradeParam, navigate]);
   const area = customerArea;
-  const hasLocation = Boolean(city.trim() || customerPin);
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -242,67 +220,8 @@ export function WorkersPage({
     navigate({ to: "/workers/$workerId", params: { workerId: worker.id }, search: { urgent: true } });
   };
 
-  if (!hasLocation) {
-    return (
-      <PageFrame title="Choose your location" description="Use your current location or search for your village, town or area to find nearby workers.">
-        <div className="rounded-xl border border-border bg-card p-4 grid gap-3">
-          {locationError && <p className="form-error" role="alert">{locationError}</p>}
-          <LocationPinPicker
-            value={customerPin}
-            city={city}
-            showPinAddress={false}
-            onPick={(point) => {
-              setCustomerPin(point);
-              setLocationPickerOpen(false);
-              setLocationError("");
-            }}
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <label className="grid gap-1 text-xs font-medium">City / town
-              <Input aria-label="City or town" value={city} maxLength={40} disabled={Boolean(cityOverride?.trim())} onChange={(e) => setCity(e.target.value)} placeholder="Type your city or town" />
-            </label>
-            <label className="grid gap-1 text-xs font-medium">Area / locality
-              <Input aria-label="Area or locality" value={customerArea} maxLength={60} onChange={(e) => setCustomerArea(e.target.value)} placeholder="Type your area" />
-            </label>
-          </div>
-        </div>
-      </PageFrame>
-    );
-  }
 
-  const locationLine = (
-    <>
-      <p className="mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-        Showing workers {customerPin ? "near" : "in"} <strong className="font-semibold text-foreground">{city || "your selected place"}</strong>
-        {customerPin ? " · approximate distance" : ""}
-        {" — "}
-        <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={() => cityOverride?.trim() ? openHeaderLocationPicker() : setLocationPickerOpen((open) => !open)}>Change location</button>
-      </p>
-      {locationPickerOpen && !cityOverride?.trim() && (
-        <div className="mb-4 grid gap-2 rounded-xl border border-border bg-card p-3">
-          {locationError && <p className="form-error" role="alert">{locationError}</p>}
-          <LocationPinPicker
-            value={customerPin}
-            city={city}
-            showPinAddress={false}
-            onPick={(point) => {
-              setCustomerPin(point);
-              setLocationPickerOpen(false);
-              setLocationError("");
-            }}
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <label className="grid gap-1 text-xs font-medium">City / town
-              <Input aria-label="City or town" value={city} maxLength={40} disabled={Boolean(cityOverride?.trim())} onChange={(e) => setCity(e.target.value)} placeholder="Type your city or town" />
-            </label>
-            <label className="grid gap-1 text-xs font-medium">Area / locality
-              <Input aria-label="Area or locality" value={customerArea} maxLength={60} onChange={(e) => setCustomerArea(e.target.value)} placeholder="Type your area" />
-            </label>
-          </div>
-        </div>
-      )}
-    </>
-  );
+
 
   // ----- Category hub -----
   if (!activeTrade)
@@ -319,7 +238,6 @@ export function WorkersPage({
           </Button>
         }
       >
-        {locationLine}
         <ServiceCategoryHub categories={categories} workers={workers} query={query} onQueryChange={setQuery} onChoose={choose} />
         <DemoNotice live={null}>
           Worker profiles and reviews here are sample data. Real people join when you go live.
@@ -345,7 +263,6 @@ export function WorkersPage({
         </div>
       }
     >
-      {locationLine}
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3">
         <label className="grid gap-1 text-xs font-medium">
           Job size (₹, optional)
