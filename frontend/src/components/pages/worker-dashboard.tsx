@@ -112,7 +112,7 @@ function ProfileChecklist({ me, pendingOnly = false, onSocialClick }: { me: Work
           <li key={item.key} className={item.done ? "is-done" : "is-pending"}>
             <span className="worker-dash-check-icon" aria-hidden="true">{item.done ? <Check size={13} /> : <span className="worker-dash-check-empty" />}</span>
             {item.key === "social" && onSocialClick ? (
-              <button type="button" className="worker-dash-social-action" onClick={onSocialClick}>
+              <button type="button" className="worker-dash-social-action grid gap-1 bg-transparent p-0 text-left text-inherit" onClick={onSocialClick}>
                 <strong>{item.label}</strong>{!item.done && <small>{item.hint}</small>}
               </button>
             ) : <span><strong>{item.label}</strong>{!item.done && <small>{item.hint}</small>}</span>}
