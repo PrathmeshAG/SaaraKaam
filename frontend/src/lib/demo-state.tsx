@@ -174,6 +174,13 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
+  // A failed session refresh must also clear the locally hydrated signed-in UI state.
+  useEffect(() => {
+    const onSessionExpired = () => rawDispatch({ type: "serverSignOut" });
+    window.addEventListener("sabkaam:session-expired", onSessionExpired);
+    return () => window.removeEventListener("sabkaam:session-expired", onSessionExpired);
+  }, []);
+
   // Save shortly after the last change (photos make the state big), and once more when the tab closes.
   useEffect(() => {
     if (!ready) return;
