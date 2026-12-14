@@ -201,7 +201,18 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
       </div>,
       document.body,
     )}
-    <PopoverContent align="start" sideOffset={8} className="locality-popover area-location-popover" onOpenAutoFocus={(event) => event.preventDefault()}>
+    <PopoverContent
+      align="start"
+      sideOffset={8}
+      className="locality-popover area-location-popover"
+      onOpenAutoFocus={(event) => event.preventDefault()}
+      onInteractOutside={(event) => {
+        if (event.target instanceof Element && event.target.closest(".area-picker-mobile-root")) event.preventDefault();
+      }}
+      onFocusOutside={(event) => {
+        if (event.target instanceof Element && event.target.closest(".area-picker-mobile-root")) event.preventDefault();
+      }}
+    >
       <div className="area-picker-top">
         <div className="area-picker-heading"><strong>Change location</strong></div>
         <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
