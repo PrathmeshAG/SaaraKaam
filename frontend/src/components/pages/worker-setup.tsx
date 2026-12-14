@@ -10,6 +10,7 @@ import { LocationPinPicker } from "@/components/location-pin-picker";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
+import { InstallAppCard } from "./worker-settings-sections";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
 import { normalizeCityName } from "@/lib/geo";
@@ -555,6 +556,41 @@ export function WorkerSetupPage() {
                     </div>
                   </div>
                   </div>
+                  <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+                <label className="grid gap-1 text-sm font-medium">
+                  <span>Mobile number <span className="text-destructive">*</span></span>
+                  <div className="phone-input">
+                    <span>+91</span>
+                    <Input
+                      inputMode="numeric"
+                      value={form.contact.phone}
+                      onChange={(e) =>
+                        patch({ contact: { ...form.contact, phone: digitsOnly(e.target.value) } })
+                      }
+                      aria-invalid={Boolean(errors["phone"])}
+                      autoComplete="tel-national"
+                    />
+                  </div>
+                  {err("phone")}
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  <span>WhatsApp number <span className="text-destructive">*</span></span>
+                  <div className="phone-input">
+                    <span>+91</span>
+                    <Input
+                      inputMode="numeric"
+                      value={form.contact.whatsapp}
+                      onChange={(e) =>
+                        patch({
+                          contact: { ...form.contact, whatsapp: digitsOnly(e.target.value) },
+                        })
+                      }
+                      aria-invalid={Boolean(errors["whatsapp"])}
+                    />
+                  </div>
+                  {err("whatsapp")}
+                </label>
+              </div>
                 </div>
               </section>
 
@@ -689,42 +725,6 @@ export function WorkerSetupPage() {
               </section>
               )}
 
-              <section className="worker-setup-section"><h3>Your numbers</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-                <label className="grid gap-1 text-sm font-medium">
-                  <span>Mobile number <span className="text-destructive">*</span></span>
-                  <div className="phone-input">
-                    <span>+91</span>
-                    <Input
-                      inputMode="numeric"
-                      value={form.contact.phone}
-                      onChange={(e) =>
-                        patch({ contact: { ...form.contact, phone: digitsOnly(e.target.value) } })
-                      }
-                      aria-invalid={Boolean(errors["phone"])}
-                      autoComplete="tel-national"
-                    />
-                  </div>
-                  {err("phone")}
-                </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  <span>WhatsApp number <span className="text-destructive">*</span></span>
-                  <div className="phone-input">
-                    <span>+91</span>
-                    <Input
-                      inputMode="numeric"
-                      value={form.contact.whatsapp}
-                      onChange={(e) =>
-                        patch({
-                          contact: { ...form.contact, whatsapp: digitsOnly(e.target.value) },
-                        })
-                      }
-                      aria-invalid={Boolean(errors["whatsapp"])}
-                    />
-                  </div>
-                  {err("whatsapp")}
-                </label>
-              </div>
-</div></section>
             </>
           )}
 
@@ -1167,6 +1167,7 @@ export function WorkerSetupPage() {
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>
               </div>
+              <InstallAppCard />
               <section className="worker-setup-section"><h3>Final checks</h3><div className="worker-setup-section-body">              <div className="worker-review-checklist">
                 <div className="worker-review-checklist-heading"><strong>Profile quality check</strong><span>{profileChecks(preview).filter(c=>c.done).length}/{profileChecks(preview).length} complete</span></div>
                 <div>

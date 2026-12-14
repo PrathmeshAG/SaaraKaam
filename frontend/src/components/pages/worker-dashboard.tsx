@@ -50,6 +50,7 @@ import { type WorkRequest, type Worker, planTier, profileChecks, profilePercent,
 import { useCategories } from "@/lib/use-categories";
 import { PickAnother } from "@/components/workers/pick-another";
 import { WorkerRulesTab } from "@/components/workers/worker-rules";
+import { WorkerSettingsSections } from "./worker-settings-sections";
 import { WORKER_PLANS } from "@/lib/payments";
 import { type WalletInfo, useExtra } from "@/lib/sync-extras";
 import { ConfirmDialog, EmptyState, StatusChip, Time } from "./shared";
@@ -319,6 +320,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "pro" && <ProTab me={me} />}
         {tabParam === "settings" && (
           <div className="worker-dash-settings">
+            <WorkerSettingsSections me={me} />
             <section className="worker-dash-card"><AlertsTab /></section>
             <section className="worker-dash-card"><WorkerRulesTab /></section>
           </div>

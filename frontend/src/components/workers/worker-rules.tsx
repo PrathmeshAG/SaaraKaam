@@ -67,7 +67,7 @@ export function WorkerRulesTab() {
   return (
     <section className="grid gap-4 notranslate" translate="no">
       <div>
-        <SectionHeading title="Workman rules & visit payments" />
+        <SectionHeading title="Rules & payments" />
         <p className="mt-1 text-sm text-muted-foreground">
           Read these before accepting a booking. These steps protect you and the customer.
         </p>

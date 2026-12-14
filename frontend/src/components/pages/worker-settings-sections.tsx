@@ -50,6 +50,20 @@ function InstallAppButton() {
   );
 }
 
+/** Why the app is installed from Chrome, with a direct install button. Used on the registration review step. */
+export function InstallAppCard() {
+  return (
+    <div className="grid gap-2 rounded-xl border border-border bg-muted/60 p-4">
+      <p className="text-sm font-semibold">Install the SaaraKaam app from Chrome</p>
+      <p className="text-xs leading-5 text-muted-foreground">
+        SaaraKaam is not on the Play Store yet, so you install it straight from Chrome. It takes a few seconds, opens like a normal
+        app and gives you booking alerts with sound even when the browser is closed.
+      </p>
+      <InstallAppButton />
+    </div>
+  );
+}
+
 const card = "grid content-start gap-3 rounded-2xl border border-border bg-card p-4";
 
 export function WorkerSettingsSections({ me }: { me: Worker }) {
@@ -94,7 +108,7 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
 
   return (
     <div className="mt-6 grid gap-4">
-      <h2 className="text-lg font-semibold">Workman settings</h2>
+      <h2 className="text-lg font-semibold">Contact, social links & alerts</h2>
 
       <section className={card}>
         <h3 className="font-semibold">Contact preferences</h3>
@@ -185,14 +199,7 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
             />
           </label>
         ))}
-        <div className="grid gap-2 rounded-xl bg-muted/60 p-3">
-          <p className="text-sm font-medium">Get phone alerts on this phone</p>
-          <p className="text-xs text-muted-foreground">
-            SaaraKaam is not on the Play Store. For booking alerts, install it straight from Chrome with the button below. It takes
-            a few seconds and opens like a normal app.
-          </p>
-          <InstallAppButton />
-        </div>
+        <p className="text-xs text-muted-foreground">Phone alerts need SaaraKaam installed on your phone. Install steps are just below.</p>
       </section>
     </div>
   );
