@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
 import { compressIdPhoto, createAadhaarMaskDraft, maskAadhaarPhoto, type AadhaarMaskBox } from "@/lib/id-photo";
 type Draft = { file: File; previewUrl: string; box: AadhaarMaskBox; autoDetected: boolean };
-export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError }: {
+export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError, selfie, onSelfie, selfieConsent, onSelfieConsent, selfieError, consentError }: {
   idType: GovIdType; onIdType: (t: GovIdType) => void; idNumber: string; onIdNumber: (n: string) => void;
   image: string; onImage: (dataUrl: string) => void; numberError?: string; imageError?: string;
   selfie: string; onSelfie: (dataUrl: string) => void; selfieConsent: boolean; onSelfieConsent: (value: boolean) => void;

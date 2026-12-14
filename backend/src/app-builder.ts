@@ -494,10 +494,10 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       if (!govId) throw new HttpError(400, "A government ID is required to register as a worker.");
     }
     const previousVerification = govId && !registering
-      ? await core.store.get<{ status: string; tries: number }>("verifications", a.userId)
+      ? await core.store.get<{ id: string; status: string; tries: number }>("verifications", a.userId)
       : undefined;
     if (govId) {
-      if (!registering && previousVerification?.status !== "Rejected") throw new HttpError(409, ID_LOCKED);
+      if (!registering && previousVerification && previousVerification.status !== "Rejected") throw new HttpError(409, ID_LOCKED);
       if ((previousVerification?.tries ?? 0) >= 5) throw new HttpError(429, "Too many attempts. Contact support.");
       if (!sameName(govId.nameOnId, me.name || body.name || "")) throw new HttpError(400, `The name on the ID must match your name: ${me.name || body.name}.`);
     }

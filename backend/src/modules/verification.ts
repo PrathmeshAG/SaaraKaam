@@ -21,6 +21,8 @@ export type VerificationDoc = {
   workerName: string;
   idType: "Aadhaar" | "PAN" | "Voter ID" | "Driving licence" | "Passport";
   idLast4: string;
+  /** New Aadhaar images remain pending until an admin visually confirms the mask. */
+  imageMaskStatus?: "Pending" | "Confirmed";
   /** Only non-Aadhaar ID numbers are sealed; new Aadhaar submissions never store a full number. */
   idNumberSealed?: string;
   nameOnId: string;
@@ -78,7 +80,9 @@ const aadhaarGovIdBody = z.object({
   nameOnId: z.string().min(2).max(80),
   maskedImage: z.string().max(650_000),
   maskConfirmed: z.literal(true),
-}).superRefine((v, ctx) => {
+  liveSelfie: z.string().max(650_000),
+  selfieConsent: z.literal(true),
+}).strict().superRefine((v, ctx) => {
   if (!readIdImage(v.maskedImage))
     ctx.addIssue({ code: "custom", path: ["maskedImage"], message: "Confirm a masked Aadhaar front photo before submitting." });
 });
@@ -87,7 +91,9 @@ const otherGovIdBody = z.object({
   idNumber: z.string().min(4).max(40),
   nameOnId: z.string().min(2).max(80),
   image: z.string().max(650_000),
-}).superRefine((v, ctx) => {
+  liveSelfie: z.string().max(650_000),
+  selfieConsent: z.literal(true),
+}).strict().superRefine((v, ctx) => {
   const problem = idProblem(v.idType, v.idNumber);
   if (problem) ctx.addIssue({ code: "custom", path: ["idNumber"], message: problem });
   if (!readIdImage(v.image))
@@ -101,20 +107,24 @@ const sealSecret = () => config.idKey || config.jwtSecret;
 export const ID_LOCKED = "Your government ID is already on file and cannot be changed here. Please contact support.";
 
 /** Puts a worker's ID in the queue for the team. The \"ID verified\" badge still waits for the team's approval. */
-export async function submitWorkerId(core: Core, userId: string, worker: { id: string; name: string }, id: GovId): Promise<void> {
+export async function submitWorkerId(core: Core, userId: string, worker: { id: string; name: string }, id: GovId, tries = 1): Promise<void> {
   const number = normalizeId(id.idNumber);
   const imageData = id.idType === "Aadhaar" ? id.maskedImage : id.image;
   const image = readIdImage(imageData);
   if (!image) throw new HttpError(400, "Add a clear ID photo.");
+  const selfie = readIdImage(id.liveSelfie);
+  if (!selfie || id.selfieConsent !== true) throw new HttpError(400, "Capture a live selfie and confirm consent.");
   const doc: VerificationDoc = {
     id: userId, workerId: worker.id, workerName: worker.name, idType: id.idType, idLast4: idLast4(number),
     ...(id.idType === "Aadhaar" ? {} : { idNumberSealed: seal(number, sealSecret()) }),
-    nameOnId: cleanText(id.nameOnId, 80), status: "Submitted", note: "", tries: 1,
+    nameOnId: cleanText(id.nameOnId, 80), status: "Submitted", note: "", tries,
+    ...(id.idType === "Aadhaar" ? { imageMaskStatus: "Pending" as const } : {}),
     submittedAt: core.clock(), decidedAt: "", decidedBy: "", openedBy: "", openedAt: "",
   };
   await core.store.set("verifications", doc);
   // Aadhaar images reaching this point are the browser-confirmed masked output, never the source File.
-  await core.store.set("verificationImages", { id: userId, mime: image.mime, ...(id.idType === "Aadhaar" ? { masked: true } : {}), sealed: seal(imageData, sealSecret()) });
+  await core.store.set("verificationImages", { id: userId, mime: image.mime, ...(id.idType === "Aadhaar" ? { maskStatus: "Pending" as const, masked: false } : { masked: true }), sealed: seal(imageData, sealSecret()) });
+  await core.store.set("verificationSelfies", { id: userId, mime: selfie.mime, sealed: seal(id.liveSelfie, sealSecret()) });
   void core.tellStaff("ID check submitted", `${worker.name} sent an ID for checking.`, "/admin/workers").catch(() => undefined);
   await core.notify(userId, { userId, kind: "worker", title: "ID received", text: "Our team will check your ID and call you on your profile number. Keep it ready. Your profile can be seen by customers once it is approved.", to: "/worker" });
 }
@@ -235,11 +245,12 @@ export const verificationModule: Module = {
       const w = await store.get<WorkerDoc>("workers", u.workerId);
       if (!w) bad("Create your worker profile first.", 409);
       if (w!.verified) bad("You are already ID verified.", 409);
-      // One ID per worker. Once it is on file (waiting, approved or turned down) only support can change it.
+      // Rejected checks can be corrected; pending and approved checks remain locked.
       const prev = await store.get<VerificationDoc>("verifications", a.userId);
-      if (prev) bad(ID_LOCKED, 409);
+      if (prev && prev.status !== "Rejected") bad(ID_LOCKED, 409);
+      if ((prev?.tries ?? 0) >= MAX_TRIES) bad("Too many attempts. Contact support.", 429);
       if (!sameName(b.nameOnId, w!.name)) bad(`Name on the ID must be exactly your profile name: ${w!.name}.`, 400);
-      await submitWorkerId(core, a.userId, w!, b);
+      await submitWorkerId(core, a.userId, w!, b, (prev?.tries ?? 0) + 1);
       await core.touch([a.userId]);
       const saved = await store.get<VerificationDoc>("verifications", a.userId);
       return { verification: pub(saved!) };
@@ -262,11 +273,41 @@ export const verificationModule: Module = {
       const sealedImage = await store.get<{ id: string; mime: string; sealed: string }>("verificationImages", v!.id);
       const idNumber = v!.idNumberSealed ? (openSealed(v!.idNumberSealed, sealSecret()) ?? "") : "";
       const image = sealedImage ? (openSealed(sealedImage.sealed, sealSecret()) ?? "") : "";
-      await core.audit(label, `Viewed the ID number and photo of ${v!.workerName}`);
+      const sealedSelfie = await store.get<{ id: string; mime: string; sealed: string }>("verificationSelfies", v!.id);
+      const selfie = sealedSelfie ? (openSealed(sealedSelfie.sealed, sealSecret()) ?? "") : "";
+      await core.audit(label, `Viewed the ID, selfie and photo of ${v!.workerName}`);
       return {
-        details: { idType: v!.idType, idLast4: v!.idLast4, idNumber, image, nameOnId: v!.nameOnId, phone: w?.contact.phone ?? "", nameMatches: norm(v!.nameOnId) === norm(w?.name ?? v!.workerName) },
-        worker: w ? { name: w.name, trade: w.trade, city: w.city, area: w.area, rating: w.rating, reviews: w.reviews, jobsDone: w.jobsDone, since: w.createdAt, status: w.status, bookings: bookings.length, byStatus: by } : null,
+        details: { idType: v!.idType, idLast4: v!.idLast4, idNumber, image, selfie, imageMaskStatus: v!.imageMaskStatus ?? (v!.idType === "Aadhaar" ? "Pending" : "Confirmed"), nameOnId: v!.nameOnId, phone: w?.contact.phone ?? "", nameMatches: norm(v!.nameOnId) === norm(w?.name ?? v!.workerName) },
+        worker: w ? { name: w.name, photo: w.photo ?? "", trade: w.trade, city: w.city, area: w.area, rating: w.rating, reviews: w.reviews, jobsDone: w.jobsDone, since: w.createdAt, status: w.status, bookings: bookings.length, byStatus: by } : null,
       };
+    });
+
+    app.post("/admin/verifications/:id/mask-review", async (req) => {
+      const adm = h.admin(req);
+      const b = h.parse(z.object({ decision: z.enum(["confirm", "reupload"]), note: z.string().max(200).default("") }), req.body);
+      const v = await store.get<VerificationDoc>("verifications", h.idParam(req));
+      if (!v) bad("ID check not found.", 404);
+      if (v!.idType !== "Aadhaar") bad("Mask review applies only to Aadhaar.", 400);
+      if (v!.status !== "Submitted") bad("This Aadhaar check is no longer pending.", 409);
+      if (!v!.openedBy) bad("Open the Aadhaar image before reviewing its mask.", 409);
+      const label = adm.label ?? "admin";
+      if (b.decision === "confirm") {
+        const image = await store.get<{ id: string; mime: string; sealed: string }>("verificationImages", v!.id);
+        if (!image) bad("Aadhaar image is missing. Ask the worker to upload it again.", 409);
+        await store.update("verificationImages", v!.id, { masked: true, maskStatus: "Confirmed", maskConfirmedBy: label, maskConfirmedAt: core.clock() });
+        await store.update("verifications", v!.id, { imageMaskStatus: "Confirmed" });
+        await core.audit(label, `Confirmed the Aadhaar mask for ${v!.workerName}`);
+        await core.touch([v!.id]); core.invalidateAdmin();
+        return { ok: true, imageMaskStatus: "Confirmed" };
+      }
+      const note = cleanText(b.note, 200) || "The Aadhaar number is not fully masked. Please upload a corrected front-side photo.";
+      await store.delete("verificationImages", v!.id);
+      await store.delete("verificationSelfies", v!.id);
+      await store.update("verifications", v!.id, { status: "Rejected", imageMaskStatus: "Pending", note, decidedAt: core.clock(), decidedBy: label, openedBy: "", openedAt: "" });
+      await core.audit(label, `Deleted an unmasked Aadhaar image for ${v!.workerName} and requested re-upload`);
+      await core.notify(v!.id, { userId: v!.id, kind: "worker", title: "Please re-upload your Aadhaar photo", text: note, to: "/worker/setup" });
+      await core.touch([v!.id]); core.invalidateAdmin();
+      return { ok: true, status: "Rejected", reuploadRequired: true };
     });
 
     // Support only: clears a worker's ID on file so they can give a corrected one (a typo, a wrong ID type).
@@ -292,6 +333,7 @@ export const verificationModule: Module = {
       if (!v) bad("ID check not found.", 404);
       if (v!.status === "Submitted" && !v!.openedBy) bad("Open and review the details first.", 409);
       if (v!.status !== "Submitted") bad("This check was already decided.", 409);
+      if (b.decision === "approve" && v!.idType === "Aadhaar" && v!.imageMaskStatus !== "Confirmed") bad("An admin must confirm the Aadhaar mask before approval.", 409);
       if (b.decision === "reject" && cleanText(b.note, 200).length < 3) bad("Write the reason so the worker knows what to fix.");
       const status = b.decision === "approve" ? "Approved" : "Rejected";
       await store.update("verifications", v!.id, { status, note: cleanText(b.note, 200), decidedAt: core.clock(), decidedBy: adm.label ?? "admin" });
@@ -317,7 +359,7 @@ export const verificationModule: Module = {
     };
   },
 
-  adminCollections: ["verifications", "businessVerifications"] as const,
+  adminCollections: ["verifications", "businessVerifications", "verificationSelfies"] as const,
   async adminSnapshot() {
     const [rows, businesses] = await Promise.all([
       coreRef.store.query<VerificationDoc>("verifications", { orderBy: ["submittedAt", "desc"], limit: 100 }),
@@ -336,5 +378,5 @@ export const verificationModule: Module = {
 };
 
 const pub = (v: VerificationDoc) => ({
-  idType: v.idType, idLast4: v.idLast4, nameOnId: v.nameOnId, status: v.status, note: v.note, submittedAt: v.submittedAt, decidedAt: v.decidedAt, decidedBy: v.decidedBy,
+  idType: v.idType, idLast4: v.idLast4, nameOnId: v.nameOnId, status: v.status, note: v.note, imageMaskStatus: v.imageMaskStatus, submittedAt: v.submittedAt, decidedAt: v.decidedAt, decidedBy: v.decidedBy,
 });

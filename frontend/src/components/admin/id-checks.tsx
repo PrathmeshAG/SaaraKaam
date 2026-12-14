@@ -27,6 +27,7 @@ type Opened = {
   idNumber?: string;
   image?: string;
   selfie?: string;
+  imageMaskStatus?: "Pending" | "Confirmed";
   nameOnId: string;
   phone: string;
   nameMatches: boolean;
@@ -48,6 +49,7 @@ function Row({ row }: { row: VerificationRow }) {
       : null,
   );
   const [busy, setBusy] = useState(false);
+  const [maskStatus, setMaskStatus] = useState<"Pending" | "Confirmed" | undefined>();
   const reveal = async () => {
     if (!apiEnabled) return;
     setBusy(true);
@@ -57,15 +59,36 @@ function Row({ row }: { row: VerificationRow }) {
         { body: {}, admin: true },
       );
       setOpen({ ...r.details, worker: r.worker });
+      setMaskStatus(r.details.imageMaskStatus);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not open");
     } finally {
       setBusy(false);
     }
   };
-  const decide = (decision: "approve" | "reject") => {
+  const reviewMask = async (decision: "confirm" | "reupload") => {
+    if (!apiEnabled) return;
+    setBusy(true);
+    try {
+      await api(`/admin/verifications/${row.id}/mask-review`, { body: { decision, note: note.trim() }, admin: true });
+      if (decision === "confirm") { setMaskStatus("Confirmed"); toast.success("Aadhaar mask confirmed"); }
+      else { toast.success("Unmasked image deleted; worker asked to upload again."); window.dispatchEvent(new Event("sabkaam:admin-token")); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not review mask"); }
+    finally { setBusy(false); }
+  };
+  const decide = async (decision: "approve" | "reject") => {
     if (decision === "reject" && note.trim().length < 3)
       return void toast.error("Write the reason first so the worker knows what to fix");
+    if (apiEnabled) {
+      setBusy(true);
+      try {
+        await api(`/admin/verifications/${row.id}/decide`, { body: { decision, note: note.trim() }, admin: true });
+        toast.success(decision === "approve" ? `${row.workerName} is ID verified` : "Check rejected");
+        window.dispatchEvent(new Event("sabkaam:admin-token"));
+      } catch (e) { toast.error(e instanceof Error ? e.message : "Could not decide"); }
+      finally { setBusy(false); }
+      return;
+    }
     dispatch({ type: "decideVerification", id: row.id, decision, note: note.trim(), at: nowIso() });
     toast.success(decision === "approve" ? `${row.workerName} is ID verified` : "Check rejected");
     setNote("");
@@ -123,6 +146,13 @@ function Row({ row }: { row: VerificationRow }) {
           </p>
         </>
       )}
+      {open?.idType === "Aadhaar" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">Image mask review: {maskStatus ?? open.imageMaskStatus ?? "Pending"}</span>
+          <Button size="sm" variant="outline" disabled={busy || maskStatus === "Confirmed"} onClick={() => void reviewMask("confirm")}>Confirm masked</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void reviewMask("reupload")}>Unmasked — delete & request re-upload</Button>
+        </div>
+      )}
       <div className="moderation-actions">
         <Input
           aria-label={`Reason for ${row.workerName}`}
@@ -130,10 +160,10 @@ function Row({ row }: { row: VerificationRow }) {
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        <Button size="sm" disabled={!open} onClick={() => decide("approve")}>
+        <Button size="sm" disabled={!open || busy || (open.idType === "Aadhaar" && maskStatus !== "Confirmed" && open.imageMaskStatus !== "Confirmed")} onClick={() => void decide("approve")}>
           Approve
         </Button>
-        <Button size="sm" variant="outline" disabled={!open} onClick={() => decide("reject")}>
+        <Button size="sm" variant="outline" disabled={!open || busy} onClick={() => void decide("reject")}>
           Reject
         </Button>
       </div>

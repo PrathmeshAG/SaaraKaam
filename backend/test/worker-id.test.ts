@@ -10,7 +10,7 @@ const profile = {
   experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true, travel: { mode: "local", localRadiusKm: 10 }, contact: { phone: "9811111111", whatsapp: "9811111111", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
   availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
 };
-const govId = { idType: "Aadhaar", idNumber: "1234", nameOnId: "Person 9811111111", maskedImage: TEST_ID_IMAGE, maskConfirmed: true };
+const govId = { idType: "Aadhaar", idNumber: "1234", nameOnId: "Person 9811111111", maskedImage: TEST_ID_IMAGE, maskConfirmed: true, liveSelfie: TEST_ID_IMAGE, selfieConsent: true };
 const flag = config as { requireWorkerId: boolean; adminPasscode: string };
 
 describe("ID number rules", () => {
@@ -51,6 +51,8 @@ describe("worker registration needs a government ID with its photo", () => {
     expect(none.body["error"]).toMatch(/government ID/i);
     const badNumber = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "234567890123" } });
     expect(badNumber.status).toBe(400);
+    const extraFullNumber = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "123456789012" } });
+    expect(extraFullNumber.status).toBe(400);
     const noPhoto = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, maskedImage: "" } });
     expect(noPhoto.status).toBe(400);
     const notPicture = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, maskedImage: `data:image/jpeg;base64,${Buffer.alloc(4000, 65).toString("base64")}` } });
@@ -147,13 +149,51 @@ describe("worker registration needs a government ID with its photo", () => {
     const stored = JSON.stringify(await s.store.get("verifications", w.id)) + JSON.stringify(await s.store.get("verificationImages", w.id));
     expect(stored).not.toContain(aadhaar());
     expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
-    expect((await s.store.get<{ id: string; masked?: boolean }>("verificationImages", w.id))?.masked).toBe(true);
+    expect((await s.store.get<{ id: string; masked?: boolean; maskStatus?: string }>("verificationImages", w.id))?.masked).toBe(false);
+    expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBe("Pending");
+    expect((await s.store.get("verifications", w.id))?.imageMaskStatus).toBe("Pending");
     expect(stored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
     const selfieStored = JSON.stringify(await s.store.get("verificationSelfies", w.id));
     expect(selfieStored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
   });
 
 
+
+  it("keeps Aadhaar images pending until an admin confirms the mask, and blocks approval before that", async () => {
+    const s = await setup("memory");
+    const w = await s.login("9811111171");
+    const created = await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
+    expect(created.status).toBe(200);
+    expect((await s.store.get("verifications", w.id))?.imageMaskStatus).toBe("Pending");
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
+    await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
+    const blocked = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
+    expect(blocked.status).toBe(409);
+    const confirmed = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, { decision: "confirm" });
+    expect(confirmed.status).toBe(200);
+    expect((await s.store.get("verificationImages", w.id))?.maskStatus).toBe("Confirmed");
+    const approved = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
+    expect(approved.status).toBe(200);
+    expect((await s.store.get("verifications", w.id))?.status).toBe("Approved");
+  });
+
+  it("deletes an unmasked Aadhaar image and asks the worker to upload a replacement", async () => {
+    const s = await setup("memory");
+    const w = await s.login("9811111172");
+    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
+    await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
+    const review = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, {
+      decision: "reupload", note: "The Aadhaar number is still visible. Please cover the first 8 digits and upload again.",
+    });
+    expect(review.status).toBe(200);
+    expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
+    expect(await s.store.get("verificationSelfies", w.id)).toBeFalsy();
+    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Rejected", imageMaskStatus: "Pending" });
+    const resubmitted = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "5678" } });
+    expect(resubmitted.status).toBe(200);
+    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "5678", imageMaskStatus: "Pending" });
+  });
 
   it("exposes the live selfie only through the admin review endpoint", async () => {
     const s = await setup("memory");
