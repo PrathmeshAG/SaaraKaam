@@ -132,7 +132,7 @@ describe.each<Kind>(["memory", "firestore"])("worker ID check on the %s store", 
       expect(JSON.stringify(data)).not.toContain("base64");
       expect((await s.call("POST", `/admin/verifications/${row.id}/decide`, boss, { decision: "approve" })).status).toBe(409); // open first
       const opened = (await s.call("POST", `/admin/verifications/${row.id}/open`, boss, {})).body;
-      expect(opened["details"].idLast4).toBe(aadhaar().slice(-4));
+      expect(opened["details"].idLast4).toBe("1234");
       expect(opened["details"].idNumber).toBe(""); // Aadhaar is never revealed in full, including to staff
       expect(opened["details"].imageMaskStatus).toBe("Pending");
       expect((await s.call("POST", `/admin/verifications/${row.id}/mask-review`, boss, { decision: "confirm" })).status).toBe(200);
