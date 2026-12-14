@@ -1,29 +1,49 @@
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck } from "lucide-react";
-import { useState } from "react";
+import { BadgeCheck, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IdFields } from "@/components/workers/id-fields";
-import { idProblem, normalizeId } from "@/lib/govid";
-import { apiEnabled } from "@/lib/api";
-import { nowIso, useDemoState } from "@/lib/demo-state";
+import { idProblem, normalizeId, type GovIdType } from "@/lib/govid";
+import { api, apiEnabled } from "@/lib/api";
+import { useDemoState } from "@/lib/demo-state";
 import { myWorker, type IdType } from "@/lib/store";
 
 const TYPES: IdType[] = ["Aadhaar", "PAN", "Voter ID", "Driving licence", "Passport"];
 
-/** The worker asks for an ID check. Staff call, look at the real document, then approve. No ID number or photo is kept. */
+/** The worker asks for an ID check. Proof is submitted to the private server endpoint. */
 export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?: string }) {
-  const { state, dispatch } = useDemoState();
+  const { state } = useDemoState();
   const v = state.verification;
+  const [open, setOpen] = useState(false);
   const [idType, setIdType] = useState<IdType>("Aadhaar");
   const [idNumber, setIdNumber] = useState("");
   const [image, setImage] = useState("");
+  const [selfie, setSelfie] = useState("");
+  const [selfieConsent, setSelfieConsent] = useState(false);
   const [numberError, setNumberError] = useState("");
-  const nameOnId = name;
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const nameOnId = name;
 
-  // Before the first sync "no ID on file" is not known yet: show nothing rather than the form.
+  // Keep the page behind the dialog fixed and close only on Escape or the explicit X.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, busy]);
+
+  // Before the first sync "no ID on file" is not known yet: show nothing rather than the banner.
   if (!verified && !v && apiEnabled && !state.serverLive) return null;
   if (verified)
     return (
@@ -37,61 +57,90 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
         <ViewDetails v={v} name={nameOnId} />
       </div>
     );
-  const submit = (e: React.FormEvent) => {
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = idProblem(idType, idNumber);
+    const problem = idProblem(idType as GovIdType, idNumber);
     setNumberError(problem ?? "");
     if (problem) return;
     if (!image) return setError("Add a clear photo of the ID.");
+    if (!selfie) return setError("Capture a live selfie with the front camera.");
+    if (!selfieConsent) return setError("Please confirm the selfie consent.");
     if (nameOnId.trim().length < 2) return setError("Set your profile name first.");
+    if (!apiEnabled) return setError("ID verification is available when connected to SaaraKaam. Please try again online.");
     setError("");
-    dispatch({
-      type: "submitVerification",
-      idType,
-      idNumber: normalizeId(idNumber),
-      image,
-      nameOnId: nameOnId.trim(),
-      at: nowIso(),
-    });
-    toast.success("ID sent for checking", { description: "We will call you soon." });
-    setIdNumber("");
-    setImage("");
+    setBusy(true);
+    try {
+      const proof = idType === "Aadhaar"
+        ? { idType, idNumber: normalizeId(idNumber), nameOnId: nameOnId.trim(), maskedImage: image, maskConfirmed: true as const, liveSelfie: selfie, selfieConsent: true as const }
+        : { idType, idNumber: normalizeId(idNumber), nameOnId: nameOnId.trim(), image, liveSelfie: selfie, selfieConsent: true as const };
+      await api("/me/verification", { body: proof, timeoutMs: 45_000 });
+      toast.success("ID sent for checking", { description: "Your ID photo and live selfie were received securely." });
+      setOpen(false);
+      window.dispatchEvent(new Event("sabkaam:token"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not submit your ID. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
+
   return (
-    <form
-      className="grid gap-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-900"
-      onSubmit={submit}
-      noValidate
-    >
-      <strong>Get the green “ID verified” tick</strong>
-      <p>
-        Verified workers rank higher. Give the full ID number and a clear photo of the ID. They are stored
-        encrypted and only our verification team can see them. Our team may also call you.
-      </p>
-      <IdFields
-        idType={idType}
-        onIdType={setIdType}
-        idNumber={idNumber}
-        onIdNumber={setIdNumber}
-        image={image}
-        onImage={setImage}
-        numberError={numberError}
-      />
-      <label className="grid gap-1 font-medium">
-        Name as written on the ID
-        <Input value={nameOnId} readOnly aria-readonly className="bg-muted" />
-        <span className="text-xs font-normal">
-          Must be the same as your profile name (your Google sign-in name). You can send your ID
-          details only once. To change them later you will have to contact support.
-        </span>
-      </label>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+        <strong>Get your green ID verified tick</strong>
+        <Button size="sm" onClick={() => { setError(""); setOpen(true); }}>Verify now</Button>
+      </div>
+      {open && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-0 sm:p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="worker-id-dialog-title"
+            className="flex h-full max-h-full w-full flex-col overflow-hidden bg-background shadow-xl sm:h-auto sm:max-h-[min(92dvh,900px)] sm:max-w-2xl sm:rounded-xl"
+          >
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <h2 id="worker-id-dialog-title" className="text-base font-semibold">Verify your ID</h2>
+              <button type="button" aria-label="Close ID verification" disabled={busy} onClick={() => setOpen(false)} className="rounded-md p-2 hover:bg-muted disabled:opacity-50">
+                <X size={20}/>
+              </button>
+            </header>
+            <form onSubmit={submit} noValidate className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="grid gap-3 p-4 text-sm">
+                <p className="text-muted-foreground">
+                  Give the ID details and a clear photo of the ID. Only our verification team can see your ID photo and live selfie. Our team may also call you.
+                </p>
+                <IdFields
+                  idType={idType as GovIdType}
+                  onIdType={(value) => { setIdType(value as IdType); setIdNumber(""); setImage(""); setNumberError(""); }}
+                  idNumber={idNumber}
+                  onIdNumber={setIdNumber}
+                  image={image}
+                  onImage={setImage}
+                  numberError={numberError}
+                  selfie={selfie}
+                  onSelfie={setSelfie}
+                  selfieConsent={selfieConsent}
+                  onSelfieConsent={setSelfieConsent}
+                />
+                <label className="grid gap-1 font-medium">
+                  Name as written on the ID <span className="text-destructive">*</span>
+                  <Input value={nameOnId} readOnly aria-readonly className="bg-muted" />
+                  <span className="text-xs font-normal text-muted-foreground">
+                    Must match your profile name. You can send your ID details only once. To change them later, contact support.
+                  </span>
+                </label>
+                {error && <p className="form-error" role="alert">{error}</p>}
+                <div className="flex justify-end border-t border-border pt-3">
+                  <Button type="submit" disabled={busy}>{busy ? "Submitting securely…" : "Ask for ID check"}</Button>
+                </div>
+              </div>
+            </form>
+          </section>
+        </div>,
+        document.body,
       )}
-      <Button type="submit">Ask for ID check</Button>
-    </form>
+    </>
   );
 }
 
@@ -115,38 +164,21 @@ function ViewDetails({
         {v.status === "Rejected" ? (
           <>
             {v.note || "The details did not match."} Your ID cannot be changed here. Please{" "}
-            <Link to="/support" className="underline">
-              contact support
-            </Link>
-            .
+            <Link to="/support" className="underline">contact support</Link>.
           </>
         ) : (
-          <>
-            The SaaraKaam team will call you on your profile number. Keep the original ID with you. You cannot change the details here; to
-            change them, contact support.
-          </>
+          <>The SaaraKaam team will call you on your profile number. Keep the original ID with you. You cannot change the details here; to change them, contact support.</>
         )}
       </p>
       <details>
         <summary className="cursor-pointer font-medium">View my details</summary>
         <dl className="mt-2 grid grid-cols-2 gap-1">
-          <dt>Name</dt>
-          <dd>{name}</dd>
-          <dt>ID</dt>
-          <dd>
-            {v.idType} ending {v.idLast4}
-          </dd>
-          <dt>Status</dt>
-          <dd>
-            {v.status}
-            {v.decidedBy ? ` by ${v.decidedBy}` : ""}
-          </dd>
-          <dt>Total bookings</dt>
-          <dd>{total}</dd>
-          <dt>Rating</dt>
-          <dd>{mine ? `${mine.rating} (${mine.reviews})` : "-"}</dd>
-          <dt>Jobs done</dt>
-          <dd>{mine?.jobsDone ?? 0}</dd>
+          <dt>Name</dt><dd>{name}</dd>
+          <dt>ID</dt><dd>{v.idType} ending {v.idLast4}</dd>
+          <dt>Status</dt><dd>{v.status}{v.decidedBy ? ` by ${v.decidedBy}` : ""}</dd>
+          <dt>Total bookings</dt><dd>{total}</dd>
+          <dt>Rating</dt><dd>{mine ? `${mine.rating} (${mine.reviews})` : "-"}</dd>
+          <dt>Jobs done</dt><dd>{mine?.jobsDone ?? 0}</dd>
         </dl>
       </details>
     </>
