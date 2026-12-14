@@ -625,6 +625,7 @@ export function WorkerSetupPage() {
                               aria-selected={form.trade === item.slug}
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => {
+                                const pricingKey = item.pricingLike ?? item.slug;
                                 setWorkTypeSearch("");
                                 setWorkTypeOpen(false);
                                 patch({ trade: item.slug, skills: [] });

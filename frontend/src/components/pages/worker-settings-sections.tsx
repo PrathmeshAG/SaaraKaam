@@ -87,7 +87,7 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
       return [key, Number.isSafeInteger(value) && value > 0 ? String(value) : ""];
     })));
     setPriceError("");
-  }, [me.trade, me.jobPrices, pricingSlug]);
+  }, [me.trade, me.jobPrices, pricingSlug, priceSizes]);
   useEffect(() => {
     setInstagram(me.contact.instagram ?? "");
     setFacebook(me.contact.facebook ?? "");

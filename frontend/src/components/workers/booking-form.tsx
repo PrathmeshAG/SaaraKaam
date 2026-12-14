@@ -38,6 +38,7 @@ import {
   serveabilityAtPoint,
   sizesOf,
   workerJobPrice,
+  startFrom,
   tradeOf,
   visitCharge,
 } from "@/lib/workers";
@@ -98,6 +99,7 @@ export function BookingForm({
   const visit = Boolean(size?.visit);
   // Only a price explicitly saved by this worker may be shown or sent as the work estimate.
   const workerPrice = size ? workerJobPrice(worker, size) : null;
+  const hasAnyStartingPrice = startFrom(worker) !== null;
   const estimate = visit ? visitCharge(worker) : (workerPrice ?? 0);
   // Is this worker able to come to the chosen address? Checked again on the server when the request is sent.
   const fit = !anonymous && validPin(pin) ? serveabilityAtPoint(worker, pin, Math.max(estimate, workerPrice ?? 0), city, area) : null;
@@ -294,8 +296,10 @@ export function BookingForm({
             ? workerPrice !== null
               ? `Indicative starting price ${formatINR(workerPrice)}. The worker will inspect the work and confirm the final amount; payment goes directly to the worker. The visit charge is separate.`
               : "The worker will inspect the work. Final price worker confirm karega; the visit charge is separate."
-            : workerPrice !== null
-              ? `Indicative starting price ${formatINR(workerPrice)}; the worker will confirm the final amount before work starts. Payment for the work goes directly to the worker.`
+            : hasAnyStartingPrice
+              ? workerPrice !== null
+                ? `Indicative starting price ${formatINR(workerPrice)}; the worker will confirm the final amount before work starts. Payment for the work goes directly to the worker.`
+                : "Indicative starting prices are shown for selected work types. The worker will confirm the final amount; payment goes directly to the worker."
               : "Final price worker confirm karega."}
         </p>
 
@@ -549,7 +553,7 @@ export function BookingForm({
           {anonymous
             ? "The visit charge depends on the worker who accepts and is shown before you pay. It is a separate visit and assessment charge and is not adjusted against the work price. "
             : "The platform confirms the visit charge after the request is created and shows the exact amount before payment. It is based on the worker's experience, ratings and reliability, not distance. "}
-          {workerPrice !== null
+          {hasAnyStartingPrice
             ? `The starting price is indicative. Agree on the final work price with ${first} before work begins. SaaraKaam only connects you; pay the work amount directly to the workman.`
             : "Final price worker confirm karega."}
         </p>
