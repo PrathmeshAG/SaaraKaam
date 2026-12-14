@@ -42,7 +42,7 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
     };
   }, [open, busy]);
 
-  const cardState = getWorkerVerificationCardState({ verified, verification: v, serverLive: state.serverLive });
+  const cardState = getWorkerVerificationCardState({ verified, verification: v, serverLive: state.serverLive, apiEnabled });
 
   if (cardState === "checking")
     return <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700" role="status">Checking your ID verification status…</p>;
