@@ -3,7 +3,6 @@ import { chromium } from "playwright";
 const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 try {
-const image = null;
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   const context = await browser.newContext({ viewport });
