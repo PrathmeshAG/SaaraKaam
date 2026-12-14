@@ -13,6 +13,8 @@ type Suggestion = { id: string; primary: string; secondary: string; prediction: 
 
 export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [anchorRect, setAnchorRect] = useState<{ top: number; left: number; right: number; bottom: number; height: number } | null>(null);
   const [current, setCurrent] = useState(() => readBrowseLocation(profileCity));
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -28,7 +30,30 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
   }, [profileCity]);
 
   useEffect(() => {
-    if (!open) return;
+    const openPicker = () => {
+      setCurrent(readBrowseLocation(profileCity));
+      setQuery("");
+      setNotice("");
+      setOpen(true);
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (rect) setAnchorRect({ top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom, height: rect.height });
+    };
+    window.addEventListener("saarakaam:open-location-picker", openPicker);
+    return () => window.removeEventListener("saarakaam:open-location-picker", openPicker);
+  }, [profileCity]);
+
+  useEffect(() => {
+    if (!open) {
+      setAnchorRect(null);
+      return;
+    }
+    const syncAnchor = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (rect) setAnchorRect({ top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom, height: rect.height });
+    };
+    syncAnchor();
+    window.addEventListener("resize", syncAnchor);
+    window.addEventListener("scroll", syncAnchor, true);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const viewport = window.visualViewport;
@@ -46,6 +71,8 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
       viewport?.removeEventListener("scroll", syncViewport);
       document.documentElement.style.removeProperty("--area-picker-viewport-height");
       document.documentElement.style.removeProperty("--area-picker-viewport-bottom");
+      window.removeEventListener("resize", syncAnchor);
+      window.removeEventListener("scroll", syncAnchor, true);
     };
   }, [open]);
 
@@ -141,6 +168,8 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
   return <Popover open={open} onOpenChange={(next) => {
     setOpen(next);
     if (next) {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (rect) setAnchorRect({ top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom, height: rect.height });
       setCurrent(readBrowseLocation(profileCity));
       setQuery("");
       setNotice("");
@@ -150,13 +179,21 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
     }
   }}>
     <PopoverTrigger asChild>
-      <button type="button" className={`location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5 ${open ? "is-location-picker-open" : ""}`} aria-label={`Change locality. Currently ${label}`} aria-expanded={open}>
+      <button ref={triggerRef} type="button" className={`location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5 ${open ? "is-location-picker-open" : ""}`} aria-label={`Change locality. Currently ${label}`} aria-expanded={open}>
         <span className="location-dot" />
         <span className="location-text"><strong title={label}>{label}</strong><small>Find workers</small></span>
         <ChevronDown size={14} />
       </button>
     </PopoverTrigger>
-    {open && typeof document !== "undefined" && createPortal(<button type="button" className="area-picker-overlay" aria-label="Close location picker" tabIndex={-1} onClick={() => setOpen(false)} />, document.body)}
+    {open && anchorRect && typeof document !== "undefined" && createPortal(
+      <div className="area-picker-overlay" aria-hidden="true">
+        <div className="area-picker-shade" style={{ top: 0, left: 0, width: "100%", height: anchorRect.top }} onClick={() => setOpen(false)} />
+        <div className="area-picker-shade" style={{ top: anchorRect.top, left: 0, width: anchorRect.left, height: anchorRect.height }} onClick={() => setOpen(false)} />
+        <div className="area-picker-shade" style={{ top: anchorRect.top, left: anchorRect.right, width: Math.max(0, window.innerWidth - anchorRect.right), height: anchorRect.height }} onClick={() => setOpen(false)} />
+        <div className="area-picker-shade" style={{ top: anchorRect.bottom, left: 0, width: "100%", height: Math.max(0, window.innerHeight - anchorRect.bottom) }} onClick={() => setOpen(false)} />
+      </div>,
+      document.body,
+    )}
     <PopoverContent align="start" sideOffset={8} className="locality-popover area-location-popover" onOpenAutoFocus={(event) => event.preventDefault()}>
       <div className="area-picker-top">
         <div className="area-picker-heading"><strong>Change location</strong></div>
