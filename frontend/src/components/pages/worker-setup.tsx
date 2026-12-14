@@ -180,6 +180,7 @@ export function WorkerSetupPage() {
   const [idType, setIdType] = useState<IdType>(state.verification?.idType ?? "Aadhaar");
   const [idNumber, setIdNumber] = useState("");
   const [idImage, setIdImage] = useState("");
+  const [maskConfirmationPending, setMaskConfirmationPending] = useState(false);
   const [liveSelfie, setLiveSelfie] = useState("");
   const [selfieConsent, setSelfieConsent] = useState(false);
   const idOnFile = Boolean(state.verification && state.verification.status !== "Rejected");
@@ -327,7 +328,8 @@ export function WorkerSetupPage() {
       if (needsId) {
         const problem = idProblem(idType, idNumber);
         if (problem) e["idNumber"] = problem;
-        if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
+        if (maskConfirmationPending) e["idImage"] = "Black box pehle 8 digits par rakho aur 'Confirm masked photo' dabao.";
+        else if (!idImage) e["idImage"] = "ID ki photo lagao.";
         if (!liveSelfie) e["liveSelfie"] = "Capture a live selfie with the front camera.";
         if (!selfieConsent) e["selfieConsent"] = "Please confirm the selfie consent.";
       }
@@ -1003,11 +1005,12 @@ export function WorkerSetupPage() {
                   </p>
                   <IdFields
                     idType={idType}
-                    onIdType={(value) => { setIdType(value); setIdNumber(""); setIdImage(""); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; delete next["idImage"]; return next; }); invalidateStep(3); }}
+                    onIdType={(value) => { setIdType(value); setIdNumber(""); setIdImage(""); setMaskConfirmationPending(false); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; delete next["idImage"]; return next; }); invalidateStep(3); }}
                     idNumber={idNumber}
                     onIdNumber={(value) => { setIdNumber(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(3); }}
                     image={idImage}
                     onImage={(value) => { setIdImage(value); setErrors((current) => { const next = { ...current }; delete next["idImage"]; return next; }); invalidateStep(3); }}
+                    onMaskConfirmationPending={(pending) => { setMaskConfirmationPending(pending); setErrors((current) => { const next = { ...current }; delete next["idImage"]; return next; }); }}
                     numberError={errors["idNumber"]}
                     imageError={errors["idImage"]}
                     selfie={liveSelfie}
