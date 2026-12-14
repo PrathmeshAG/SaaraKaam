@@ -2,6 +2,7 @@ import { buildApp } from "../src/app-builder.js";
 import { devVerifier } from "../src/auth.js";
 import { Core } from "../src/core.js";
 import { config } from "../src/config.js";
+import { findServiceCity } from "../src/shared/service-cities.js";
 import { FirestoreStore } from "../src/store/firestore.js";
 import { MemoryStore } from "../src/store/memory.js";
 import { FakeFirestore } from "./fake-firestore.js";
@@ -17,10 +18,21 @@ export async function setup(kind: Kind = "memory") {
   await core.init();
   const app = buildApp(core, devVerifier);
   const call = async (method: string, url: string, token: string | null, payload?: unknown) => {
+    const body = payload && typeof payload === "object" && !Array.isArray(payload)
+      ? payload as Record<string, unknown>
+      : null;
+    const city = body && url === "/me/worker" && typeof body.city === "string"
+      ? findServiceCity(body.city)
+      : undefined;
+    // Worker registration requires a map pin. Default fixtures to their city centre,
+    // while preserving explicit coordinates in tests that exercise location matching.
+    const requestPayload = body && city
+      ? { ...body, lat: body.lat ?? city.lat, lng: body.lng ?? city.lng }
+      : payload;
     const res = await app.inject({
       method: method as "GET",
       url,
-      ...(payload !== undefined ? { payload: payload as object } : {}),
+      ...(requestPayload !== undefined ? { payload: requestPayload as object } : {}),
       headers: token ? { authorization: `Bearer ${token}` } : {},
     });
     return { status: res.statusCode, body: (res.body ? res.json() : {}) as Record<string, any> };
