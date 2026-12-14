@@ -12,7 +12,8 @@ export const config = {
   port: Number(env["PORT"] ?? 8787),
   corsOrigins: (env["CORS_ORIGINS"] ?? "http://127.0.0.1:5173,http://localhost:5173")
     .split(",")
-    .map((s) => s.trim())
+    // A trailing slash or a path in CORS_ORIGINS never matches the browser's Origin, so every request looked like "no network".
+    .map((s) => s.trim().replace(/\/+$/, ""))
     .filter(Boolean),
   jwtSecret: env["JWT_SECRET"] ?? "dev-only-secret-dev-only-secret-dev-only",
   store: (env["STORE"] ?? "memory") as StoreKind,

@@ -158,7 +158,7 @@ export function formFrom(
 
 export function WorkerSetupPage() {
   const { state, me, saveWorker } = useDemoState();
-  const { categories } = useCategories();
+  const { categories, failed: categoriesFailed, refresh: reloadCategories } = useCategories();
   const [workTypeSearch, setWorkTypeSearch] = useState("");
   const [workTypeOpen, setWorkTypeOpen] = useState(false);
   const [otherOpen, setOtherOpen] = useState(false);
@@ -593,6 +593,12 @@ export function WorkerSetupPage() {
                           ))}
                           {matchingCategories.length === 0 && (
                             <p className="px-3 py-2 text-sm text-muted-foreground">No matching work type found.</p>
+                          )}
+                          {categoriesFailed && (
+                            <p className="px-3 py-2 text-xs text-muted-foreground">
+                              Could not load the full list. Showing basic work types.{" "}
+                              <button type="button" className="underline" onMouseDown={(e) => e.preventDefault()} onClick={() => { void reloadCategories(); }}>Try again</button>
+                            </p>
                           )}
                         </div>
                       )}

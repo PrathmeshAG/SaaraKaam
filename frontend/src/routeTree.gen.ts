@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SeoSlugRouteImport } from './routes/$seoSlug'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as AdminRouteImport } from './routes/admin'
@@ -19,6 +20,7 @@ import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as JobsRouteImport } from './routes/jobs'
+import { Route as LocationsRouteImport } from './routes/locations'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PaymentsRouteImport } from './routes/payments'
@@ -38,12 +40,14 @@ import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminBookingsRouteImport } from './routes/admin.bookings'
 import { Route as AdminBusinessesRouteImport } from './routes/admin.businesses'
 import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
+import { Route as AdminDeletedAccountsRouteImport } from './routes/admin.deleted-accounts'
 import { Route as AdminDisputesRouteImport } from './routes/admin.disputes'
 import { Route as AdminFraudRouteImport } from './routes/admin.fraud'
 import { Route as AdminLegalRouteImport } from './routes/admin.legal'
 import { Route as AdminListingsRouteImport } from './routes/admin.listings'
 import { Route as AdminMoneyRouteImport } from './routes/admin.money'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminPricingRouteImport } from './routes/admin.pricing'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminTeamRouteImport } from './routes/admin.team'
@@ -64,6 +68,11 @@ import { Route as WorkersWorkerIdRouteImport } from './routes/workers.$workerId_
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SeoSlugRoute = SeoSlugRouteImport.update({
+  id: '/$seoSlug',
+  path: '/$seoSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -109,6 +118,11 @@ const HistoryRoute = HistoryRouteImport.update({
 const JobsRoute = JobsRouteImport.update({
   id: '/jobs',
   path: '/jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocationsRoute = LocationsRouteImport.update({
+  id: '/locations',
+  path: '/locations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MessagesRoute = MessagesRouteImport.update({
@@ -206,6 +220,11 @@ const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
   path: '/categories',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminDeletedAccountsRoute = AdminDeletedAccountsRouteImport.update({
+  id: '/deleted-accounts',
+  path: '/deleted-accounts',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminDisputesRoute = AdminDisputesRouteImport.update({
   id: '/disputes',
   path: '/disputes',
@@ -234,6 +253,11 @@ const AdminMoneyRoute = AdminMoneyRouteImport.update({
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPricingRoute = AdminPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
@@ -319,6 +343,7 @@ const WorkersWorkerIdRoute = WorkersWorkerIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$seoSlug': typeof SeoSlugRoute
   '/about': typeof AboutRoute
   '/activity': typeof ActivityRoute
   '/admin': typeof AdminRouteWithChildren
@@ -328,6 +353,7 @@ export interface FileRoutesByFullPath {
   '/explore': typeof ExploreRoute
   '/history': typeof HistoryRoute
   '/jobs': typeof JobsRouteWithChildren
+  '/locations': typeof LocationsRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/payments': typeof PaymentsRoute
@@ -346,12 +372,14 @@ export interface FileRoutesByFullPath {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/businesses': typeof AdminBusinessesRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/deleted-accounts': typeof AdminDeletedAccountsRoute
   '/admin/disputes': typeof AdminDisputesRoute
   '/admin/fraud': typeof AdminFraudRoute
   '/admin/legal': typeof AdminLegalRoute
   '/admin/listings': typeof AdminListingsRoute
   '/admin/money': typeof AdminMoneyRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pricing': typeof AdminPricingRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/team': typeof AdminTeamRoute
@@ -372,6 +400,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$seoSlug': typeof SeoSlugRoute
   '/about': typeof AboutRoute
   '/activity': typeof ActivityRoute
   '/business': typeof BusinessRoute
@@ -379,6 +408,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/explore': typeof ExploreRoute
   '/history': typeof HistoryRoute
+  '/locations': typeof LocationsRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/payments': typeof PaymentsRoute
@@ -394,12 +424,14 @@ export interface FileRoutesByTo {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/businesses': typeof AdminBusinessesRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/deleted-accounts': typeof AdminDeletedAccountsRoute
   '/admin/disputes': typeof AdminDisputesRoute
   '/admin/fraud': typeof AdminFraudRoute
   '/admin/legal': typeof AdminLegalRoute
   '/admin/listings': typeof AdminListingsRoute
   '/admin/money': typeof AdminMoneyRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pricing': typeof AdminPricingRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/team': typeof AdminTeamRoute
@@ -421,6 +453,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$seoSlug': typeof SeoSlugRoute
   '/about': typeof AboutRoute
   '/activity': typeof ActivityRoute
   '/admin': typeof AdminRouteWithChildren
@@ -430,6 +463,7 @@ export interface FileRoutesById {
   '/explore': typeof ExploreRoute
   '/history': typeof HistoryRoute
   '/jobs': typeof JobsRouteWithChildren
+  '/locations': typeof LocationsRoute
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/payments': typeof PaymentsRoute
@@ -448,12 +482,14 @@ export interface FileRoutesById {
   '/admin/bookings': typeof AdminBookingsRoute
   '/admin/businesses': typeof AdminBusinessesRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/deleted-accounts': typeof AdminDeletedAccountsRoute
   '/admin/disputes': typeof AdminDisputesRoute
   '/admin/fraud': typeof AdminFraudRoute
   '/admin/legal': typeof AdminLegalRoute
   '/admin/listings': typeof AdminListingsRoute
   '/admin/money': typeof AdminMoneyRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pricing': typeof AdminPricingRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/team': typeof AdminTeamRoute
@@ -476,6 +512,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$seoSlug'
     | '/about'
     | '/activity'
     | '/admin'
@@ -485,6 +522,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/history'
     | '/jobs'
+    | '/locations'
     | '/messages'
     | '/notifications'
     | '/payments'
@@ -503,12 +541,14 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/businesses'
     | '/admin/categories'
+    | '/admin/deleted-accounts'
     | '/admin/disputes'
     | '/admin/fraud'
     | '/admin/legal'
     | '/admin/listings'
     | '/admin/money'
     | '/admin/payments'
+    | '/admin/pricing'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/team'
@@ -529,6 +569,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$seoSlug'
     | '/about'
     | '/activity'
     | '/business'
@@ -536,6 +577,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/explore'
     | '/history'
+    | '/locations'
     | '/messages'
     | '/notifications'
     | '/payments'
@@ -551,12 +593,14 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/businesses'
     | '/admin/categories'
+    | '/admin/deleted-accounts'
     | '/admin/disputes'
     | '/admin/fraud'
     | '/admin/legal'
     | '/admin/listings'
     | '/admin/money'
     | '/admin/payments'
+    | '/admin/pricing'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/team'
@@ -577,6 +621,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$seoSlug'
     | '/about'
     | '/activity'
     | '/admin'
@@ -586,6 +631,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/history'
     | '/jobs'
+    | '/locations'
     | '/messages'
     | '/notifications'
     | '/payments'
@@ -604,12 +650,14 @@ export interface FileRouteTypes {
     | '/admin/bookings'
     | '/admin/businesses'
     | '/admin/categories'
+    | '/admin/deleted-accounts'
     | '/admin/disputes'
     | '/admin/fraud'
     | '/admin/legal'
     | '/admin/listings'
     | '/admin/money'
     | '/admin/payments'
+    | '/admin/pricing'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/team'
@@ -631,6 +679,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SeoSlugRoute: typeof SeoSlugRoute
   AboutRoute: typeof AboutRoute
   ActivityRoute: typeof ActivityRoute
   AdminRoute: typeof AdminRouteWithChildren
@@ -640,6 +689,7 @@ export interface RootRouteChildren {
   ExploreRoute: typeof ExploreRoute
   HistoryRoute: typeof HistoryRoute
   JobsRoute: typeof JobsRouteWithChildren
+  LocationsRoute: typeof LocationsRoute
   MessagesRoute: typeof MessagesRoute
   NotificationsRoute: typeof NotificationsRoute
   PaymentsRoute: typeof PaymentsRoute
@@ -664,6 +714,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$seoSlug': {
+      id: '/$seoSlug'
+      path: '/$seoSlug'
+      fullPath: '/$seoSlug'
+      preLoaderRoute: typeof SeoSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -727,6 +784,13 @@ declare module '@tanstack/react-router' {
       path: '/jobs'
       fullPath: '/jobs'
       preLoaderRoute: typeof JobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/locations': {
+      id: '/locations'
+      path: '/locations'
+      fullPath: '/locations'
+      preLoaderRoute: typeof LocationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/messages': {
@@ -862,6 +926,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCategoriesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/deleted-accounts': {
+      id: '/admin/deleted-accounts'
+      path: '/deleted-accounts'
+      fullPath: '/admin/deleted-accounts'
+      preLoaderRoute: typeof AdminDeletedAccountsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/disputes': {
       id: '/admin/disputes'
       path: '/disputes'
@@ -902,6 +973,13 @@ declare module '@tanstack/react-router' {
       path: '/payments'
       fullPath: '/admin/payments'
       preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/pricing': {
+      id: '/admin/pricing'
+      path: '/pricing'
+      fullPath: '/admin/pricing'
+      preLoaderRoute: typeof AdminPricingRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/reports': {
@@ -1026,12 +1104,14 @@ interface AdminRouteChildren {
   AdminBookingsRoute: typeof AdminBookingsRoute
   AdminBusinessesRoute: typeof AdminBusinessesRoute
   AdminCategoriesRoute: typeof AdminCategoriesRoute
+  AdminDeletedAccountsRoute: typeof AdminDeletedAccountsRoute
   AdminDisputesRoute: typeof AdminDisputesRoute
   AdminFraudRoute: typeof AdminFraudRoute
   AdminLegalRoute: typeof AdminLegalRoute
   AdminListingsRoute: typeof AdminListingsRoute
   AdminMoneyRoute: typeof AdminMoneyRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminPricingRoute: typeof AdminPricingRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminTeamRoute: typeof AdminTeamRoute
@@ -1047,12 +1127,14 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminBookingsRoute: AdminBookingsRoute,
   AdminBusinessesRoute: AdminBusinessesRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
+  AdminDeletedAccountsRoute: AdminDeletedAccountsRoute,
   AdminDisputesRoute: AdminDisputesRoute,
   AdminFraudRoute: AdminFraudRoute,
   AdminLegalRoute: AdminLegalRoute,
   AdminListingsRoute: AdminListingsRoute,
   AdminMoneyRoute: AdminMoneyRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminPricingRoute: AdminPricingRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminTeamRoute: AdminTeamRoute,
@@ -1117,6 +1199,7 @@ const WorkersRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SeoSlugRoute: SeoSlugRoute,
   AboutRoute: AboutRoute,
   ActivityRoute: ActivityRoute,
   AdminRoute: AdminRouteWithChildren,
@@ -1126,6 +1209,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreRoute: ExploreRoute,
   HistoryRoute: HistoryRoute,
   JobsRoute: JobsRouteWithChildren,
+  LocationsRoute: LocationsRoute,
   MessagesRoute: MessagesRoute,
   NotificationsRoute: NotificationsRoute,
   PaymentsRoute: PaymentsRoute,

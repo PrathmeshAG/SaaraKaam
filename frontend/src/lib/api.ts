@@ -70,7 +70,7 @@ export async function api<T>(
 ): Promise<T> {
   const token = init.admin ? getAdminToken() : getToken();
   const method = init.method ?? (init.body ? "POST" : "GET");
-  const tries = (init.retries ?? (method === "GET" ? 2 : 0)) + 1;
+  const tries = (init.retries ?? (method === "GET" ? 3 : 0)) + 1;
   for (let attempt = 1; ; attempt += 1) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) throw new ApiError(OFFLINE_MESSAGE, 0);
     const ctl = new AbortController();
@@ -78,7 +78,7 @@ export async function api<T>(
     const timer = setTimeout(() => {
       timedOut = true;
       ctl.abort();
-    }, init.timeoutMs ?? 30_000);
+    }, init.timeoutMs ?? (method === "GET" ? 45_000 : 30_000)); // a sleeping free server needs up to ~40 s to wake
     try {
       const res = await fetch(`${BASE}${path}`, {
         method,
@@ -104,6 +104,14 @@ export async function api<T>(
       await sleep(700 * attempt);
     }
   }
+}
+
+/** Wakes a sleeping free server early, so the first real request does not have to wait for it. Safe to call many times. */
+let warmed = false;
+export function warmUpApi() {
+  if (warmed || !apiEnabled || typeof window === "undefined") return;
+  warmed = true;
+  void fetch(`${BASE}/health`, { cache: "no-store" }).catch(() => { warmed = false; });
 }
 
 export type ApiUser = {

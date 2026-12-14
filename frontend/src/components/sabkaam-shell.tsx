@@ -1,4 +1,4 @@
-import { apiEnabled } from "@/lib/api";
+import { apiEnabled, warmUpApi } from "@/lib/api";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
@@ -118,6 +118,7 @@ function LocationPrompt() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+  useEffect(() => { warmUpApi(); }, []);
   const skip =
     pathname.startsWith("/admin") || pathname.startsWith("/staff") || pathname === "/welcome";
   const open = ready && !skip && state.profile.placeSet !== true;
