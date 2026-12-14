@@ -56,11 +56,11 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
   };
   const confirmMask=async()=>{if(!draft)return;setBusy(true);setProblem("");try{const masked=await maskAadhaarPhoto(draft.file,draft.box);URL.revokeObjectURL(draft.previewUrl);setDraft(null);onImage(masked);}catch(e){setProblem(e instanceof Error?e.message:"Could not mask this photo.");}finally{setBusy(false);}};
   return <>
-    <div className="grid gap-1 text-sm font-medium"><span>ID type <span className="text-destructive">*</span></span>
-      <details className="worker-id-type-picker"><summary aria-label="Choose ID type">{idType}</summary>
-        <div className="worker-id-type-options" role="listbox" aria-label="ID type">{ID_TYPES.map(t=><button key={t} type="button" role="option" aria-selected={idType===t} onClick={e=>{if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);setDraft(null);onImage("");onIdNumber("");setProblem("");onIdType(t);e.currentTarget.closest("details")?.removeAttribute("open");}}>{t}</button>)}</div>
-      </details>
-    </div>
+    <label className="grid gap-1 text-sm font-medium">ID type <span className="text-destructive">*</span>
+      <select aria-label="ID type" className="settings-select w-full" value={idType} onChange={e=>{const value=e.target.value as GovIdType;if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);setDraft(null);onImage("");onIdNumber("");setProblem("");onIdType(value);}}>
+        {ID_TYPES.map(t=><option key={t} value={t}>{t}</option>)}
+      </select>
+    </label>
     <label className="grid gap-1 text-sm font-medium">{idType==="Aadhaar"?"Last 4 Aadhaar digits":idType+" number"} <span className="text-destructive">*</span>
       <Input value={idNumber} maxLength={idType==="Aadhaar"?4:24} inputMode={idType==="Aadhaar"?"numeric":undefined} autoComplete="off" autoCapitalize="characters" placeholder={idType==="Aadhaar"?"1234":idExample(idType)} onChange={e=>onIdNumber(idType==="Aadhaar"?e.target.value.replace(/\D/g,"").slice(0,4):e.target.value)} aria-invalid={Boolean(numberError)}/>
       <span className="text-xs font-normal text-muted-foreground">{idType==="Aadhaar"?"Enter only the last 4 digits. Never type the full number.":idHint(idType)}</span>
