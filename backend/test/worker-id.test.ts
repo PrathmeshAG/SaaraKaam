@@ -35,7 +35,11 @@ describe("ID number rules", () => {
     expect(sealed).not.toContain("ABCDE");
     expect(openSealed(sealed, "secret-one-secret-one-secret-one")).toBe("ABCDE1234F");
     expect(openSealed(sealed, "secret-two-secret-two-secret-two")).toBeNull();
-    expect(openSealed(sealed.slice(0, -2) + "xx", "secret-one-secret-one-secret-one")).toBeNull();
+    const parts = sealed.split(".");
+    const ciphertext = Buffer.from(parts[2]!, "base64url");
+    ciphertext[0] = ciphertext[0]! ^ 0x01;
+    parts[2] = ciphertext.toString("base64url");
+    expect(openSealed(parts.join("."), "secret-one-secret-one-secret-one")).toBeNull();
   });
 });
 

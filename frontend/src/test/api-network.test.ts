@@ -1,11 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, OFFLINE_MESSAGE, WEAK_NETWORK_MESSAGE, api, isNetworkError } from "@/lib/api";
+import { ApiError, DEFAULT_API_BASE, OFFLINE_MESSAGE, WEAK_NETWORK_MESSAGE, api, isNetworkError, resolveApiBase } from "@/lib/api";
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("API base URL resolution", () => {
+  it("uses the configured URL or Render backend for production builds", () => {
+    expect(resolveApiBase("https://api.example.com/", true)).toBe("https://api.example.com");
+    expect(resolveApiBase("", true)).toBe(DEFAULT_API_BASE);
+    expect(resolveApiBase(undefined, true)).toBe(DEFAULT_API_BASE);
+    expect(resolveApiBase(undefined, false)).toBe("");
+  });
 });
 
 describe("api on a weak connection", () => {

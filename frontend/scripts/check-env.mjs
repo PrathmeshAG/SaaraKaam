@@ -28,7 +28,7 @@ if (online && /localhost|127\.0\.0\.1|0\.0\.0\.0/.test(api)) {
   process.exit(1);
 }
 if (online && !api) {
-  console.warn(
-    "\nNote: VITE_API_URL is empty, so this build runs in DEMO mode (no backend, nothing is saved).\n",
+  console.info(
+    "\nVITE_API_URL is not set; production uses the built-in SaaraKaam API URL.\n",
   );
 }

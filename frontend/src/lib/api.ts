@@ -1,5 +1,10 @@
-// Talks to the SaaraKaam backend. When VITE_API_URL is not set the app stays in demo mode.
-const BASE = (import.meta.env["VITE_API_URL"] as string | undefined)?.replace(/\/$/, "") ?? "";
+// Production always has a real backend, even when the hosting build omits VITE_API_URL.
+export const DEFAULT_API_BASE = "https://sabkaam-api.onrender.com";
+export function resolveApiBase(configured: string | undefined, production: boolean): string {
+  const value = configured?.trim().replace(/\/+$/, "");
+  return value || (production ? DEFAULT_API_BASE : "");
+}
+const BASE = resolveApiBase(import.meta.env["VITE_API_URL"] as string | undefined, import.meta.env.PROD);
 const TOKEN_KEY = "sab-kaam-token";
 
 export const apiEnabled = BASE !== "";
