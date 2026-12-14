@@ -124,8 +124,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   // Re-open the saved worker to cover the existing-profile edit path as well.
   await page.goto(base + "/worker/setup", { waitUntil: "networkidle" });
   await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => (document.querySelector('input[autocomplete="name"]')?.value ?? "").includes("Playwright Test Worker"), null, { timeout: 15000 });
   if (!(await page.locator('input[autocomplete="name"]').inputValue()).includes("Playwright Test Worker"))
-    throw new Error("Saved worker details did not load in edit mode.");
+    throw new Error("Saved worker details did not load in edit mode. URL=" + page.url());
   if (await page.getByRole("button", { name: /Add full-day rate|Add another price/ }).count())
     throw new Error("Legacy pricing controls reappeared while editing an existing worker.");
   if (viewport.width >= 1024 && await page.getByText("Location not specified").count())
