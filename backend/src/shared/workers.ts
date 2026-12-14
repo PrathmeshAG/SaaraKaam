@@ -306,8 +306,13 @@ export const JOB_SIZES: Record<string, readonly JobSize[]> = {
   ],
 };
 export const sizesOf = (key: string): readonly JobSize[] => JOB_SIZES[key] ?? [];
-/** Indicative platform estimate: midpoint of the service/size range, rounded to ₹100. Not a worker quote or historical average. */
-export const sizeEstimate = (size: JobSize) => Math.round((size.from + size.to) / 2 / 100) * 100;
+/** Stable key shared by Settings inputs and customer-facing work cards. */
+export const jobPriceKey = (size: Pick<JobSize, "label">): string =>
+  size.label.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const workerJobPrice = (worker: Pick<Worker, "jobPrices">, size: Pick<JobSize, "label">): number | null => {
+  const value = worker.jobPrices?.[jobPriceKey(size)];
+  return Number.isSafeInteger(value) && value > 0 && value <= 100_000 ? value : null;
+};
 
 export const tradeOf = (key: string): Trade | undefined => TRADES.find((t) => t.key === key);
 export const isTradeKey = (key: string): key is TradeKey => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key);
@@ -366,8 +371,10 @@ export type Worker = {
   experienceYears: number;
   languages: string[];
   skills: string[];
-  /** Starting price in rupees, for the trade's unit. */
+  /** Legacy compatibility field; not used as a customer-facing starting price. */
   price: number;
+  /** Worker-entered starting prices keyed by stable work-card slug. */
+  jobPrices?: Record<string, number> | undefined;
   /** Full-day rate, 0 when the worker does not quote one. */
   dayRate: number;
   /** Worker-selected visit fee in rupees. 0 = free visit. Missing = platform-calculated from experience, rating and reliability. */
@@ -470,8 +477,7 @@ export type Serveability = {
  * the order is big enough. A budget of 0 means "not told yet", which is reported as `needsBudget`.
  */
 export function serveability(worker: Worker, city: string, budget = 0, _area = ""): Serveability {
-  // Match backend bookingProblem(): worker starting price contributes to outstation minimum-order eligibility.
-  budget = Math.max(budget, worker.price);
+  // Only a customer-entered booking budget affects outstation eligibility.
   const { travel } = worker;
   if (worker.city.toLowerCase() === city.trim().toLowerCase()) {
     return {
@@ -695,12 +701,10 @@ export const visitFor = (
   newWorkerVisits: number,
 ) => (isFreeVisit(w, newWorkerVisits) ? 0 : visitCharge(w));
 
-/** Customer-facing starting price. Legacy extra prices remain stored but are not displayed. */
-export function startFrom(w: Pick<Worker, "price"> & { priceTiers?: PriceTier[] | undefined }): {
-  amount: number;
-  tier: string;
-} {
-  return { amount: w.price > 0 ? w.price : 0, tier: "" };
+/** Lowest valid starting price explicitly entered by the worker, or null when none is saved. */
+export function startFrom(w: Pick<Worker, "jobPrices">): number | null {
+  const values = Object.values(w.jobPrices ?? {}).filter((value) => Number.isSafeInteger(value) && value > 0 && value <= 100_000);
+  return values.length ? Math.min(...values) : null;
 }
 
 export type RankContext = {
@@ -819,7 +823,7 @@ export function sortWorkers(list: readonly Worker[], sort: WorkerSort, ctx: Rank
     "Best match": () => 0,
     "Top rated": (a, b) => adjustedRating(b) - adjustedRating(a) || b.reviews - a.reviews,
     "Most experienced": (a, b) => b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears,
-    "Lowest price": (a, b) => a.price - b.price,
+    "Lowest price": (a, b) => (startFrom(a) ?? Infinity) - (startFrom(b) ?? Infinity),
     "Fastest reply": (a, b) => a.responseMins - b.responseMins,
   };
   return [...list].sort(by[sort]);
@@ -851,12 +855,6 @@ export function profileChecks(w: Worker): Check[] {
       label: "At least 3 skills",
       done: w.skills.length >= 3,
       hint: "Pick the jobs you take.",
-    },
-    {
-      key: "price",
-      label: "Starting price",
-      done: w.price > 0,
-      hint: "Customers want a clear starting price.",
     },
     {
       key: "work",
