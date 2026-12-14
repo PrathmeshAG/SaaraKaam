@@ -12,6 +12,7 @@ import { isIos, isStandalone, registerWorker } from "@/lib/push";
 import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, sizesOf, type Worker } from "@/lib/workers";
 import { useCategories } from "@/lib/use-categories";
 import { serverMode } from "@/lib/server-sync";
+import { ServicePreferencesCard, type ServicePreferences } from "@/components/workers/service-preferences-card";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
@@ -81,6 +82,18 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
   const [saving, setSaving] = useState(false);
   const [priceValues, setPriceValues] = useState<Record<string, string>>({});
   const [priceError, setPriceError] = useState("");
+  const [servicePreferences, setServicePreferences] = useState<ServicePreferences>({
+    acceptsUrgent: me.acceptsUrgent ?? false,
+    accepting: me.accepting ?? true,
+    availableToday: me.availableToday ?? true,
+  });
+  useEffect(() => {
+    setServicePreferences({
+      acceptsUrgent: me.acceptsUrgent ?? false,
+      accepting: me.accepting ?? true,
+      availableToday: me.availableToday ?? true,
+    });
+  }, [me.acceptsUrgent, me.accepting, me.availableToday]);
   useEffect(() => {
     setPriceValues(Object.fromEntries(priceSizes.map((size) => {
       const key = jobPriceKey(size);
@@ -242,6 +255,13 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
         {priceError && <p className="text-xs text-destructive" role="alert">{priceError}</p>}
         <Button type="button" className="w-full sm:w-fit" disabled={saving} onClick={savePrices}>Save prices</Button>
       </section>
+
+      <ServicePreferencesCard
+        values={servicePreferences}
+        onChange={setServicePreferences}
+        saving={saving}
+        onSave={() => void save({ ...me, ...servicePreferences }, "Service preferences saved")}
+      />
 
       <section className={card}>
         <h3 className="font-semibold">Booking notifications</h3>
