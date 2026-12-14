@@ -7,7 +7,6 @@ import { Illustration } from "@/components/illustration";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LocationPinPicker } from "@/components/location-pin-picker";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { ServicePreferencesCard } from "@/components/workers/service-preferences-card";
