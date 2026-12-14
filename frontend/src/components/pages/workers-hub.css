@@ -141,3 +141,100 @@ body.workers-hub-active .v2-search { display: none !important; }
     text-align: center;
   }
 }
+
+
+/* Desktop workers hub: constrain all content to the shared header container.
+   Keep carousel controls in their own grid tracks instead of overlaying cards. */
+@media (min-width: 641px) {
+  body.workers-hub-active .v2-main {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1200px;
+    margin-inline: auto;
+    padding-inline: 20px;
+  }
+
+  body.workers-hub-active .page-container,
+  body.workers-hub-active .workers-hub-page,
+  body.workers-hub-active .workers-popular-section,
+  body.workers-hub-active .workers-groups-list,
+  body.workers-hub-active .workers-group-section {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body.workers-hub-active .workers-popular-wrap {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  body.workers-hub-active .workers-popular-wrap::after {
+    content: none;
+  }
+
+  body.workers-hub-active .workers-popular-rail {
+    grid-column: 2;
+    grid-row: 1;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 2px 2px 8px;
+  }
+
+  body.workers-hub-active .workers-rail-arrow {
+    position: static;
+    grid-row: 1;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  body.workers-hub-active .workers-rail-arrow-left {
+    grid-column: 1;
+  }
+
+  body.workers-hub-active .workers-rail-arrow-right {
+    grid-column: 3;
+  }
+
+  body.workers-hub-active .workers-rail-arrow:hover:not(:disabled) {
+    transform: scale(1.05);
+  }
+
+  body.workers-hub-active .workers-group-pills {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  body.workers-hub-active .workers-category-grid {
+    display: grid;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  body.workers-hub-active .workers-category-grid > .workers-category-row {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
