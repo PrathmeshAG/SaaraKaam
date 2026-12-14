@@ -10,6 +10,7 @@ import { LocationPinPicker } from "@/components/location-pin-picker";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
+import { ServicePreferencesCard } from "@/components/workers/service-preferences-card";
 import { CityChips } from "@/components/city-chips";
 import { useServiceCities } from "@/lib/use-service-cities";
 import { cityForPoint, defaultRadiusKm, findServiceCity, insideCity, liveCityNames, radiusChoices } from "@/lib/service-cities";
@@ -944,44 +945,15 @@ export function WorkerSetupPage() {
                   </select>
                 </label>
               </div>
-</div></section>              <section className="worker-setup-section"><h3>Service preferences</h3><div className="worker-setup-section-body">              <label className="worker-setup-toggle-row">
-                <span>
-                  <strong className="block">Take “Abhi chahiye” (urgent) jobs</strong>
-                  <small className="text-muted-foreground">Only while you are on duty.</small>
-                </span>
-                <Switch
-                  checked={form.acceptsUrgent}
-                  onCheckedChange={(v) => patch({ acceptsUrgent: v })}
-                  aria-label="Take urgent jobs"
-                />
-              </label>
-              <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
-                <span>
-                  <strong className="block">Taking bookings</strong>
-                  <small className="text-muted-foreground">
-                    Turn off when you are on leave. You will not be listed.
-                  </small>
-                </span>
-                <Switch
-                  checked={form.accepting}
-                  onCheckedChange={(v) => patch({ accepting: v })}
-                  aria-label="Taking bookings"
-                />
-              </label>
-              <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
-                <span>
-                  <strong className="block">Free today</strong>
-                  <small className="text-muted-foreground">
-                    Shows a green “Free today” tag and ranks you higher.
-                  </small>
-                </span>
-                <Switch
-                  checked={form.availableToday}
-                  onCheckedChange={(v) => patch({ availableToday: v })}
-                  aria-label="Free today"
-                />
-              </label>
-</div></section>            </>
+</div></section>              <ServicePreferencesCard
+                variant="setup"
+                values={{
+                  acceptsUrgent: form.acceptsUrgent ?? false,
+                  accepting: form.accepting ?? true,
+                  availableToday: form.availableToday ?? true,
+                }}
+                onChange={(values) => patch(values)}
+              />            </>
           )}
 
           {step === 3 && (
