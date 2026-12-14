@@ -40,8 +40,7 @@ const schema = z.object({
 async function load(core: Core) {
   if (cache && cache.expires > Date.now()) return cache;
   const doc = await core.store.get<CategoryConfig>("config", configId);
-  const configuredItems = doc?.items?.length ? doc.items : seedItems;
-  const items = configuredItems.filter((x) => x && typeof x.slug === "string").map((x) => ({ ...x, jobTypes: x.jobTypes ?? [] })).sort((a,b) => a.order-b.order);
+  const items = (doc?.items ?? seedItems).filter((x) => x && typeof x.slug === "string").map((x) => ({ ...x, jobTypes: x.jobTypes ?? [] })).sort((a,b) => a.order-b.order);
   const etag = `"${createHash("sha1").update(JSON.stringify(items)).digest("hex")}"`;
   cache = { expires: Date.now() + 15_000, items, etag };
   return cache;
@@ -71,15 +70,14 @@ export const serviceCategoriesModule: Module = {
     app.get("/api/admin/service-categories", async (req) => {
       h.admin(req, "admin");
       const doc = await core.store.get<CategoryConfig>("config", configId);
-      const configuredItems = doc?.items?.length ? doc.items : seedItems;
-      return { items: configuredItems.map((item) => ({ ...item, jobTypes: item.jobTypes ?? [] })).sort((a,b) => a.order-b.order) };
+      return { items: (doc?.items ?? seedItems).map((item) => ({ ...item, jobTypes: item.jobTypes ?? [] })).sort((a,b) => a.order-b.order) };
     });
     app.post("/api/admin/service-categories", async (req, reply) => {
       h.admin(req, "admin");
       const item = h.parse(schema, req.body);
       await core.store.tx(async (tx) => {
         const doc = await tx.get<CategoryConfig>("config", configId);
-        const items = doc?.items?.length ? doc.items : seedItems;
+        const items = doc?.items ?? seedItems;
         if (items.some((x) => x.slug === item.slug)) throw new Error("That service slug already exists.");
         await tx.set("config", { id: configId, items: [...items, item].sort((a,b) => a.order-b.order), updatedAt: new Date().toISOString() });
       });
@@ -93,7 +91,7 @@ export const serviceCategoriesModule: Module = {
       const patch = h.parse(schema.partial().omit({ slug: true }), req.body);
       await core.store.tx(async (tx) => {
         const doc = await tx.get<CategoryConfig>("config", configId);
-        const items = doc?.items?.length ? doc.items : seedItems;
+        const items = doc?.items ?? seedItems;
         const index = items.findIndex((x) => x.slug === slug);
         if (index < 0) throw new Error("Service category not found.");
         const definedPatch = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as Partial<ServiceCategory>;
@@ -108,7 +106,7 @@ export const serviceCategoriesModule: Module = {
       const body = h.parse(z.object({ slugs: z.array(z.string().min(1)).max(300) }), req.body);
       await core.store.tx(async (tx) => {
         const doc = await tx.get<CategoryConfig>("config", configId);
-        const items = doc?.items?.length ? doc.items : seedItems;
+        const items = doc?.items ?? seedItems;
         const order = new Map(body.slugs.map((slug, index) => [slug, index]));
         await tx.set("config", { id: configId, items: items.map((item) => ({ ...item, order: order.get(item.slug) ?? item.order })), updatedAt: new Date().toISOString() });
       });

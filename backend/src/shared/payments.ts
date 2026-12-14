@@ -171,14 +171,14 @@ export type WorkerPlan = {
   features: string[];
   highlight: boolean;
 };
-/** Published customer prices: Mistri Rs 129, Karigar Rs 199, Ustaad Rs 499. */
+/** Worker plan benefits and display metadata. All customer prices come from DEFAULT_WORKER_PLAN_PRICING. */
 export const WORKER_PLANS: WorkerPlan[] = [
   {
     id: "mistri",
     name: "Basic",
     customers: 3,
     tagline: "Start getting bookings.",
-    features: ["3 customers", "5 work photos on your profile", "No commission on your work price"],
+    features: ["3 customers", "5 work photos on your profile", "Chat support", "No commission on your work price"],
     highlight: false,
   },
   {
@@ -191,7 +191,7 @@ export const WORKER_PLANS: WorkerPlan[] = [
       "Instagram and Facebook on your profile",
       "10 work photos",
       "Pro badge",
-      "Priority support when you send a request from the Support page",
+      "Priority support: we reply first",
     ],
     highlight: true,
   },
@@ -202,10 +202,10 @@ export const WORKER_PLANS: WorkerPlan[] = [
     tagline: "Be seen first. Get booked first.",
     features: [
       "10 customers",
-      "Premium tag, with priority placement at the top of the list",
+      "Premium tag, shown in the top 3 workers",
       "Priority for booking requests",
       "Instagram and Facebook, 10 work photos",
-      "Priority support: we reply within the target time when you send a request from the Support page",
+      "Special support: our team helps you directly",
       "Perks last until your 10 customers are done",
     ],
     highlight: false,
@@ -266,8 +266,6 @@ export type Payment = {
   label: string;
   /** Total charged (positive) or refunded (positive, kind "refund"). */
   amount: number;
-  /** Original charged amount on new GST-disabled records; absent on older records. */
-  baseAmount?: number;
   /** Legacy GST amount retained only for historical-record compatibility. */
   gst?: number;
   method: PaymentMethod | "";

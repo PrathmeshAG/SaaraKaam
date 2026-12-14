@@ -93,12 +93,12 @@ async function world() {
     availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
   })).body["worker"].id as string;
   const c = await s.login("9500000002");
-  const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
   // The worker fixture is open from 9 AM to 7 PM; use a deterministic next-day slot.
   // Deriving this from slotsFor() made the integration fixture depend on runtime timezone.
   const time = "10:00 AM";
   let n = 0;
   const book = async () => {
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
     n += 1;
     const r = await s.call("POST", "/bookings", c.token, { id: `bk_money_${n}`, workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit" });
     const b = r.body["bookings"][0];
