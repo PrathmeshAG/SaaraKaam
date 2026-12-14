@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TRADES } from "@/lib/workers";
+import { builtInServiceCategories, normalizeServiceCategories } from "@/lib/use-categories";
 import { categoryJobTypes, searchServiceCategories, type ServiceCategoryOption } from "@/lib/worker-category-options";
 
 const legacyCategories: ServiceCategoryOption[] = TRADES.map((trade) => ({
@@ -10,6 +11,29 @@ const legacyCategories: ServiceCategoryOption[] = TRADES.map((trade) => ({
 }));
 
 describe("worker registration category options", () => {
+  it("always provides built-in categories with their default job types", () => {
+    const defaults = builtInServiceCategories();
+    expect(defaults).toHaveLength(12);
+    for (const trade of TRADES) {
+      const category = defaults.find((item) => item.slug === trade.key);
+      expect(category, trade.label).toBeDefined();
+      expect(categoryJobTypes(category!), trade.label).toEqual([...trade.problems]);
+    }
+  });
+
+  it("normalizes live API categories with empty jobTypes to built-in defaults", () => {
+    const apiItems = TRADES.map((trade, order) => ({
+      id: trade.key, slug: trade.key, name: trade.label, group: "Home services", keywords: [],
+      popular: order < 8, order, active: true, pricingLike: trade.key, jobTypes: [],
+    }));
+    const normalized = normalizeServiceCategories(apiItems);
+    expect(normalized).toHaveLength(12);
+    for (const trade of TRADES) {
+      const category = normalized.find((item) => item.slug === trade.key)!;
+      expect(category.jobTypes).toEqual([...trade.problems]);
+    }
+  });
+
   it("restores legacy job type defaults for every one of the 12 built-in categories", () => {
     expect(legacyCategories).toHaveLength(12);
     for (const trade of TRADES) {

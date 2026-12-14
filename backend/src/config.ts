@@ -8,12 +8,20 @@ const env = process.env;
 
 export type StoreKind = "memory" | "firestore";
 
+export const PRODUCTION_CORS_ORIGINS = ["https://saarakaam.in", "https://www.saarakaam.in"] as const;
+export function resolveCorsOrigins(configured: string | undefined): string[] {
+  const configuredOrigins = (configured ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
+  return [...new Set([
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    ...PRODUCTION_CORS_ORIGINS,
+    ...configuredOrigins,
+  ])];
+}
+
 export const config = {
   port: Number(env["PORT"] ?? 8787),
-  corsOrigins: (env["CORS_ORIGINS"] ?? "http://127.0.0.1:5173,http://localhost:5173")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
+  corsOrigins: resolveCorsOrigins(env["CORS_ORIGINS"]),
   jwtSecret: env["JWT_SECRET"] ?? "dev-only-secret-dev-only-secret-dev-only",
   store: (env["STORE"] ?? "memory") as StoreKind,
   firebaseServiceAccount: env["FIREBASE_SERVICE_ACCOUNT"] ?? "",

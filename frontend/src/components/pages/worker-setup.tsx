@@ -158,7 +158,7 @@ export function formFrom(
 
 export function WorkerSetupPage() {
   const { state, me, saveWorker } = useDemoState();
-  const { categories } = useCategories();
+  const { categories, usingFallback: categoriesUsingFallback, refresh: retryCategories } = useCategories();
   const [workTypeSearch, setWorkTypeSearch] = useState("");
   const [workTypeOpen, setWorkTypeOpen] = useState(false);
   const [otherOpen, setOtherOpen] = useState(false);
@@ -559,6 +559,14 @@ export function WorkerSetupPage() {
                 <div className="worker-setup-section-body">
                   <label className="grid gap-1 text-sm font-medium" data-worker-field="trade">
                     <span>Your work <span className="text-destructive">*</span></span>
+                    {categoriesUsingFallback && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span>Showing built-in work categories. Server categories could not be loaded.</span>
+                        <Button type="button" variant="outline" size="sm" onClick={() => void retryCategories()}>
+                          Retry
+                        </Button>
+                      </div>
+                    )}
                     <div className="worker-work-combobox">
                       <Input
                         role="combobox"
