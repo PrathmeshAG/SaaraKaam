@@ -161,7 +161,7 @@ describe("worker registration needs a government ID with its photo", () => {
 
   it("keeps Aadhaar images pending until an admin confirms the mask, and blocks approval before that", async () => {
     const s = await setup("memory");
-    const w = await s.login("9811111171");
+    const w = await s.login("9811111111");
     const created = await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
     expect(created.status).toBe(200);
     expect((await s.store.get<{ id: string; imageMaskStatus?: string }>("verifications", w.id))?.imageMaskStatus).toBe("Pending");
@@ -179,7 +179,7 @@ describe("worker registration needs a government ID with its photo", () => {
 
   it("deletes an unmasked Aadhaar image and asks the worker to upload a replacement", async () => {
     const s = await setup("memory");
-    const w = await s.login("9811111172");
+    const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
     await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
@@ -197,7 +197,7 @@ describe("worker registration needs a government ID with its photo", () => {
 
   it("exposes the live selfie only through the admin review endpoint", async () => {
     const s = await setup("memory");
-    const w = await s.login("9811111161");
+    const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
     // Simulate a legacy sealed full Aadhaar value; the admin API must still reveal only last four.
     await s.store.update("verifications", w.id, { idNumberSealed: seal(aadhaar(), config.idKey || config.jwtSecret) });
@@ -214,7 +214,7 @@ describe("worker registration needs a government ID with its photo", () => {
 
   it("allows a worker to resubmit a rejected ID with a fresh live selfie", async () => {
     const s = await setup("memory");
-    const w = await s.login("9811111162");
+    const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
     await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});

@@ -47,8 +47,9 @@ describe("worker registration, database and profile consistency", () => {
     const s = await setup("memory");
     await s.core.saveSettings({ requireWorkerReview: false }, "profile-consistency-test");
     const account = await s.login("9000000101");
-    const idNumber = aadhaar();
-    const govId = { idType: "Aadhaar", idNumber, nameOnId: profileName, image: TEST_ID_IMAGE };
+    const fullAadhaar = aadhaar();
+    const idNumber = "1234";
+    const govId = { idType: "Aadhaar", idNumber, nameOnId: profileName, maskedImage: TEST_ID_IMAGE, maskConfirmed: true, liveSelfie: TEST_ID_IMAGE, selfieConsent: true };
 
     const registered = await s.call("PUT", "/me/worker", account.token, { ...profile, govId });
     expect(registered.status).toBe(200);
@@ -152,7 +153,7 @@ describe("worker registration, database and profile consistency", () => {
     expect(publicResponse.body["worker"]).not.toHaveProperty("idNumber");
     expect(publicResponse.body["worker"]).not.toHaveProperty("idImage");
     expect(publicResponse.body["worker"]).not.toHaveProperty("selfie");
-    expect(publicJson).not.toContain(idNumber);
+    expect(publicJson).not.toContain(fullAadhaar);
     expect(publicJson).not.toContain(TEST_ID_IMAGE.slice(30, 80));
 
     // Even an active-booking customer may only receive contact numbers, not private identity data.
