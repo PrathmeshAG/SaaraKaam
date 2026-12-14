@@ -42,6 +42,7 @@ export function WalletCard() {
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
   const [upiTouched, setUpiTouched] = useState(false);
+  const [withdrawalsPage, setWithdrawalsPage] = useState(1);
   const balance = w?.balance ?? 0;
   const min = w?.minWithdrawal ?? 0;
   // Start with the whole balance filled in, so the button is ready to use as soon as the wallet can be withdrawn.
@@ -62,6 +63,10 @@ export function WalletCard() {
   const showValidationError =
     (touched && n > 0 && (n < w.minWithdrawal || n > w.balance)) ||
     (upiTouched && Boolean(upi) && !UPI.test(upi.trim()));
+  const payoutsNewestFirst = [...w.payouts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const withdrawalsPageCount = Math.max(1, Math.ceil(payoutsNewestFirst.length / 3));
+  const currentWithdrawalsPage = Math.min(withdrawalsPage, withdrawalsPageCount);
+  const visiblePayouts = payoutsNewestFirst.slice((currentWithdrawalsPage - 1) * 3, currentWithdrawalsPage * 3);
   const why = busy
     ? ""
     : problem ||
@@ -98,7 +103,8 @@ export function WalletCard() {
     }
   };
   return (
-    <section className="wallet-card worker-earn-wallet notranslate" aria-label="Worker wallet" translate="no">
+    <>
+      <section className="wallet-card worker-earn-wallet notranslate" aria-label="Worker wallet" translate="no">
       <div className="worker-earn-wallet-grid">
         <div className="worker-earn-wallet-summary">
           <div className="worker-earn-wallet-visual">
@@ -122,53 +128,57 @@ export function WalletCard() {
         <div className="wallet-withdraw">
           <h3 className="wallet-panel-title">Withdraw to UPI</h3>
           <div className="wallet-form">
-            <label className="wallet-field">
-              <span className="wallet-label">Amount to withdraw</span>
-              <span className="wallet-box">
-                <b aria-hidden="true">₹</b>
-                <input
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder={`Min ${formatINR(w.minWithdrawal).replace("₹", "")}`}
-                  value={amount}
-                  onChange={(e) => {
-                    setTouched(true);
-                    setAmount(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  }}
-                />
-              </span>
-            </label>
-            {w.balance >= w.minWithdrawal && (
-              <button
-                type="button"
-                className="wallet-all"
-                onClick={() => {
-                  setTouched(true);
-                  setAmount(String(w.balance));
-                }}
-              >
-                Withdraw all {formatINR(w.balance)}
-              </button>
-            )}
-            <label className="wallet-field">
-              <span className="wallet-label">Your UPI ID</span>
-              <span className={`wallet-box ${upiTouched && upi && !UPI.test(upi.trim()) ? "is-bad" : ""}`}>
-                <Landmark size={17} aria-hidden="true" />
-                <input
-                  type="text"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="name@bank, e.g. 9876543210@upi"
-                  value={upi}
-                  onChange={(e) => {
-                    setUpiTouched(true);
-                    setUpi(e.target.value);
-                  }}
-                />
-              </span>
-            </label>
-            {n > 0 && !problem && (
+            <div className="worker-earn-fields-row">
+              <div className="worker-earn-amount-field">
+                <label className="wallet-field">
+                  <span className="wallet-label">Amount to withdraw</span>
+                  <span className="wallet-box">
+                    <b aria-hidden="true">₹</b>
+                    <input
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder={`Min ${formatINR(w.minWithdrawal).replace("₹", "")}`}
+                      value={amount}
+                      onChange={(e) => {
+                        setTouched(true);
+                        setAmount(e.target.value.replace(/\D/g, "").slice(0, 6));
+                      }}
+                    />
+                  </span>
+                </label>
+                {w.balance >= w.minWithdrawal && (
+                  <button
+                    type="button"
+                    className="wallet-all"
+                    onClick={() => {
+                      setTouched(true);
+                      setAmount(String(w.balance));
+                    }}
+                  >
+                    Withdraw all {formatINR(w.balance)}
+                  </button>
+                )}
+              </div>
+              <label className="wallet-field">
+                <span className="wallet-label">Your UPI ID</span>
+                <span className={`wallet-box ${upiTouched && upi && !UPI.test(upi.trim()) ? "is-bad" : ""}`}>
+                  <Landmark size={17} aria-hidden="true" />
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="name@bank, e.g. 9876543210@upi"
+                    value={upi}
+                    onChange={(e) => {
+                      setUpiTouched(true);
+                      setUpi(e.target.value);
+                    }}
+                  />
+                </span>
+              </label>
+            </div>
+            {n > 0 && (
               <small className="wallet-note">
                 Payout fee: <strong>{formatINR(w.fee)}</strong>. You receive:{" "}
                 <strong>{formatINR(net)}</strong>.
@@ -206,11 +216,12 @@ export function WalletCard() {
           </div>
         </div>
       </div>
-      {w.payouts.length > 0 && (
-        <div className="wallet-history">
+    </section>
+      {payoutsNewestFirst.length > 0 && (
+        <section className="worker-dash-card wallet-history worker-earn-withdrawals" aria-label="Recent withdrawals">
           <h3 className="wallet-panel-title">Recent withdrawals</h3>
           <ul className="wallet-payouts">
-            {w.payouts.map((p) => (
+            {visiblePayouts.map((p) => (
               <li key={p.id}>
                 <span className="wallet-payout-meta">
                   {p.at.slice(0, 10)} · {p.upi}
@@ -223,8 +234,13 @@ export function WalletCard() {
               </li>
             ))}
           </ul>
-        </div>
+          <div className="worker-earn-pagination" aria-label="Recent withdrawals pagination">
+            <Button type="button" variant="outline" size="sm" disabled={currentWithdrawalsPage === 1} onClick={() => setWithdrawalsPage(currentWithdrawalsPage - 1)}>Previous</Button>
+            <span aria-live="polite">Page {currentWithdrawalsPage} of {withdrawalsPageCount}</span>
+            <Button type="button" variant="outline" size="sm" disabled={currentWithdrawalsPage === withdrawalsPageCount} onClick={() => setWithdrawalsPage(currentWithdrawalsPage + 1)}>Next</Button>
+          </div>
+        </section>
       )}
-    </section>
+    </>
   );
 }
