@@ -22,7 +22,7 @@ export async function setup(kind: Kind = "memory") {
       ? payload as Record<string, unknown>
       : null;
     const city = body && url === "/me/worker" && typeof body["city"] === "string"
-      ? findServiceCity(body.city)
+      ? findServiceCity(body["city"] as string)
       : undefined;
     // Worker registration requires a map pin. Default fixtures to their city centre,
     // while preserving explicit coordinates in tests that exercise location matching.
