@@ -1,7 +1,7 @@
 // The real Razorpay checkout (used only when the server says it has Razorpay keys).
 // The browser never decides a payment is good: it hands Razorpay's answer to the server, which checks the signature.
 import { ApiError, api } from "@/lib/api";
-import { refreshAppSession } from "@/lib/firebase-auth";
+import { clearExpiredAppSession, refreshAppSession } from "@/lib/firebase-auth";
 import type { PaymentMethod } from "@/lib/payments";
 
 type Order = {
@@ -160,15 +160,25 @@ export async function startPurchase(
 ): Promise<PurchaseOutcome> {
   const createOrder = () => api<Order>("/payments/order", { body: p, retries: 1, timeoutMs: 25_000 });
   let order: Order;
+  const returnToLogin = async (): Promise<never> => {
+    await clearExpiredAppSession();
+    const next = typeof window === "undefined" ? "/worker?tab=pro" : window.location.pathname + window.location.search;
+    if (typeof window !== "undefined") window.location.assign(`/welcome?next=${encodeURIComponent(next)}`);
+    throw new ApiError("Please log in again to continue. Your session has expired.", 401);
+  };
   try {
     order = await createOrder();
   } catch (error) {
-    // The background sync may have expired the app session while Firebase still has a valid user.
-    // A 401 is rejected before order creation, so refreshing the session and retrying is safe.
+    // A 401 is rejected before order creation. Refresh the Firebase-backed app session, then retry once.
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     const refreshed = await refreshAppSession().catch(() => false);
-    if (!refreshed) throw error;
-    order = await createOrder();
+    if (!refreshed) returnToLogin();
+    try {
+      order = await createOrder();
+    } catch (retryError) {
+      if (retryError instanceof ApiError && retryError.status === 401) returnToLogin();
+      throw retryError;
+    }
   }
   if (order.free) return { kind: "free" };
   if (order.mode !== "razorpay") return { kind: "demo" };
