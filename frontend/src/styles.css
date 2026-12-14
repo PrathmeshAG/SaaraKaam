@@ -11192,23 +11192,7 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 }
 
 
-/* Header locality picker: keep the trigger bright while the body is dimmed. */
-.area-picker-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  pointer-events: none;
-  background: transparent;
-}
-.area-picker-shade {
-  position: fixed;
-  display: block;
-  border: 0;
-  padding: 0;
-  background: rgb(0 0 0 / 50%);
-  pointer-events: auto;
-  cursor: default;
-}
+/* Header locality picker: responsive trigger sizing. */
 .location-chip {
   flex: 0 0 180px;
   width: 180px;
