@@ -11251,3 +11251,18 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .area-picker-mobile-results > button { min-height: 60px; }
 }
 @media (min-width: 768px) { .area-picker-mobile-root { display: none !important; } }
+
+/* Compact finished booking cards; active booking cards keep their existing layout. */
+.worker-finished-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.worker-finished-card { display: grid; min-width: 0; gap: .5rem; padding: .8rem; }
+.worker-finished-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+.worker-finished-top > div:first-child { min-width: 0; }
+.worker-finished-top h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.worker-finished-status { flex: 0 0 auto; }
+.worker-finished-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .65rem; color: hsl(var(--muted-foreground)); font-size: .72rem; line-height: 1.35; }
+.worker-finished-meta > span { display: inline-flex; min-width: 0; align-items: center; gap: .2rem; }
+.worker-finished-meta > span:last-child { overflow-wrap: anywhere; }
+.worker-finished-charge { display: inline-flex; align-items: baseline; gap: .35rem; margin: 0; font-size: .75rem; }
+.worker-finished-charge > div { display: inline-flex; align-items: baseline; gap: .35rem; }
+.worker-finished-charge dt { color: hsl(var(--muted-foreground)); }
+@media (max-width: 767px) { .worker-finished-grid { grid-template-columns: minmax(0, 1fr); } }
