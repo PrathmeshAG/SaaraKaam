@@ -328,7 +328,7 @@ export function WorkerSetupPage() {
       if (needsId) {
         const problem = idProblem(idType, idNumber);
         if (problem) e["idNumber"] = problem;
-        if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
+        if (!idImage) e["idImage"] = idType === "Aadhaar" ? "ID ki photo lagao" : "Add a clear photo of your government ID.";
         if (!liveSelfie) e["liveSelfie"] = "Capture a live selfie with the front camera.";
         if (!selfieConsent) e["selfieConsent"] = "Please confirm the selfie consent.";
       }

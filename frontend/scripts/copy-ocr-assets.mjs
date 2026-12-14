@@ -9,7 +9,7 @@ const wasm = core.filter(file => /^tesseract-core.*\.wasm(?:\.js)?$/.test(path.b
 if (wasm.length < 8) throw new Error("Tesseract core assets incomplete: expected WASM JS and binary variants.");
 for (const file of wasm) await copyFile(file, path.join(out, "core", path.basename(file)));
 const language = await flatten(path.join(root, "node_modules/@tesseract.js-data/eng"));
-const trained = language.find(file => path.basename(file) === "eng.traineddata.gz");
+const trained = language.find(file => file.split(path.sep).includes("4.0.0_best_int") && path.basename(file) === "eng.traineddata.gz");
 if (!trained) throw new Error("eng.traineddata.gz not found in @tesseract.js-data/eng.");
 await copyFile(trained, path.join(out, "lang/eng.traineddata.gz"));
 console.log("Local Tesseract worker, WASM and English traineddata copied to public/ocr.");

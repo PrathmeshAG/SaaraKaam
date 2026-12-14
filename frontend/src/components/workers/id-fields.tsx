@@ -43,7 +43,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
       else onImage(await compressIdPhoto(file));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not process this photo.";
-      setProblem(message); if (message === "Card seedha rakho, achhi roshni mein dobara photo lo.") setScanAttempts(value => value + 1);
+      setProblem(message); if (message === "Card seedha rakho, achhi roshni mein dobara photo lo." || message === "Support se contact karo") setScanAttempts(value => value + 1);
     } finally { processing(false); if (pick.current) pick.current.value = ""; }
   };
   return <>
