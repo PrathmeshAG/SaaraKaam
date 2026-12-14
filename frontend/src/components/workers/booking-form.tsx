@@ -405,7 +405,7 @@ export function BookingForm({
         )}
         <p className="field-label">Pin the exact spot</p>
         <p className="text-xs text-muted-foreground">
-          {First} is sent to this pin. Search the address or move the map to place the pin at the door or gate.
+          {first} is sent to this pin. Search the address or move the map to place the pin at the door or gate.
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-2.5 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
