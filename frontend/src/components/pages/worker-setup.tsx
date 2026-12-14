@@ -458,7 +458,7 @@ export function WorkerSetupPage() {
     try {
       await saveWorker(
         toWorker(),
-        needsId ? { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), image: idImage } : undefined,
+        needsId ? (idType === "Aadhaar" ? { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), maskedImage: idImage, maskConfirmed: true } : { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), image: idImage }) : undefined,
       );
       toast.success(me ? "Profile saved" : "Profile submitted for review");
       navigate({ to: "/worker" });
@@ -1076,7 +1076,7 @@ export function WorkerSetupPage() {
                   </p>
                   <IdFields
                     idType={idType}
-                    onIdType={(value) => { setIdType(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
+                    onIdType={(value) => { setIdType(value); setIdNumber(""); setIdImage(""); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; delete next["idImage"]; return next; }); invalidateStep(4); }}
                     idNumber={idNumber}
                     onIdNumber={(value) => { setIdNumber(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
                     image={idImage}

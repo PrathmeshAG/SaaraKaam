@@ -21,7 +21,7 @@ export type VerificationDoc = {
   workerName: string;
   idType: "Aadhaar" | "PAN" | "Voter ID" | "Driving licence" | "Passport";
   idLast4: string;
-  /** The full number, sealed. Older checks (last 4 only) do not have it. */
+  /** Only non-Aadhaar ID numbers are sealed; new Aadhaar submissions never store a full number. */
   idNumberSealed?: string;
   nameOnId: string;
   status: "Submitted" | "Approved" | "Rejected";
@@ -72,19 +72,28 @@ export function readIdImage(dataUrl: string): { mime: string; bytes: number } | 
 }
 
 /** The ID a worker gives: which ID, its full number, a photo of it, and the name printed on it. */
-export const govIdBody = z
-  .object({
-    idType: z.enum(ID_TYPES),
-    idNumber: z.string().min(4).max(40),
-    nameOnId: z.string().min(2).max(80),
-    image: z.string().max(650_000),
-  })
-  .superRefine((v, ctx) => {
-    const problem = idProblem(v.idType, v.idNumber);
-    if (problem) ctx.addIssue({ code: "custom", path: ["idNumber"], message: problem });
-    if (!readIdImage(v.image))
-      ctx.addIssue({ code: "custom", path: ["image"], message: "Add a clear photo of the ID (a JPEG, PNG or WebP picture, under 450 KB)." });
-  });
+const aadhaarGovIdBody = z.object({
+  idType: z.literal("Aadhaar"),
+  idNumber: z.string().regex(/^\d{4}$/, "Enter only the last 4 Aadhaar digits."),
+  nameOnId: z.string().min(2).max(80),
+  maskedImage: z.string().max(650_000),
+  maskConfirmed: z.literal(true),
+}).superRefine((v, ctx) => {
+  if (!readIdImage(v.maskedImage))
+    ctx.addIssue({ code: "custom", path: ["maskedImage"], message: "Confirm a masked Aadhaar front photo before submitting." });
+});
+const otherGovIdBody = z.object({
+  idType: z.enum(["PAN", "Voter ID", "Driving licence", "Passport"]),
+  idNumber: z.string().min(4).max(40),
+  nameOnId: z.string().min(2).max(80),
+  image: z.string().max(650_000),
+}).superRefine((v, ctx) => {
+  const problem = idProblem(v.idType, v.idNumber);
+  if (problem) ctx.addIssue({ code: "custom", path: ["idNumber"], message: problem });
+  if (!readIdImage(v.image))
+    ctx.addIssue({ code: "custom", path: ["image"], message: "Add a clear photo of the ID (a JPEG, PNG or WebP picture, under 450 KB)." });
+});
+export const govIdBody = z.discriminatedUnion("idType", [aadhaarGovIdBody, otherGovIdBody]);
 export type GovId = z.infer<typeof govIdBody>;
 /** Routes that carry an ID photo accept a bigger body than the rest of the API. */
 export const ID_BODY_LIMIT = 1_000_000;
@@ -94,16 +103,18 @@ export const ID_LOCKED = "Your government ID is already on file and cannot be ch
 /** Puts a worker's ID in the queue for the team. The \"ID verified\" badge still waits for the team's approval. */
 export async function submitWorkerId(core: Core, userId: string, worker: { id: string; name: string }, id: GovId): Promise<void> {
   const number = normalizeId(id.idNumber);
-  const image = readIdImage(id.image);
-  if (!image) throw new HttpError(400, "Add a clear photo of the ID.");
+  const imageData = id.idType === "Aadhaar" ? id.maskedImage : id.image;
+  const image = readIdImage(imageData);
+  if (!image) throw new HttpError(400, "Add a clear ID photo.");
   const doc: VerificationDoc = {
     id: userId, workerId: worker.id, workerName: worker.name, idType: id.idType, idLast4: idLast4(number),
-    idNumberSealed: seal(number, sealSecret()), nameOnId: cleanText(id.nameOnId, 80), status: "Submitted", note: "", tries: 1,
+    ...(id.idType === "Aadhaar" ? {} : { idNumberSealed: seal(number, sealSecret()) }),
+    nameOnId: cleanText(id.nameOnId, 80), status: "Submitted", note: "", tries: 1,
     submittedAt: core.clock(), decidedAt: "", decidedBy: "", openedBy: "", openedAt: "",
   };
   await core.store.set("verifications", doc);
-  // The picture is kept apart from the check itself, sealed, and is never part of any snapshot.
-  await core.store.set("verificationImages", { id: userId, mime: image.mime, sealed: seal(id.image, sealSecret()) });
+  // Aadhaar images reaching this point are the browser-confirmed masked output, never the source File.
+  await core.store.set("verificationImages", { id: userId, mime: image.mime, ...(id.idType === "Aadhaar" ? { masked: true } : {}), sealed: seal(imageData, sealSecret()) });
   void core.tellStaff("ID check submitted", `${worker.name} sent an ID for checking.`, "/admin/workers").catch(() => undefined);
   await core.notify(userId, { userId, kind: "worker", title: "ID received", text: "Our team will check your ID and call you on your profile number. Keep it ready. Your profile can be seen by customers once it is approved.", to: "/worker" });
 }

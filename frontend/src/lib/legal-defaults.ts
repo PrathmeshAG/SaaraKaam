@@ -93,7 +93,7 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
 ## 2. What we collect
 - **Account:** name, email and profile picture from Google sign-in (or the email you register with); phone number if you add it.
 - **Location:** coordinates from your device GPS only after you grant the browser location permission or press “Use my live location”, or from a map pin you explicitly place or confirm; city and area text you type or confirm; and the exact booking address you enter. Google Geocoding search results are used only to move the Google map. We do not save Geocoding-returned formatted addresses, address components, area/city text or coordinates.
-- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick (the type of ID, the full ID number, a photo of the ID and the name on it). The ID number and the photo are stored encrypted and are opened only by our verification staff, and each time is recorded. We use them only to check who you are, never for any other purpose.
+- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick. For Aadhaar, we ask only for the last 4 digits and a front-side photo that is masked in your browser before upload so the first 8 digits are covered. The original Aadhaar photo and full Aadhaar number are not sent to or stored by SaaraKaam. For PAN, Voter ID, Driving Licence and Passport, the existing ID number and photo process remains in place. Verification details and masked Aadhaar photos are stored encrypted and opened only by authorised verification staff; access is recorded. We use them only to check your identity.
 - **Bookings and payments:** bookings, amounts, payment and refund records, withdrawal requests and the UPI ID you give. We do not store full card or UPI credentials. Our payment partner does.
 - **Messages and reports:** chat, reports and support requests.
 - **Device and usage:** basic technical data, notification settings and security logs.
@@ -108,7 +108,7 @@ When you choose a language other than English, SaaraKaam uses the GTranslate web
 - A worker sees the customer's phone and exact address only after accepting and (where the app says so) after payment. A customer sees a worker's phone only as the worker allows after a booking.
 - Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Pro and Premium plans.
 - Your account and verification details are used only as described in this policy and are not shown to other customers or workers.
-- The ID number and photo are seen only by our verification staff, never by customers or other workers.
+- The last 4 Aadhaar digits and masked Aadhaar photo, or other government ID details, are seen only by authorised verification staff, never by customers or other workers.
 - We do not sell your personal data.
 
 ## 5. Who helps us run SaaraKaam

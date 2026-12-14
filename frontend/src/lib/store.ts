@@ -206,7 +206,9 @@ export type AdminUsage = {
 };
 export type IdType = "Aadhaar" | "PAN" | "Voter ID" | "Driving licence" | "Passport";
 /** The government ID a new worker gives when registering: which ID, its last 4 characters, and the name on it. */
-export type GovIdInput = { idType: IdType; idNumber: string; nameOnId: string; image: string };
+export type GovIdInput =
+  | { idType: "Aadhaar"; idNumber: string; nameOnId: string; maskedImage: string; maskConfirmed: true }
+  | { idType: Exclude<IdType, "Aadhaar">; idNumber: string; nameOnId: string; image: string };
 export type WorkerVerification = {
   idType: IdType;
   idLast4: string;

@@ -10,16 +10,15 @@ const profile = {
   experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true, travel: { mode: "local", localRadiusKm: 10 }, contact: { phone: "9811111111", whatsapp: "9811111111", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
   availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
 };
-const govId = { idType: "Aadhaar", idNumber: aadhaar(), nameOnId: "Person 9811111111", image: TEST_ID_IMAGE };
+const govId = { idType: "Aadhaar", idNumber: "1234", nameOnId: "Person 9811111111", maskedImage: TEST_ID_IMAGE, maskConfirmed: true };
 const flag = config as { requireWorkerId: boolean; adminPasscode: string };
 
 describe("ID number rules", () => {
   it("each kind of ID has its own shape, and Aadhaar has a check digit", () => {
     expect(verhoeffValid(aadhaar())).toBe(true);
-    expect(idProblem("Aadhaar", aadhaar())).toBeNull();
-    expect(idProblem("Aadhaar", `${aadhaar().slice(0, 4)} ${aadhaar().slice(4, 8)} ${aadhaar().slice(8)}`)).toBeNull(); // spaces are fine
-    expect(idProblem("Aadhaar", "234567890123")).toMatch(/Check each digit/); // wrong check digit
-    expect(idProblem("Aadhaar", "1234")).toMatch(/does not look like/);
+    expect(idProblem("Aadhaar", "1234")).toBeNull();
+    expect(idProblem("Aadhaar", "123456789012")).toMatch(/last 4 Aadhaar digits/);
+    expect(idProblem("Aadhaar", "12A4")).toMatch(/last 4 Aadhaar digits/);
     expect(idProblem("PAN", "abcde1234f")).toBeNull();
     expect(idProblem("PAN", "ABCDE12345")).toMatch(/PAN/);
     expect(idProblem("Voter ID", "ABC1234567")).toBeNull();
@@ -52,9 +51,9 @@ describe("worker registration needs a government ID with its photo", () => {
     expect(none.body["error"]).toMatch(/government ID/i);
     const badNumber = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "234567890123" } });
     expect(badNumber.status).toBe(400);
-    const noPhoto = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, image: "" } });
+    const noPhoto = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, maskedImage: "" } });
     expect(noPhoto.status).toBe(400);
-    const notPicture = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, image: `data:image/jpeg;base64,${Buffer.alloc(4000, 65).toString("base64")}` } });
+    const notPicture = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, maskedImage: `data:image/jpeg;base64,${Buffer.alloc(4000, 65).toString("base64")}` } });
     expect(notPicture.status).toBe(400); // right label, but the bytes are not a JPEG
     const wrong = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: "Someone Else" } });
     expect(wrong.status).toBe(400);
@@ -141,12 +140,14 @@ describe("worker registration needs a government ID with its photo", () => {
     expect(ok.body["worker"].verified).toBe(false);
     const snapJson = JSON.stringify((await s.call("GET", "/sync?since=0", w.token)).body);
     expect(snapJson).toContain('"status":"Submitted"');
-    expect(snapJson).toContain(`"idLast4":"${aadhaar().slice(-4)}"`);
+    expect(snapJson).toContain('"idLast4":"1234"');
     expect(snapJson).not.toContain(aadhaar());
     expect(snapJson).not.toContain("base64");
     // what is stored is sealed
     const stored = JSON.stringify(await s.store.get("verifications", w.id)) + JSON.stringify(await s.store.get("verificationImages", w.id));
     expect(stored).not.toContain(aadhaar());
+    expect((await s.store.get<{ idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
+    expect((await s.store.get<{ masked?: boolean }>("verificationImages", w.id))?.masked).toBe(true);
     expect(stored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
   });
 
@@ -154,7 +155,7 @@ describe("worker registration needs a government ID with its photo", () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    const other = { ...govId, idNumber: aadhaar("34567890123") };
+    const other = { ...govId, idNumber: "5678" };
     const again = await s.call("POST", "/me/verification", w.token, other);
     expect(again.status).toBe(409);
     expect(again.body["error"]).toMatch(/contact support/i);

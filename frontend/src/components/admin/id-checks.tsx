@@ -94,7 +94,7 @@ function Row({ row }: { row: VerificationRow }) {
               <strong className="select-all tracking-wide">{open.idNumber}</strong>
             ) : (
               <>
-                ending <strong>{open.idLast4}</strong> (an older check: no full number or photo was taken)
+                ending <strong>{open.idLast4}</strong> {open.idType === "Aadhaar" ? "(only the last 4 digits are stored)" : "(full number is not available)"}
               </>
             )}{" "}
             · name on ID: {open.nameOnId}{" "}
