@@ -50,10 +50,8 @@ describe("worker setup legacy records", () => {
     expect(serveability(worker, "Nagpur", 500, "Dharampeth").ok).toBe(true);
   });
 
-  it("shows only the starting price while retaining legacy tier data", () => {
-    expect(startFrom({ price: 850, priceTiers: [{ label: "Old extra price", from: 100 }] })).toEqual({
-      amount: 850, tier: "",
-    });
+  it("returns the saved starting job price for legacy worker records", () => {
+    expect(startFrom({ jobPrices: { legacy: 850 } })).toBe(850);
   });
 });
 
