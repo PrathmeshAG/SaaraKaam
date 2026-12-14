@@ -170,6 +170,10 @@ const cleanTiers = (tiers: { label: string; from: number }[]) =>
     .map((t) => ({ label: cleanText(t.label, 40), from: Math.round(Number(t.from)) }))
     .filter((t) => t.label.length >= 2 && Number.isFinite(t.from) && t.from >= 1 && t.from <= 1_000_000)
     .slice(0, 6);
+const cleanJobPrices = (prices: Record<string, number>) =>
+  Object.fromEntries(Object.entries(prices)
+    .filter(([key, value]) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key) && Number.isSafeInteger(value) && value >= 1 && value <= 100_000)
+    .slice(0, 4));
 const realMethod = (razorpay: string, fallback: PaymentDoc["method"]): PaymentDoc["method"] =>
   ({ upi: "UPI", card: "Card", netbanking: "Netbanking", wallet: "Wallet" } as Record<string, PaymentDoc["method"]>)[razorpay] ?? fallback;
 
@@ -837,6 +841,7 @@ export class Core {
         // 0 or empty means "worked out by the platform". A number is the worker's own choice, kept within ₹100 to ₹500.
         visitFee: incoming.visitFee === undefined ? base.visitFee : incoming.visitFee <= 0 ? 0 : clampInt(incoming.visitFee, MIN_VISIT_FEE, MAX_VISIT_FEE, MIN_VISIT_FEE),
         priceTiers: incoming.priceTiers === undefined ? base.priceTiers : cleanTiers(incoming.priceTiers),
+        jobPrices: incoming.jobPrices === undefined ? base.jobPrices : cleanJobPrices(incoming.jobPrices),
         travel,
         // Instagram and Facebook links are for Pro workers only.
         contact: pro ? rawContact : { ...rawContact, instagram: "", facebook: "" },

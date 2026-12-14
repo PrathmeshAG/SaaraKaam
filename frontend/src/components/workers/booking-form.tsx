@@ -36,8 +36,8 @@ import { scheduleProblem } from "@/lib/store";
 import {
   type Worker,
   serveabilityAtPoint,
-  sizeEstimate,
   sizesOf,
+  workerJobPrice,
   tradeOf,
   visitCharge,
 } from "@/lib/workers";
@@ -97,13 +97,11 @@ export function BookingForm({
 
   const size = sizes[sizeIdx];
   const visit = Boolean(size?.visit);
-  // The booking pin is used for distance-based matching, never for visit pricing or profile location.
-  // Customer-facing work estimates come only from SaaraKaam's service-and-size price catalog.
-  // A worker's personal starting price must never change the platform estimate.
-  const platformWorkEstimate = size ? sizeEstimate(size) : 0;
-  const estimate = visit ? visitCharge(worker) : platformWorkEstimate;
+  // Only a price explicitly saved by this worker may be shown or sent as the work estimate.
+  const workerPrice = size ? workerJobPrice(worker, size) : null;
+  const estimate = visit ? visitCharge(worker) : (workerPrice ?? 0);
   // Is this worker able to come to the chosen address? Checked again on the server when the request is sent.
-  const fit = !anonymous && validPin(pin) ? serveabilityAtPoint(worker, pin, Math.max(estimate, worker.price), city, area) : null;
+  const fit = !anonymous && validPin(pin) ? serveabilityAtPoint(worker, pin, Math.max(estimate, workerPrice ?? 0), city, area) : null;
 
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
@@ -288,26 +286,17 @@ export function BookingForm({
             >
               <strong>{s.label}</strong>
               <small>{s.hint}</small>
-              <small className="mt-1 font-semibold text-primary">
-                Starts from {formatINR(s.from)}
-              </small>
+              {workerJobPrice(worker, s) !== null && <small className="mt-1 font-semibold text-primary">Starts from {formatINR(workerJobPrice(worker, s)!)}</small>}
             </button>
           ))}
         </div>
-        {visit ? (
-          <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" role="status">
-            {First} will inspect the work and share the final price and timeline. The visit charge is a
-            separate inspection/connection charge. It is not added to or deducted from the final work
-            price. You and {first} agree on the work price directly before work starts.
-          </p>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            {size ? `Starts from ${formatINR(size.from)}. ` : ""}
-            This is an indicative starting price, not a fixed quote. {First} must confirm the final
-            amount with you before any work starts. SaaraKaam only connects you; work payment is made
-            directly to the workman.
-          </p>
-        )}
+        <p className={visit ? "rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" : "text-xs text-muted-foreground"} role={visit ? "status" : undefined}>
+          {visit
+            ? "The worker will inspect the work and share the final price and timeline. The visit charge is separate from the work price."
+            : workerPrice !== null
+              ? `Indicative starting price ${formatINR(workerPrice)}; the worker will confirm the final amount before work starts. Payment for the work goes directly to the worker.`
+              : "Final price worker confirm karega."}
+        </p>
 
         <label className="field-label" htmlFor="bk-note">
           Note for {first} <span className="optional">optional</span>
@@ -555,22 +544,16 @@ export function BookingForm({
           </div>
           <div>
             <span>Work price</span>
-            <strong>
-              {visit
-                ? "Final quote after inspection"
-                : size
-                  ? `Starts from ${formatINR(size.from)}`
-                  : "To be confirmed before work"}
-            </strong>
+            <strong>{visit ? "Final quote after inspection" : workerPrice !== null ? `Starts from ${formatINR(workerPrice)}` : "Final price worker confirm karega"}</strong>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {anonymous
             ? "The visit charge depends on the worker who accepts and is shown before you pay. It is a separate visit and assessment charge and is not adjusted against the work price. "
             : "The platform confirms the visit charge after the request is created and shows the exact amount before payment. It is based on the worker's experience, ratings and reliability, not distance. "}
-          {visit
-            ? "The final work quote is shared after inspection. You and the worker agree on the work price directly before work begins. The visit charge is separate and is not adjusted against that price. Pay the worker directly for the work."
-            : `The starting price is indicative. Agree on the final work price with ${first} before work begins. SaaraKaam only connects you; pay the work amount directly to the workman.`}
+          {workerPrice !== null
+            ? `The starting price is indicative. Agree on the final work price with ${first} before work begins. SaaraKaam only connects you; pay the work amount directly to the workman.`
+            : "Final price worker confirm karega."}
         </p>
         {!zone.open && (
           <p className="form-error" role="alert">

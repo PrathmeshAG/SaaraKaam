@@ -24,7 +24,7 @@ export type TradeKey =
   | "event-helper";
 
 export type Trade = {
-  key: TradeKey;
+  key: string;
   label: string;
   /** Hindi and Marathi names, shown when the app language is switched. */
   hi: string;
@@ -356,9 +356,13 @@ export type Worker = {
   bio: string;
   city: string;
   area: string;
-  /** Optional home pin. Missing on legacy worker documents. Never exposed in public profiles. */
+  /** Private worker home pin. Public API responses intentionally omit these fields. */
   lat?: number | undefined;
   lng?: number | undefined;
+  /** Ephemeral server-calculated discovery metadata; never saved to the worker document. */
+  matchDistanceKm?: number | undefined;
+  matchKind?: "local" | "outstation" | undefined;
+  matchMinOrder?: number | undefined;
   experienceYears: number;
   languages: string[];
   skills: string[];
@@ -399,7 +403,7 @@ export type Worker = {
   planLeft?: number | undefined;
   /** Booked visits the worker did not turn up for. Three pause the profile. */
   noShows?: number | undefined;
-  /** Legacy stored recording retained for compatibility; not accepted or returned by the API. */
+  /** Legacy stored recording retained for compatibility; never exposed or edited by the app. */
   voiceIntro?: string | undefined;
   /** Takes "Abhi chahiye" (urgent) jobs when on duty. */
   acceptsUrgent: boolean;
@@ -466,6 +470,8 @@ export type Serveability = {
  * the order is big enough. A budget of 0 means "not told yet", which is reported as `needsBudget`.
  */
 export function serveability(worker: Worker, city: string, budget = 0, _area = ""): Serveability {
+  // Match backend bookingProblem(): worker starting price contributes to outstation minimum-order eligibility.
+  budget = Math.max(budget, worker.price);
   const { travel } = worker;
   if (worker.city.toLowerCase() === city.trim().toLowerCase()) {
     return {
@@ -519,10 +525,7 @@ export function serveability(worker: Worker, city: string, budget = 0, _area = "
 }
 
 
-/**
- * Location-pin eligibility for live discovery and booking. Coordinates are optional for legacy workers:
- * those records retain the city-based rule until the worker adds a home pin.
- */
+/** Pin-based worker eligibility. Legacy profiles without a home pin keep city-based matching. */
 export function serveabilityAtPoint(
   worker: Worker,
   point: { lat: number; lng: number },
@@ -534,9 +537,12 @@ export function serveabilityAtPoint(
     ...worker,
     travel: worker.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
   };
-  if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number" ||
-      !Number.isFinite(safeWorker.lat) || !Number.isFinite(safeWorker.lng)) {
-    return serveability(safeWorker, city, budget, area);
+  if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number") {
+    const legacyFit = serveability(safeWorker, city, budget, area);
+    // Same-city legacy workers remain discoverable, but their actual distance is unknown.
+    if (legacyFit.ok && city.trim().toLowerCase() === safeWorker.city.trim().toLowerCase())
+      return { ...legacyFit, distanceKm: null };
+    return legacyFit;
   }
   const distanceKm = haversineKm(point, { lat: safeWorker.lat, lng: safeWorker.lng });
   const rounded = Math.max(0, Math.round(distanceKm));
@@ -567,16 +573,11 @@ export function serveabilityAtPoint(
   if (safeWorker.travel.mode === "nearby" && distanceKm > safeWorker.travel.maxTripKm)
     return none(`${first} travels up to ${safeWorker.travel.maxTripKm} km from home.`);
   if (budget < need) {
-    return {
-      ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0,
-      distanceKm: rounded, minOrder: need,
-      message: `${first} accepts this distance for orders of ₹${need.toLocaleString("en-IN")} or more.`,
-    };
+    return { ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0, distanceKm: rounded, minOrder: need,
+      message: `${first} accepts this distance for orders of ₹${need.toLocaleString("en-IN")} or more.` };
   }
-  return {
-    ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder: need,
-    message: `${first} travels here for orders of ₹${need.toLocaleString("en-IN")} or more.`,
-  };
+  return { ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder: need,
+    message: `${first} travels here for orders of ₹${need.toLocaleString("en-IN")} or more.` };
 }
 
 /** Short label for cards: "Local only", "Travels within 150 km", "Travels anywhere". */
@@ -615,7 +616,7 @@ export const planAfterCredits = (
   if ((w.planLeft ?? 0) <= credits) return {};
   return credits === 0 ? { planLeft: 0, plan: "" } : { planLeft: credits };
 };
-/** Ustaad: premium tag and a place among the top three in the list. */
+/** Ustaad: premium tag and priority placement near the top of the list. */
 export const isPremium = (w: Pick<Worker, "plan" | "planLeft">) => planTier(w) >= 3;
 /** Work photos a worker may show: 5 for everyone, 10 with Pro. */
 export const FREE_WORK_PHOTOS = 5;
@@ -624,9 +625,8 @@ export const workPhotoLimit = (w: PlanFields, now: Date = new Date()) =>
   isPro(w, now) ? PRO_WORK_PHOTOS : FREE_WORK_PHOTOS;
 /** Instagram and Facebook links are a Pro feature. */
 export const canShowSocial = (w: PlanFields, now: Date = new Date()) => isPro(w, now);
-/** Does the worker go to this neighbourhood? A worker with no list goes anywhere in the city. */
-export const servesArea = (w: Pick<Worker, "serviceAreas" | "area">, area: string) =>
-  w.serviceAreas.length ? w.serviceAreas.includes(area) : w.area === area;
+/** Legacy neighbourhood preferences are retained but never restrict discovery or booking. */
+export const servesArea = (_w: Pick<Worker, "serviceAreas" | "area">, _area: string) => true;
 /**
  * The platform calculates a visit charge from a ₹100 base, experience and rating,
  * with reliability reducing the quality bonuses. Distance is used for matching only.
@@ -695,15 +695,12 @@ export const visitFor = (
   newWorkerVisits: number,
 ) => (isFreeVisit(w, newWorkerVisits) ? 0 : visitCharge(w));
 
-/** The one "Start from" number a customer sees: the cheapest of the worker's base price and any price tiers they added. */
+/** Customer-facing starting price. Legacy extra prices remain stored but are not displayed. */
 export function startFrom(w: Pick<Worker, "price"> & { priceTiers?: PriceTier[] | undefined }): {
   amount: number;
   tier: string;
 } {
-  let best = { amount: w.price > 0 ? w.price : Infinity, tier: "" };
-  for (const t of w.priceTiers ?? [])
-    if (t.from > 0 && t.from < best.amount) best = { amount: t.from, tier: t.label };
-  return best.amount === Infinity ? { amount: 0, tier: "" } : best;
+  return { amount: w.price > 0 ? w.price : 0, tier: "" };
 }
 
 export type RankContext = {
@@ -919,6 +916,8 @@ export type WorkRequest = {
   city: string;
   area: string;
   address: string;
+  addressLabel?: "home" | "office" | "other";
+  addressLabelNote?: string;
   /** Google Maps link to the customer's location. */
   mapsUrl: string;
   /** The exact pinned spot (after payment). */

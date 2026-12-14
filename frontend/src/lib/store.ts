@@ -885,7 +885,7 @@ export function bookingProblem(
   if (worker.ownerId === YOU_ID) return "You cannot book your own profile.";
   if (!worker.accepting) return `${worker.name.split(" ")[0]} is not taking bookings right now.`;
   if (input.address.trim().length < 5) return "Add the address where the work is needed.";
-  const fit = serveability(worker, input.city, Math.max(input.estimate, worker.price));
+  const fit = serveability(worker, input.city, input.estimate);
   if (!fit.ok) return fit.message;
   if (fit.needsBudget) return fit.message;
   // A customer can make as many bookings as they like: they pay the platform charge on each.
@@ -1459,7 +1459,7 @@ export function reducer(state: AppState, action: Action): AppState {
         });
         const estimate = visit
           ? visitCharge(worker, km)
-          : Math.max(Math.round(action.estimate), worker.price);
+          : Math.max(Math.round(action.estimate), 0);
         const fit = serveability(
           worker,
           action.city,
@@ -2022,7 +2022,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const me = state.workers.find((w) => w.ownerId === YOU_ID);
       const customer = SAMPLE_CUSTOMERS[action.customerIndex % SAMPLE_CUSTOMERS.length];
       if (!me || !customer || me.status !== "Live") return state;
-      const estimate = Math.max(me.price, 500);
+      const estimate = 0;
       const visit = visitFor(me, state.adminSettings.newWorkerVisits);
       const when = new Date(action.at);
       when.setDate(when.getDate() + 1);
