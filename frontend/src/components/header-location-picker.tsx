@@ -177,6 +177,30 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
       />,
       document.body,
     )}
+    {open && typeof document !== "undefined" && createPortal(
+      <div className="area-picker-mobile-root">
+        <button type="button" aria-label="Close location picker" className="area-picker-mobile-overlay" onClick={() => setOpen(false)} />
+        <section className="area-picker-mobile-sheet" role="dialog" aria-modal="true" aria-labelledby="area-picker-mobile-title">
+          <div className="area-picker-top">
+            <div className="area-picker-heading"><strong id="area-picker-mobile-title">Select your location</strong></div>
+            <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
+          </div>
+          <div className="area-picker-search"><Search size={17} /><Input id="header-area-search-mobile" value={query} maxLength={100} autoComplete="off" placeholder="Search area, city or PIN code" onChange={(event) => setQuery(event.target.value)} /></div>
+          <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={useGps}>
+            <LocateFixed size={16} /> {busy ? "Finding location…" : "Use current location"}
+          </Button>
+          <div className="area-picker-results area-picker-mobile-results" role="listbox" aria-label="Area suggestions" aria-busy={busy}>
+            {suggestions.map((item) => <button type="button" role="option" aria-selected="false" key={item.id} disabled={busy} onClick={() => void choose(item)}>
+              <MapPin size={18} aria-hidden="true" />
+              <span><strong>{item.primary}</strong><small>{item.secondary}</small></span>
+            </button>)}
+            {busy && <p className="area-picker-message">Finding places…</p>}
+            {!busy && notice && <p className="area-picker-message" role="status">{notice}</p>}
+          </div>
+        </section>
+      </div>,
+      document.body,
+    )}
     <PopoverContent align="start" sideOffset={8} className="locality-popover area-location-popover" onOpenAutoFocus={(event) => event.preventDefault()}>
       <div className="area-picker-top">
         <div className="area-picker-heading"><strong>Change location</strong></div>
