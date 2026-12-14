@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LocateFixed, MapPin, Search } from "lucide-react";
+import { ChevronDown, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
 import { readBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
 
 type Suggestion = { id: string; primary: string; secondary: string; prediction: google.maps.places.PlacePrediction };
+
 export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState(() => readBrowseLocation(profileCity));
@@ -18,11 +19,35 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
   const [notice, setNotice] = useState("");
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const sequence = useRef(0);
+
   useEffect(() => {
     const sync = () => setCurrent(readBrowseLocation(profileCity));
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
   }, [profileCity]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const viewport = window.visualViewport;
+    const syncViewport = () => {
+      if (!viewport) return;
+      document.documentElement.style.setProperty("--area-picker-viewport-height", `${viewport.height}px`);
+      document.documentElement.style.setProperty("--area-picker-viewport-bottom", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+    };
+    syncViewport();
+    viewport?.addEventListener("resize", syncViewport);
+    viewport?.addEventListener("scroll", syncViewport);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      viewport?.removeEventListener("resize", syncViewport);
+      viewport?.removeEventListener("scroll", syncViewport);
+      document.documentElement.style.removeProperty("--area-picker-viewport-height");
+      document.documentElement.style.removeProperty("--area-picker-viewport-bottom");
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const value = query.trim(), request = ++sequence.current;
@@ -32,7 +57,7 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
       return;
     }
     const timer = window.setTimeout(async () => {
-      if (!mapsConfigured) { setNotice("Place suggestions are unavailable. Use the city selector below."); return; }
+      if (!mapsConfigured) { setNotice("Area search is temporarily unavailable. Please try again."); return; }
       try {
         setBusy(true);
         const maps = await loadGoogleMaps();
@@ -47,18 +72,28 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
           return prediction ? [{ id: prediction.placeId, primary: prediction.structuredFormat?.mainText?.text ?? prediction.text.text, secondary: prediction.structuredFormat?.secondaryText?.text ?? "", prediction }] : [];
         });
         setSuggestions(items.slice(0, 6));
-        setNotice(items.length ? "" : "No areas found. Try another spelling or choose a city.");
+        setNotice(items.length ? "" : "No areas found. Try a different search.");
       } catch {
-        if (request === sequence.current) { setSuggestions([]); setNotice("Place suggestions could not load. You can still choose a city below."); }
-      } finally { if (request === sequence.current) setBusy(false); }
+        if (request === sequence.current) {
+          setSuggestions([]);
+          setNotice("Area search is temporarily unavailable. Please try again.");
+        }
+      } finally {
+        if (request === sequence.current) setBusy(false);
+      }
     }, 350);
     return () => window.clearTimeout(timer);
   }, [query, open]);
+
   const save = (value: BrowseLocation) => {
     if (!writeBrowseLocation(value)) { toast.error("Could not save this browse location."); return; }
-    setCurrent(value); setQuery(""); setSuggestions([]); setOpen(false);
+    setCurrent(value);
+    setQuery("");
+    setSuggestions([]);
+    setOpen(false);
     toast.success(`Showing workers near ${value.area ? value.area + ", " : ""}${value.city}`);
   };
+
   const choose = async (item: Suggestion) => {
     setBusy(true);
     try {
@@ -72,11 +107,16 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
       const area = item.primary.toLowerCase() !== city.toLowerCase() ? item.primary : "";
       save({ city, area, state, lat: point.lat(), lng: point.lng() });
       token.current = null;
-    } catch { toast.error("Could not load this place. Please choose another suggestion."); }
-    finally { setBusy(false); }
+    } catch {
+      toast.error("Could not load this place. Please choose another suggestion.");
+    } finally {
+      setBusy(false);
+    }
   };
+
   const useGps = async () => {
-    setBusy(true); setNotice("");
+    setBusy(true);
+    setNotice("");
     try {
       const point = await locate(), maps = await loadGoogleMaps();
       const result = await new maps.Geocoder().geocode({ location: point, region: "IN" });
@@ -85,35 +125,56 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
       const city = find("locality", "administrative_area_level_3") || find("administrative_area_level_2");
       if (!city) throw new Error("Could not identify your area. Search for it instead.");
       save({ city, area: find("sublocality_level_1", "neighborhood"), state: find("administrative_area_level_1"), lat: point.lat, lng: point.lng });
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Location unavailable. Search for your area instead."); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Location unavailable. Search for your area instead.");
+    } finally {
+      setBusy(false);
+    }
   };
-  const chooseCity = (value: string) => {
-    const city = value.trim().replace(/\s+/g, " ");
-    if (city.length >= 2) save({ city, area: "", state: "", lat: null, lng: null });
-  };
-  const label = current?.area ? `${current.area}, ${current.city}` : current?.city || profileCity || "Choose location";
+
+  const sameAreaAndCity = Boolean(current?.area && current.area.trim().toLocaleLowerCase() === current.city.trim().toLocaleLowerCase());
+  const label = current?.area && !sameAreaAndCity
+    ? `${current.area.trim()}, ${current.city.trim()}`
+    : current?.city?.trim() || profileCity || "Choose location";
+
   return <Popover open={open} onOpenChange={(next) => {
     setOpen(next);
-    if (next) { setCurrent(readBrowseLocation(profileCity)); setQuery(""); setNotice(""); }
-    else { sequence.current += 1; setSuggestions([]); }
+    if (next) {
+      setCurrent(readBrowseLocation(profileCity));
+      setQuery("");
+      setNotice("");
+    } else {
+      sequence.current += 1;
+      setSuggestions([]);
+    }
   }}>
-    <PopoverTrigger asChild><button type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`}>
-      <span className="location-dot" /><span className="location-text"><strong>{label}</strong><small>Find workers nearby</small></span><ChevronDown size={14} />
-    </button></PopoverTrigger>
-    <PopoverContent align="start" className="locality-popover area-location-popover">
-      <div className="area-picker-heading"><strong>Choose your area</strong><span>Find available workmen near your location</span></div>
-      <Button type="button" variant="outline" className="w-full justify-start" disabled={busy} onClick={useGps}><LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}</Button>
-      <label className="area-picker-label" htmlFor="header-area-search">Search area, city or PIN code</label>
-      <div className="area-picker-search"><Search size={16} /><Input id="header-area-search" value={query} maxLength={100} autoComplete="off" placeholder="Try Dighori, Nagpur" onChange={(event) => setQuery(event.target.value)} /></div>
-      <div className="area-picker-results" role="listbox" aria-label="Area suggestions">
-        {suggestions.map((item) => <button type="button" role="option" aria-selected="false" key={item.id} disabled={busy} onClick={() => void choose(item)}><MapPin size={17} /><span><strong>{item.primary}</strong><small>{item.secondary}</small></span></button>)}
+    <PopoverTrigger asChild>
+      <button type="button" className={`location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5 ${open ? "is-location-picker-open" : ""}`} aria-label={`Change locality. Currently ${label}`} aria-expanded={open}>
+        <span className="location-dot" />
+        <span className="location-text"><strong title={label}>{label}</strong><small>Find workers</small></span>
+        <ChevronDown size={14} />
+      </button>
+    </PopoverTrigger>
+    {open && <button type="button" className="area-picker-overlay" aria-label="Close location picker" tabIndex={-1} onClick={() => setOpen(false)} />}
+    <PopoverContent align="start" sideOffset={8} className="locality-popover area-location-popover" onOpenAutoFocus={(event) => event.preventDefault()}>
+      <div className="area-picker-top">
+        <div className="area-picker-heading"><strong>Change location</strong></div>
+        <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
+      </div>
+      <div className="area-picker-actions">
+        <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={useGps}>
+          <LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}
+        </Button>
+        <span className="area-picker-or">OR</span>
+        <div className="area-picker-search"><Search size={17} /><Input id="header-area-search" value={query} maxLength={100} autoComplete="off" placeholder="Search area, city or PIN code" onChange={(event) => setQuery(event.target.value)} /></div>
+      </div>
+      <div className="area-picker-results" role="listbox" aria-label="Area suggestions" aria-busy={busy}>
+        {suggestions.map((item) => <button type="button" role="option" aria-selected="false" key={item.id} disabled={busy} onClick={() => void choose(item)}>
+          <MapPin size={18} aria-hidden="true" />
+          <span><strong>{item.primary}</strong><small>{item.secondary}</small></span>
+        </button>)}
         {busy && <p className="area-picker-message">Finding places…</p>}
         {!busy && notice && <p className="area-picker-message" role="status">{notice}</p>}
-      </div>
-      <div className="area-picker-city-fallback"><span>Or keep using the city selector</span>
-        <Input aria-label="Browse city" maxLength={80} placeholder="Enter city name" defaultValue={current?.city || profileCity} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); chooseCity(event.currentTarget.value); } }} />
-        <Button type="button" variant="secondary" onClick={(event) => { const input = event.currentTarget.parentElement?.querySelector("input"); if (input) chooseCity(input.value); }}>Use city</Button>
       </div>
     </PopoverContent>
   </Popover>;
