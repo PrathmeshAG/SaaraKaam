@@ -46,12 +46,22 @@ export type AuthResult =
 export async function refreshAppSession(): Promise<boolean> {
   if (!firebaseConfigured) return false;
   const { instance } = await sdk();
+  // Firebase persistence can still be restoring after the app has hydrated its own saved UI state.
+  // Do not interpret the temporary null currentUser as a signed-out session.
+  await instance.authStateReady();
   const currentUser = instance.currentUser;
   if (!currentUser) return false;
   const idToken = await currentUser.getIdToken(true);
   const session = await exchangeIdToken(idToken);
   setToken(session.token);
   return true;
+}
+
+/** Clears the stale app session and notifies the app shell to clear its hydrated signed-in state. */
+export async function clearExpiredAppSession(): Promise<void> {
+  setToken("");
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("sabkaam:session-expired"));
+  await firebaseSignOut().catch(() => undefined);
 }
 
 export async function signInWithGoogle(): Promise<AuthResult> {
