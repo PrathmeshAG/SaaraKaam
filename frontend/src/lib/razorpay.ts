@@ -1,6 +1,7 @@
 // The real Razorpay checkout (used only when the server says it has Razorpay keys).
 // The browser never decides a payment is good: it hands Razorpay's answer to the server, which checks the signature.
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
+import { refreshAppSession } from "@/lib/firebase-auth";
 import type { PaymentMethod } from "@/lib/payments";
 
 type Order = {
@@ -157,7 +158,18 @@ export async function startPurchase(
   title: string,
   who: Who,
 ): Promise<PurchaseOutcome> {
-  const order = await api<Order>("/payments/order", { body: p, retries: 1, timeoutMs: 25_000 });
+  const createOrder = () => api<Order>("/payments/order", { body: p, retries: 1, timeoutMs: 25_000 });
+  let order: Order;
+  try {
+    order = await createOrder();
+  } catch (error) {
+    // The background sync may have expired the app session while Firebase still has a valid user.
+    // A 401 is rejected before order creation, so refreshing the session and retrying is safe.
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+    const refreshed = await refreshAppSession().catch(() => false);
+    if (!refreshed) throw error;
+    order = await createOrder();
+  }
   if (order.free) return { kind: "free" };
   if (order.mode !== "razorpay") return { kind: "demo" };
   return openCheckout(order, title, who);
