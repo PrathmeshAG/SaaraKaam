@@ -3,6 +3,7 @@
 // All people, numbers and social handles below are invented demo data.
 
 import { DEFAULT_AREA, areasOf, cityDistanceKm, haversineKm } from "./geo.js";
+import { cityForPoint, effectiveRadiusKm, findServiceCity, nearestLiveCity } from "./service-cities.js";
 import { distanceDecay, etaLabel, workerPoint } from "./ranking.js";
 import type { Flow } from "./flow.js";
 import { type ArtKey, matchesQuery } from "./sabkaam.js";
@@ -544,14 +545,25 @@ export function serveabilityAtPoint(
   const none = (message: string): Serveability => ({
     ok: false, kind: "none", needsBudget: false, distanceKm: rounded, minOrder: need, message,
   });
-  if (distanceKm <= safeWorker.travel.localRadiusKm) {
+  // Local work follows the city rules: a worker's radius never goes past their city's limit, and the
+  // customer's spot must be inside the same live city. A worker from Katol is not "local" in Nagpur.
+  const radius = effectiveRadiusKm(safeWorker.travel.localRadiusKm, safeWorker.city);
+  const here = cityForPoint(point);
+  const home = findServiceCity(safeWorker.city);
+  if (distanceKm <= radius && here && (!home || home.slug === here.city.slug)) {
     return {
       ok: true, kind: "local", needsBudget: false, distanceKm: rounded, minOrder: 0,
-      message: `${first} works within ${safeWorker.travel.localRadiusKm} km of home.`,
+      message: `${first} works within ${radius} km of home.`,
     };
   }
-  if (safeWorker.travel.mode === "local")
-    return none(`${first} works within ${safeWorker.travel.localRadiusKm} km of home.`);
+  if (safeWorker.travel.mode === "local") {
+    if (distanceKm <= radius && !here) {
+      const near = nearestLiveCity(point);
+      return none(`SaaraKaam is not live at this address yet.${near ? ` The nearest live city is ${near.city.name}.` : ""}`);
+    }
+    if (distanceKm <= radius && home) return none(`${first} works only in ${home.name}.`);
+    return none(`${first} works within ${radius} km of home.`);
+  }
   if (safeWorker.travel.mode === "nearby" && distanceKm > safeWorker.travel.maxTripKm)
     return none(`${first} travels up to ${safeWorker.travel.maxTripKm} km from home.`);
   if (budget < need) {

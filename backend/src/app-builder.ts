@@ -485,7 +485,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
       if (missing) throw new HttpError(400, missing[1]);
       if (!body.travel || !["local", "nearby", "anywhere"].includes(body.travel.mode))
         throw new HttpError(400, "Choose your travel preference.");
-      if (![10, 25, 50, 75].includes(Number(body.travel["localRadiusKm"])))
+      const radiusKm = Number(body.travel["localRadiusKm"]);
+      if (!Number.isInteger(radiusKm) || radiusKm < 1 || radiusKm > 100)
         throw new HttpError(400, "Choose a distance from home.");
       if (body.travel.mode !== "local" && !(Number(body.travel["minOutstationOrder"]) >= 500))
         throw new HttpError(400, "Set a minimum order of at least ₹500 for outstation work.");

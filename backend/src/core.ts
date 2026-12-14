@@ -7,6 +7,7 @@ import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
 import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, serveability, serveabilityAtPoint, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { cityForPoint, findServiceCity, liveCityNames } from "./shared/service-cities.js";
 import { deleteMedia, isOwnMedia, mediaEnabled, pruneMedia } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
 import { Channels } from "./channels.js";
@@ -777,6 +778,20 @@ export class Core {
     };
     if (!Number.isInteger(travel.localRadiusKm) || travel.localRadiusKm < 1 || travel.localRadiusKm > 200)
       throw new HttpError(400, "Enter a distance between 1 and 200 km");
+    // City rules: a worker belongs to the live city their pin is in, and their local distance stays inside that city.
+    let workerCity = text(incoming.city, 40, base.city);
+    const pinMoved = workerLat !== undefined && (workerLat !== base.lat || workerLng !== base.lng);
+    const cityTyped = incoming.city !== undefined && incoming.city.trim().toLowerCase() !== (base.city ?? "").trim().toLowerCase();
+    if (!existing || pinMoved || cityTyped) {
+      if (workerLat === undefined || workerLng === undefined) throw new HttpError(400, "Place your location pin on the map.");
+      const here = cityForPoint({ lat: workerLat, lng: workerLng });
+      if (!here) throw new HttpError(400, `Your location is outside our live cities. We work in: ${liveCityNames()}.`);
+      workerCity = here.city.name;
+    }
+    const cityCap = findServiceCity(workerCity)?.maxRadiusKm ?? 15;
+    if (incoming.travel?.localRadiusKm !== undefined && incoming.travel.localRadiusKm > cityCap)
+      throw new HttpError(400, `In ${workerCity}, choose a distance of up to ${cityCap} km from home.`);
+    travel.localRadiusKm = Math.min(travel.localRadiusKm, cityCap);
     const dateOfBirth = incoming.dateOfBirth ?? base.dateOfBirth ?? "";
     if (incoming.dateOfBirth !== undefined) {
       const parsed = new Date(`${incoming.dateOfBirth}T00:00:00.000Z`);
@@ -802,7 +817,7 @@ export class Core {
         trade: incoming.trade ?? base.trade,
         headline: text(incoming.headline, 100, base.headline),
         bio: text(incoming.bio, 600, base.bio),
-        city: text(incoming.city, 40, base.city),
+        city: workerCity,
         area: text(incoming.area, 60, base.area),
         ...(workerLat !== undefined && workerLng !== undefined ? { lat: workerLat, lng: workerLng } : {}),
         experienceYears: clampInt(incoming.experienceYears, 0, 60, base.experienceYears),

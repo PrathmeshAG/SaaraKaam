@@ -31,11 +31,19 @@ const geocode = async (req: google.maps.GeocoderRequest): Promise<google.maps.Ge
   return res.results;
 };
 /** Search result coordinates are transient: callers may use them to centre the Google map only. */
-export async function searchPlaces(query: string): Promise<PlaceHit[]> {
+export async function searchPlaces(
+  query: string,
+  bias?: { south: number; west: number; north: number; east: number },
+): Promise<PlaceHit[]> {
   const q = query.trim();
   if (q.length < 3) return [];
   try {
-    const results = await geocode({ address: q, componentRestrictions: { country: "IN" } });
+    const request: google.maps.GeocoderRequest = { address: q, componentRestrictions: { country: "IN" } };
+    if (bias) {
+      const maps = await loadGoogleMaps();
+      request.bounds = new maps.LatLngBounds({ lat: bias.south, lng: bias.west }, { lat: bias.north, lng: bias.east });
+    }
+    const results = await geocode(request);
     // Use the first geocoder result as a temporary map centre only; do not filter or display its content.
     // Do not return formatted addresses or address components to the UI/profile layer.
     return results.slice(0, 1).map((r) => ({

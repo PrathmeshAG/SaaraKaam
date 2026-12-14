@@ -10,6 +10,9 @@ import { LocationPinPicker } from "@/components/location-pin-picker";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkerCard } from "@/components/workers/worker-ui";
+import { CityChips } from "@/components/city-chips";
+import { useServiceCities } from "@/lib/use-service-cities";
+import { cityForPoint, defaultRadiusKm, findServiceCity, insideCity, liveCityNames, radiusChoices } from "@/lib/service-cities";
 import { InstallAppCard } from "./worker-settings-sections";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
@@ -190,17 +193,14 @@ export function WorkerSetupPage() {
       state.signedIn ? state.profile.name.trim() : "",
     ),
   );
-  const [customRadiusOpen, setCustomRadiusOpen] = useState(
-    () => ![10, 25, 50, 75].includes(form.travel.localRadiusKm),
-  );
   const accountName = state.signedIn ? state.profile.name.trim() : "";
   // The account can finish loading after this page opens: fill the name in then, if still empty.
   useEffect(() => {
     if (!me && accountName) setForm((f) => (f.name ? f : { ...f, name: accountName }));
   }, [me, accountName]);
+  useServiceCities(); // keeps the city rules fresh on this screen
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [locationPinConfirmed, setLocationPinConfirmed] = useState(false);
-  const [locationTextConfirmed, setLocationTextConfirmed] = useState(false);
   const [agree, setAgree] = useState(Boolean(me));
   const [busy, setBusy] = useState(false);
   const newId = useRef(uid("worker"));
@@ -301,9 +301,13 @@ export function WorkerSetupPage() {
     if (i === 1) {
       const hasPin = validPin({ lat: form.lat ?? NaN, lng: form.lng ?? NaN });
       if ((!me || !form.city.trim() || hasPin) && (!hasPin || !locationPinConfirmed)) e["location"] = "Choose or confirm your location pin.";
-      if ((form.area.trim() || form.city.trim()) && !locationTextConfirmed) e["locationText"] = "Confirm the area and city text you want saved.";
-      if (!Number.isInteger(form.travel.localRadiusKm) || form.travel.localRadiusKm < 1 || form.travel.localRadiusKm > 200)
-        e["localRadius"] = "Enter a distance between 1 and 200 km";
+      const liveCity = findServiceCity(form.city);
+      if (!liveCity?.live) e["city"] = "Choose the city you work in.";
+      else if (hasPin && !insideCity({ lat: form.lat as number, lng: form.lng as number }, liveCity))
+        e["location"] = `Place your pin inside ${liveCity.name}.`;
+      const radiusCap = liveCity?.maxRadiusKm ?? 15;
+      if (!Number.isInteger(form.travel.localRadiusKm) || form.travel.localRadiusKm < 1 || form.travel.localRadiusKm > radiusCap)
+        e["localRadius"] = `Choose a distance of up to ${radiusCap} km${liveCity ? ` for ${liveCity.name}` : ""}.`;
       if (!form.travel.mode) e["travelMode"] = "Choose your travel preference.";
       if (form.travel.mode !== "local" && !(Number(form.minOrderText) >= 500))
         e["minOrder"] = "Minimum order for other cities must be at least ₹500.";
@@ -733,37 +737,60 @@ export function WorkerSetupPage() {
               <section className="worker-setup-section">
                 <h3>Your location</h3>
                 <div className="worker-setup-section-body grid gap-2">
+                  <CityChips
+                    value={form.city}
+                    label="Your city"
+                    invalid={Boolean(errors["city"])}
+                    onChange={(name) => {
+                      const chosen = findServiceCity(name);
+                      setForm((f) => {
+                        const outside = chosen && typeof f.lat === "number" && typeof f.lng === "number" && !insideCity({ lat: f.lat, lng: f.lng }, chosen);
+                        const { lat: _lat, lng: _lng, ...rest } = f;
+                        return {
+                          ...(outside ? rest : f),
+                          city: name,
+                          area: "",
+                          travel: { ...f.travel, localRadiusKm: Math.min(f.travel.localRadiusKm || defaultRadiusKm(chosen), chosen?.maxRadiusKm ?? 15) },
+                        };
+                      });
+                      setLocationPinConfirmed(false);
+                    }}
+                  />
+                  {err("city")}
                   <label className="text-sm font-medium">Your location <span className="text-destructive">*</span></label>
-                  <p className="text-xs text-muted-foreground">Use your current location, or search your village, town or area and place the pin. We only need the map pin, area and city — no house or street address.</p>
+                  <p className="text-xs text-muted-foreground">Use your current location, or search your area and place the pin inside your city. We only need the map pin, area and city — no house or street address.</p>
                   <LocationPinPicker
                     value={typeof form.lat === "number" && typeof form.lng === "number" ? { lat: form.lat, lng: form.lng } : null}
                     city={form.city}
                     showPinAddress={false}
                     onPick={(point) => { setLocationPinConfirmed(true); patch({ lat: point.lat, lng: point.lng }); }}
+                    onOutside={(point) => {
+                      const hit = cityForPoint(point);
+                      if (!hit) {
+                        toast.error(`SaaraKaam is not live at this spot yet. We work in: ${liveCityNames()}.`);
+                        return;
+                      }
+                      setLocationPinConfirmed(true);
+                      setForm((f) => ({
+                        ...f,
+                        city: hit.city.name,
+                        area: "",
+                        lat: point.lat,
+                        lng: point.lng,
+                        travel: { ...f.travel, localRadiusKm: Math.min(f.travel.localRadiusKm || defaultRadiusKm(hit.city), hit.city.maxRadiusKm) },
+                      }));
+                      toast.success(`Switched to ${hit.city.name}`, { description: "Your location is in this city." });
+                    }}
                   />
                   <label className="grid gap-1 text-sm font-medium">
                     Area / locality
                     <Input
                       value={form.area}
                       maxLength={60}
-                      onChange={(e) => { setLocationTextConfirmed(false); patch({ area: e.target.value }); }}
+                      onChange={(e) => patch({ area: e.target.value })}
                       placeholder="Type your area or locality"
                     />
                   </label>
-                  <label className="grid gap-1 text-sm font-medium">
-                    City / town
-                    <Input
-                      value={form.city}
-                      maxLength={40}
-                      onChange={(e) => { setLocationTextConfirmed(false); patch({ city: e.target.value }); }}
-                      placeholder="Type your city or town"
-                    />
-                  </label>
-                  <label className="flex items-start gap-2 text-xs">
-                    <input type="checkbox" checked={locationTextConfirmed} onChange={(e) => setLocationTextConfirmed(e.target.checked)} />
-                    <span>I confirm the area and city text above. Only these user-confirmed details and my confirmed pin are saved; Google search suggestions are used only to move the map.</span>
-                  </label>
-                  {err("locationText")}
                   {err("location")}
                 </div>
               </section>
@@ -773,28 +800,17 @@ export function WorkerSetupPage() {
                   <fieldset>
                     <legend className="mb-1.5 text-sm font-medium">How far from home will you work? <span className="text-destructive">*</span></legend>
                     <div className="flex flex-wrap gap-2" role="group" aria-label="Distance from home">
-                      {[10, 25, 50, 75].map((km) => (
-                        <button key={km} type="button" aria-pressed={!customRadiusOpen && form.travel.localRadiusKm === km}
-                          onClick={() => { setCustomRadiusOpen(false); patch({ travel: { ...form.travel, localRadiusKm: km } }); }}
-                          className={`rounded-full border px-4 py-2 text-sm ${!customRadiusOpen && form.travel.localRadiusKm === km ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                      {radiusChoices(findServiceCity(form.city)).map((km) => (
+                        <button key={km} type="button" aria-pressed={form.travel.localRadiusKm === km}
+                          onClick={() => patch({ travel: { ...form.travel, localRadiusKm: km } })}
+                          className={`rounded-full border px-4 py-2 text-sm ${form.travel.localRadiusKm === km ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
                           {km} km
                         </button>
                       ))}
-                      <button type="button" aria-pressed={customRadiusOpen}
-                        onClick={() => setCustomRadiusOpen(true)}
-                        className={`rounded-full border px-4 py-2 text-sm ${customRadiusOpen ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
-                        Custom
-                      </button>
                     </div>
-                    {customRadiusOpen && (
-                      <label className="mt-2 grid max-w-xs gap-1 text-sm font-medium">
-                        Distance from home (km)
-                        <Input type="number" inputMode="numeric" min={1} max={200} step={1}
-                          value={form.travel.localRadiusKm || ""}
-                          onChange={(e) => patch({ travel: { ...form.travel, localRadiusKm: e.target.value === "" ? 0 : Number(e.target.value) } })}
-                          aria-invalid={Boolean(errors["localRadius"])} placeholder="Enter 1–200 km" />
-                      </label>
-                    )}
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      You get customers inside {form.city || "your city"}, up to this distance from your pin. For jobs in other cities, use the travel option below.
+                    </p>
                     {err("localRadius")}
                   </fieldset>
                   <fieldset>

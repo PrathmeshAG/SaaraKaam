@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { findCity } from "@/lib/geo";
+import { findCity, haversineKm } from "@/lib/geo";
+import { cityBounds, findServiceCity, type ServiceCity } from "@/lib/service-cities";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
 import { locate, searchPlaces, validPin } from "@/lib/place";
 
@@ -11,7 +12,7 @@ export type Pin = { lat: number; lng: number };
 type Handles = { map: google.maps.Map; marker?: google.maps.Marker };
 
 /** Draws a Google map. A drag or map tap is an explicit user placement of the fixed centre pin. */
-async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin) => void): Promise<Handles> {
+async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin) => void, bounds?: ReturnType<typeof cityBounds>): Promise<Handles> {
   const maps = await loadGoogleMaps();
   const map = new maps.Map(el, {
     center: { lat: start.lat, lng: start.lng },
@@ -21,6 +22,7 @@ async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin)
     streetViewControl: false,
     fullscreenControl: false,
     clickableIcons: false,
+    ...(bounds ? { restriction: { latLngBounds: bounds, strictBounds: false } } : {}),
   });
   if (onMove) {
     map.addListener("dragend", () => {
@@ -60,13 +62,18 @@ export function LocationPinPicker({
   onPick,
   showCurrentLocation = true,
   showPinAddress = true,
+  onOutside,
 }: {
   value: Pin | null;
   city: string;
   onPick: (p: Pin) => void;
   showCurrentLocation?: boolean;
   showPinAddress?: boolean;
+  /** Called instead of onPick when the spot is outside the chosen live city (for example GPS in another city). */
+  onOutside?: (p: Pin) => void;
 }) {
+  // The map stays inside the chosen live city, like the delivery apps do.
+  const serviceCity: ServiceCity | undefined = findServiceCity(city);
   const box = useRef<HTMLDivElement>(null);
   const handles = useRef<Handles | null>(null);
   const pickRef = useRef(onPick);
@@ -83,6 +90,11 @@ export function LocationPinPicker({
       toast.error("That spot is outside India. Pick a spot in India.");
       return;
     }
+    if (serviceCity && haversineKm(point, serviceCity) > serviceCity.maxRadiusKm) {
+      if (onOutside) onOutside(point);
+      else toast.error(`That spot is outside ${serviceCity.name}. Choose a spot inside ${serviceCity.name}.`);
+      return;
+    }
     if (center && handles.current) {
       handles.current.map.setCenter({ lat: point.lat, lng: point.lng });
       handles.current.map.setZoom(17);
@@ -91,17 +103,21 @@ export function LocationPinPicker({
     setSearchNotice("");
   };
 
+  // The map listeners are set once, so they must always call the newest version of settle().
+  const settleRef = useRef(settle);
+  settleRef.current = settle;
+
   useEffect(() => {
     const el = box.current;
     if (!el || !mapsConfigured) return;
-    const cityPoint = findCity(city);
+    const cityPoint = serviceCity ?? findCity(city);
     const start = value && validPin(value)
       ? value
       : cityPoint
         ? { lat: cityPoint.lat, lng: cityPoint.lng }
         : { lat: 22.5, lng: 79 };
     let gone = false;
-    void draw(el, start, value ? 17 : cityPoint ? 12 : 5, (point) => settle(point, false))
+    void draw(el, start, value ? 17 : cityPoint ? 12 : 5, (point) => settleRef.current(point, false), serviceCity ? cityBounds(serviceCity) : undefined)
       .then((result) => {
         if (gone) return;
         handles.current = result;
@@ -139,7 +155,7 @@ export function LocationPinPicker({
     if (text.length < 3) return;
     const seq = ++searchSeq.current;
     setBusy("search");
-    const results = await searchPlaces(text);
+    const results = await searchPlaces(text, serviceCity ? cityBounds(serviceCity) : undefined);
     if (seq === searchSeq.current) {
       const result = results[0];
       if (result && handles.current) {
@@ -167,13 +183,17 @@ export function LocationPinPicker({
 
   useEffect(() => {
     if (!handles.current) return;
-    const cityPoint = findCity(city);
-    const target = value && validPin(value)
+    const cityPoint = serviceCity ?? findCity(city);
+    const target = value && validPin(value) && (!serviceCity || haversineKm(value, serviceCity) <= serviceCity.maxRadiusKm)
       ? value
       : cityPoint
         ? { lat: cityPoint.lat, lng: cityPoint.lng }
         : null;
+    // Lift the old limit, move to the new city, then limit the map to that city.
+    handles.current.map.setOptions({ restriction: null });
     if (target) handles.current.map.setCenter(target);
+    if (serviceCity && target && target !== value) handles.current.map.setZoom(12);
+    handles.current.map.setOptions({ restriction: serviceCity ? { latLngBounds: cityBounds(serviceCity), strictBounds: false } : null });
   }, [value?.lat, value?.lng, city]);
 
   return (

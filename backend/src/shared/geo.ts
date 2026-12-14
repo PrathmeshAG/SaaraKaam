@@ -153,8 +153,15 @@ export const CITY_NAMES: readonly string[] = [...new Set([
 export const DEFAULT_CITY = "";
 export const DEFAULT_AREA = "";
 
-export const findCity = (name: string): City | undefined =>
-  CITIES.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+/** Cities staff switched on (see service-cities). They count as known cities too. */
+let extraCities: readonly City[] = [];
+export const setExtraCities = (list: readonly City[]) => {
+  extraCities = list;
+};
+export const findCity = (name: string): City | undefined => {
+  const key = name.trim().toLowerCase();
+  return CITIES.find((c) => c.name.toLowerCase() === key) ?? extraCities.find((c) => c.name.toLowerCase() === key);
+};
 export const areasOf = (city: string): readonly string[] =>
   findCity(city)?.areas ?? [];
 

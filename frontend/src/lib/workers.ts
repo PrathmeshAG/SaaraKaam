@@ -3,6 +3,7 @@
 // All people, numbers and social handles below are invented demo data.
 
 import { DEFAULT_AREA, areasOf, cityDistanceKm, haversineKm } from "./geo";
+import { cityForPoint, effectiveRadiusKm, findServiceCity, nearestLiveCity } from "./service-cities";
 import { distanceDecay, etaLabel, workerPoint } from "./ranking";
 import type { Flow } from "./flow";
 import { type ArtKey, matchesQuery } from "./sabkaam";
@@ -546,23 +547,37 @@ export function serveabilityAtPoint(
   const distanceKm = haversineKm(point, { lat: safeWorker.lat, lng: safeWorker.lng });
   const rounded = Math.max(0, Math.round(distanceKm));
   const first = safeWorker.name.split(" ")[0] ?? "This worker";
-  const minOrder = Math.max(0, safeWorker.travel.minOutstationOrder || 0);
+  const need = Math.max(0, safeWorker.travel.minOutstationOrder || 0);
   const none = (message: string): Serveability => ({
-    ok: false, kind: "none", needsBudget: false, distanceKm: rounded, minOrder, message,
+    ok: false, kind: "none", needsBudget: false, distanceKm: rounded, minOrder: need, message,
   });
-  if (distanceKm <= safeWorker.travel.localRadiusKm) {
-    return { ok: true, kind: "local", needsBudget: false, distanceKm: rounded, minOrder: 0,
-      message: `${first} works within ${safeWorker.travel.localRadiusKm} km of home.` };
+  // Local work follows the city rules: a worker's radius never goes past their city's limit, and the
+  // customer's spot must be inside the same live city. A worker from Katol is not "local" in Nagpur.
+  const radius = effectiveRadiusKm(safeWorker.travel.localRadiusKm, safeWorker.city);
+  const here = cityForPoint(point);
+  const home = findServiceCity(safeWorker.city);
+  if (distanceKm <= radius && here && (!home || home.slug === here.city.slug)) {
+    return {
+      ok: true, kind: "local", needsBudget: false, distanceKm: rounded, minOrder: 0,
+      message: `${first} works within ${radius} km of home.`,
+    };
   }
-  if (safeWorker.travel.mode === "local") return none(`${first} works within ${safeWorker.travel.localRadiusKm} km of home.`);
+  if (safeWorker.travel.mode === "local") {
+    if (distanceKm <= radius && !here) {
+      const near = nearestLiveCity(point);
+      return none(`SaaraKaam is not live at this address yet.${near ? ` The nearest live city is ${near.city.name}.` : ""}`);
+    }
+    if (distanceKm <= radius && home) return none(`${first} works only in ${home.name}.`);
+    return none(`${first} works within ${radius} km of home.`);
+  }
   if (safeWorker.travel.mode === "nearby" && distanceKm > safeWorker.travel.maxTripKm)
     return none(`${first} travels up to ${safeWorker.travel.maxTripKm} km from home.`);
-  if (budget < minOrder) {
-    return { ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0, distanceKm: rounded, minOrder,
-      message: `${first} accepts this distance for orders of ₹${minOrder.toLocaleString("en-IN")} or more.` };
+  if (budget < need) {
+    return { ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0, distanceKm: rounded, minOrder: need,
+      message: `${first} accepts this distance for orders of ₹${need.toLocaleString("en-IN")} or more.` };
   }
-  return { ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder,
-    message: `${first} travels here for orders of ₹${minOrder.toLocaleString("en-IN")} or more.` };
+  return { ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder: need,
+    message: `${first} travels here for orders of ₹${need.toLocaleString("en-IN")} or more.` };
 }
 
 /** Short label for cards: "Local only", "Travels within 150 km", "Travels anywhere". */
