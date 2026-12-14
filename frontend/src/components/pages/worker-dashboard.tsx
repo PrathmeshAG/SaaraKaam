@@ -343,7 +343,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "rules" && <section className="worker-dash-card"><WorkerRulesTab /></section>}
         {tabParam === "profile" && (
           <section className="worker-dash-card grid gap-4">
-            <SectionHeading title="Profile completeness" />
+            <SectionHeading title={`Profile completeness · ${profilePercent(me)}%`} />
             <ProfileChecklist me={me} />
             <div>
               <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
