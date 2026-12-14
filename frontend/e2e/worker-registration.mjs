@@ -101,7 +101,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   });
   const image = Buffer.from(synthetic, "base64");
   await page.locator("#id-photo").setInputFiles({ name: "synthetic-test-id.png", mimeType: "image/png", buffer: image });
-  await page.waitForFunction(() => document.querySelector('input[placeholder="1234"]')?.value === "4327", null, { timeout: 60000 });
+  await page.waitForFunction(() => {
+    const value = document.querySelector('input[placeholder="1234"]')?.value;
+    const problem = [...document.querySelectorAll('[role="alert"]')].map(node => node.textContent ?? "").join(" ");
+    return value === "4327" || problem.includes("Card seedha") || problem.includes("Support se contact") || problem.includes("Could not process");
+  }, null, { timeout: 60000 });
+  const detectedLast4 = await page.locator('input[placeholder="1234"]').inputValue();
+  if (detectedLast4 !== "4327") {
+    const problem = await page.locator('[role="alert"]').allTextContents();
+    throw new Error("Synthetic Aadhaar OCR did not detect the test number. Last4=" + detectedLast4 + "; messages=" + problem.join(" | "));
+  }
   await page.getByAltText("Masked ID photo preview").waitFor({ state: "visible", timeout: 15000 });
   await page.locator("#photo-input").setInputFiles({ name: "test-profile.png", mimeType: "image/png", buffer: image });
   // Work photos are optional; continue without adding one.
