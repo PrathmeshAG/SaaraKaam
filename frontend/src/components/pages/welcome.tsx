@@ -41,7 +41,7 @@ export function WelcomePage() {
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("session") === "expired") {
-      toast.error("Please log in again to continue.");
+      toast.error("Please log in again.");
     }
   }, []);
 
