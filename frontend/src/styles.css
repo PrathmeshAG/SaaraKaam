@@ -11049,15 +11049,15 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 }
 
 /* Header location picker — modal overlay, compact header label and responsive search panel. */
-.location-chip { min-width: 0; max-width: min(42vw, 310px); min-height: 44px; }
+.location-chip { flex: 0 0 clamp(170px, 15vw, 200px); width: clamp(170px, 15vw, 200px); min-width: 170px; max-width: 200px; min-height: 44px; }
 .location-chip .location-text { display: grid; min-width: 0; max-width: 100%; gap: 2px; text-align: left; line-height: 1.12; }
 .location-chip .location-text strong,
 .location-chip .location-text small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .location-chip .location-text strong { font-size: 13px; font-weight: 750; }
 .location-chip .location-text small { margin: 0; color: var(--color-muted-foreground); font-size: 11px; }
 .location-chip > svg:last-child { flex: 0 0 auto; }
-.area-picker-overlay { position: fixed; inset: 0; z-index: 39; width: 100%; height: 100%; border: 0; padding: 0; background: rgb(0 0 0 / 50%); cursor: default; }
-.area-location-popover { z-index: 60 !important; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 14px; width: min(560px, calc(100vw - 24px)); max-height: min( min(620px, 78dvh), calc(100vh - 96px) ); overflow: hidden; border: 1px solid rgb(1 52 94 / 12%); border-radius: 16px; padding: 18px; background: #fff; color: #01345e; box-shadow: 0 22px 70px rgb(1 35 62 / 24%); font-family: inherit; }
+.area-picker-overlay { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; border: 0; padding: 0; background: rgb(0 0 0 / 50%); cursor: default; }
+.area-location-popover { z-index: 1001 !important; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 14px; width: min(560px, calc(100vw - 24px)); max-height: min( min(620px, 78dvh), calc(100vh - 96px) ); overflow: hidden; border: 1px solid rgb(1 52 94 / 12%); border-radius: 16px; padding: 18px; background: #fff; color: #01345e; box-shadow: 0 22px 70px rgb(1 35 62 / 24%); font-family: inherit; }
 .area-picker-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .area-picker-heading { min-width: 0; }
 .area-picker-heading strong { color: #01345e; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
@@ -11083,7 +11083,7 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .area-picker-results > button small { overflow: hidden; color: #718694; font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .area-picker-message { align-self: start; margin: 0; padding: 12px 8px; color: #718694; font-size: 12px; line-height: 1.5; }
 @media (max-width: 767px) {
-  .location-chip { max-width: min(48vw, 220px); }
+  .location-chip { flex: 0 1 auto; width: auto; min-width: 0; max-width: min(48vw, 220px); }
   .area-location-popover { position: fixed !important; inset: auto 0 var(--area-picker-viewport-bottom, 0px) !important; transform: none !important; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 14px; width: 100vw; max-width: none; height: min( min(680px, 88dvh), calc(var(--area-picker-viewport-height, 100dvh) - 12px) ); max-height: calc(var(--area-picker-viewport-height, 100dvh) - 12px); border: 0; border-radius: 20px 20px 0 0; padding: 17px 16px max(16px, env(safe-area-inset-bottom)); box-shadow: 0 -12px 42px rgb(1 35 62 / 20%); }
   .area-picker-actions { grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .area-picker-detect { width: 100%; }
