@@ -563,6 +563,41 @@ export function WorkerSetupPage() {
                       <span className="text-xs font-normal text-muted-foreground">years</span>
                     </div>
                   </div></div>
+                <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+                <label className="grid gap-1 text-sm font-medium">
+                  <span>Mobile number <span className="text-destructive">*</span></span>
+                  <div className="phone-input">
+                    <span>+91</span>
+                    <Input
+                      inputMode="numeric"
+                      value={form.contact.phone}
+                      onChange={(e) =>
+                        patch({ contact: { ...form.contact, phone: digitsOnly(e.target.value) } })
+                      }
+                      aria-invalid={Boolean(errors["phone"])}
+                      autoComplete="tel-national"
+                    />
+                  </div>
+                  {err("phone")}
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  <span>WhatsApp number <span className="text-destructive">*</span></span>
+                  <div className="phone-input">
+                    <span>+91</span>
+                    <Input
+                      inputMode="numeric"
+                      value={form.contact.whatsapp}
+                      onChange={(e) =>
+                        patch({
+                          contact: { ...form.contact, whatsapp: digitsOnly(e.target.value) },
+                        })
+                      }
+                      aria-invalid={Boolean(errors["whatsapp"])}
+                    />
+                  </div>
+                  {err("whatsapp")}
+                </label>
+              </div>
                 </div>
               </section>
 
@@ -845,41 +880,7 @@ export function WorkerSetupPage() {
                   </label> : <button type="button" className="worker-setup-add-row" onClick={() => toggleOptional("travelNote")}>+ Add travel and stay note</button>}
                 </div>
               )}
-<div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-                <label className="grid gap-1 text-sm font-medium">
-                  <span>Mobile number <span className="text-destructive">*</span></span>
-                  <div className="phone-input">
-                    <span>+91</span>
-                    <Input
-                      inputMode="numeric"
-                      value={form.contact.phone}
-                      onChange={(e) =>
-                        patch({ contact: { ...form.contact, phone: digitsOnly(e.target.value) } })
-                      }
-                      aria-invalid={Boolean(errors["phone"])}
-                      autoComplete="tel-national"
-                    />
-                  </div>
-                  {err("phone")}
-                </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  <span>WhatsApp number <span className="text-destructive">*</span></span>
-                  <div className="phone-input">
-                    <span>+91</span>
-                    <Input
-                      inputMode="numeric"
-                      value={form.contact.whatsapp}
-                      onChange={(e) =>
-                        patch({
-                          contact: { ...form.contact, whatsapp: digitsOnly(e.target.value) },
-                        })
-                      }
-                      aria-invalid={Boolean(errors["whatsapp"])}
-                    />
-                  </div>
-                  {err("whatsapp")}
-                </label>
-              </div></div></section>            </>
+</div></section>            </>
           )}
 
           {step === 2 && (
