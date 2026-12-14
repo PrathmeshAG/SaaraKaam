@@ -320,7 +320,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
               <div className="worker-dash-section-heading"><div><h2>Finished bookings</h2><p>Completed, declined, expired and cancelled requests</p></div><span>{finishedJobs.length}</span></div>
               {finishedJobs.length ? (
                 <>
-                  <div className="grid gap-3">{visibleFinishedJobs.map((r) => <RequestCard key={r.id} r={r} />)}</div>
+                  <div className="worker-finished-grid">{visibleFinishedJobs.map((r) => <RequestCard key={r.id} r={r} compact />)}</div>
                   <div className="worker-earn-pagination" aria-label="Finished bookings pagination">
                     <Button type="button" variant="outline" size="sm" disabled={currentFinishedJobsPage === 1} onClick={() => setFinishedJobsPage(currentFinishedJobsPage - 1)}>Previous</Button>
                     <span aria-live="polite">Page {currentFinishedJobsPage} of {finishedJobsPageCount}</span>
@@ -343,7 +343,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "rules" && <section className="worker-dash-card"><WorkerRulesTab /></section>}
         {tabParam === "profile" && (
           <section className="worker-dash-card grid gap-4">
-            <SectionHeading title="Profile completeness" />
+            <SectionHeading title={`Profile completeness · ${profilePercent(me)}%`} />
             <ProfileChecklist me={me} />
             <div>
               <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
@@ -437,7 +437,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   );
 }
 
-function RequestCard({ r }: { r: WorkRequest }) {
+function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean }) {
   const { state, dispatch, busyFor } = useDemoState();
   const [notHomeOpen, setNotHomeOpen] = useState(false);
   const busy = busyFor(r.id);
@@ -490,21 +490,21 @@ function RequestCard({ r }: { r: WorkRequest }) {
       });
   };
   return (
-    <article id={`req-${r.id}`} className="rounded-xl border border-border bg-card p-4 notranslate" translate="no">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <article id={`req-${r.id}`} className={`rounded-xl border border-border bg-card p-4 notranslate ${compact ? "worker-finished-card" : ""}`} translate="no">
+      <div className={compact ? "worker-finished-top" : "flex flex-wrap items-start justify-between gap-2"}>
         <div>
           <h3 className="font-semibold">{r.customer}</h3>
-          <p className="flex items-center gap-1 text-sm text-muted-foreground">
+          {!compact && <p className="flex items-center gap-1 text-sm text-muted-foreground">
             <CalendarDays size={13} /> {formatDay(r.date)},{" "}
             {r.time === "ASAP" ? "as soon as possible" : r.time}
-          </p>
+          </p>}
           <p className="mt-1 flex flex-wrap gap-1.5">
             {r.urgent && <span className="new-mark">Urgent</span>}
             {visit && <span className="new-mark">Visit first, then price</span>}
             {r.sizeLabel && <span className="skill-chip">{r.sizeLabel}</span>}
           </p>
         </div>
-        <div className="text-right">
+        <div className={compact ? "worker-finished-status" : "text-right"}>
           <StatusChip status={r.status} />
           {r.status === "New" && now > 0 && (
             <p className="mt-1 text-xs font-medium text-amber-700">
@@ -513,23 +513,29 @@ function RequestCard({ r }: { r: WorkRequest }) {
           )}
         </div>
       </div>
-      <p className="mt-2 flex flex-wrap items-start gap-1.5 text-sm">
-        <MapPin size={14} className="mt-0.5 shrink-0" />{" "}
-        <>
-          {paid || r.status === "Completed"
-            ? r.address
-            : `${r.area}, ${r.city} (full address after the customer pays)`}
-          {r.addressLabel && <span className="ml-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{r.addressLabel === "home" ? "Home" : r.addressLabel === "office" ? "Office" : "Other"}</span>}
-          {(paid || r.status === "Completed") && r.addressLabel === "other" && r.addressLabelNote && <span className="ml-2 text-muted-foreground">{r.addressLabelNote}</span>}
-        </>
-      </p>
+      {compact ? (
+        <p className="worker-finished-meta">
+          <span><CalendarDays size={12} /> {formatDay(r.date)}, {r.time === "ASAP" ? "ASAP" : r.time}</span>
+          <span>{tradeOf(me?.trade ?? "")?.label ?? "Service"}</span>
+          <span><MapPin size={12} /> {paid || r.status === "Completed" ? r.address : `${r.area}, ${r.city}`}</span>
+        </p>
+      ) : (
+        <p className="mt-2 flex flex-wrap items-start gap-1.5 text-sm">
+          <MapPin size={14} className="mt-0.5 shrink-0" />{" "}
+          <>
+            {paid || r.status === "Completed"
+              ? r.address
+              : `${r.area}, ${r.city} (full address after the customer pays)`}
+            {r.addressLabel && <span className="ml-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{r.addressLabel === "home" ? "Home" : r.addressLabel === "office" ? "Office" : "Other"}</span>}
+            {(paid || r.status === "Completed") && r.addressLabel === "other" && r.addressLabelNote && <span className="ml-2 text-muted-foreground">{r.addressLabelNote}</span>}
+          </>
+        </p>
+      )}
       {r.note && <p className="mt-1 rounded-md bg-muted/60 p-2 text-sm">“{r.note}”</p>}
-      <dl className="mt-3 grid grid-cols-1 gap-2 text-center text-xs">
-        <div className="rounded-lg bg-muted/50 p-2">
-          <dt className="text-muted-foreground">Visit charge</dt>
-          <dd className="font-semibold">
-            {r.advancePaid === 0 ? "Free visit (new workman)" : formatINR(r.advancePaid)}
-          </dd>
+      <dl className={compact ? "worker-finished-charge" : "mt-3 grid grid-cols-1 gap-2 text-center text-xs"}>
+        <div className={compact ? "" : "rounded-lg bg-muted/50 p-2"}>
+          <dt className={compact ? "" : "text-muted-foreground"}>Visit charge</dt>
+          <dd className="font-semibold">{r.advancePaid === 0 ? "Free visit (new workman)" : formatINR(r.advancePaid)}</dd>
         </div>
       </dl>
       {(paid || r.status === "Completed") && (

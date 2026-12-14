@@ -11231,3 +11231,38 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .worker-earn-pagination button:last-child { justify-self: end; }
   .worker-earn-pagination > span { text-align: center; }
 }
+
+/* Mobile location picker: render outside Radix's positioned popper wrapper. */
+@media (max-width: 767px) {
+  .area-picker-overlay, .area-location-popover { display: none !important; }
+  .area-picker-mobile-root { position: fixed; inset: 0; z-index: 1200; display: block; }
+  .area-picker-mobile-overlay { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: rgb(0 0 0 / 58%); }
+  .area-picker-mobile-sheet {
+    position: absolute; right: 0; bottom: 0; left: 0; display: grid;
+    grid-template-rows: auto auto auto minmax(0, 1fr); gap: 12px;
+    width: 100%; height: min(680px, 88vh); max-height: 88vh; overflow: hidden;
+    border: 0; border-radius: 22px 22px 0 0;
+    padding: 18px 16px max(16px, env(safe-area-inset-bottom));
+    background: #fff; color: #01345e; box-shadow: 0 -12px 42px rgb(1 35 62 / 20%);
+  }
+  .area-picker-mobile-sheet .area-picker-search { width: 100%; }
+  .area-picker-mobile-detect { width: 100%; min-height: 44px; justify-content: center; gap: 8px; border-color: rgb(1 52 94 / 18%); background: #fff; color: #01345e; font-weight: 700; }
+  .area-picker-mobile-results { min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
+  .area-picker-mobile-results > button { min-height: 60px; }
+}
+@media (min-width: 768px) { .area-picker-mobile-root { display: none !important; } }
+
+/* Compact finished booking cards; active booking cards keep their existing layout. */
+.worker-finished-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.worker-finished-card { display: grid; min-width: 0; gap: .5rem; padding: .8rem; }
+.worker-finished-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+.worker-finished-top > div:first-child { min-width: 0; }
+.worker-finished-top h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.worker-finished-status { flex: 0 0 auto; }
+.worker-finished-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .65rem; color: hsl(var(--muted-foreground)); font-size: .72rem; line-height: 1.35; }
+.worker-finished-meta > span { display: inline-flex; min-width: 0; align-items: center; gap: .2rem; }
+.worker-finished-meta > span:last-child { overflow-wrap: anywhere; }
+.worker-finished-charge { display: inline-flex; align-items: baseline; gap: .35rem; margin: 0; font-size: .75rem; }
+.worker-finished-charge > div { display: inline-flex; align-items: baseline; gap: .35rem; }
+.worker-finished-charge dt { color: hsl(var(--muted-foreground)); }
+@media (max-width: 767px) { .worker-finished-grid { grid-template-columns: minmax(0, 1fr); } }

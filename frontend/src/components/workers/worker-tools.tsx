@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { type Action, leadsLeft } from "@/lib/store";
-import { areasOf } from "@/lib/geo";
 import { WORKER_PLANS, type WorkerPlan } from "@/lib/payments";
 import { formatWorkerPlanOfferEnd, useWorkerPlanPricing } from "@/lib/worker-plan-pricing";
 import { formatINR } from "@/lib/sabkaam";
@@ -41,7 +40,6 @@ export function ScheduleTab({ me }: { me: Worker }) {
   const snoozed = Boolean(me.busyUntil && now && Date.parse(me.busyUntil) > now.getTime());
   const today = isoDate(now ?? new Date(0));
   const futureBusy = me.busyDates.filter((d) => d >= today);
-  const allAreas = areasOf(me.city);
 
   return (
     <section className="grid gap-4">
@@ -189,47 +187,6 @@ export function ScheduleTab({ me }: { me: Worker }) {
             </span>
           ))}
         </div>
-      </div>
-
-      <div>
-        <h3 className="text-sm font-semibold">Mohallas I go to in {me.city}</h3>
-        <p className="text-xs text-muted-foreground">
-          Choose none to go anywhere in the city. Customers outside your list will not see you as an
-          option.
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Neighbourhoods">
-          {allAreas.map((a) => {
-            const on = me.serviceAreas.includes(a);
-            return (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={on}
-                onClick={() =>
-                  set({
-                    serviceAreas: on
-                      ? me.serviceAreas.filter((x) => x !== a)
-                      : [...me.serviceAreas, a],
-                  })
-                }
-                className={`slot-chip ${on ? "is-active" : ""}`}
-              >
-                {a}
-              </button>
-            );
-          })}
-        </div>
-        {me.serviceAreas.length > 0 && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="mt-1"
-            onClick={() => set({ serviceAreas: [] })}
-          >
-            Go anywhere in {me.city}
-          </Button>
-        )}
       </div>
 
       <p className="text-xs text-muted-foreground">
