@@ -24,7 +24,7 @@ export type TradeKey =
   | "event-helper";
 
 export type Trade = {
-  key: TradeKey;
+  key: string;
   label: string;
   /** Hindi and Marathi names, shown when the app language is switched. */
   hi: string;
@@ -33,8 +33,6 @@ export type Trade = {
   tone: string;
   /** What the starting price is for: "per visit", "per event"… */
   unit: string;
-  /** Typical starting price, used as the default when a worker registers. */
-  from: number;
   /** A one-line promise shown on the category tile. */
   blurb: string;
   /** Words (English + Hinglish) that make a search land on this trade. */
@@ -52,7 +50,6 @@ export const TRADES: readonly Trade[] = [
     art: "plumber",
     tone: "sky",
     unit: "per visit",
-    from: 250,
     blurb: "Leaks, taps, drains",
     keywords: /plumb|nal\b|pipe|leak|tap\b|drain|bathroom|tanki|tank\b|geyser/i,
     problems: ["Tap or pipe leak", "Blocked drain", "Toilet or flush repair", "Water tank / motor"],
@@ -65,7 +62,6 @@ export const TRADES: readonly Trade[] = [
     art: "electrician",
     tone: "peach",
     unit: "per visit",
-    from: 250,
     blurb: "Wiring, fans, switches",
     keywords: /electric|bijli|wiring|switch|fan\b|inverter|light\b|mcb|meter/i,
     problems: ["Switch / socket repair", "Fan or light fitting", "Wiring fault", "Inverter / MCB"],
@@ -78,7 +74,6 @@ export const TRADES: readonly Trade[] = [
     art: "carpenter",
     tone: "peach",
     unit: "per visit",
-    from: 350,
     blurb: "Furniture, doors, repairs",
     keywords: /carpent|badhai|sutar|furniture|door\b|wood|sofa|wardrobe|cupboard|almirah/i,
     problems: [
@@ -96,7 +91,6 @@ export const TRADES: readonly Trade[] = [
     art: "painter",
     tone: "lavender",
     unit: "per day",
-    from: 900,
     blurb: "Rooms, walls, polish",
     keywords: /paint|rang\b|colour|color|putty|whitewash|polish|waterproof/i,
     problems: ["Full home painting", "Single room", "Putty / wall repair", "Waterproofing"],
@@ -109,7 +103,6 @@ export const TRADES: readonly Trade[] = [
     art: "photo",
     tone: "mint",
     unit: "per event",
-    from: 3500,
     blurb: "Weddings, events, shoots",
     keywords: /photo|camera|wedding|shoot|album|video|prewedding|pre-wedding|reel/i,
     problems: [
@@ -127,7 +120,6 @@ export const TRADES: readonly Trade[] = [
     art: "ac",
     tone: "sky",
     unit: "per service",
-    from: 400,
     blurb: "AC, fridge, washing machine",
     keywords: /\bac\b|air.?con|cooling|fridge|refrigerator|washing machine|cooler|appliance/i,
     problems: ["AC service", "AC not cooling", "Fridge repair", "Washing machine"],
@@ -140,7 +132,6 @@ export const TRADES: readonly Trade[] = [
     art: "cleaning",
     tone: "mint",
     unit: "per home",
-    from: 1200,
     blurb: "Deep clean, kitchen, bathroom",
     keywords: /clean|safai|sofa clean|deep clean|bathroom clean|maid/i,
     problems: ["Deep home clean", "Kitchen clean", "Bathroom clean", "Sofa / carpet clean"],
@@ -153,7 +144,6 @@ export const TRADES: readonly Trade[] = [
     art: "moving",
     tone: "lavender",
     unit: "per trip",
-    from: 1800,
     blurb: "Shifting and loading",
     keywords: /mover|packer|shift|transport|loading|tempo|relocat/i,
     problems: ["Within the city", "Furniture only", "Full house shifting", "Loading / unloading"],
@@ -166,7 +156,6 @@ export const TRADES: readonly Trade[] = [
     art: "tutor",
     tone: "lavender",
     unit: "per hour",
-    from: 400,
     blurb: "School subjects, spoken English",
     keywords: /tutor|tuition|teacher|class\b|coaching|maths|science/i,
     problems: ["Classes 1–5", "Classes 6–10", "Class 11–12", "Spoken English"],
@@ -179,7 +168,6 @@ export const TRADES: readonly Trade[] = [
     art: "kitchen",
     tone: "peach",
     unit: "per event",
-    from: 1500,
     blurb: "Home cook, party catering",
     keywords: /cook|chef|catering|halwai|tiffin|rasoi/i,
     problems: ["Daily home cook", "Party for 20–50", "Wedding catering", "Tiffin service"],
@@ -192,7 +180,6 @@ export const TRADES: readonly Trade[] = [
     art: "garden",
     tone: "mint",
     unit: "per visit",
-    from: 300,
     blurb: "Lawn, plants, terrace garden",
     keywords: /garden|mali\b|plant|lawn|terrace/i,
     problems: [
@@ -210,7 +197,6 @@ export const TRADES: readonly Trade[] = [
     art: "event",
     tone: "peach",
     unit: "per day",
-    from: 700,
     blurb: "Tent, decor, guest handling",
     keywords: /event|tent|decor|helper|waiter|stage|mandap/i,
     problems: ["Wedding crew", "Decoration setup", "Serving staff", "Stage and sound"],
@@ -306,8 +292,13 @@ export const JOB_SIZES: Record<string, readonly JobSize[]> = {
   ],
 };
 export const sizesOf = (key: string): readonly JobSize[] => JOB_SIZES[key] ?? [];
-/** Indicative platform estimate: midpoint of the service/size range, rounded to ₹100. Not a worker quote or historical average. */
-export const sizeEstimate = (size: JobSize) => Math.round((size.from + size.to) / 2 / 100) * 100;
+/** Stable key shared by Settings inputs and customer-facing work cards. */
+export const jobPriceKey = (size: Pick<JobSize, "label">): string =>
+  size.label.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const workerJobPrice = (worker: Pick<Worker, "jobPrices">, size: Pick<JobSize, "label">): number | null => {
+  const value = worker.jobPrices?.[jobPriceKey(size)];
+  return Number.isSafeInteger(value) && value > 0 && value <= 100_000 ? value : null;
+};
 
 export const tradeOf = (key: string): Trade | undefined => TRADES.find((t) => t.key === key);
 export const isTradeKey = (key: string): key is TradeKey => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key);
@@ -356,14 +347,20 @@ export type Worker = {
   bio: string;
   city: string;
   area: string;
-  /** Optional home pin. Missing on legacy worker documents. Never exposed in public profiles. */
+  /** Private worker home pin. Public API responses intentionally omit these fields. */
   lat?: number | undefined;
   lng?: number | undefined;
+  /** Ephemeral server-calculated discovery metadata; never saved to the worker document. */
+  matchDistanceKm?: number | undefined;
+  matchKind?: "local" | "outstation" | undefined;
+  matchMinOrder?: number | undefined;
   experienceYears: number;
   languages: string[];
   skills: string[];
-  /** Starting price in rupees, for the trade's unit. */
+  /** Legacy compatibility field; not used as a customer-facing starting price. */
   price: number;
+  /** Worker-entered starting prices keyed by stable work-card slug. */
+  jobPrices?: Record<string, number> | undefined;
   /** Full-day rate, 0 when the worker does not quote one. */
   dayRate: number;
   /** Worker-selected visit fee in rupees. 0 = free visit. Missing = platform-calculated from experience, rating and reliability. */
@@ -399,7 +396,7 @@ export type Worker = {
   planLeft?: number | undefined;
   /** Booked visits the worker did not turn up for. Three pause the profile. */
   noShows?: number | undefined;
-  /** Legacy stored recording retained for compatibility; not accepted or returned by the API. */
+  /** Legacy stored recording retained for compatibility; never exposed or edited by the app. */
   voiceIntro?: string | undefined;
   /** Takes "Abhi chahiye" (urgent) jobs when on duty. */
   acceptsUrgent: boolean;
@@ -466,6 +463,7 @@ export type Serveability = {
  * the order is big enough. A budget of 0 means "not told yet", which is reported as `needsBudget`.
  */
 export function serveability(worker: Worker, city: string, budget = 0, _area = ""): Serveability {
+  // Only a customer-entered booking budget affects outstation eligibility.
   const { travel } = worker;
   if (worker.city.toLowerCase() === city.trim().toLowerCase()) {
     return {
@@ -519,10 +517,7 @@ export function serveability(worker: Worker, city: string, budget = 0, _area = "
 }
 
 
-/**
- * Location-pin eligibility for live discovery and booking. Coordinates are optional for legacy workers:
- * those records retain the city-based rule until the worker adds a home pin.
- */
+/** Pin-based worker eligibility. Legacy profiles without a home pin keep city-based matching. */
 export function serveabilityAtPoint(
   worker: Worker,
   point: { lat: number; lng: number },
@@ -534,9 +529,12 @@ export function serveabilityAtPoint(
     ...worker,
     travel: worker.travel ?? { mode: "local" as const, localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
   };
-  if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number" ||
-      !Number.isFinite(safeWorker.lat) || !Number.isFinite(safeWorker.lng)) {
-    return serveability(safeWorker, city, budget, area);
+  if (typeof safeWorker.lat !== "number" || typeof safeWorker.lng !== "number") {
+    const legacyFit = serveability(safeWorker, city, budget, area);
+    // Same-city legacy workers remain discoverable, but their actual distance is unknown.
+    if (legacyFit.ok && city.trim().toLowerCase() === safeWorker.city.trim().toLowerCase())
+      return { ...legacyFit, distanceKm: null };
+    return legacyFit;
   }
   const distanceKm = haversineKm(point, { lat: safeWorker.lat, lng: safeWorker.lng });
   const rounded = Math.max(0, Math.round(distanceKm));
@@ -567,16 +565,11 @@ export function serveabilityAtPoint(
   if (safeWorker.travel.mode === "nearby" && distanceKm > safeWorker.travel.maxTripKm)
     return none(`${first} travels up to ${safeWorker.travel.maxTripKm} km from home.`);
   if (budget < need) {
-    return {
-      ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0,
-      distanceKm: rounded, minOrder: need,
-      message: `${first} accepts this distance for orders of ₹${need.toLocaleString("en-IN")} or more.`,
-    };
+    return { ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0, distanceKm: rounded, minOrder: need,
+      message: `${first} accepts this distance for orders of ₹${need.toLocaleString("en-IN")} or more.` };
   }
-  return {
-    ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder: need,
-    message: `${first} travels here for orders of ₹${need.toLocaleString("en-IN")} or more.`,
-  };
+  return { ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder: need,
+    message: `${first} travels here for orders of ₹${need.toLocaleString("en-IN")} or more.` };
 }
 
 /** Short label for cards: "Local only", "Travels within 150 km", "Travels anywhere". */
@@ -615,7 +608,7 @@ export const planAfterCredits = (
   if ((w.planLeft ?? 0) <= credits) return {};
   return credits === 0 ? { planLeft: 0, plan: "" } : { planLeft: credits };
 };
-/** Ustaad: premium tag and a place among the top three in the list. */
+/** Ustaad: premium tag and priority placement near the top of the list. */
 export const isPremium = (w: Pick<Worker, "plan" | "planLeft">) => planTier(w) >= 3;
 /** Work photos a worker may show: 5 for everyone, 10 with Pro. */
 export const FREE_WORK_PHOTOS = 5;
@@ -624,9 +617,8 @@ export const workPhotoLimit = (w: PlanFields, now: Date = new Date()) =>
   isPro(w, now) ? PRO_WORK_PHOTOS : FREE_WORK_PHOTOS;
 /** Instagram and Facebook links are a Pro feature. */
 export const canShowSocial = (w: PlanFields, now: Date = new Date()) => isPro(w, now);
-/** Does the worker go to this neighbourhood? A worker with no list goes anywhere in the city. */
-export const servesArea = (w: Pick<Worker, "serviceAreas" | "area">, area: string) =>
-  w.serviceAreas.length ? w.serviceAreas.includes(area) : w.area === area;
+/** Legacy neighbourhood preferences are retained but never restrict discovery or booking. */
+export const servesArea = (_w: Pick<Worker, "serviceAreas" | "area">, _area: string) => true;
 /**
  * The platform calculates a visit charge from a ₹100 base, experience and rating,
  * with reliability reducing the quality bonuses. Distance is used for matching only.
@@ -695,15 +687,10 @@ export const visitFor = (
   newWorkerVisits: number,
 ) => (isFreeVisit(w, newWorkerVisits) ? 0 : visitCharge(w));
 
-/** The one "Start from" number a customer sees: the cheapest of the worker's base price and any price tiers they added. */
-export function startFrom(w: Pick<Worker, "price"> & { priceTiers?: PriceTier[] | undefined }): {
-  amount: number;
-  tier: string;
-} {
-  let best = { amount: w.price > 0 ? w.price : Infinity, tier: "" };
-  for (const t of w.priceTiers ?? [])
-    if (t.from > 0 && t.from < best.amount) best = { amount: t.from, tier: t.label };
-  return best.amount === Infinity ? { amount: 0, tier: "" } : best;
+/** Lowest valid starting price explicitly entered by the worker, or null when none is saved. */
+export function startFrom(w: Pick<Worker, "jobPrices">): number | null {
+  const values = Object.values(w.jobPrices ?? {}).filter((value) => Number.isSafeInteger(value) && value > 0 && value <= 100_000);
+  return values.length ? Math.min(...values) : null;
 }
 
 export type RankContext = {
@@ -822,7 +809,7 @@ export function sortWorkers(list: readonly Worker[], sort: WorkerSort, ctx: Rank
     "Best match": () => 0,
     "Top rated": (a, b) => adjustedRating(b) - adjustedRating(a) || b.reviews - a.reviews,
     "Most experienced": (a, b) => b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears,
-    "Lowest price": (a, b) => a.price - b.price,
+    "Lowest price": (a, b) => (startFrom(a) ?? Infinity) - (startFrom(b) ?? Infinity),
     "Fastest reply": (a, b) => a.responseMins - b.responseMins,
   };
   return [...list].sort(by[sort]);
@@ -854,12 +841,6 @@ export function profileChecks(w: Worker): Check[] {
       label: "At least 3 skills",
       done: w.skills.length >= 3,
       hint: "Pick the jobs you take.",
-    },
-    {
-      key: "price",
-      label: "Starting price",
-      done: w.price > 0,
-      hint: "Customers want a clear starting price.",
     },
     {
       key: "work",
@@ -919,6 +900,8 @@ export type WorkRequest = {
   city: string;
   area: string;
   address: string;
+  addressLabel?: "home" | "office" | "other";
+  addressLabelNote?: string;
   /** Google Maps link to the customer's location. */
   mapsUrl: string;
   /** The exact pinned spot (after payment). */

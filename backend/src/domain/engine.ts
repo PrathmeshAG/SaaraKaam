@@ -217,7 +217,7 @@ export function bookingProblem(
   if (worker.leadCredits < 1 && !allowUrgentWithoutLeadCredit) return "This worker is not taking new customers right now.";
   if (!worker.accepting) return `${worker.name.split(" ")[0]} is not taking bookings right now.`;
   if (input.address.trim().length < 5) return "Add the address where the work is needed.";
-  const fit = serveabilityAtPoint(worker, { lat: input.lat, lng: input.lng }, Math.max(input.estimate, worker.price), input.city, input.area);
+  const fit = serveabilityAtPoint(worker, { lat: input.lat, lng: input.lng }, Math.max(input.estimate, 0), input.city, input.area);
   if (!fit.ok || fit.needsBudget) return fit.message;
   // A customer can make as many bookings as they like. They pay the platform charge on each.
   void freeVisitUsed;
@@ -246,11 +246,11 @@ export function buildBooking(
     if (!zone.open) return { error: zoneMessage(zone, where) };
   }
   const visit = input.kind === "visit";
-  const estimate = visit ? visitCharge(worker) : Math.max(Math.round(input.estimate), worker.price);
+  const estimate = visit ? visitCharge(worker) : Math.max(Math.round(input.estimate), 0);
   const fit = serveabilityAtPoint(
     worker,
     { lat: input.lat, lng: input.lng },
-    Math.max(estimate, Math.round(input.estimate), worker.price),
+    Math.max(estimate, Math.round(input.estimate), 0),
     input.city,
     input.area,
   );

@@ -1,7 +1,7 @@
 // Workman settings: contact preferences, social links and booking alerts.
 // These used to sit inside worker registration. They live here so registration stays short.
 import { Download, Lock } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { parseFacebook, parseInstagram } from "@/lib/contact";
 import { useDemoState } from "@/lib/demo-state";
 import { isIos, isStandalone, registerWorker } from "@/lib/push";
-import { canShowSocial, DEFAULT_NOTIFY, type Worker } from "@/lib/workers";
+import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, sizesOf, type Worker } from "@/lib/workers";
+import { useCategories } from "@/lib/use-categories";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
@@ -68,11 +69,25 @@ const card = "grid content-start gap-3 rounded-2xl border border-border bg-card 
 
 export function WorkerSettingsSections({ me }: { me: Worker }) {
   const { saveWorker } = useDemoState();
+  const { categories } = useCategories();
+  const category = categories.find((item) => item.slug === me.trade);
+  const pricingSlug = category?.pricingLike ?? me.trade;
+  const priceSizes = useMemo(() => sizesOf(pricingSlug).slice(0, 4), [pricingSlug]);
   const pro = canShowSocial({ proUntil: me.proUntil ?? "", plan: me.plan ?? "", planLeft: me.planLeft ?? 0 });
   const [instagram, setInstagram] = useState(me.contact.instagram ?? "");
   const [facebook, setFacebook] = useState(me.contact.facebook ?? "");
   const [errors, setErrors] = useState<{ instagram?: string; facebook?: string }>({});
   const [saving, setSaving] = useState(false);
+  const [priceValues, setPriceValues] = useState<Record<string, string>>({});
+  const [priceError, setPriceError] = useState("");
+  useEffect(() => {
+    setPriceValues(Object.fromEntries(priceSizes.map((size) => {
+      const key = jobPriceKey(size);
+      const value = me.jobPrices?.[key];
+      return [key, Number.isSafeInteger(value) && value > 0 ? String(value) : ""];
+    })));
+    setPriceError("");
+  }, [me.trade, me.jobPrices, pricingSlug, priceSizes]);
   useEffect(() => {
     setInstagram(me.contact.instagram ?? "");
     setFacebook(me.contact.facebook ?? "");
@@ -97,6 +112,22 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
     ["sms", "SMS", "Backup if you do not answer"],
   ] as const;
 
+  const savePrices = () => {
+    const next: Record<string, number> = {};
+    for (const size of priceSizes) {
+      const key = jobPriceKey(size);
+      const raw = (priceValues[key] ?? "").trim();
+      if (!raw) continue;
+      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 1 || Number(raw) > 100_000) {
+        setPriceError("Enter a whole amount between ₹1 and ₹1,00,000, or leave it empty.");
+        return;
+      }
+      next[key] = Number(raw);
+    }
+    setPriceError("");
+    void save({ ...me, jobPrices: next }, "Starting prices saved");
+  };
+
   const saveSocial = () => {
     const nextErrors: { instagram?: string; facebook?: string } = {};
     if (instagram.trim() && !parseInstagram(instagram)) nextErrors.instagram = "Use your Instagram username or profile link.";
@@ -109,6 +140,25 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
   return (
     <div className="mt-6 grid gap-4">
       <h2 className="text-lg font-semibold">Contact, social links & alerts</h2>
+
+      <section className={card}>
+        <h3 className="font-semibold">Starting prices (optional)</h3>
+        <p className="text-xs text-muted-foreground">Add a starting price only for the work you want to quote. Leave any field empty to hide that price.</p>
+        {priceSizes.map((size) => {
+          const key = jobPriceKey(size);
+          return (
+            <label key={key} className="grid gap-1 text-sm font-medium">
+              {size.label}
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">₹</span>
+                <Input type="number" inputMode="numeric" min={1} max={100000} step={1} value={priceValues[key] ?? ""} placeholder="Optional" disabled={saving} className="pl-7" onChange={(event) => setPriceValues((current) => ({ ...current, [key]: event.target.value }))} aria-label={`${size.label} starting price in rupees`} />
+              </div>
+            </label>
+          );
+        })}
+        {priceError && <p className="text-xs text-destructive" role="alert">{priceError}</p>}
+        <Button type="button" className="w-full sm:w-fit" disabled={saving} onClick={savePrices}>Save prices</Button>
+      </section>
 
       <section className={card}>
         <h3 className="font-semibold">Contact preferences</h3>

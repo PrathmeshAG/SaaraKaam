@@ -204,10 +204,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
         </div>
       )}
       <div className="wc-foot">
-        <span>
-          <small>Starting price</small>
-          <strong>{formatINR(from.amount)}</strong>
-        </span>
+        {from !== null && <span><small>Starting price</small><strong>{formatINR(from)}</strong></span>}
         <span>
           <small>Visit charge</small>
           <strong>{freeVisit ? `Free, then ${formatINR(visitCharge(worker))}` : formatINR(visitCharge(worker))}</strong>
