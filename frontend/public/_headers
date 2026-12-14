@@ -13,4 +13,4 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
-  Permissions-Policy: geolocation=(self), microphone=(self), camera=(self), payment=(self)
+  Permissions-Policy: geolocation=(self), microphone=(self), camera=(), payment=(self)

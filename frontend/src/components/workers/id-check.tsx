@@ -24,7 +24,6 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
   const [numberError, setNumberError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [idPhotoProcessing, setIdPhotoProcessing] = useState(false);
   const nameOnId = name;
 
   // Keep the page behind the dialog fixed and close only on Escape or the explicit X.
@@ -62,7 +61,7 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
     const problem = idProblem(idType as GovIdType, idNumber);
     setNumberError(problem ?? "");
     if (problem) return;
-    if (!image) return setError(idType === "Aadhaar" ? "ID ki photo lagao" : "Add a clear photo of the ID.");
+    if (!image) return setError("Add a clear photo of the ID.");
     if (!selfie) return setError("Capture a live selfie with the front camera.");
     if (!selfieConsent) return setError("Please confirm the selfie consent.");
     if (nameOnId.trim().length < 2) return setError("Set your profile name first.");
@@ -124,7 +123,6 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
                   onSelfie={setSelfie}
                   selfieConsent={selfieConsent}
                   onSelfieConsent={setSelfieConsent}
-                  onProcessingChange={setIdPhotoProcessing}
                 />
                 <label className="grid gap-1 font-medium">
                   Name as written on the ID <span className="text-destructive">*</span>
@@ -137,7 +135,7 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
                 </label>
                 {error && <p className="form-error" role="alert">{error}</p>}
                 <div className="flex justify-end border-t border-border pt-3">
-                  <Button type="submit" disabled={busy || idPhotoProcessing}>{busy ? "Submitting securely…" : "Ask for ID check"}</Button>
+                  <Button type="submit" disabled={busy}>{busy ? "Submitting securely…" : "Ask for ID check"}</Button>
                 </div>
               </div>
             </form>
