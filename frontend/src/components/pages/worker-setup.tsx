@@ -50,7 +50,7 @@ import "./worker-setup.css";
 const STEPS = [
   "Personal details",
   "Where you work",
-  "Visit & time",
+  "Price & time",
   "ID & Photos",
   "Review",
 ] as const;
@@ -85,8 +85,8 @@ type Form = Omit<
   | "responseMins"
   | "dayRate"
   | "voiceIntro"
-  | "price"
 > & {
+  priceText: string;
   visitFeeText: string;
   minOrderText: string;
 };
@@ -137,6 +137,8 @@ export function formFrom(
     experienceYears: worker?.experienceYears ?? 1,
     languages: worker?.languages ?? [],
     skills: worker?.skills ?? [],
+    price: worker?.price ?? tradeOf(trade)?.from ?? 300,
+    priceText: String(worker?.price ?? tradeOf(trade)?.from ?? 300),
     visitFeeText:
       typeof worker?.visitFee === "number" && worker.visitFee > 0 ? String(worker.visitFee) : "",
     accepting: worker?.accepting ?? true,
@@ -207,7 +209,7 @@ export function WorkerSetupPage() {
   const invalidateStep = (index: number) => setCompletedSteps((done) => done.filter((completed) => completed !== index));
   const patch = (p: Partial<Form>) => {
     setForm((f) => ({ ...f, ...p }));
-    const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", visitFeeText: "visitFee" };
+    const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", priceText: "price", visitFeeText: "visitFee" };
     setErrors((current) => {
       const next = { ...current };
       for (const key of Object.keys(p)) { delete next[key]; delete next[keys[key] ?? ""]; }
@@ -313,6 +315,8 @@ export function WorkerSetupPage() {
         e["trip"] = "Choose how far you will travel.";
     }
     if (i === 2) {
+      if (!(Number(form.priceText) >= 50 && Number(form.priceText) <= 500000))
+        e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
       if (form.visitFeeText !== "" && !(Number(form.visitFeeText) >= MIN_VISIT_FEE && Number(form.visitFeeText) <= MAX_VISIT_FEE))
         e["visitFee"] = "Enter a valid visit charge, or leave it empty.";
       if (!form.workingDays.trim()) e["workingDays"] = "Choose your working days.";
@@ -392,8 +396,7 @@ export function WorkerSetupPage() {
     experienceYears: Math.max(0, Math.min(60, Math.round(form.experienceYears))),
     languages: form.languages,
     skills: form.skills,
-    price: me?.price ?? 0,
-    jobPrices: me?.jobPrices,
+    price: Math.round(Number(form.priceText)),
     // Preserve legacy full-day pricing on edits without exposing it in the form.
     dayRate: me?.dayRate ?? 0,
     // Empty means automatic (₹100 to ₹500, worked out from experience, rating and reliability).
@@ -625,9 +628,10 @@ export function WorkerSetupPage() {
                               aria-selected={form.trade === item.slug}
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => {
+                                const pricingKey = item.pricingLike ?? item.slug;
                                 setWorkTypeSearch("");
                                 setWorkTypeOpen(false);
-                                patch({ trade: item.slug, skills: [] });
+                                patch({ trade: item.slug, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
                               }}
                             >{item.name}</button>
                           ))}
@@ -754,7 +758,7 @@ export function WorkerSetupPage() {
                   />
                   {err("city")}
                   <label className="text-sm font-medium">Your location <span className="text-destructive">*</span></label>
-                  <p className="text-xs text-muted-foreground">Use your current location, or search your area and place the pin inside your city. We only need the map pin, area and city — no house or street address.</p>
+                  <p className="text-xs text-muted-foreground">Use your current location, or search and place the pin inside your city. We only need the map pin and city, no house or street address.</p>
                   <LocationPinPicker
                     value={typeof form.lat === "number" && typeof form.lng === "number" ? { lat: form.lat, lng: form.lng } : null}
                     city={form.city}
@@ -778,15 +782,6 @@ export function WorkerSetupPage() {
                       toast.success(`Switched to ${hit.city.name}`, { description: "Your location is in this city." });
                     }}
                   />
-                  <label className="grid gap-1 text-sm font-medium">
-                    Area / locality
-                    <Input
-                      value={form.area}
-                      maxLength={60}
-                      onChange={(e) => patch({ area: e.target.value })}
-                      placeholder="Type your area or locality"
-                    />
-                  </label>
                   {err("location")}
                 </div>
               </section>
@@ -894,7 +889,18 @@ export function WorkerSetupPage() {
 
           {step === 2 && (
             <>
-              <section className="worker-setup-section"><h3>Visit & time</h3><div className="worker-setup-section-body">
+              <section className="worker-setup-section"><h3>Pricing</h3><div className="worker-setup-section-body">
+                <label className="grid gap-1 text-sm font-medium">
+                  <span>Starting price (₹) <span className="text-destructive">*</span></span>
+                  <Input
+                    inputMode="numeric"
+                    value={form.priceText}
+                    onChange={(e) => patch({ priceText: digitsOnly(e.target.value, 6) })}
+                    aria-invalid={Boolean(errors["price"])}
+                  />
+                  <small className="font-normal text-muted-foreground">Your work price starts from this.</small>
+                  {err("price")}
+                </label>
               <label className="grid gap-1 text-sm font-medium">
                 Visit charge (₹) <span className="worker-setup-optional-tag">Optional</span>
                 <span className="text-xs font-normal text-muted-foreground">Leave empty and we calculate it.</span>
@@ -1162,6 +1168,7 @@ export function WorkerSetupPage() {
                 </div>
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
+                  <div className="worker-review-price-item"><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
                   <div className="worker-review-price-item"><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))}</strong><small>First 3 confirmed arrivals free</small></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
