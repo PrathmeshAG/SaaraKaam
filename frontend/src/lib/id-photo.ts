@@ -73,7 +73,7 @@ async function inspect(canvas: HTMLCanvasElement, worker: OcrWorker) {
   if (!box || (hit.line.confidence ?? 0) < 55) return null;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
-  const text = hit.line.text ?? "", positions = [...text].map((char, index) => /\\d/.test(char) ? index : -1).filter(index => index >= 0);
+  const text = hit.line.text ?? "", positions = [...text].map((char, index) => /\d/.test(char) ? index : -1).filter(index => index >= 0);
   if (positions.length < 12) return null;
   const charWidth = box.width / Math.max(1, text.length), maskStart = positions[0]!, maskEnd = positions[7]! + 1;
   black(ctx, { x: Math.max(0, box.x + maskStart * charWidth - 3), y: Math.max(0, box.y - box.height * .18), width: Math.min(canvas.width - box.x, (maskEnd - maskStart) * charWidth + 7), height: box.height * 1.36 });
