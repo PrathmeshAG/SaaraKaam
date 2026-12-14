@@ -10,9 +10,8 @@ import { useDemoState } from "@/lib/demo-state";
 import { zoneDecision, zoneMessage } from "@/lib/zones";
 import { locate, pinLink, validPin } from "@/lib/place";
 import { readBrowseCity } from "@/lib/browse-location";
-import { CityChips } from "@/components/city-chips";
 import { useServiceCities } from "@/lib/use-service-cities";
-import { cityForPoint, findServiceCity, insideCity, liveCityNames } from "@/lib/service-cities";
+import { findServiceCity, insideCity } from "@/lib/service-cities";
 import { addressLabelFields, addressLabelProblem, type AddressLabel } from "@/lib/booking-location";
 import { visitQuote } from "@/lib/payments";
 import { formatINR, normalizeIndianMobile } from "@/lib/sabkaam";
@@ -73,7 +72,6 @@ export function BookingForm({
   useEffect(() => setNow(new Date()), []);
 
   const [city, setCity] = useState(previous?.city ?? readBrowseCity(state.profile.city));
-  const [area, setArea] = useState("");
   const [sizeIdx, setSizeIdx] = useState(0);
   const urgent = urgentMode;
   const [date, setDate] = useState("");
@@ -102,12 +100,12 @@ export function BookingForm({
   const hasAnyStartingPrice = startFrom(worker) !== null;
   const estimate = visit ? visitCharge(worker) : (workerPrice ?? 0);
   // Is this worker able to come to the chosen address? Checked again on the server when the request is sent.
-  const fit = !anonymous && validPin(pin) ? serveabilityAtPoint(worker, pin, Math.max(estimate, workerPrice ?? 0), city, area) : null;
+  const fit = !anonymous && validPin(pin) ? serveabilityAtPoint(worker, pin, Math.max(estimate, workerPrice ?? 0), city) : null;
 
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
     state.adminSettings.openByDefault ?? true,
-    { city, area },
+    { city },
     worker.trade,
   );
   const chips = useMemo(() => (now ? dayChips(worker, now, BOOKING_DAYS) : []), [worker, now]);
@@ -206,7 +204,6 @@ export function BookingForm({
       workerId: worker.id,
       phone: normalizeIndianMobile(phone) ?? "",
       city,
-      area,
       address,
       mapsUrl: pinLink(pin!),
       lat: pin!.lat,
@@ -324,7 +321,7 @@ export function BookingForm({
         <h3 className="text-base font-semibold">Confirm service address</h3>
         <p className="rounded-md bg-sky-50 px-2.5 py-2 text-xs text-sky-900" role="status">
           {anonymous
-            ? `We ask suitable workers near ${area || city}.`
+            ? `We ask suitable workers in ${city}.`
             : "We re-check this worker's distance and minimum order using the exact booking pin before sending your request."}
         </p>
 
@@ -412,7 +409,7 @@ export function BookingForm({
             <span className="text-xs font-semibold">Booking for:</span>
             <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5" role="radiogroup" aria-label="Booking for">
               <Button type="button" variant={!forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
-              <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setArea(""); setPin(null); }}>Someone else</Button>
+              <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setPin(null); }}>Someone else</Button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1">
@@ -424,27 +421,7 @@ export function BookingForm({
             ))}
           </div>
           <div className="grid w-full gap-2">
-            <CityChips
-              value={city}
-              invalid={Boolean(errors["city"])}
-              label={forOther ? "City of that address" : "City"}
-              onChange={(name) => {
-                setCity(name);
-                setArea("");
-                const chosen = findServiceCity(name);
-                if (pin && chosen && !insideCity(pin, chosen)) setPin(null);
-              }}
-            />
-            {err("city")}
-            <label className="grid gap-1 text-sm font-medium">
-              Area / locality <span className="text-xs font-normal text-muted-foreground">optional</span>
-              <Input
-                value={area}
-                maxLength={60}
-                onChange={(e) => setArea(e.target.value)}
-                placeholder="Type your area or locality"
-              />
-            </label>
+            <p className="text-xs text-muted-foreground">Service city: <strong>{city}</strong></p>
           </div>
           {addressLabel === "other" && (
             <div className="w-full">
@@ -458,14 +435,8 @@ export function BookingForm({
           city={city}
           showCurrentLocation={!forOther}
           onPick={(p) => setPin(p)}
-          onOutside={(p) => {
-            const hit = cityForPoint(p);
-            if (hit) {
-              setCity(hit.city.name);
-              setArea("");
-              setPin(p);
-              toast.success(`Switched to ${hit.city.name}`, { description: "Your location is in this city." });
-            } else toast.error(`SaaraKaam is not live at this spot yet. We work in: ${liveCityNames()}.`);
+          onOutside={() => {
+            toast.error(`This spot is outside ${city}. Move the pin inside ${city}.`);
           }}
         />
         {err("pin")}
@@ -559,7 +530,7 @@ export function BookingForm({
         </p>
         {!zone.open && (
           <p className="form-error" role="alert">
-            {zoneMessage(zone, area || city)}
+            {zoneMessage(zone, city)}
           </p>
         )}
         <Button
