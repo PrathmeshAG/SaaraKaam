@@ -16,12 +16,14 @@ export function getWorkerVerificationCardState({
   verified,
   verification,
   serverLive,
+  apiEnabled,
 }: {
   verified: boolean;
   verification: VerificationRecordState;
   serverLive: boolean;
+  apiEnabled: boolean;
 }): WorkerVerificationCardState {
-  if (!serverLive) return "checking";
+  if (apiEnabled && !serverLive) return "checking";
   if (!verification) return "verify";
   if (verification.status === "Rejected") return "rejected";
   if (verification.status === "Submitted") return "submitted";
