@@ -157,7 +157,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
   const free = availability === "Free today";
   const { state } = useDemoState();
   const freeVisit = isFreeVisit(worker, state.adminSettings.newWorkerVisits);
-  const from = startFrom(worker);
+  const from = startFrom(worker) ?? worker.price;
   return (
     <Link
       to="/workers/$workerId"
@@ -177,7 +177,6 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
             {trade?.label} · {worker.experienceYears} yrs · {worker.jobsDone} jobs
           </p>
           <RatingBadge worker={worker} />
-          {freeVisit ? <span className="wc-badge is-new">First 3 visits free</span> : null}
         </div>
       </div>
       <p className="wc-headline">{worker.bio || worker.headline}</p>
@@ -204,10 +203,10 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
         </div>
       )}
       <div className="wc-foot">
-        {from !== null && <span><small>Starting price</small><strong>{formatINR(from)}</strong></span>}
+        {from > 0 && <span><small>Starting price</small><strong>{formatINR(from)}</strong></span>}
         <span>
           <small>Visit charge</small>
-          <strong>{freeVisit ? `Free, then ${formatINR(visitCharge(worker))}` : formatINR(visitCharge(worker))}</strong>
+          <strong>{freeVisit ? "Free" : formatINR(visitCharge(worker))}</strong>
         </span>
         <em>
           Book <ChevronRight size={14} />

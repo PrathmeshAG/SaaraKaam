@@ -68,7 +68,7 @@ export function WorkerDetailPage({
 
   const serviceCategory = worker ? categories.find((item) => item.slug === worker.trade) : undefined;
   const trade = worker ? (tradeOf(serviceCategory?.pricingLike ?? worker.trade) ?? { label: serviceCategory?.name ?? worker.trade, unit: "per visit", tone: "mint", art: "store", blurb: serviceCategory?.subtitle ?? "" }) : undefined;
-  const from = worker ? startFrom(worker) : null;
+  const from = worker ? (startFrom(worker) ?? worker.price) : null;
   const [now, setNow] = useState<Date | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   useEffect(() => setNow(new Date()), []);
@@ -211,6 +211,12 @@ export function WorkerDetailPage({
                 <dt>Experience</dt>
                 <dd>{worker.experienceYears} yrs</dd>
               </div>
+              {from !== null && from > 0 && (
+                <div>
+                  <dt>Starting price</dt>
+                  <dd>{formatINR(from)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Replies in</dt>
                 <dd>~{worker.responseMins} min</dd>
@@ -219,7 +225,7 @@ export function WorkerDetailPage({
                 <dt>Visit</dt>
                 <dd>
                   {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-                    ? "Up to 3 free visits"
+                    ? "Free"
                     : formatINR(visitCharge(worker))}
                 </dd>
               </div>
@@ -391,8 +397,8 @@ export function WorkerDetailPage({
 
         <aside className="booking-panel" id="book-panel">
           <span className="panel-kicker">Book {first}</span>
-          {from !== null && <div className="service-price-large"><small className="block text-xs font-normal text-muted-foreground">Starting price</small>{formatINR(from)}</div>}
-          <p className="text-xs text-muted-foreground">{from !== null ? "Indicative starting price. The worker will confirm the final amount; payment goes directly to the worker." : "Final price worker confirm karega."}</p>
+          {from !== null && from > 0 && <div className="service-price-large"><small className="block text-xs font-normal text-muted-foreground">Starting price</small>{formatINR(from)}</div>}
+          <p className="text-xs text-muted-foreground">{from !== null && from > 0 ? "Indicative starting price. The worker will confirm the final amount; payment goes directly to the worker." : "Final price worker confirm karega."}</p>
           {mine ? (
             <div className="application-note">
               <strong>This is your own profile.</strong>
@@ -434,7 +440,7 @@ export function WorkerDetailPage({
           <strong>{first}</strong>
           <span>
             {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-              ? "Up to 3 free visits"
+              ? "Free"
               : formatINR(visitCharge(worker))}
           </span>
         </div>
