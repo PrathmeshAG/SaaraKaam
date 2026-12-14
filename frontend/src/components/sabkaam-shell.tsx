@@ -46,6 +46,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useDemoState } from "@/lib/demo-state";
 import { useT } from "@/lib/i18n";
 import { TranslationNotice } from "@/lib/gtranslate";
+import { CITIES, CITY_NAMES } from "@/lib/geo";
 import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
 import { HeaderLocationPicker } from "@/components/header-location-picker";
 import { tradeFromText } from "@/lib/workers";
