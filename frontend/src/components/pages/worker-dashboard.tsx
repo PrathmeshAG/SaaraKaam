@@ -203,7 +203,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             If you do not reach the customer within one hour of the booked time, the booking is cancelled, the customer gets a full refund, and you lose 1 customer. Three missed bookings pause your profile until Support reviews it. Only an admin can reactivate your profile. Message the customer in chat if you will be late.
           </div>
         )}
-        {me.status === "Live" && !me.verified && state.serverLive && !state.verification && (
+        {me.status === "Live" && !me.verified && state.serverLive && (
           <div className="mb-4"><IdCheckCard verified={false} name={me.name} /></div>
         )}
         {credits < 1 && (
