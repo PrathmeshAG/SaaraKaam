@@ -55,7 +55,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   if (!(await work.count())) throw new Error("Work field missing after demo sign-in. URL=" + page.url());
   await work.click();
   await page.getByRole("option", { name: "Plumber" }).click();
-  if (await page.locator(".worker-setup-stepper li").count() !== 6) throw new Error("Registration must keep exactly six tabs.");
+  if (await page.locator(".worker-setup-stepper li").count() !== 5) throw new Error("Registration must show exactly five tabs.");
 
   // Step 1: personal details, including the empty-state validation.
   await page.getByRole("button", { name: /^Next/ }).click();
