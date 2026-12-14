@@ -164,7 +164,7 @@ describe("worker registration needs a government ID with its photo", () => {
     const w = await s.login("9811111171");
     const created = await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
     expect(created.status).toBe(200);
-    expect((await s.store.get("verifications", w.id))?.imageMaskStatus).toBe("Pending");
+    expect((await s.store.get<{ id: string; imageMaskStatus?: string }>("verifications", w.id))?.imageMaskStatus).toBe("Pending");
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
     await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
     const blocked = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
@@ -174,7 +174,7 @@ describe("worker registration needs a government ID with its photo", () => {
     expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBe("Confirmed");
     const approved = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
     expect(approved.status).toBe(200);
-    expect((await s.store.get("verifications", w.id))?.status).toBe("Approved");
+    expect((await s.store.get<{ id: string; status: string }>("verifications", w.id))?.status).toBe("Approved");
   });
 
   it("deletes an unmasked Aadhaar image and asks the worker to upload a replacement", async () => {
