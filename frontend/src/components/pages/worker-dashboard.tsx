@@ -345,7 +345,6 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "rules" && <section className="worker-dash-card"><WorkerRulesTab /></section>}
         {tabParam === "profile" && (
           <section className="worker-dash-card grid gap-4">
-            <SectionHeading title="Your saved work profile" />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg border border-border p-3">
                 <h3 className="mb-2 text-sm font-semibold">Contact & preferences</h3>
