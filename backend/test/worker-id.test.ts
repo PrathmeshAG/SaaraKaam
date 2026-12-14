@@ -151,7 +151,7 @@ describe("worker registration needs a government ID with its photo", () => {
     expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
     expect((await s.store.get<{ id: string; masked?: boolean; maskStatus?: string }>("verificationImages", w.id))?.masked).toBe(false);
     expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBe("Pending");
-    expect((await s.store.get("verifications", w.id))?.imageMaskStatus).toBe("Pending");
+    expect((await s.store.get<{ id: string; imageMaskStatus?: string }>("verifications", w.id))?.imageMaskStatus).toBe("Pending");
     expect(stored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
     const selfieStored = JSON.stringify(await s.store.get("verificationSelfies", w.id));
     expect(selfieStored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
@@ -171,7 +171,7 @@ describe("worker registration needs a government ID with its photo", () => {
     expect(blocked.status).toBe(409);
     const confirmed = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, { decision: "confirm" });
     expect(confirmed.status).toBe(200);
-    expect((await s.store.get("verificationImages", w.id))?.maskStatus).toBe("Confirmed");
+    expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBe("Confirmed");
     const approved = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
     expect(approved.status).toBe(200);
     expect((await s.store.get("verifications", w.id))?.status).toBe("Approved");
@@ -189,10 +189,10 @@ describe("worker registration needs a government ID with its photo", () => {
     expect(review.status).toBe(200);
     expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
     expect(await s.store.get("verificationSelfies", w.id)).toBeFalsy();
-    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Rejected", imageMaskStatus: "Pending" });
+    expect(await s.store.get<{ id: string; status: string; imageMaskStatus?: string }>("verifications", w.id)).toMatchObject({ status: "Rejected", imageMaskStatus: "Pending" });
     const resubmitted = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "5678" } });
     expect(resubmitted.status).toBe(200);
-    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "5678", imageMaskStatus: "Pending" });
+    expect(await s.store.get<{ id: string; status: string; tries: number; idLast4: string; imageMaskStatus?: string }>("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "5678", imageMaskStatus: "Pending" });
   });
 
   it("exposes the live selfie only through the admin review endpoint", async () => {
