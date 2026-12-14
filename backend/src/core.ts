@@ -876,6 +876,9 @@ export class Core {
       });
       this.userCache.drop(userId);
     }
+    // Worker data is part of /sync, whose cache key is the user's rev. Advance it after
+    // every worker save so the next sync cannot return a cached snapshot with old jobPrices.
+    await this.bump([userId]);
     // Delete the files the worker removed, so storage stays small.
     const kept = new Set([record.photo, record.voiceIntro, ...record.portfolio]);
     // Legacy voice recordings stay retained even though the app no longer exposes or edits them.
