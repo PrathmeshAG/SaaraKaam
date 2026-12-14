@@ -1,5 +1,5 @@
 // Google and email sign-in through Firebase. Loaded only when someone actually signs in.
-import { ApiError } from "@/lib/api";
+import { ApiError, exchangeIdToken, setToken } from "@/lib/api";
 
 const env = import.meta.env as Record<string, string | undefined>;
 const config = {
@@ -41,6 +41,18 @@ async function sdk() {
 
 export type AuthResult =
   { kind: "token"; idToken: string } | { kind: "verify-email"; email: string };
+
+/** Refreshes the SaaraKaam session from the already signed-in Firebase user. */
+export async function refreshAppSession(): Promise<boolean> {
+  if (!firebaseConfigured) return false;
+  const { instance } = await sdk();
+  const currentUser = instance.currentUser;
+  if (!currentUser) return false;
+  const idToken = await currentUser.getIdToken(true);
+  const session = await exchangeIdToken(idToken);
+  setToken(session.token);
+  return true;
+}
 
 export async function signInWithGoogle(): Promise<AuthResult> {
   if (!firebaseConfigured) throw new Error("not-configured");

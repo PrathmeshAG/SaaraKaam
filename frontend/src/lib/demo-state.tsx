@@ -44,7 +44,7 @@ import {
   LEAK_MESSAGE,
   TEMPLATE_ONLY_MESSAGE,
 } from "@/lib/contact";
-import { api, apiEnabled, getAdminToken, setAdminToken, setToken } from "@/lib/api";
+import { api, apiEnabled, getAdminToken, getToken, setAdminToken, setToken } from "@/lib/api";
 import type { AdminData } from "@/lib/admin-sync";
 import type { AdminSettings } from "@/lib/admin-data";
 import { clientModules } from "@/lib/modules";
@@ -238,7 +238,8 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   const revRef = useRef(0);
   const pulling = useRef(false);
   const pull = useCallback(async (force = false) => {
-    if (!serverMode() || pulling.current) return;
+    const tokenAtRequest = getToken();
+    if (!apiEnabled || !tokenAtRequest || pulling.current) return;
     pulling.current = true;
     try {
       const res = await api<{ changed: boolean; rev: number } & Partial<ServerSnapshot>>(
@@ -250,7 +251,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         rawDispatch({ type: "serverSync", snapshot: res as ServerSnapshot });
       }
     } catch (e) {
-      if ((e as { status?: number }).status === 401) {
+      if ((e as { status?: number }).status === 401 && getToken() === tokenAtRequest) {
         setToken("");
         setBusinessFlowAccess(false);
         revRef.current = 0;

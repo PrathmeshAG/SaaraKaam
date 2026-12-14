@@ -121,7 +121,7 @@ export function WorkersPage({
 
   const budgetOk = isValidBudget(budgetText);
   const budget = budgetOk && budgetText.trim() ? Number(budgetText.replace(/,/g, "")) : 0;
-  const ctx = { city, area, budget, ...(activePin ? { lat: activePin.lat, lng: activePin.lng } : {}) };
+  const ctx = { city, area, budget, ...(customerPin ? { lat: customerPin.lat, lng: customerPin.lng } : {}) };
 
   const activeTrade = trade;
   useEffect(() => {
@@ -136,13 +136,13 @@ export function WorkersPage({
     : 0;
 
   useEffect(() => {
-    if (!activeTrade || (!city && !activePin)) {
+    if (!activeTrade || (!city && !customerPin)) {
       setMatchingWorkerCount(0);
       setMatchedWorkers(null);
       return;
     }
     const localCount = workers.filter(
-      (w) => w.trade === activeTrade.key && (activePin ? serveabilityAtPoint(w, activePin, 0, city, area) : serveability(w, city, 0, area)).ok,
+      (w) => w.trade === activeTrade.key && (customerPin ? serveabilityAtPoint(w, customerPin, 0, city, area) : serveability(w, city, 0, area)).ok,
     ).length;
     if (!apiEnabled) {
       setMatchedWorkers(null);
@@ -152,9 +152,9 @@ export function WorkersPage({
     let cancelled = false;
     const params = new URLSearchParams({ trade: activeTrade.key });
     if (city) params.set("city", city);
-    if (activePin) {
-      params.set("lat", String(activePin.lat));
-      params.set("lng", String(activePin.lng));
+    if (customerPin) {
+      params.set("lat", String(customerPin.lat));
+      params.set("lng", String(customerPin.lng));
     }
     setMatchingWorkerCount(0);
     void api<{ workers: Worker[]; matchingCount: number }>(`/workers?${params.toString()}`)
@@ -169,7 +169,7 @@ export function WorkersPage({
         setMatchingWorkerCount(localCount);
       });
     return () => { cancelled = true; };
-  }, [activeTrade?.key, city, activePin?.lat, activePin?.lng, workers, area]);
+  }, [activeTrade?.key, city, customerPin?.lat, customerPin?.lng, workers, area]);
 
   useEffect(() => {
     if (!isSeoRoute) return;
@@ -204,7 +204,7 @@ export function WorkersPage({
     const here: Worker[] = [];
     const travelling: Worker[] = [];
     for (const w of base) {
-      const s = activePin ? serveabilityAtPoint(w, activePin, 0, city, area) : serveability(w, city, budget, area);
+      const s = customerPin ? serveabilityAtPoint(w, customerPin, 0, city, area) : serveability(w, city, budget, area);
       if (w.matchKind === "local" || (!w.matchKind && s.kind === "local")) here.push(w);
       else if (w.matchKind === "outstation" || s.ok) travelling.push(w);
     }
@@ -215,7 +215,7 @@ export function WorkersPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, city, area, budget, sort]);
 
-  const featured = useMemo(() => activePin ? [] : here.filter((w) => isPremium(w)), [here, activePin]);
+  const featured = useMemo(() => customerPin ? [] : here.filter((w) => isPremium(w)), [here, customerPin]);
   const choose = (key: string | null) => {
     if (key) {
       const url = getServiceUrl(key, city || "Wardha");
@@ -274,8 +274,8 @@ export function WorkersPage({
   const locationLine = (
     <>
       <p className="mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-        Showing workers {activePin ? "near" : "in"} <strong className="font-semibold text-foreground">{city || "your selected place"}</strong>
-        {activePin ? " · approximate distance" : ""}
+        Showing workers {customerPin ? "near" : "in"} <strong className="font-semibold text-foreground">{city || "your selected place"}</strong>
+        {customerPin ? " · approximate distance" : ""}
         {" — "}
         <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={() => cityOverride?.trim() ? openHeaderLocationPicker() : setLocationPickerOpen((open) => !open)}>Change location</button>
       </p>
