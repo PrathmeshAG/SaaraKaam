@@ -98,7 +98,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
         {selfieError&&<em className="form-error" role="alert">{selfieError}</em>}
         <label className="flex items-start gap-2 text-xs font-normal">
           <input type="checkbox" checked={selfieConsent} onChange={e=>onSelfieConsent(e.target.checked)} className="mt-0.5"/>
-          I consent to SaaraKaam using this live selfie only to verify my identity.
+          I consent to SaaraKaam using this live selfie only to verify my identity. <span className="text-destructive">*</span>
         </label>
         {consentError&&<em className="form-error" role="alert">{consentError}</em>}
       </section>
