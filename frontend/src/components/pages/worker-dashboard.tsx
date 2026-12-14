@@ -61,6 +61,7 @@ export const WORKER_TABS = [
   "time",
   "pro",
   "settings",
+  "rules",
   "profile",
   "earnings",
 ] as const;
@@ -70,7 +71,7 @@ const LEGACY_WORKER_TAB_REDIRECTS: Record<string, WorkerTab> = {
   requests: "home",
   completed: "jobs",
   alerts: "settings",
-  rules: "settings",
+  rules: "rules",
 };
 
 export function normalizeWorkerTab(value: unknown): WorkerTab | undefined {
@@ -93,6 +94,7 @@ const TAB_LABEL: Record<WorkerTab, string> = {
   time: "My time & area",
   pro: "Plans",
   settings: "Settings",
+  rules: "Rules & payments",
   profile: "My profile",
   earnings: "Earnings",
 };
@@ -125,6 +127,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   const navigate = useNavigate();
   const wallet = useExtra<WalletInfo>("wallet");
   const [visitPaymentsPage, setVisitPaymentsPage] = useState(1);
+  const [finishedJobsPage, setFinishedJobsPage] = useState(1);
   const setTab = (tab: WorkerTab) => navigate({ to: "/worker", search: { tab }, replace: true });
 
   const { categories } = useCategories();
@@ -156,7 +159,12 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   const freshRequests = requests.filter((r) => r.status === "New");
   const activeRequests = requests.filter((r) => !DONE_STATUSES.includes(r.status));
   const upcomingJobs = requests.filter((r) => UPCOMING_STATUSES.includes(r.status));
-  const finishedJobs = requests.filter((r) => DONE_STATUSES.includes(r.status));
+  const finishedJobs = requests
+    .filter((r) => DONE_STATUSES.includes(r.status))
+    .sort((a, b) => Date.parse(b.doneAt || b.createdAt) - Date.parse(a.doneAt || a.createdAt));
+  const finishedJobsPageCount = Math.max(1, Math.ceil(finishedJobs.length / 10));
+  const currentFinishedJobsPage = Math.min(finishedJobsPage, finishedJobsPageCount);
+  const visibleFinishedJobs = finishedJobs.slice((currentFinishedJobsPage - 1) * 10, currentFinishedJobsPage * 10);
   const earnings = workerEarnings(state);
   const credits = leadsLeft(state, me);
   const activePlan = planTier(me) > 0 ? WORKER_PLANS.find((p) => p.id === me.plan) : undefined;
@@ -312,7 +320,16 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             </section>
             <section className="worker-dash-card">
               <div className="worker-dash-section-heading"><div><h2>Finished bookings</h2><p>Completed, declined, expired and cancelled requests</p></div><span>{finishedJobs.length}</span></div>
-              {finishedJobs.length ? <div className="grid gap-3">{finishedJobs.map((r) => <RequestCard key={r.id} r={r} />)}</div> : <p className="worker-dash-muted">Nothing finished yet.</p>}
+              {finishedJobs.length ? (
+                <>
+                  <div className="grid gap-3">{visibleFinishedJobs.map((r) => <RequestCard key={r.id} r={r} />)}</div>
+                  <div className="worker-earn-pagination" aria-label="Finished bookings pagination">
+                    <Button type="button" variant="outline" size="sm" disabled={currentFinishedJobsPage === 1} onClick={() => setFinishedJobsPage(currentFinishedJobsPage - 1)}>Previous</Button>
+                    <span aria-live="polite">Page {currentFinishedJobsPage} of {finishedJobsPageCount}</span>
+                    <Button type="button" variant="outline" size="sm" disabled={currentFinishedJobsPage === finishedJobsPageCount} onClick={() => setFinishedJobsPage(currentFinishedJobsPage + 1)}>Next</Button>
+                  </div>
+                </>
+              ) : <p className="worker-dash-muted">Nothing finished yet.</p>}
             </section>
           </div>
         )}
@@ -323,52 +340,13 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           <div className="worker-dash-settings">
             <WorkerSettingsSections me={me} />
             <section className="worker-dash-card"><AlertsTab /></section>
-            <section className="worker-dash-card"><WorkerRulesTab /></section>
           </div>
         )}
+        {tabParam === "rules" && <section className="worker-dash-card"><WorkerRulesTab /></section>}
         {tabParam === "profile" && (
           <section className="worker-dash-card grid gap-4">
             <SectionHeading title="Your saved work profile" />
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-border p-3">
-                <h3 className="mb-2 text-sm font-semibold">Personal details</h3>
-                <dl className="grid gap-2 text-sm">
-                  <div><dt className="text-xs text-muted-foreground">Name</dt><dd className="font-medium">{me.name}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Date of birth (private)</dt><dd className="font-medium">{me.dateOfBirth || "Not added"}</dd></div>
-                </dl>
-              </div>
-              <div className="rounded-lg border border-border p-3">
-                <h3 className="mb-2 text-sm font-semibold">Work details</h3>
-                <dl className="grid gap-2 text-sm">
-                  <div><dt className="text-xs text-muted-foreground">Category</dt><dd className="font-medium">{trade?.label ?? category?.name ?? me.trade}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Experience</dt><dd className="font-medium">{me.experienceYears} years</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Job types</dt><dd className="font-medium">{me.skills.length ? me.skills.join(", ") : "Not added"}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">About you and your work</dt><dd className="whitespace-pre-wrap font-medium">{me.bio || "Not added"}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Languages</dt><dd className="font-medium">{me.languages.join(", ") || "Not added"}</dd></div>
-                </dl>
-              </div>
-              <div className="rounded-lg border border-border p-3">
-                <h3 className="mb-2 text-sm font-semibold">Location & travel</h3>
-                <dl className="grid gap-2 text-sm">
-                  <div><dt className="text-xs text-muted-foreground">City and area</dt><dd className="font-medium">{me.area}, {me.city}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Service areas</dt><dd className="font-medium">{me.serviceAreas.length ? me.serviceAreas.join(", ") : `All of ${me.city}`}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Travel mode</dt><dd className="font-medium">{me.travel.mode}{me.travel.mode === "nearby" ? ` · up to ${me.travel.maxTripKm} km` : ""}</dd></div>
-                  {me.travel.mode !== "local" && <div><dt className="text-xs text-muted-foreground">Minimum outstation order</dt><dd className="font-medium">{formatINR(me.travel.minOutstationOrder)}</dd></div>}
-                  {me.travel.outstationNote && <div><dt className="text-xs text-muted-foreground">Travel note</dt><dd className="font-medium">{me.travel.outstationNote}</dd></div>}
-                </dl>
-              </div>
-              <div className="rounded-lg border border-border p-3">
-                <h3 className="mb-2 text-sm font-semibold">Price & availability</h3>
-                <dl className="grid gap-2 text-sm">
-                  <div><dt className="text-xs text-muted-foreground">Starting price</dt><dd className="font-medium">{formatINR(me.price)}</dd></div>
-                  {me.dayRate > 0 && <div><dt className="text-xs text-muted-foreground">Day rate</dt><dd className="font-medium">{formatINR(me.dayRate)}</dd></div>}
-                  {typeof me.visitFee === "number" && me.visitFee > 0 && <div><dt className="text-xs text-muted-foreground">Visit fee</dt><dd className="font-medium">{formatINR(me.visitFee)}</dd></div>}
-                  {(me.priceTiers ?? []).map((tier) => <div key={tier.label}><dt className="text-xs text-muted-foreground">{tier.label}</dt><dd className="font-medium">From {formatINR(tier.from)}</dd></div>)}
-                  <div><dt className="text-xs text-muted-foreground">Working days & hours</dt><dd className="font-medium">{me.workingDays} · {me.hours}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Taking bookings</dt><dd className="font-medium">{me.accepting ? "Online" : "Offline"}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Urgent work</dt><dd className="font-medium">{me.acceptsUrgent ? "Accepted" : "Not accepted"}</dd></div>
-                </dl>
-              </div>
               <div className="rounded-lg border border-border p-3">
                 <h3 className="mb-2 text-sm font-semibold">Contact & preferences</h3>
                 <dl className="grid gap-2 text-sm">
