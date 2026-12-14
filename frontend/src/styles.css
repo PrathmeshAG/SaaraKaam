@@ -11190,3 +11190,38 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     padding-inline: .6rem;
   }
 }
+
+
+/* Header locality picker: keep the trigger bright while the body is dimmed. */
+.area-picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  background: transparent;
+}
+.area-picker-shade {
+  position: fixed;
+  display: block;
+  background: rgb(0 0 0 / 50%);
+  pointer-events: auto;
+  cursor: default;
+}
+.location-chip {
+  flex: 0 0 180px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 200px;
+}
+.location-chip .location-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .location-chip {
+    flex: 0 0 180px;
+    width: 180px;
+    min-width: 180px;
+    max-width: min(200px, 52vw);
+  }
+}
