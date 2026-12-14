@@ -50,7 +50,7 @@ import "./worker-setup.css";
 const STEPS = [
   "Personal details",
   "Where you work",
-  "Price & time",
+  "Visit & time",
   "ID & Photos",
   "Review",
 ] as const;

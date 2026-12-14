@@ -83,7 +83,7 @@ const workerBody = z
     dayRate: money,
     visitFee: z.number().int().min(0).max(500),
     priceTiers: z.array(z.object({ label: z.string().max(40), from: z.number().min(0).max(1_000_000) })).max(6),
-    jobPrices: z.record(z.string().min(1).max(80), z.number().int().min(1).max(100_000)).optional(),
+    jobPrices: z.record(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80), z.number().int().min(1).max(100_000)).refine((prices) => Object.keys(prices).length <= 4, "Enter prices for up to four work types.").optional(),
     responseMins: z.number(),
     accepting: z.boolean(),
     availableToday: z.boolean(),
