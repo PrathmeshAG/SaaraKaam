@@ -468,7 +468,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
               </div>
             </section>
           );
-        })()}}
+        })()}
       </div>
 
       <nav className="worker-dash-mobile-nav" aria-label="Worker quick navigation">
