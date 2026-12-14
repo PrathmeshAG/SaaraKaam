@@ -588,7 +588,15 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
             const expected = JSON.stringify(Object.entries(worker.jobPrices).sort(([a], [b]) => a.localeCompare(b)));
             const persisted = JSON.stringify(Object.entries(snapshot.worker?.jobPrices ?? {}).sort(([a], [b]) => a.localeCompare(b)));
             if (!snapshot.worker || expected !== persisted) {
-              throw new Error("Starting prices were not confirmed by the server. Please retry.");
+              const reason = !snapshot.worker ? "the /sync response did not include this worker" : "the /sync response contained missing or outdated jobPrices";
+              console.error("[worker-starting-prices] confirmation mismatch", {
+                httpStatus: 200,
+                reason,
+                expected: worker.jobPrices,
+                received: snapshot.worker?.jobPrices ?? null,
+                revision: snapshot.rev,
+              });
+              throw new Error(`Starting prices were not confirmed (HTTP 200): ${reason}. Please retry.`);
             }
           }
         }

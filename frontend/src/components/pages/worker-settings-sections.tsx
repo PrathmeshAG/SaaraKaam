@@ -100,7 +100,11 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
       await saveWorker(next);
       toast.success(success);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save. Check your internet and try again.");
+      const message = error instanceof Error ? error.message : "Could not save. Check your internet and try again.";
+      const status = error && typeof error === "object" && "status" in error && typeof error.status === "number"
+        ? ` (HTTP ${error.status})`
+        : "";
+      toast.error(`${message}${status}`);
     } finally {
       setSaving(false);
     }
