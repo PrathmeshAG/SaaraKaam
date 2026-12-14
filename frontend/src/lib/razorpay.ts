@@ -163,7 +163,7 @@ export async function startPurchase(
   const returnToLogin = async (): Promise<never> => {
     await clearExpiredAppSession();
     const next = typeof window === "undefined" ? "/worker?tab=pro" : window.location.pathname + window.location.search;
-    if (typeof window !== "undefined") window.location.assign(`/welcome?next=${encodeURIComponent(next)}`);
+    if (typeof window !== "undefined") window.location.assign(`/welcome?next=${encodeURIComponent(next)}&session=expired`);
     throw new ApiError("Please log in again to continue. Your session has expired.", 401);
   };
   try {
