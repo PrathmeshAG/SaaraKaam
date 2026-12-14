@@ -70,14 +70,13 @@ export function WorkersPage({
       : null,
   );
   const [customerArea, setCustomerArea] = useState(state.profile.locality === DEFAULT_AREA ? "" : (state.profile.locality ?? ""));
-  const [locationPickerOpen, setLocationPickerOpen] = useState(
-    !(typeof state.profile.lat === "number" && typeof state.profile.lng === "number"),
-  );
+  // A selected browse city is enough to open the category hub. GPS/map is opt-in.
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const [locationError, setLocationError] = useState("");
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
   const autoLocationAttempted = useRef(false);
   useEffect(() => {
-    if (cityOverride?.trim() || autoLocationAttempted.current) return;
+    if (cityOverride?.trim() || city.trim() || autoLocationAttempted.current) return;
     autoLocationAttempted.current = true;
     let cancelled = false;
     void locate().then((point) => {
@@ -92,7 +91,7 @@ export function WorkersPage({
       setLocationPickerOpen(true);
     });
     return () => { cancelled = true; };
-  }, [cityOverride]);
+  }, [cityOverride, city]);
   useEffect(() => {
     if (cityOverride?.trim()) setCity(cityOverride.trim());
     const sync = () => {
