@@ -1,7 +1,7 @@
 // Workman settings: contact preferences, social links and booking alerts.
 // These used to sit inside worker registration. They live here so registration stays short.
 import { Download, Lock } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,7 +72,7 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
   const { categories } = useCategories();
   const category = categories.find((item) => item.slug === me.trade);
   const pricingSlug = category?.pricingLike ?? me.trade;
-  const priceSizes = sizesOf(pricingSlug).slice(0, 4);
+  const priceSizes = useMemo(() => sizesOf(pricingSlug).slice(0, 4), [pricingSlug]);
   const pro = canShowSocial({ proUntil: me.proUntil ?? "", plan: me.plan ?? "", planLeft: me.planLeft ?? 0 });
   const [instagram, setInstagram] = useState(me.contact.instagram ?? "");
   const [facebook, setFacebook] = useState(me.contact.facebook ?? "");
