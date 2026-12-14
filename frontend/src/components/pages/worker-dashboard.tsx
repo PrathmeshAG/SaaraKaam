@@ -30,7 +30,7 @@ import { ProofGallery, Timeline } from "@/components/workers/lifecycle";
 import { ProTab, ScheduleTab } from "@/components/workers/worker-tools";
 import { IdCheckCard } from "@/components/workers/id-check";
 import { MapLinks, WorkerAvatar } from "@/components/workers/worker-ui";
-import { whatsappUrl } from "@/lib/contact";
+import { parseFacebook, parseInstagram, whatsappUrl } from "@/lib/contact";
 import { NOT_HOME_FROM_MIN, formatDay, notHomeOpensAt } from "@/lib/schedule";
 import { Input } from "@/components/ui/input";
 import { nowIso, useDemoState } from "@/lib/demo-state";
@@ -46,7 +46,7 @@ import { WalletCard } from "@/components/workers/wallet-card";
 import { formatINR, isDemoPhone } from "@/lib/sabkaam";
 import { leadsLeft, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
-import { type WorkRequest, type Worker, planTier, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
+import { type WorkRequest, type Worker, canShowSocial, planTier, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
 import { useCategories } from "@/lib/use-categories";
 import { PickAnother } from "@/components/workers/pick-another";
 import { WorkerRulesTab } from "@/components/workers/worker-rules";
@@ -96,7 +96,7 @@ const TAB_LABEL: Record<WorkerTab, string> = {
   earnings: "Earnings",
 };
 
-function ProfileChecklist({ me, pendingOnly = false }: { me: Worker; pendingOnly?: boolean }) {
+function ProfileChecklist({ me, pendingOnly = false, onSocialClick }: { me: Worker; pendingOnly?: boolean; onSocialClick?: () => void }) {
   const checks = profileChecks(me);
   const completed = checks.filter((item) => item.done).length;
   const visibleChecks = pendingOnly ? checks.filter((item) => !item.done) : checks;
@@ -111,7 +111,11 @@ function ProfileChecklist({ me, pendingOnly = false }: { me: Worker; pendingOnly
         {visibleChecks.map((item) => (
           <li key={item.key} className={item.done ? "is-done" : "is-pending"}>
             <span className="worker-dash-check-icon" aria-hidden="true">{item.done ? <Check size={13} /> : <span className="worker-dash-check-empty" />}</span>
-            <span><strong>{item.label}</strong>{!item.done && <small>{item.hint}</small>}</span>
+            {item.key === "social" && onSocialClick ? (
+              <button type="button" className="worker-dash-social-action" onClick={onSocialClick}>
+                <strong>{item.label}</strong>{!item.done && <small>{item.hint}</small>}
+              </button>
+            ) : <span><strong>{item.label}</strong>{!item.done && <small>{item.hint}</small>}</span>}
           </li>
         ))}
       </ul>
@@ -289,7 +293,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             <aside className="worker-dash-side-column worker-dash-home-side">
               <section className="worker-dash-card" id="worker-profile-checklist">
                 <div className="worker-dash-section-heading"><div><h2>Profile strength</h2></div></div>
-                <ProfileChecklist me={me} pendingOnly />
+                <ProfileChecklist me={me} pendingOnly onSocialClick={() => setTab("settings")} />
                 <Button size="sm" variant="outline" onClick={() => navigate({ to: "/worker/setup" })}>Complete profile</Button>
               </section>
               <section className="worker-dash-card">
@@ -319,6 +323,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "pro" && <ProTab me={me} />}
         {tabParam === "settings" && (
           <div className="worker-dash-settings">
+            <section className="worker-dash-card"><WorkerContactSettings me={me} /></section>
             <section className="worker-dash-card"><AlertsTab /></section>
             <section className="worker-dash-card"><WorkerRulesTab /></section>
           </div>
@@ -397,7 +402,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             </div>
             <IdCheckCard verified={me.verified} name={me.name} />
             <SectionHeading title="Profile completeness" />
-            <ProfileChecklist me={me} />
+            <ProfileChecklist me={me} onSocialClick={() => setTab("settings")} />
           </section>
         )}
         {tabParam === "earnings" && (
@@ -758,6 +763,91 @@ function RequestCard({ r }: { r: WorkRequest }) {
         </details>
       )}
     </article>
+  );
+}
+
+
+function WorkerContactSettings({ me }: { me: Worker }) {
+  const { saveWorker } = useDemoState();
+  const [allowCall, setAllowCall] = useState(me.contact?.allowCall ?? true);
+  const [allowWhatsapp, setAllowWhatsapp] = useState(me.contact?.allowWhatsapp ?? true);
+  const [instagram, setInstagram] = useState(me.contact?.instagram ?? "");
+  const [facebook, setFacebook] = useState(me.contact?.facebook ?? "");
+  const [saving, setSaving] = useState(false);
+  const pro = canShowSocial({ proUntil: me.proUntil, plan: me.plan, planLeft: me.planLeft });
+
+  useEffect(() => {
+    setAllowCall(me.contact?.allowCall ?? true);
+    setAllowWhatsapp(me.contact?.allowWhatsapp ?? true);
+    setInstagram(me.contact?.instagram ?? "");
+    setFacebook(me.contact?.facebook ?? "");
+  }, [me.id, me.contact?.allowCall, me.contact?.allowWhatsapp, me.contact?.instagram, me.contact?.facebook]);
+
+  const save = async () => {
+    const nextInstagram = pro ? (parseInstagram(instagram) ?? "") : (me.contact?.instagram ?? "");
+    const nextFacebook = pro ? (parseFacebook(facebook) ?? "") : (me.contact?.facebook ?? "");
+    if (pro && instagram.trim() && !nextInstagram) return toast.error("Use your Instagram username or profile link.");
+    if (pro && facebook.trim() && !nextFacebook) return toast.error("Use your Facebook page name or link.");
+    setSaving(true);
+    try {
+      await saveWorker({
+        ...me,
+        contact: {
+          ...me.contact,
+          allowCall,
+          allowWhatsapp,
+          instagram: nextInstagram,
+          facebook: nextFacebook,
+        },
+      });
+      toast.success("Contact settings saved");
+    } catch (error) {
+      toast.error("Could not save contact settings", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-4">
+      <div>
+        <h2 className="text-base font-semibold">Contact preferences</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Choose how customers can reach you after they pay. In-app chat stays available.</p>
+      </div>
+      <div className="grid gap-2">
+        <label className="worker-setup-toggle-row">
+          <span><strong>Phone call</strong><small>Allow customers to call after a booking.</small></span>
+          <Switch checked={allowCall} onCheckedChange={setAllowCall} aria-label="Phone call" />
+        </label>
+        <label className="worker-setup-toggle-row">
+          <span><strong>WhatsApp</strong><small>Allow customers to message you after a booking.</small></span>
+          <Switch checked={allowWhatsapp} onCheckedChange={setAllowWhatsapp} aria-label="WhatsApp" />
+        </label>
+        <p className="text-xs text-muted-foreground">Your number stays hidden until you accept a booking.</p>
+      </div>
+      <div className="grid gap-3 border-t border-border pt-4">
+        <div>
+          <h3 className="text-base font-semibold">Social profiles</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Add your Instagram or Facebook so customers can see more of your work.</p>
+        </div>
+        <label className="grid gap-1 text-sm font-medium">
+          Instagram <span className="worker-setup-optional-tag">Optional</span>
+          <Input value={instagram} maxLength={80} placeholder="@yourname" disabled={!pro}
+            onChange={(event) => setInstagram(event.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          Facebook <span className="worker-setup-optional-tag">Optional</span>
+          <Input value={facebook} maxLength={80} placeholder="facebook.com/yourpage" disabled={!pro}
+            onChange={(event) => setFacebook(event.target.value)} />
+        </label>
+        {!pro && <p className="text-xs text-muted-foreground">Instagram and Facebook links are available on Pro and Premium plans.</p>}
+      </div>
+      <div className="flex justify-end">
+        <Button type="button" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save contact settings"}</Button>
+      </div>
+    </div>
   );
 }
 
