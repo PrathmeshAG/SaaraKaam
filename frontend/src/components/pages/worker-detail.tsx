@@ -398,7 +398,7 @@ export function WorkerDetailPage({
         <aside className="booking-panel" id="book-panel">
           <span className="panel-kicker">Book {first}</span>
           {from !== null && from > 0 && <div className="service-price-large"><small className="block text-xs font-normal text-muted-foreground">Starting price</small>{formatINR(from)}</div>}
-          <p className="text-xs text-muted-foreground">{from !== null ? "Indicative starting price. The worker will confirm the final amount; payment goes directly to the worker." : "Final price worker confirm karega."}</p>
+          <p className="text-xs text-muted-foreground">{from !== null && from > 0 ? "Indicative starting price. The worker will confirm the final amount; payment goes directly to the worker." : "Final price worker confirm karega."}</p>
           {mine ? (
             <div className="application-note">
               <strong>This is your own profile.</strong>
