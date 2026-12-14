@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Core } from "./core.js";
-import { UserDoc, WorkerDoc } from "./domain/docs.js";
+import type { UserDoc, WorkerDoc } from "./domain/docs.js";
 import { MemoryStore } from "./store/memory.js";
 import { seedWorkers } from "./shared/workers.js";
 
