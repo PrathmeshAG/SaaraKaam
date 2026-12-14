@@ -22,9 +22,8 @@ export function getWorkerVerificationCardState({
   serverLive: boolean;
 }): WorkerVerificationCardState {
   if (!serverLive) return "checking";
-  if (verified) return "verified";
   if (!verification) return "verify";
   if (verification.status === "Rejected") return "rejected";
   if (verification.status === "Submitted") return "submitted";
-  return "approved-unverified";
+  return verified ? "verified" : "approved-unverified";
 }
