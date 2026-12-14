@@ -114,14 +114,14 @@ describe.each<Kind>(["memory", "firestore"])("worker ID check on the %s store", 
       const s = await setup(kind);
       const boss = (await s.call("POST", "/auth/admin-google", null, tok("boss@sab.in", "Boss"))).body["token"] as string;
       const w = await s.login("idw");
-      const body = { idType: "Aadhaar", idNumber: aadhaar(), nameOnId: "Ravi Kumar", image: TEST_ID_IMAGE };
+      const body = { idType: "Aadhaar", idNumber: "1234", nameOnId: "Ravi Kumar", maskedImage: TEST_ID_IMAGE, maskConfirmed: true, liveSelfie: TEST_ID_IMAGE, selfieConsent: true };
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(409); // no profile yet
       const put = (await s.call("PUT", "/me/worker", w.token, worker("Ravi Kumar"))).body["worker"] as { id: string; name: string };
       const wid = put.id;
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(400); // name differs from the profile (sign-in) name
       body.nameOnId = put.name;
       expect((await s.call("POST", "/me/verification", null, body)).status).toBe(401);
-      expect((await s.call("POST", "/me/verification", w.token, { ...body, idNumber: "1234" })).status).toBe(400);
+      expect((await s.call("POST", "/me/verification", w.token, { ...body, idNumber: aadhaar() })).status).toBe(400);
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(200);
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(409); // already waiting
       const data = (await s.call("GET", "/admin/data", boss)).body;
@@ -132,8 +132,10 @@ describe.each<Kind>(["memory", "firestore"])("worker ID check on the %s store", 
       expect(JSON.stringify(data)).not.toContain("base64");
       expect((await s.call("POST", `/admin/verifications/${row.id}/decide`, boss, { decision: "approve" })).status).toBe(409); // open first
       const opened = (await s.call("POST", `/admin/verifications/${row.id}/open`, boss, {})).body;
-      expect(opened["details"].idLast4).toBe(aadhaar().slice(-4));
-      expect(opened["details"].idNumber).toBe(aadhaar()); // staff see the full number once they open the check
+      expect(opened["details"].idLast4).toBe("1234");
+      expect(opened["details"].idNumber).toBe(""); // Aadhaar is never revealed in full, including to staff
+      expect(opened["details"].imageMaskStatus).toBe("Pending");
+      expect((await s.call("POST", `/admin/verifications/${row.id}/mask-review`, boss, { decision: "confirm" })).status).toBe(200);
       expect(opened["details"].image).toBe(TEST_ID_IMAGE);
       expect(opened["details"].phone).toBe("9876543210");
       expect(opened["details"].nameMatches).toBe(true);
@@ -143,12 +145,13 @@ describe.each<Kind>(["memory", "firestore"])("worker ID check on the %s store", 
       let snap = (await s.call("GET", "/sync?since=0", w.token)).body;
       expect(snap["x"]["verification"].verification.status).toBe("Rejected");
       expect(snap["worker"].verified).toBe(false);
-      // The ID is locked once it is on file, even after a rejection: only support can let the worker give it again.
-      expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(409);
+      // A rejected check can be resubmitted with a fresh masked image and selfie.
+      expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(200);
       expect((await s.call("POST", `/admin/verifications/${row.id}/reset`, w.token, {})).status).toBe(401);
       expect((await s.call("POST", `/admin/verifications/${row.id}/reset`, boss, {})).status).toBe(200);
       expect((await s.call("POST", "/me/verification", w.token, body)).status).toBe(200); // a fresh ID after support cleared it
       await s.call("POST", `/admin/verifications/${row.id}/open`, boss, {});
+      expect((await s.call("POST", `/admin/verifications/${row.id}/mask-review`, boss, { decision: "confirm" })).status).toBe(200);
       await s.call("POST", `/admin/verifications/${row.id}/decide`, boss, { decision: "approve" });
       snap = (await s.call("GET", "/sync?since=0", w.token)).body;
       expect(snap["worker"].verified).toBe(true);

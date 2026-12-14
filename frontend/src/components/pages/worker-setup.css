@@ -69,3 +69,27 @@
 
 .worker-work-combobox .worker-work-clear{position:absolute;inset-inline-end:.55rem;top:50%;z-index:2;display:grid;width:2rem;height:2rem;place-items:center;transform:translateY(-50%);border:0;border-radius:999px;background:var(--muted);color:var(--muted-foreground)}
 .worker-work-combobox input{padding-inline-end:2.8rem}
+
+
+/* Step 5: readable ID type picker and stable review pricing layout. */
+.worker-id-type-picker{position:relative;min-width:0}
+.worker-id-type-picker>summary{display:flex;min-height:48px;align-items:center;justify-content:space-between;gap:.75rem;border:1px solid var(--border);border-radius:10px;background:var(--background);padding:.7rem .85rem;font-size:16px;font-weight:500;cursor:pointer;list-style:none}
+.worker-id-type-picker>summary::-webkit-details-marker{display:none}
+.worker-id-type-picker>summary::after{content:"▾";color:var(--muted-foreground)}
+.worker-id-type-options{position:absolute;z-index:80;inset-inline:0;top:calc(100% + .25rem);display:grid;max-height:16rem;overflow-y:auto;border:1px solid var(--border);border-radius:10px;background:var(--card);padding:.25rem;box-shadow:0 12px 28px rgb(15 23 42 / 16%)}
+.worker-id-type-options button{min-height:48px;border:0;border-radius:7px;background:transparent;padding:.65rem .8rem;color:var(--foreground);font-size:16px;text-align:left}
+.worker-id-type-options button:hover,.worker-id-type-options button[aria-selected=true]{background:color-mix(in srgb,var(--primary) 10%,var(--card));color:var(--primary)}
+.worker-review-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;min-width:0}
+.worker-review-summary-grid>div{display:grid;align-content:start;gap:.3rem;min-width:0;overflow-wrap:anywhere;border:1px solid var(--border);border-radius:10px;padding:.75rem}
+.worker-review-summary-grid>div strong{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.worker-review-price-item small{color:var(--muted-foreground);font-size:.72rem;line-height:1.35}
+@media(max-width:420px){.worker-review-summary-grid{grid-template-columns:1fr}}
+
+
+/* Aadhaar masking editor: black pixels are flattened before the image leaves the browser. */
+.worker-aadhaar-mask-preview{position:relative;display:inline-block;max-width:100%;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:#111;line-height:0;touch-action:pan-y}
+.worker-aadhaar-mask-preview>img{display:block;max-width:100%;max-height:22rem;width:auto;height:auto;object-fit:contain}
+.worker-aadhaar-mask-box{position:absolute;display:flex;align-items:center;justify-content:center;border:2px dashed #fff;background:#000;color:#fff;cursor:move;touch-action:none;line-height:1}
+.worker-aadhaar-mask-box:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+
+.worker-aadhaar-mask-preview video{display:block;max-width:100%;height:auto}

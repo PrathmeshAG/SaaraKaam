@@ -596,6 +596,7 @@ export class Core {
       if (v && norm(v.nameOnId) !== norm(name)) {
         await this.store.delete("verifications", id);
         await this.store.delete("verificationImages", id);
+        await this.store.delete("verificationSelfies", id);
         idCleared = true;
       }
       if (worker) {

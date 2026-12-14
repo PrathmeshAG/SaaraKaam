@@ -174,11 +174,13 @@ export function WorkerSetupPage() {
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
   // A new worker gives a government ID here. Once it is on file it is locked (support can change it).
-  const [idType, setIdType] = useState<IdType>("Aadhaar");
+  const [idType, setIdType] = useState<IdType>(state.verification?.idType ?? "Aadhaar");
   const [idNumber, setIdNumber] = useState("");
   const [idImage, setIdImage] = useState("");
-  const idOnFile = Boolean(state.verification);
-  const needsId = !me && !idOnFile;
+  const [liveSelfie, setLiveSelfie] = useState("");
+  const [selfieConsent, setSelfieConsent] = useState(false);
+  const idOnFile = Boolean(state.verification && state.verification.status !== "Rejected");
+  const needsId = (!me && !idOnFile) || state.verification?.status === "Rejected";
   const [form, setForm] = useState<Form>(() =>
     formFrom(
       me,
@@ -328,9 +330,11 @@ export function WorkerSetupPage() {
         const problem = idProblem(idType, idNumber);
         if (problem) e["idNumber"] = problem;
         if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
+        if (!liveSelfie) e["liveSelfie"] = "Capture a live selfie with the front camera.";
+        if (!selfieConsent) e["selfieConsent"] = "Please confirm the selfie consent.";
       }
       if (!form.photo) e["photo"] = "Add your profile photo. It is required.";
-      if (!form.portfolio.length) e["portfolio"] = "Add at least one photo of your work.";
+      // Work photos are optional and never block registration.
     }
     if (i === 5 && !agree) e["agree"] = "Please accept to continue.";
     setErrors(e);
@@ -458,7 +462,7 @@ export function WorkerSetupPage() {
     try {
       await saveWorker(
         toWorker(),
-        needsId ? { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), image: idImage } : undefined,
+        needsId ? (idType === "Aadhaar" ? { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), maskedImage: idImage, maskConfirmed: true, liveSelfie, selfieConsent: true } : { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), image: idImage, liveSelfie, selfieConsent: true }) : undefined,
       );
       toast.success(me ? "Profile saved" : "Profile submitted for review");
       navigate({ to: "/worker" });
@@ -1067,26 +1071,33 @@ export function WorkerSetupPage() {
                 </p>
               )}
 
+              {state.verification?.status === "Rejected" && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Your previous ID check was not approved. Correct the details and submit a new ID photo and live selfie.</p>}
               {needsId && (
                 <fieldset className="grid gap-3 rounded-lg border border-border p-3">
                   <legend className="px-1 text-sm font-semibold">Government ID (required)</legend>
                   <p className="text-xs text-muted-foreground">
-                    Customers trust workers whose ID is on file. Give the full ID number and a clear photo of the ID. They are stored
-                    encrypted and only our verification team can see them. The green “ID verified” tick comes after they check it.
+                    Add your ID number and a clear front photo. Only our verification team can see it.
+                    Your verified tick appears after approval.
                   </p>
                   <IdFields
                     idType={idType}
-                    onIdType={(value) => { setIdType(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
+                    onIdType={(value) => { setIdType(value); setIdNumber(""); setIdImage(""); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; delete next["idImage"]; return next; }); invalidateStep(4); }}
                     idNumber={idNumber}
                     onIdNumber={(value) => { setIdNumber(value); setErrors((current) => { const next = { ...current }; delete next["idNumber"]; return next; }); invalidateStep(4); }}
                     image={idImage}
                     onImage={(value) => { setIdImage(value); setErrors((current) => { const next = { ...current }; delete next["idImage"]; return next; }); invalidateStep(4); }}
                     numberError={errors["idNumber"]}
                     imageError={errors["idImage"]}
+                    selfie={liveSelfie}
+                    onSelfie={(value) => { setLiveSelfie(value); setErrors((current) => { const next = { ...current }; delete next["liveSelfie"]; return next; }); invalidateStep(4); }}
+                    selfieConsent={selfieConsent}
+                    onSelfieConsent={(value) => { setSelfieConsent(value); setErrors((current) => { const next = { ...current }; delete next["selfieConsent"]; return next; }); invalidateStep(4); }}
+                    selfieError={errors["liveSelfie"]}
+                    consentError={errors["selfieConsent"]}
                   />
                   <p className="text-xs text-muted-foreground">
                     Name on the ID must be the same as the name above ({form.name.trim() || "your name"}).{" "}
-                    <strong>Once you register, you cannot edit the ID.</strong> To change it later, you will have to contact support.
+                    <strong>If your ID check is rejected, you can submit a corrected ID and new selfie.</strong>
                   </p>
                 </fieldset>
               )}
@@ -1116,8 +1127,7 @@ export function WorkerSetupPage() {
                       ref={photoRef}
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
-                      capture="user"
-                      className="sr-only"
+                       className="sr-only"
                       id="photo-input"
                       onChange={(e) => addPhoto(e.target.files, "profile")}
                     />
@@ -1147,9 +1157,9 @@ export function WorkerSetupPage() {
                 )}
                 {err("photo")}
               </div>
-</div></section>              <section className="worker-setup-section"><h3>Work portfolio <span className="text-destructive">*</span></h3><div className="worker-setup-section-body">              <div data-worker-field="portfolio">
+</div></section>              <section className="worker-setup-section"><h3>Work photos <span className="worker-setup-optional-tag">Optional</span></h3><div className="worker-setup-section-body">              <div data-worker-field="portfolio">
                 <p className="mb-2 text-sm font-medium">
-                  Photos of your work <span className="text-destructive">*</span>{" "}
+                  Photos of your work <span className="worker-setup-optional-tag">Optional</span>{" "}
                   <span className="font-normal text-muted-foreground">
                     {form.portfolio.length} of {photoLimit}
                     {pro ? " (Premium)" : ""}
@@ -1232,12 +1242,12 @@ export function WorkerSetupPage() {
                 <div className="worker-review-summary-title">Profile snapshot</div>
                 <div className="worker-review-person">
                   {form.photo ? <img src={form.photo} alt="" /> : <span className="worker-review-avatar">{form.name.trim().slice(0,1).toUpperCase() || "W"}</span>}
-                  <div><strong>{form.name || "Your name"}</strong><span>{trade?.label || form.trade} · {form.experienceYears} yrs experience</span><small>{[form.area, form.city].filter(Boolean).join(", ") || "Location not set"}</small></div>
+                  <div><strong>{form.name || "Your name"}</strong><span>{trade?.label || form.trade} · {form.experienceYears} yrs experience</span><small>{[form.area, form.city].filter(Boolean).join(", ") || "Add your work location"}</small></div>
                 </div>
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
-                  <div><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
-                  <div><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))} · first 3 confirmed arrivals free</strong></div>
+                  <div className="worker-review-price-item"><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
+                  <div className="worker-review-price-item"><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))}</strong><small>First 3 confirmed arrivals free</small></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>

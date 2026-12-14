@@ -35,7 +35,7 @@ export function verhoeffValid(digits: string): boolean {
 }
 
 const FORMATS: Record<GovIdType, { pattern: RegExp; example: string; hint: string }> = {
-  Aadhaar: { pattern: /^[2-9]\d{11}$/, example: "2345 6789 0123", hint: "12 digits" },
+  Aadhaar: { pattern: /^\d{4}$/, example: "1234", hint: "last 4 digits only" },
   PAN: { pattern: /^[A-Z]{5}\d{4}[A-Z]$/, example: "ABCDE1234F", hint: "10 characters: 5 letters, 4 digits, 1 letter" },
   "Voter ID": { pattern: /^[A-Z]{3}\d{7}$/, example: "ABC1234567", hint: "10 characters: 3 letters, then 7 digits" },
   "Driving licence": { pattern: /^[A-Z]{2}\d{2}(\d{2}|\d{4})\d{7}$/, example: "MH12 2011 0062821", hint: "state code, RTO, year and 7 digits (13 or 15 characters)" },
@@ -51,8 +51,8 @@ export function idProblem(type: GovIdType, raw: string): string | null {
   const n = normalizeId(raw);
   if (!n) return `Enter your ${type} number.`;
   const f = FORMATS[type];
+  if (type === "Aadhaar" && !/^\d{4}$/.test(n)) return "Enter only the last 4 Aadhaar digits.";
   if (!f.pattern.test(n)) return `That does not look like a ${type} number. It is ${f.hint}, like ${f.example}.`;
-  if (type === "Aadhaar" && !verhoeffValid(n)) return "This Aadhaar number does not look right. Check each digit.";
   return null;
 }
 export const idLast4 = (n: string) => normalizeId(n).slice(-4);

@@ -493,12 +493,16 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
         throw new HttpError(400, "Choose how far you will travel.");
       if (!govId) throw new HttpError(400, "A government ID is required to register as a worker.");
     }
+    const previousVerification = govId && !registering
+      ? await core.store.get<{ id: string; status: string; tries: number }>("verifications", a.userId)
+      : undefined;
     if (govId) {
-      if (!registering) throw new HttpError(409, ID_LOCKED);
+      if (!registering && previousVerification && previousVerification.status !== "Rejected") throw new HttpError(409, ID_LOCKED);
+      if ((previousVerification?.tries ?? 0) >= 5) throw new HttpError(429, "Too many attempts. Contact support.");
       if (!sameName(govId.nameOnId, me.name || body.name || "")) throw new HttpError(400, `The name on the ID must match your name: ${me.name || body.name}.`);
     }
     const worker = await core.saveWorker(a.userId, body as never);
-    if (govId) await submitWorkerId(core, a.userId, worker, govId);
+    if (govId) await submitWorkerId(core, a.userId, worker, govId, (previousVerification?.tries ?? 0) + 1);
     return { worker };
   });
   app.post("/me/worker/lead-pack", async (req) => {

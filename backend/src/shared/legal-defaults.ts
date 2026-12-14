@@ -23,7 +23,7 @@ export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
     "Terms & Conditions",
     `
 ## 1. Who we are
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 {{companyName}} ("SaaraKaam", "we") runs a website and app where customers book local service workers (plumber, electrician, carpenter, painter, photographer, cleaner and similar). Our address: {{companyAddress}}. By using SaaraKaam you accept these terms, the Refund & Cancellation Policy, the Privacy Policy and the Rules & Regulations.
 
@@ -32,6 +32,9 @@ SaaraKaam connects customers with independent workers. Workers set their own wor
 
 ## 3. Your account
 Customers and workers must be at least 18 years old. A worker gives a date of birth and a government ID when registering: the type of ID, its full number, a clear photo of the ID and the name printed on it, which must be the same as the account name. Our team checks them against each other and may call you. Once the ID is on file, the worker cannot change it or the account name; to change either, contact support. Under-18 registrations are not eligible. You sign in with Google or email. Give true details and keep them up to date. One person, one account. You are responsible for what happens under your account. Tell us at once if someone else uses it.
+
+## 3A. Google Maps
+SaaraKaam includes Google Maps features and content for map display and place search. Your use of Google Maps features and content is subject to the current [Google Maps/Google Earth Additional Terms of Service](https://maps.google.com/help/terms_maps/) and [Google Privacy Policy](https://policies.google.com/privacy). Google Geocoding results are used only to pan the Google Map and are not copied, exported or stored by SaaraKaam. Search results from Google Geocoding are used only to move the map; SaaraKaam does not save their returned address, area, city or coordinates. A device GPS location or map pin you explicitly place or confirm may be used for nearby matching and bookings. Do not use Google Maps features if you do not agree to Google's terms.
 
 ## 4. Booking a worker (customers)
 1. You send a request to a worker with the work, date, time and address.
@@ -83,14 +86,14 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
     "Privacy Policy",
     `
 ## 1. What this covers
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 {{companyName}} ("SaaraKaam", "we") respects your privacy. This policy explains what we collect, why, who sees it, and your choices. It follows Indian law, including the Digital Personal Data Protection Act, 2023.
 
 ## 2. What we collect
 - **Account:** name, email and profile picture from Google sign-in (or the email you register with); phone number if you add it.
-- **Location:** the city and area you choose, the address and map pin of the place where work is needed, and your live location only if you press "use my live location".
-- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick (the type of ID, the full ID number, a photo of the ID and the name on it). The ID number and the photo are stored encrypted and are opened only by our verification staff, and each time is recorded. We use them only to check who you are, never for any other purpose.
+- **Location:** coordinates from your device GPS only after you grant the browser location permission or press “Use my live location”, or from a map pin you explicitly place or confirm; city and area text you type or confirm; and the exact booking address you enter. Google Geocoding search results are used only to move the Google map. We do not save Geocoding-returned formatted addresses, address components, area/city text or coordinates.
+- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick. For Aadhaar, we ask only for the last 4 digits and a front-side photo that is masked in your browser before upload so the first 8 digits are covered. The original Aadhaar photo and full Aadhaar number are not sent to or stored by SaaraKaam. For PAN, Voter ID, Driving Licence and Passport, the existing ID number and photo process remains in place. Verification details, masked Aadhaar photos and live selfies are stored encrypted and opened only by authorised verification staff; access is recorded. Live selfies are never shown on public worker profiles or to customers. We use them only to check your identity.
 - **Bookings and payments:** bookings, amounts, payment and refund records, withdrawal requests and the UPI ID you give. We do not store full card or UPI credentials. Our payment partner does.
 - **Messages and reports:** chat, reports and support requests.
 - **Device and usage:** basic technical data, notification settings and security logs.
@@ -105,17 +108,17 @@ When you choose a language other than English, SaaraKaam uses the GTranslate web
 - A worker sees the customer's phone and exact address only after accepting and (where the app says so) after payment. A customer sees a worker's phone only as the worker allows after a booking.
 - Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Pro and Premium plans.
 - Your account and verification details are used only as described in this policy and are not shown to other customers or workers.
-- The ID number and photo are seen only by our verification staff, never by customers or other workers.
+- The last 4 Aadhaar digits and masked Aadhaar photo, or other government ID details, are seen only by authorised verification staff, never by customers or other workers.
 - We do not sell your personal data.
 
 ## 5. Who helps us run SaaraKaam
-Google (Firebase sign-in and database, Google Maps for maps and address search), Cloudflare (website hosting and storage of photos and voice introductions), Render (server hosting), Razorpay (payments), and message providers for SMS, WhatsApp and push alerts. They process data only to give us their service.
+Google (Firebase sign-in and database, Google Maps Platform Maps JavaScript and Geocoding services for maps and place search), Cloudflare (website hosting and storage of photos and voice introductions), Render (server hosting), Razorpay (payments), and message providers for SMS, WhatsApp and push alerts. They process data only to give us their service.
 
 ## 6. How long we keep it
-While your account is open. If you delete your account we remove your profile, photos and messages, and a worker’s ID number and ID photo. You can also ask us in writing to remove your ID details earlier. Payment, refund and tax records are kept as long as the law requires.\n\n**Account deletion and data retention (draft):** When you request deletion, your account is deactivated and scheduled for removal of personal information. Your data is retained for up to 60 days from the deletion date, during which you may sign in and restore your account. After this period, personal information will be deleted or irreversibly anonymized. Payment, accounting, invoice, receipt and tax-related records are retained for the periods required by applicable law. Information already shared with payment providers or other third-party services may remain subject to their independent legal and retention obligations.
+While your account is open. If you delete your account we remove your profile, photos and messages, and a worker’s ID number, ID photo and live selfie. You can also ask us in writing to remove your ID details earlier. Payment, refund and tax records are kept as long as the law requires.\n\n**Account deletion and data retention (draft):** When you request deletion, your account is deactivated and scheduled for removal of personal information. Your data is retained for up to 60 days from the deletion date, during which you may sign in and restore your account. After this period, personal information will be deleted or irreversibly anonymized. Payment, accounting, invoice, receipt and tax-related records are retained for the periods required by applicable law. Information already shared with payment providers or other third-party services may remain subject to their independent legal and retention obligations.
 
 ## 7. Your choices
-You can see and correct your details in Profile, switch notifications and profile visibility in Settings, and delete your account from Settings. To ask for a copy of your data or for anything else, write to {{grievanceEmail}}.
+You can see and correct your details in Profile, change a saved location pin in the location picker, deny or revoke browser location permission in your browser settings, switch notifications and profile visibility in Settings, and delete your account from Settings. To ask for a copy of your data or for anything else, write to {{grievanceEmail}}.
 
 ## 8. Security
 Data is sent over HTTPS. Our database is not open to the public. Uploaded files are checked before they are stored. No system is perfectly safe, so tell us at once if you suspect misuse.
@@ -135,7 +138,7 @@ We keep a small amount of data in your browser (for example, to keep you signed 
     "Refund & Cancellation Policy",
     `
 ## 1. The two charges
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 When you book a worker you pay a **visit charge** and a **platform charge**, both shown before you pay. The visit charge is compensation for the worker’s visit and initial assessment; it is a separate fee and is **not distance-based** and is **not included in, deducted from, adjusted against or merged with the final work/service payment**. New workers receive up to 3 visit-charge-free arrivals, counted once when the customer shares the visit code and the worker enters it; completion is not required. Declined/cancelled bookings, no-shows and customer-not-at-home reports do not consume a free visit. The visit charge is held safely and goes to the worker when you confirm the finished job, when it is accepted automatically 3 hours after the worker marks the work done (if you report no problem in that time), or when the booking is closed under the applicable policy. Rating the worker is separate and does not affect it. The platform charge is our service fee. The **work price** is agreed with the worker separately and paid to the worker directly, so SaaraKaam cannot refund it.
 
@@ -179,7 +182,7 @@ Write to {{grievanceEmail}} or call {{grievancePhone}}. Please send the booking 
     "disclaimer",
     "Disclaimer",
     `
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 SaaraKaam is a platform that connects customers with independent workers. We do not employ workers, supervise their work, or guarantee the quality, price, safety, timing or result of any service.
 
@@ -199,7 +202,7 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
     "Rules & Regulations",
     `
 ## For everyone
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 - Be polite. No abuse, threats, hate, harassment or sexual remarks.
 - Use your own account, your own photo and true details.
@@ -230,7 +233,7 @@ We may remove content, warn, limit features, pause or close the account, hold or
     "grievance",
     "Grievance Redressal",
     `
-**Last updated: 4 December 2026**
+**Last updated: 13 December 2026**
 
 If you have a complaint about a booking, a payment, a refund, a worker, content on SaaraKaam, or your data, write to our Grievance Officer.
 

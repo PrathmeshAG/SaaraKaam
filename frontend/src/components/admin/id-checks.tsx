@@ -18,6 +18,7 @@ type OpenedWorker = {
   reviews: number;
   jobsDone: number;
   bookings: number;
+  photo?: string;
 };
 type Opened = {
   idType: string;
@@ -25,6 +26,8 @@ type Opened = {
   /** The full number and the photo (as a picture address). Older checks have neither. */
   idNumber?: string;
   image?: string;
+  selfie?: string;
+  imageMaskStatus?: "Pending" | "Confirmed";
   nameOnId: string;
   phone: string;
   nameMatches: boolean;
@@ -46,6 +49,7 @@ function Row({ row }: { row: VerificationRow }) {
       : null,
   );
   const [busy, setBusy] = useState(false);
+  const [maskStatus, setMaskStatus] = useState<"Pending" | "Confirmed" | undefined>();
   const reveal = async () => {
     if (!apiEnabled) return;
     setBusy(true);
@@ -55,15 +59,36 @@ function Row({ row }: { row: VerificationRow }) {
         { body: {}, admin: true },
       );
       setOpen({ ...r.details, worker: r.worker });
+      setMaskStatus(r.details.imageMaskStatus);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not open");
     } finally {
       setBusy(false);
     }
   };
-  const decide = (decision: "approve" | "reject") => {
+  const reviewMask = async (decision: "confirm" | "reupload") => {
+    if (!apiEnabled) return;
+    setBusy(true);
+    try {
+      await api(`/admin/verifications/${row.id}/mask-review`, { body: { decision, note: note.trim() }, admin: true });
+      if (decision === "confirm") { setMaskStatus("Confirmed"); toast.success("Aadhaar mask confirmed"); }
+      else { toast.success("Unmasked image deleted; worker asked to upload again."); window.dispatchEvent(new Event("sabkaam:admin-token")); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not review mask"); }
+    finally { setBusy(false); }
+  };
+  const decide = async (decision: "approve" | "reject") => {
     if (decision === "reject" && note.trim().length < 3)
       return void toast.error("Write the reason first so the worker knows what to fix");
+    if (apiEnabled) {
+      setBusy(true);
+      try {
+        await api(`/admin/verifications/${row.id}/decide`, { body: { decision, note: note.trim() }, admin: true });
+        toast.success(decision === "approve" ? `${row.workerName} is ID verified` : "Check rejected");
+        window.dispatchEvent(new Event("sabkaam:admin-token"));
+      } catch (e) { toast.error(e instanceof Error ? e.message : "Could not decide"); }
+      finally { setBusy(false); }
+      return;
+    }
     dispatch({ type: "decideVerification", id: row.id, decision, note: note.trim(), at: nowIso() });
     toast.success(decision === "approve" ? `${row.workerName} is ID verified` : "Check rejected");
     setNote("");
@@ -94,7 +119,7 @@ function Row({ row }: { row: VerificationRow }) {
               <strong className="select-all tracking-wide">{open.idNumber}</strong>
             ) : (
               <>
-                ending <strong>{open.idLast4}</strong> (an older check: no full number or photo was taken)
+                ending <strong>{open.idLast4}</strong> {open.idType === "Aadhaar" ? "(only the last 4 digits are stored)" : "(full number is not available)"}
               </>
             )}{" "}
             · name on ID: {open.nameOnId}{" "}
@@ -111,16 +136,22 @@ function Row({ row }: { row: VerificationRow }) {
               {open.worker.reviews}) · {open.worker.jobsDone} jobs done
             </p>
           )}
-          {open.image && (
-            <a href={open.image} target="_blank" rel="noreferrer" className="block w-fit" title="Open the photo full size">
-              <img src={open.image} alt={`ID photo of ${row.workerName}`} className="max-h-72 w-auto rounded-md border border-border object-contain" />
-            </a>
-          )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            {open.worker?.photo && <figure><img src={open.worker.photo} alt="Worker profile photo" className="max-h-64 w-full rounded-md border border-border object-contain"/><figcaption className="mt-1 text-xs text-muted-foreground">Profile photo</figcaption></figure>}
+            {open.selfie && <figure><img src={open.selfie} alt="Private live selfie for identity review" className="max-h-64 w-full rounded-md border border-border object-contain"/><figcaption className="mt-1 text-xs text-muted-foreground">Live selfie · admin only</figcaption></figure>}
+            {open.image && <figure><a href={open.image} target="_blank" rel="noreferrer" title="Open the ID photo full size"><img src={open.image} alt={`ID photo of ${row.workerName}`} className="max-h-64 w-full rounded-md border border-border object-contain"/></a><figcaption className="mt-1 text-xs text-muted-foreground">{open.idType === "Aadhaar" ? "Masked Aadhaar front" : "ID photo"}</figcaption></figure>}
+          </div>
           <p>
-            Call: <strong>{open.phone || "no number on profile"}</strong>. Check that the name, photo and number on the ID photo match what
-            the worker gave, and that the face matches if they show the original on a video call.
+            Call: <strong>{open.phone || "no number on profile"}</strong>. Compare the live selfie with the profile photo and ID photo. Confirm the name and last 4 digits; the Aadhaar number's first 8 digits are not available.
           </p>
         </>
+      )}
+      {open?.idType === "Aadhaar" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">Image mask review: {maskStatus ?? open.imageMaskStatus ?? "Pending"}</span>
+          <Button size="sm" variant="outline" disabled={busy || maskStatus === "Confirmed"} onClick={() => void reviewMask("confirm")}>Confirm masked</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void reviewMask("reupload")}>Unmasked — delete & request re-upload</Button>
+        </div>
       )}
       <div className="moderation-actions">
         <Input
@@ -129,10 +160,10 @@ function Row({ row }: { row: VerificationRow }) {
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        <Button size="sm" disabled={!open} onClick={() => decide("approve")}>
+        <Button size="sm" disabled={!open || busy || (open.idType === "Aadhaar" && maskStatus !== "Confirmed" && open.imageMaskStatus !== "Confirmed")} onClick={() => void decide("approve")}>
           Approve
         </Button>
-        <Button size="sm" variant="outline" disabled={!open} onClick={() => decide("reject")}>
+        <Button size="sm" variant="outline" disabled={!open || busy} onClick={() => void decide("reject")}>
           Reject
         </Button>
       </div>
