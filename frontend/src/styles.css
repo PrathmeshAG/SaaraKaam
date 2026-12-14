@@ -11097,3 +11097,96 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .location-chip .location-text strong { font-size: 12px; }
   .location-chip .location-text small { font-size: 10px; }
 }
+
+
+/* Earnings tab: full-width wallet flow and compact responsive payout form. */
+.worker-earn-wallet-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: .75rem !important;
+}
+.worker-earn-wallet .worker-earn-wallet-summary {
+  min-height: 0;
+  padding: .85rem 1rem;
+}
+.worker-earn-wallet .wallet-summary > small {
+  max-width: 62rem;
+}
+.worker-earn-wallet .wallet-withdraw {
+  width: 100%;
+  padding: 1rem;
+}
+.worker-earn-wallet .wallet-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .7rem;
+}
+.worker-earn-fields-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+.worker-earn-amount-field,
+.worker-earn-fields-row > .wallet-field {
+  min-width: 0;
+}
+.worker-earn-amount-field .wallet-all {
+  display: inline-flex;
+  margin-top: .35rem;
+}
+.worker-earn-wallet .wallet-note {
+  margin: 0;
+}
+.worker-earn-wallet .worker-earn-withdraw-guidance {
+  margin: 0;
+}
+.worker-earn-wallet .wallet-form > button {
+  justify-self: start;
+  min-width: 9rem;
+}
+.worker-earn-withdrawals,
+.worker-earn-payments {
+  min-width: 0;
+  margin-top: .8rem;
+}
+.worker-earn-withdrawals .wallet-history,
+.worker-earn-withdrawals .wallet-payouts {
+  min-width: 0;
+}
+.worker-earn-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding-top: .85rem;
+}
+.worker-earn-pagination > span {
+  color: hsl(var(--muted-foreground));
+  font-size: .82rem;
+  white-space: nowrap;
+}
+.worker-earn-payments .worker-dash-section-heading {
+  margin-bottom: .75rem;
+}
+@media (max-width: 560px) {
+  .worker-earn-fields-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .7rem;
+  }
+  .worker-earn-wallet .worker-earn-wallet-summary {
+    padding: .75rem .85rem;
+  }
+  .worker-earn-wallet .wallet-withdraw {
+    padding: .9rem;
+  }
+  .worker-earn-pagination {
+    gap: .45rem;
+  }
+  .worker-earn-pagination > span {
+    font-size: .75rem;
+  }
+  .worker-earn-pagination button {
+    padding-inline: .6rem;
+  }
+}
