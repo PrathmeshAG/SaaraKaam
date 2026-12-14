@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { BadgeCheck, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
@@ -9,7 +8,7 @@ import { IdFields } from "@/components/workers/id-fields";
 import { idProblem, normalizeId, type GovIdType } from "@/lib/govid";
 import { api, apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
-import { myWorker, type IdType } from "@/lib/store";
+import { type IdType } from "@/lib/store";
 import { getWorkerVerificationCardState } from "@/lib/verification-status";
 
 /** The worker asks for an ID check. Proof is submitted to the private server endpoint. */
@@ -144,47 +143,6 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
         </div>,
         document.body,
       )}
-    </>
-  );
-}
-
-/** The worker's own submitted details and numbers. Read only. */
-function ViewDetails({
-  v,
-  name,
-}: {
-  v: NonNullable<ReturnType<typeof useDemoState>["state"]["verification"]>;
-  name: string;
-}) {
-  const { state } = useDemoState();
-  const mine = myWorker(state);
-  const total = state.bookings.filter((b) => mine && b.workerId === mine.id).length;
-  return (
-    <>
-      <p>
-        <strong>
-          {v.status === "Approved" ? "ID approved" : v.status === "Rejected" ? "ID not approved" : "Waiting for ID check"}.
-        </strong>{" "}
-        {v.status === "Rejected" ? (
-          <>
-            {v.note || "The details did not match."} Your ID cannot be changed here. Please{" "}
-            <Link to="/support" className="underline">contact support</Link>.
-          </>
-        ) : (
-          <>The SaaraKaam team will call you on your profile number. Keep the original ID with you. You cannot change the details here; to change them, contact support.</>
-        )}
-      </p>
-      <details>
-        <summary className="cursor-pointer font-medium">View my details</summary>
-        <dl className="mt-2 grid grid-cols-2 gap-1">
-          <dt>Name</dt><dd>{name}</dd>
-          <dt>ID</dt><dd>{v.idType} ending {v.idLast4}</dd>
-          <dt>Status</dt><dd>{v.status}{v.decidedBy ? ` by ${v.decidedBy}` : ""}</dd>
-          <dt>Total bookings</dt><dd>{total}</dd>
-          <dt>Rating</dt><dd>{mine ? `${mine.rating} (${mine.reviews})` : "-"}</dd>
-          <dt>Jobs done</dt><dd>{mine?.jobsDone ?? 0}</dd>
-        </dl>
-      </details>
     </>
   );
 }
