@@ -271,7 +271,8 @@ export const verificationModule: Module = {
       for (const x of bookings) by[x.status] = (by[x.status] ?? 0) + 1;
       // The number and the picture are unsealed only here, for staff who opened the check. Each opening is logged.
       const sealedImage = await store.get<{ id: string; mime: string; sealed: string }>("verificationImages", v!.id);
-      const idNumber = v!.idNumberSealed ? (openSealed(v!.idNumberSealed, sealSecret()) ?? "") : "";
+      // Never reveal a full Aadhaar number, including on legacy records that may contain a sealed value.
+      const idNumber = v!.idType === "Aadhaar" ? "" : v!.idNumberSealed ? (openSealed(v!.idNumberSealed, sealSecret()) ?? "") : "";
       const image = sealedImage ? (openSealed(sealedImage.sealed, sealSecret()) ?? "") : "";
       const sealedSelfie = await store.get<{ id: string; mime: string; sealed: string }>("verificationSelfies", v!.id);
       const selfie = sealedSelfie ? (openSealed(sealedSelfie.sealed, sealSecret()) ?? "") : "";

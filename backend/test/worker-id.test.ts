@@ -199,12 +199,16 @@ describe("worker registration needs a government ID with its photo", () => {
     const s = await setup("memory");
     const w = await s.login("9811111161");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
+    // Simulate a legacy sealed full Aadhaar value; the admin API must still reveal only last four.
+    await s.store.update("verifications", w.id, { idNumberSealed: seal(aadhaar(), config.idKey || config.jwtSecret) });
     const denied = await s.call("POST", `/admin/verifications/${w.id}/open`, w.token, {});
     expect(denied.status).toBe(401);
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
     const opened = await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
     expect(opened.status).toBe(200);
     expect(opened.body["details"].selfie).toBe(TEST_ID_IMAGE);
+    expect(opened.body["details"].idNumber).toBe("");
+    expect(opened.body["details"].idLast4).toBe("1234");
     expect(opened.body["worker"]).toHaveProperty("photo");
   });
 
