@@ -49,6 +49,7 @@ import { TranslationNotice } from "@/lib/gtranslate";
 import { CITIES, CITY_NAMES, isValidCityName, normalizeCityName } from "@/lib/geo";
 import { getServiceUrl, readBrowseCity, writeBrowseCity } from "@/lib/browse-location";
 import { tradeFromText } from "@/lib/workers";
+import { HeaderLocationPicker } from "@/components/header-location-picker";
 
 const navItems = [
   { to: "/", label: "Home", icon: Home },
@@ -145,104 +146,6 @@ export function openHeaderLocationPicker() {
   window.dispatchEvent(new Event("saarakaam:open-location-picker"));
 }
 
-function LocalityPicker() {
-  const { state } = useDemoState();
-  const [open, setOpen] = useState(false);
-  const [browseCity, setBrowseCity] = useState(() => readBrowseCity(state.profile.city));
-  const [selectedCity, setSelectedCity] = useState(browseCity);
-
-  useEffect(() => {
-    const sync = () => {
-      const next = readBrowseCity(state.profile.city);
-      setBrowseCity(next);
-      setSelectedCity(next);
-    };
-    window.addEventListener("saarakaam:browse-city-change", sync);
-    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile.city]);
-
-  useEffect(() => {
-    const openPicker = () => {
-      const current = readBrowseCity(state.profile.city);
-      setBrowseCity(current);
-      setSelectedCity(current);
-      setOpen(true);
-    };
-    window.addEventListener("saarakaam:open-location-picker", openPicker);
-    return () => window.removeEventListener("saarakaam:open-location-picker", openPicker);
-  }, [state.profile.city]);
-
-  const saveLocation = () => {
-    const city = normalizeCityName(selectedCity);
-    if (!isValidCityName(city)) {
-      toast.error("Please enter a valid city name.");
-      return;
-    }
-    if (!writeBrowseCity(city)) {
-      toast.error("Could not save your browse city. Please try again.");
-      return;
-    }
-    setBrowseCity(city);
-    toast.success(`Browse city set to ${city}`);
-    setOpen(false);
-  };
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          const current = readBrowseCity(state.profile.city);
-          setSelectedCity(current);
-          setBrowseCity(current);
-        }
-      }}
-    >
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5"
-          aria-label={localityAccessibleName("", browseCity)}
-        >
-          <span className="location-dot" />
-          <span className="location-text">
-            <strong>{browseCity || "Choose city"}</strong>
-            <small>Browse city</small>
-          </span>
-          <ChevronDown size={14} />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="locality-popover">
-        <p className="popover-title">Browse city</p>
-        <p className="px-1 pb-2 text-xs text-muted-foreground">
-          Enter any city. If SaaraKaam is not available there yet, you will see an availability notice. Your profile location stays unchanged.
-        </p>
-        <datalist id="header-browse-city-list">{CITIES.map((item) => <option key={item.name} value={item.name} />)}</datalist>
-        <div className="grid gap-2 px-1">
-          <label className="grid gap-1 text-xs font-medium" htmlFor="header-location-city">
-            City
-            <Input
-              id="header-location-city"
-              value={selectedCity}
-              onChange={(e) => setSelectedCity(e.target.value)}
-              list="header-browse-city-list"
-              placeholder="Enter your city (e.g. Goa)"
-              autoComplete="off"
-              maxLength={80}
-            />
-          </label>
-          <Button type="button" size="lg" className="w-full" onClick={saveLocation}>
-            Save browse city
-          </Button>
-        </div>
-        <div className="my-2 border-t border-border" />
-        <PlaceActions onDone={() => setOpen(false)} />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
@@ -308,7 +211,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           >
             <BrandLogo size={34} />
           </Link>
-          <LocalityPicker />
+          <HeaderLocationPicker profileCity={state.profile.city} />
           <LocationPrompt />
           <form
             className="v2-search"
