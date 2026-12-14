@@ -21,13 +21,12 @@ export async function setup(kind: Kind = "memory") {
     const body = payload && typeof payload === "object" && !Array.isArray(payload)
       ? payload as Record<string, unknown>
       : null;
-    const city = body && url === "/me/worker" && typeof body["city"] === "string"
-      ? findServiceCity(body["city"] as string)
-      : undefined;
+    const cityName = body && url === "/me/worker" ? (body["city"] ?? "Nagpur") : undefined;
+    const city = typeof cityName === "string" ? findServiceCity(cityName) : undefined;
     // Worker registration requires a map pin. Default fixtures to their city centre,
     // while preserving explicit coordinates in tests that exercise location matching.
     const requestPayload = body && city
-      ? { ...body, lat: body["lat"] ?? city.lat, lng: body["lng"] ?? city.lng }
+      ? { ...body, city: body["city"] ?? city.name, lat: body["lat"] ?? city.lat, lng: body["lng"] ?? city.lng }
       : payload;
     const res = await app.inject({
       method: method as "GET",
