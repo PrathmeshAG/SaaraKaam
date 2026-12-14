@@ -345,39 +345,11 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "rules" && <section className="worker-dash-card"><WorkerRulesTab /></section>}
         {tabParam === "profile" && (
           <section className="worker-dash-card grid gap-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-border p-3">
-                <h3 className="mb-2 text-sm font-semibold">Contact & preferences</h3>
-                <dl className="grid gap-2 text-sm">
-                  <div><dt className="text-xs text-muted-foreground">Phone</dt><dd className="font-medium">{me.contact.phone || "Not added"}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">WhatsApp</dt><dd className="font-medium">{me.contact.whatsapp || "Not added"}</dd></div>
-                  {me.contact.instagram && <div><dt className="text-xs text-muted-foreground">Instagram</dt><dd className="font-medium">{me.contact.instagram}</dd></div>}
-                  {me.contact.facebook && <div><dt className="text-xs text-muted-foreground">Facebook</dt><dd className="font-medium">{me.contact.facebook}</dd></div>}
-                  <div><dt className="text-xs text-muted-foreground">Notifications</dt><dd className="font-medium">{Object.entries(me.notify).filter(([, enabled]) => enabled).map(([key]) => key).join(", ") || "Off"}</dd></div>
-                </dl>
-              </div>
-              <div className="rounded-lg border border-border p-3">
-                <h3 className="mb-2 text-sm font-semibold">Photos & introduction</h3>
-                <dl className="grid gap-2 text-sm">
-                  <div><dt className="text-xs text-muted-foreground">Profile photo</dt><dd className="font-medium">{me.photo ? "Added" : "Not added"}</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Work photos</dt><dd className="font-medium">{me.portfolio.length} added</dd></div>
-                  <div><dt className="text-xs text-muted-foreground">Voice introduction</dt><dd className="font-medium">{me.voiceIntro ? "Added" : "Not added"}</dd></div>
-                </dl>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
-              <Button variant="outline" onClick={async () => {
-                const url = `${window.location.origin}/workers/${me.id}`;
-                try {
-                  if (navigator.share) await navigator.share({ title: `${me.name} on SaaraKaam`, url });
-                  else { await navigator.clipboard.writeText(url); toast.success("Profile link copied", { description: "Share it on WhatsApp or Instagram to get bookings." }); }
-                } catch { /* share sheet closed */ }
-              }}><Share2 size={14} /> Share my profile</Button>
-            </div>
-            <IdCheckCard verified={me.verified} name={me.name} />
             <SectionHeading title="Profile completeness" />
             <ProfileChecklist me={me} />
+            <div>
+              <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
+            </div>
           </section>
         )}
         {tabParam === "earnings" && (() => {
