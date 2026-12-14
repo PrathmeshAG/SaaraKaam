@@ -71,7 +71,7 @@ export function readIdImage(dataUrl: string): { mime: string; bytes: number } | 
   return ok ? { mime: m[1] as string, bytes: buf.length } : null;
 }
 
-/** The ID a worker gives: which ID, its full number, a photo of it, and the name printed on it. */
+/** Aadhaar submissions contain only the last four digits and masked image; other ID types retain their number and image. */
 const aadhaarGovIdBody = z.object({
   idType: z.literal("Aadhaar"),
   idNumber: z.string().regex(/^\d{4}$/, "Enter only the last 4 Aadhaar digits."),
@@ -276,6 +276,7 @@ export const verificationModule: Module = {
       if (!v) bad("ID check not found.", 404);
       await store.delete("verifications", v!.id);
       await store.delete("verificationImages", v!.id);
+      await store.delete("verificationSelfies", v!.id);
       if (v!.status === "Approved") await core.setWorkerVerified(v!.workerId, false, adm.label ?? "admin");
       await core.audit(adm.label ?? "admin", `Cleared the ID on file for ${v!.workerName} so a new one can be given`);
       await core.notify(v!.id, { userId: v!.id, kind: "worker", title: "Please give your ID again", text: "Support cleared your ID. Open your worker page and enter it again.", to: "/worker" });

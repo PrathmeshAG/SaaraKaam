@@ -146,9 +146,42 @@ describe("worker registration needs a government ID with its photo", () => {
     // what is stored is sealed
     const stored = JSON.stringify(await s.store.get("verifications", w.id)) + JSON.stringify(await s.store.get("verificationImages", w.id));
     expect(stored).not.toContain(aadhaar());
-    expect((await s.store.get<{ idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
-    expect((await s.store.get<{ masked?: boolean }>("verificationImages", w.id))?.masked).toBe(true);
+    expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
+    expect((await s.store.get<{ id: string; masked?: boolean }>("verificationImages", w.id))?.masked).toBe(true);
     expect(stored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
+    const selfieStored = JSON.stringify(await s.store.get("verificationSelfies", w.id));
+    expect(selfieStored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
+  });
+
+
+
+  it("exposes the live selfie only through the admin review endpoint", async () => {
+    const s = await setup("memory");
+    const w = await s.login("9811111161");
+    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
+    const denied = await s.call("POST", `/admin/verifications/${w.id}/open`, w.token, {});
+    expect(denied.status).toBe(401);
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
+    const opened = await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
+    expect(opened.status).toBe(200);
+    expect(opened.body["details"].selfie).toBe(TEST_ID_IMAGE);
+    expect(opened.body["worker"]).toHaveProperty("photo");
+  });
+
+  it("allows a worker to resubmit a rejected ID with a fresh live selfie", async () => {
+    const s = await setup("memory");
+    const w = await s.login("9811111162");
+    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
+    await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
+    const rejected = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "reject", note: "Please retake the selfie." });
+    expect(rejected.status).toBe(200);
+    const resubmitted = await s.call("PUT", "/me/worker", w.token, {
+      ...profile, govId: { ...govId, idNumber: "5678" },
+    });
+    expect(resubmitted.status).toBe(200);
+    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "5678" });
+    expect(await s.store.get("verificationSelfies", w.id)).toBeTruthy();
   });
 
   it("locks the ID: no second ID, no name change; support can clear it (and the photo)", async () => {
@@ -203,6 +236,7 @@ describe("changing a name", () => {
     expect(diff.body["idCleared"]).toBe(true);
     expect(await s.store.get("verifications", w.id)).toBeFalsy();
     expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
+    expect(await s.store.get("verificationSelfies", w.id)).toBeFalsy();
     const snap = (await s.call("GET", "/sync?since=0", w.token)).body;
     expect(snap["worker"].name).toBe("Ravi Sharma");
     expect(snap["worker"].verified).toBe(false);

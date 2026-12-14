@@ -1,4 +1,4 @@
-import { Camera, Check, Move } from "lucide-react";
+import { Camera, Check, Move, RefreshCw, Video } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
@@ -7,11 +7,40 @@ type Draft = { file: File; previewUrl: string; box: AadhaarMaskBox; autoDetected
 export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError }: {
   idType: GovIdType; onIdType: (t: GovIdType) => void; idNumber: string; onIdNumber: (n: string) => void;
   image: string; onImage: (dataUrl: string) => void; numberError?: string; imageError?: string;
+  selfie: string; onSelfie: (dataUrl: string) => void; selfieConsent: boolean; onSelfieConsent: (value: boolean) => void;
+  selfieError?: string; consentError?: string;
 }) {
   const pick = useRef<HTMLInputElement>(null), previewRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const drag = useRef<{ x: number; y: number; box: AadhaarMaskBox; width: number; height: number } | null>(null);
   const [busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[draft,setDraft]=useState<Draft|null>(null);
-  useEffect(()=>()=>{if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);},[draft?.previewUrl]);
+  useEffect(()=>()=>{if(draft?.previewUrl)URL.revokeObjectURL(draft.previewUrl);streamRef.current?.getTracks().forEach(track=>track.stop());},[draft?.previewUrl]);
+  useEffect(()=>{if(cameraOpen&&videoRef.current&&streamRef.current)videoRef.current.srcObject=streamRef.current;},[cameraOpen]);
+  const stopCamera=()=>{streamRef.current?.getTracks().forEach(track=>track.stop());streamRef.current=null;setCameraOpen(false);};
+  const startCamera=async()=>{
+    setProblem("");
+    if(!navigator.mediaDevices?.getUserMedia){setProblem("This browser cannot access a live camera. Use a supported mobile or desktop browser.");return;}
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"user"},width:{ideal:1280},height:{ideal:1280}},audio:false});
+      streamRef.current=stream;setCameraOpen(true);
+    }catch{setProblem("Allow access to the front camera, then try again. Gallery upload is not available for a live selfie.");}
+  };
+  const captureSelfie=()=>{
+    const video=videoRef.current;if(!video||!video.videoWidth||!video.videoHeight){setProblem("Wait for the front camera to start, then capture.");return;}
+    let side=1000,result="";
+    for(let round=0;round<5;round+=1,side=Math.round(side*.75)){
+      const scale=Math.min(1,side/Math.max(video.videoWidth,video.videoHeight)),canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+      const ctx=canvas.getContext("2d");if(!ctx){setProblem("This browser could not prepare the selfie.");return;}
+      ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      for(const quality of [.82,.7,.58,.46]){const data=canvas.toDataURL("image/jpeg",quality);if(Math.floor(((data.length-data.indexOf(",")-1)*3)/4)<=400000){result=data;break;}}
+      if(result)break;
+    }
+    if(!result){setProblem("The selfie is too large. Move closer and try again.");return;}
+    onSelfie(result);setProblem("");stopCamera();
+  };
   const choose=async(file:File|undefined)=>{
     if(!file)return;setBusy(true);setProblem("");onImage("");
     try{
@@ -53,6 +82,27 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
       {image&&idType==="Aadhaar"&&<span className="text-xs font-normal text-muted-foreground">Only the masked preview is sent. The original photo stays on this device.</span>}
       {idType!=="Aadhaar"&&<span className="text-xs font-normal text-muted-foreground">Upload a clear front-side photo in good light. Only our verification team can see it.</span>}
       {(problem||imageError)&&<em className="form-error" role="alert">{problem||imageError}</em>}
+            <section className="grid gap-2 rounded-lg border border-border p-3">
+        <div className="flex items-center gap-2 text-sm font-semibold"><Video size={16}/> Live selfie <span className="text-destructive">*</span></div>
+        <p className="text-xs font-normal text-muted-foreground">Take a live photo with your front camera. Gallery uploads are not allowed. Only verification admins can view it.</p>
+        {selfie ? <div className="flex items-center gap-3">
+          <img src={selfie} alt="Your captured live selfie" className="h-24 w-24 rounded-lg border border-border object-cover"/>
+          <button type="button" className="worker-setup-add-row" onClick={()=>{onSelfie("");void startCamera();}}><RefreshCw size={14}/> Retake selfie</button>
+        </div> : cameraOpen ? <div className="grid gap-2">
+          <video ref={videoRef} autoPlay muted playsInline className="w-full max-w-sm rounded-lg bg-black"/>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="worker-setup-add-row" onClick={captureSelfie}><Camera size={14}/> Capture selfie</button>
+            <button type="button" className="text-sm underline" onClick={stopCamera}>Cancel</button>
+          </div>
+        </div> : <button type="button" className="worker-setup-add-row w-fit" onClick={()=>void startCamera()}><Camera size={14}/> Open front camera</button>}
+        {selfieError&&<em className="form-error" role="alert">{selfieError}</em>}
+        <label className="flex items-start gap-2 text-xs font-normal">
+          <input type="checkbox" checked={selfieConsent} onChange={e=>onSelfieConsent(e.target.checked)} className="mt-0.5"/>
+          I consent to SaaraKaam using this live selfie only to verify my identity.
+        </label>
+        {consentError&&<em className="form-error" role="alert">{consentError}</em>}
+      </section>
+
     </div>
   </>;
 }

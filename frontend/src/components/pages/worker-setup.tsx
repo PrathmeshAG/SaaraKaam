@@ -174,11 +174,13 @@ export function WorkerSetupPage() {
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
   // A new worker gives a government ID here. Once it is on file it is locked (support can change it).
-  const [idType, setIdType] = useState<IdType>("Aadhaar");
+  const [idType, setIdType] = useState<IdType>(state.verification?.idType ?? "Aadhaar");
   const [idNumber, setIdNumber] = useState("");
   const [idImage, setIdImage] = useState("");
-  const idOnFile = Boolean(state.verification);
-  const needsId = !me && !idOnFile;
+  const [liveSelfie, setLiveSelfie] = useState("");
+  const [selfieConsent, setSelfieConsent] = useState(false);
+  const idOnFile = Boolean(state.verification && state.verification.status !== "Rejected");
+  const needsId = (!me && !idOnFile) || state.verification?.status === "Rejected";
   const [form, setForm] = useState<Form>(() =>
     formFrom(
       me,
@@ -328,6 +330,8 @@ export function WorkerSetupPage() {
         const problem = idProblem(idType, idNumber);
         if (problem) e["idNumber"] = problem;
         if (!idImage) e["idImage"] = "Add a clear photo of your government ID.";
+        if (!liveSelfie) e["liveSelfie"] = "Capture a live selfie with the front camera.";
+        if (!selfieConsent) e["selfieConsent"] = "Please confirm the selfie consent.";
       }
       if (!form.photo) e["photo"] = "Add your profile photo. It is required.";
       // Work photos are optional and never block registration.
@@ -458,7 +462,7 @@ export function WorkerSetupPage() {
     try {
       await saveWorker(
         toWorker(),
-        needsId ? (idType === "Aadhaar" ? { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), maskedImage: idImage, maskConfirmed: true } : { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), image: idImage }) : undefined,
+        needsId ? (idType === "Aadhaar" ? { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), maskedImage: idImage, maskConfirmed: true, liveSelfie, selfieConsent: true } : { idType, idNumber: normalizeId(idNumber), nameOnId: form.name.trim(), image: idImage, liveSelfie, selfieConsent: true }) : undefined,
       );
       toast.success(me ? "Profile saved" : "Profile submitted for review");
       navigate({ to: "/worker" });
@@ -1067,6 +1071,7 @@ export function WorkerSetupPage() {
                 </p>
               )}
 
+              {state.verification?.status === "Rejected" && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Your previous ID check was not approved. Correct the details and submit a new ID photo and live selfie.</p>}
               {needsId && (
                 <fieldset className="grid gap-3 rounded-lg border border-border p-3">
                   <legend className="px-1 text-sm font-semibold">Government ID (required)</legend>
@@ -1083,10 +1088,16 @@ export function WorkerSetupPage() {
                     onImage={(value) => { setIdImage(value); setErrors((current) => { const next = { ...current }; delete next["idImage"]; return next; }); invalidateStep(4); }}
                     numberError={errors["idNumber"]}
                     imageError={errors["idImage"]}
+                    selfie={liveSelfie}
+                    onSelfie={(value) => { setLiveSelfie(value); setErrors((current) => { const next = { ...current }; delete next["liveSelfie"]; return next; }); invalidateStep(4); }}
+                    selfieConsent={selfieConsent}
+                    onSelfieConsent={(value) => { setSelfieConsent(value); setErrors((current) => { const next = { ...current }; delete next["selfieConsent"]; return next; }); invalidateStep(4); }}
+                    selfieError={errors["liveSelfie"]}
+                    consentError={errors["selfieConsent"]}
                   />
                   <p className="text-xs text-muted-foreground">
                     Name on the ID must be the same as the name above ({form.name.trim() || "your name"}).{" "}
-                    <strong>Once you register, you cannot edit the ID.</strong> To change it later, you will have to contact support.
+                    <strong>If your ID check is rejected, you can submit a corrected ID and new selfie.</strong>
                   </p>
                 </fieldset>
               )}

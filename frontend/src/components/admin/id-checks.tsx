@@ -18,6 +18,7 @@ type OpenedWorker = {
   reviews: number;
   jobsDone: number;
   bookings: number;
+  photo?: string;
 };
 type Opened = {
   idType: string;
@@ -25,6 +26,7 @@ type Opened = {
   /** The full number and the photo (as a picture address). Older checks have neither. */
   idNumber?: string;
   image?: string;
+  selfie?: string;
   nameOnId: string;
   phone: string;
   nameMatches: boolean;
@@ -111,14 +113,13 @@ function Row({ row }: { row: VerificationRow }) {
               {open.worker.reviews}) · {open.worker.jobsDone} jobs done
             </p>
           )}
-          {open.image && (
-            <a href={open.image} target="_blank" rel="noreferrer" className="block w-fit" title="Open the photo full size">
-              <img src={open.image} alt={`ID photo of ${row.workerName}`} className="max-h-72 w-auto rounded-md border border-border object-contain" />
-            </a>
-          )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            {open.worker?.photo && <figure><img src={open.worker.photo} alt="Worker profile photo" className="max-h-64 w-full rounded-md border border-border object-contain"/><figcaption className="mt-1 text-xs text-muted-foreground">Profile photo</figcaption></figure>}
+            {open.selfie && <figure><img src={open.selfie} alt="Private live selfie for identity review" className="max-h-64 w-full rounded-md border border-border object-contain"/><figcaption className="mt-1 text-xs text-muted-foreground">Live selfie · admin only</figcaption></figure>}
+            {open.image && <figure><a href={open.image} target="_blank" rel="noreferrer" title="Open the ID photo full size"><img src={open.image} alt={`ID photo of ${row.workerName}`} className="max-h-64 w-full rounded-md border border-border object-contain"/></a><figcaption className="mt-1 text-xs text-muted-foreground">{open.idType === "Aadhaar" ? "Masked Aadhaar front" : "ID photo"}</figcaption></figure>}
+          </div>
           <p>
-            Call: <strong>{open.phone || "no number on profile"}</strong>. Check that the name, photo and number on the ID photo match what
-            the worker gave, and that the face matches if they show the original on a video call.
+            Call: <strong>{open.phone || "no number on profile"}</strong>. Compare the live selfie with the profile photo and ID photo. Confirm the name and last 4 digits; the Aadhaar number's first 8 digits are not available.
           </p>
         </>
       )}

@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
-const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 try {
 const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p1sAAAAASUVORK5CYII=", "base64");
 
@@ -10,6 +10,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 21.1458, longitude: 79.0882 });
   await context.addInitScript(() => {
+    const media = navigator.mediaDevices;
+    if (media) {
+      const getUserMedia = media.getUserMedia.bind(media);
+      media.getUserMedia = async (constraints) => {
+        if (constraints?.video?.facingMode?.exact !== "user") throw new Error("Front camera required");
+        const canvas = document.createElement("canvas"); canvas.width = 160; canvas.height = 160;
+        const ctx = canvas.getContext("2d"); if (ctx) { ctx.fillStyle = "#c98f70"; ctx.fillRect(0,0,160,160); }
+        return canvas.captureStream(10);
+      };
+      void getUserMedia;
+    }
     sessionStorage.setItem("saarakaam:service-categories:v1", JSON.stringify({
       at: Date.now(),
       items: [{ id: "cat-plumber", slug: "plumber", name: "Plumber", group: "Home", keywords: ["plumbing"], popular: true, order: 1, active: true, pricingLike: "plumber", jobTypes: ["Leak repair", "Tap fitting"] }]
@@ -87,11 +98,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByText("Government ID (required)").waitFor({ state: "visible" });
 
   // Step 5: synthetic test ID and images, all confined to this local browser context.
-  await page.getByLabel("ID type").selectOption({ label: "Passport" });
+  await page.getByLabel("Choose ID type").click();
+  await page.getByRole("option", { name: "Passport" }).click();
   await page.getByPlaceholder("K1234567").fill("K1234567");
   await page.locator("#id-photo").setInputFiles({ name: "test-id.png", mimeType: "image/png", buffer: image });
   await page.locator("#photo-input").setInputFiles({ name: "test-profile.png", mimeType: "image/png", buffer: image });
-  await page.locator('input[type="file"]').nth(2).setInputFiles({ name: "test-work.png", mimeType: "image/png", buffer: image });
+  // Work photos are optional; continue without adding one.
+  await page.getByRole("button", { name: "Open front camera" }).click();
+  await page.locator("video").waitFor({ state: "visible" });
+  await page.waitForFunction(() => Boolean(document.querySelector("video")?.videoWidth));
+  await page.getByRole("button", { name: "Capture selfie" }).click();
+  await page.getByLabel(/I consent to SaaraKaam using this live selfie/).check();
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: /You're almost ready to get discovered/ }).waitFor({ state: "visible" });
 

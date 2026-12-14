@@ -51,8 +51,8 @@ export function idProblem(type: GovIdType, raw: string): string | null {
   const n = normalizeId(raw);
   if (!n) return `Enter your ${type} number.`;
   const f = FORMATS[type];
-  if (!f.pattern.test(n)) return `That does not look like a ${type} number. It is ${f.hint}, like ${f.example}.`;
   if (type === "Aadhaar" && !/^\d{4}$/.test(n)) return "Enter only the last 4 Aadhaar digits.";
+  if (!f.pattern.test(n)) return `That does not look like a ${type} number. It is ${f.hint}, like ${f.example}.`;
   return null;
 }
 export const idLast4 = (n: string) => normalizeId(n).slice(-4);
