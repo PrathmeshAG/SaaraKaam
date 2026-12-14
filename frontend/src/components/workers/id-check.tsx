@@ -11,8 +11,6 @@ import { api, apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
 import { myWorker, type IdType } from "@/lib/store";
 
-const TYPES: IdType[] = ["Aadhaar", "PAN", "Voter ID", "Driving licence", "Passport"];
-
 /** The worker asks for an ID check. Proof is submitted to the private server endpoint. */
 export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?: string }) {
   const { state } = useDemoState();
