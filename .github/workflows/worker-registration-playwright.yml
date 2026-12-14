@@ -21,6 +21,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm install --no-save playwright
+      - name: Prepare same-origin OCR assets for browser tests
+        run: node scripts/copy-ocr-assets.mjs
       - run: npx playwright install --with-deps chromium
       - name: Start local Vite app
         run: |
@@ -31,5 +33,5 @@ jobs:
           done
           cat /tmp/worker-vite.log
           exit 1
-      - name: Verify all six registration steps and Submit on mobile and laptop
+      - name: Verify five registration steps and local Aadhaar masking on mobile and laptop
         run: node e2e/worker-registration.mjs
