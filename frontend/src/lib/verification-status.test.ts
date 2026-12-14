@@ -6,8 +6,9 @@ describe("getWorkerVerificationCardState", () => {
     expect(getWorkerVerificationCardState({ verified: false, verification: null, serverLive: false })).toBe("checking");
   });
 
-  it("shows Verify now when there is no record", () => {
+  it("shows Verify now when there is no record, regardless of a stale worker flag", () => {
     expect(getWorkerVerificationCardState({ verified: false, verification: null, serverLive: true })).toBe("verify");
+    expect(getWorkerVerificationCardState({ verified: true, verification: null, serverLive: true })).toBe("verify");
   });
 
   it("shows the rejected state so the reason and retry action can render", () => {
