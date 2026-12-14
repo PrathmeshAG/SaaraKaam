@@ -1,5 +1,7 @@
 import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
+const BROWSE_LOCATION_KEY = "saarakaam:browse-location";
+export type BrowseLocation = { city: string; area: string; state: string; lat: number | null; lng: number | null };
 export function readBrowseCity(profileCity: string): string {
   if (typeof window !== "undefined") {
     try {
@@ -11,21 +13,37 @@ export function readBrowseCity(profileCity: string): string {
   }
   return profileCity.trim();
 }
+export function readBrowseLocation(profileCity: string): BrowseLocation | null {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
+      if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
+    } catch { /* use legacy city */ }
+  }
+  const city = readBrowseCity(profileCity);
+  return city ? { city, area: "", state: findCity(city)?.state ?? "", lat: null, lng: null } : null;
+}
 export function gpsBrowseCity(cityName: string, known: boolean): string | null { return known ? findCity(cityName)?.name ?? null : null; }
-export function writeBrowseCity(value: string): boolean {
-  const normalized = value.trim().replace(/\s+/g, " ");
-  if (!isValidCityName(normalized) || typeof window === "undefined") return false;
+export function writeBrowseLocation(value: BrowseLocation): boolean {
+  const city = normalizeCityName(value.city);
+  if (!isValidCityName(city) || value.area.length > 80 || value.state.length > 80) return false;
+  if ((value.lat === null) !== (value.lng === null)) return false;
+  if (value.lat !== null && (!Number.isFinite(value.lat) || !Number.isFinite(value.lng) || value.lat < 6 || value.lat > 38 || value.lng! < 68 || value.lng! > 98)) return false;
+  if (typeof window === "undefined") return false;
   try {
-    window.sessionStorage.setItem(BROWSE_CITY_KEY, normalized);
-    document.cookie = `saarakaam:browse-city=${encodeURIComponent(normalized)}; Path=/; SameSite=Lax`;
+    window.sessionStorage.setItem(BROWSE_LOCATION_KEY, JSON.stringify({ ...value, city }));
+    window.sessionStorage.setItem(BROWSE_CITY_KEY, city);
+    document.cookie = `saarakaam:browse-city=${encodeURIComponent(city)}; Path=/; SameSite=Lax`;
   } catch { return false; }
   window.dispatchEvent(new Event("saarakaam:browse-city-change"));
   return true;
 }
-/** Build the single canonical service-city URL from the app trade config and browse-city rules. */
+export function writeBrowseCity(value: string): boolean {
+  const city = value.trim().replace(/\s+/g, " ");
+  return writeBrowseLocation({ city, area: "", state: "", lat: null, lng: null });
+}
 export function getServiceUrl(trade: string, city: string): string | undefined {
-  const normalizedTrade = trade.trim().toLowerCase();
-  const normalizedCity = normalizeCityName(city);
+  const normalizedTrade = trade.trim().toLowerCase(), normalizedCity = normalizeCityName(city);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedTrade) || !isValidCityName(normalizedCity)) return undefined;
   const citySlug = normalizedCity.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return citySlug ? `/${normalizedTrade}-in-${citySlug}` : undefined;

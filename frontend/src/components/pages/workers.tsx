@@ -16,7 +16,7 @@ import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
-import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
+import { getServiceUrl, readBrowseCity, readBrowseLocation } from "@/lib/browse-location";
 import { DEFAULT_AREA, DEFAULT_CITY } from "@/lib/geo";
 import {
   SORTS,
@@ -63,18 +63,23 @@ export function WorkersPage({
   const lang = state.settings.language;
   const [query, setQuery] = useState(qParam ?? "");
   const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city) || DEFAULT_CITY);
-  const [customerPin, setCustomerPin] = useState<Pin | null>(() =>
-    typeof state.profile.lat === "number" && typeof state.profile.lng === "number"
+  const [customerPin, setCustomerPin] = useState<Pin | null>(() => {
+    const saved = readBrowseLocation(state.profile.city);
+    if (saved?.lat !== null && saved?.lng !== null && saved) return { lat: saved.lat, lng: saved.lng };
+    return typeof state.profile.lat === "number" && typeof state.profile.lng === "number"
       ? { lat: state.profile.lat, lng: state.profile.lng }
-      : null,
-  );
-  const [customerArea, setCustomerArea] = useState(state.profile.locality === DEFAULT_AREA ? "" : (state.profile.locality ?? ""));
+      : null;
+  });
+  const [customerArea, setCustomerArea] = useState(() => readBrowseLocation(state.profile.city)?.area || (state.profile.locality === DEFAULT_AREA ? "" : (state.profile.locality ?? "")));
   // Location is managed from the shared header city selector on this page.
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
   useEffect(() => {
     if (cityOverride?.trim()) setCity(cityOverride.trim());
     const sync = () => {
-      const selectedCity = readBrowseCity(state.profile.city);
+      const selectedLocation = readBrowseLocation(state.profile.city);
+      const selectedCity = selectedLocation?.city || readBrowseCity(state.profile.city);
+      setCustomerArea(selectedLocation?.area ?? "");
+      setCustomerPin(selectedLocation?.lat !== null && selectedLocation?.lng !== null && selectedLocation ? { lat: selectedLocation.lat, lng: selectedLocation.lng } : null);
       if (cityOverride?.trim()) {
         if (selectedCity && selectedCity !== cityOverride.trim() && tradeParam) {
           const url = getServiceUrl(tradeParam, selectedCity);
