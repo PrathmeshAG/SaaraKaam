@@ -782,7 +782,7 @@ export function WorkerSetupPage() {
                       toast.success(`Switched to ${hit.city.name}`, { description: "Your location is in this city." });
                     }}
                   />
-remove locality input                  {err("location")}
+                  {err("location")}
                 </div>
               </section>
               <section className="worker-setup-section">
