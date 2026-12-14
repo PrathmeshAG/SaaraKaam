@@ -30,6 +30,8 @@ import { api, apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
 import { useCategories } from "@/lib/use-categories";
 import { bestMapsLink, areasOf, CITY_NAMES, isSafeMapsUrl, mapsPinUrl } from "@/lib/geo";
+import { readBrowseLocation } from "@/lib/browse-location";
+import { matchContext } from "@/lib/match-context";
 import { bookingQuote } from "@/lib/payments";
 import { formatINR, isValidBudget } from "@/lib/sabkaam";
 import { availabilityText } from "@/lib/schedule";
@@ -84,13 +86,14 @@ export function WorkerDetailPage({
   const unlocked = state.bookings.some(
     (b) => b.workerId === worker?.id && (b.status === "Confirmed" || b.status === "Completed"),
   );
+  const here = matchContext(state.profile, readBrowseLocation(state.profile.city));
   const similar = worker
     ? workers
         .filter(
           (w) =>
             w.id !== worker.id &&
             w.trade === worker.trade &&
-            serveability(w, state.profile.city, 0, state.profile.locality).ok,
+            serveability(w, here.city, 0, here.area).kind === "local",
         )
         .slice(0, 2)
     : [];
