@@ -43,8 +43,8 @@ describe("worker starting prices in /sync", () => {
     await raw.set("workers", worker);
 
     // Each serverless instance owns its own user and snapshot caches.
-    const syncInstance = new Core(raw);
-    const writeInstance = new Core(raw);
+    const syncInstance = new Core(raw, undefined, []);
+    const writeInstance = new Core(raw, undefined, []);
 
     const oldSnapshot = await syncInstance.syncFor(userId, 0);
     expect(oldSnapshot.changed).toBe(true);
