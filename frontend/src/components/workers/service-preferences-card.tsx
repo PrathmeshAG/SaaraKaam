@@ -28,7 +28,7 @@ export function ServicePreferencesCard({
 
   const content = (
     <>
-      <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+      <label className={variant === "setup" ? "worker-setup-toggle-row" : "flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm"}>
         <span>
           <strong className="block">Take “Abhi chahiye” (urgent) jobs</strong>
           <small className="text-muted-foreground">Only while you are on duty.</small>
