@@ -7,7 +7,7 @@ describe("admin worker profile editing", () => {
   it("updates allowed fields and records structured audit entries", async () => {
     cfg.adminPasscode = "profile-edit-test"; cfg.production = false;
     const s = await setup("memory"); const person = await s.login("profile-edit");
-    const worker = await s.core.saveWorker(person.id, { trade: "plumber", headline: "Old headline", bio: "Old bio", city: "Nagpur", area: "Dharampeth", skills: ["Pipes"], languages: ["Hindi"] });
+    const worker = await s.core.saveWorker(person.id, { trade: "plumber", headline: "Old headline", bio: "Old bio", city: "Nagpur", area: "Dharampeth", lat: 21.1458, lng: 79.0882, skills: ["Pipes"], languages: ["Hindi"] });
     const admin = (await s.call("POST", "/auth/admin", null, { passcode: "profile-edit-test" })).body["token"] as string;
     const response = await s.call("PATCH", `/admin/users/${person.id}/profile`, admin, { name: "Corrected Name", city: "Pune", area: "Kharadi", headline: "Updated headline", bio: "Updated profile biography.", skills: ["Pipe repair", "Leak repair"], reason: "Corrected details from support ticket #42" });
     expect(response.status).toBe(200);
@@ -27,7 +27,7 @@ describe("admin worker profile editing", () => {
   it("rejects protected fields individually, blank names and reasons shorter than 10 characters", async () => {
     cfg.adminPasscode = "profile-edit-test"; cfg.production = false;
     const s = await setup("memory"); const person = await s.login("profile-locked");
-    await s.core.saveWorker(person.id, { trade: "plumber", city: "Nagpur", area: "Dharampeth" });
+    await s.core.saveWorker(person.id, { trade: "plumber", city: "Nagpur", area: "Dharampeth", lat: 21.1458, lng: 79.0882 });
     const admin = (await s.call("POST", "/auth/admin", null, { passcode: "profile-edit-test" })).body["token"] as string;
     const path = `/admin/users/${person.id}/profile`;
     const protectedFields = [
