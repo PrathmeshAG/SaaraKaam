@@ -142,25 +142,6 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
       <h2 className="text-lg font-semibold">Contact, social links & alerts</h2>
 
       <section className={card}>
-        <h3 className="font-semibold">Starting prices (optional)</h3>
-        <p className="text-xs text-muted-foreground">Add a starting price only for the work you want to quote. Leave any field empty to hide that price.</p>
-        {priceSizes.map((size) => {
-          const key = jobPriceKey(size);
-          return (
-            <label key={key} className="grid gap-1 text-sm font-medium">
-              {size.label}
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">₹</span>
-                <Input type="number" inputMode="numeric" min={1} max={100000} step={1} value={priceValues[key] ?? ""} placeholder="Optional" disabled={saving} className="pl-7" onChange={(event) => setPriceValues((current) => ({ ...current, [key]: event.target.value }))} aria-label={`${size.label} starting price in rupees`} />
-              </div>
-            </label>
-          );
-        })}
-        {priceError && <p className="text-xs text-destructive" role="alert">{priceError}</p>}
-        <Button type="button" className="w-full sm:w-fit" disabled={saving} onClick={savePrices}>Save prices</Button>
-      </section>
-
-      <section className={card}>
         <h3 className="font-semibold">Contact preferences</h3>
         <p className="text-sm font-medium">How customers can reach you after they pay (the in-app chat is always on)</p>
         {(
@@ -230,6 +211,25 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
             Save social links
           </Button>
         )}
+      </section>
+
+      <section className={card}>
+        <h3 className="font-semibold">Starting prices (optional)</h3>
+        <p className="text-xs text-muted-foreground">Add a starting price only for the work you want to quote. Leave any field empty to hide that price.</p>
+        {priceSizes.map((size) => {
+          const key = jobPriceKey(size);
+          return (
+            <label key={key} className="grid gap-1 text-sm font-medium">
+              {size.label}
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">₹</span>
+                <Input type="number" inputMode="numeric" min={1} max={100000} step={1} value={priceValues[key] ?? ""} placeholder="Optional" disabled={saving} className="pl-7" onChange={(event) => setPriceValues((current) => ({ ...current, [key]: event.target.value }))} aria-label={`${size.label} starting price in rupees`} />
+              </div>
+            </label>
+          );
+        })}
+        {priceError && <p className="text-xs text-destructive" role="alert">{priceError}</p>}
+        <Button type="button" className="w-full sm:w-fit" disabled={saving} onClick={savePrices}>Save prices</Button>
       </section>
 
       <section className={card}>
