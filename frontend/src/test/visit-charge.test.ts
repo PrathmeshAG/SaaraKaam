@@ -83,20 +83,12 @@ describe("the distance-independent visit charge", () => {
 });
 
 describe("the one 'Start from' price on a worker card", () => {
-  it("is the base price when there are no tiers", () => {
-    expect(startFrom({ price: 257 })).toEqual({ amount: 257, tier: "" });
+  it("returns the lowest valid saved job price", () => {
+    expect(startFrom({ jobPrices: { small: 257 } })).toBe(257);
+    expect(startFrom({ jobPrices: { large: 2500, small: 500, medium: 1200 } })).toBe(500);
   });
-  it("ignores legacy extra-price tiers and shows only the starting price", () => {
-    const tiers = [
-      { label: "20 to 50 people", from: 10000 },
-      { label: "50 to 100 people", from: 3000 },
-      { label: "1000 or more", from: 6000 },
-    ];
-    expect(startFrom({ price: 0, priceTiers: tiers })).toEqual({ amount: 0, tier: "" });
-    expect(startFrom({ price: 5000, priceTiers: tiers })).toEqual({ amount: 5000, tier: "" });
-    expect(startFrom({ price: 2500, priceTiers: tiers })).toEqual({ amount: 2500, tier: "" });
-  });
-  it("ignores empty tiers and shows 0 when there is no price", () => {
-    expect(startFrom({ price: 0, priceTiers: [{ label: "x", from: 0 }] })).toEqual({ amount: 0, tier: "" });
+  it("ignores zero and invalid saved prices", () => {
+    expect(startFrom({ jobPrices: { zero: 0, negative: -10, tooHigh: 100001 } })).toBeNull();
+    expect(startFrom({ jobPrices: {} })).toBeNull();
   });
 });
