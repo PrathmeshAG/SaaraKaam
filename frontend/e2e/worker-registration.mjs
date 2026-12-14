@@ -99,9 +99,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
   // Step 5: synthetic test ID and images, all confined to this local browser context.
   await page.getByLabel("Choose ID type").click();
-  await page.getByRole("option", { name: "Passport" }).click();
-  await page.getByPlaceholder("K1234567").fill("K1234567");
-  await page.locator("#id-photo").setInputFiles({ name: "test-id.png", mimeType: "image/png", buffer: image });
+  await page.getByRole("option", { name: "Aadhaar" }).click();
+  await page.getByPlaceholder("1234").fill("1234");
+  await page.locator("#id-photo").setInputFiles({ name: "dummy-aadhaar-front.png", mimeType: "image/png", buffer: image });
+  await page.getByRole("button", { name: "Confirm masked photo" }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Confirm masked photo" }).click();
   await page.locator("#photo-input").setInputFiles({ name: "test-profile.png", mimeType: "image/png", buffer: image });
   // Work photos are optional; continue without adding one.
   await page.getByRole("button", { name: "Open front camera" }).click();
