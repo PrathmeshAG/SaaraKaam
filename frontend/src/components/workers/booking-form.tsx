@@ -100,12 +100,12 @@ export function BookingForm({
   const hasAnyStartingPrice = startFrom(worker) !== null;
   const estimate = visit ? visitCharge(worker) : (workerPrice ?? 0);
   // Is this worker able to come to the chosen address? Checked again on the server when the request is sent.
-  const fit = !anonymous && validPin(pin) ? serveabilityAtPoint(worker, pin, Math.max(estimate, workerPrice ?? 0), city) : null;
+  const fit = !anonymous && validPin(pin) ? serveabilityAtPoint(worker, pin, Math.max(estimate, workerPrice ?? 0), city, "") : null;
 
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
     state.adminSettings.openByDefault ?? true,
-    { city },
+    { city, area: "" },
     worker.trade,
   );
   const chips = useMemo(() => (now ? dayChips(worker, now, BOOKING_DAYS) : []), [worker, now]);
@@ -204,6 +204,7 @@ export function BookingForm({
       workerId: worker.id,
       phone: normalizeIndianMobile(phone) ?? "",
       city,
+      area: "",
       address,
       mapsUrl: pinLink(pin!),
       lat: pin!.lat,
