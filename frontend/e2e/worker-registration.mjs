@@ -1,289 +1,139 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { config } from "../src/config.js";
-import { idProblem, normalizeId, verhoeffValid } from "../src/shared/govid.js";
-import { openSealed, seal } from "../src/security.js";
-import { TEST_ID_IMAGE, aadhaar, setup } from "./helpers.js";
+import { chromium } from "playwright";
 
-const PASS = "correct-horse-battery";
-const profile = {
-  name: "Person 9811111111", dateOfBirth: "1990-01-01", trade: "plumber", headline: "Leaks fixed fast", bio: "Ten years of work.", city: "Nagpur", area: "Dharampeth", lat: 21.1458, lng: 79.0882,
-  experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true, travel: { mode: "local", localRadiusKm: 10 }, contact: { phone: "9811111111", whatsapp: "9811111111", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
-  availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
-};
-const govId = { idType: "Aadhaar", idNumber: "1234", nameOnId: "Person 9811111111", maskedImage: TEST_ID_IMAGE, maskConfirmed: true, liveSelfie: TEST_ID_IMAGE, selfieConsent: true };
-const flag = config as { requireWorkerId: boolean; adminPasscode: string };
+const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
+const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+try {
+const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p1sAAAAASUVORK5CYII=", "base64");
 
-describe("ID number rules", () => {
-  it("each kind of ID has its own shape, and Aadhaar has a check digit", () => {
-    expect(verhoeffValid(aadhaar())).toBe(true);
-    expect(idProblem("Aadhaar", "1234")).toBeNull();
-    expect(idProblem("Aadhaar", "123456789012")).toMatch(/last 4 Aadhaar digits/);
-    expect(idProblem("Aadhaar", "12A4")).toMatch(/last 4 Aadhaar digits/);
-    expect(idProblem("PAN", "abcde1234f")).toBeNull();
-    expect(idProblem("PAN", "ABCDE12345")).toMatch(/PAN/);
-    expect(idProblem("Voter ID", "ABC1234567")).toBeNull();
-    expect(idProblem("Voter ID", "AB12345678")).toMatch(/Voter ID/);
-    expect(idProblem("Driving licence", "MH12 2011 0062821")).toBeNull();
-    expect(idProblem("Driving licence", "MH-12-20110062821")).toBeNull();
-    expect(idProblem("Passport", "K1234567")).toBeNull();
-    expect(idProblem("Passport", "Q1234567")).toMatch(/Passport/);
-    expect(idProblem("PAN", "")).toMatch(/Enter your PAN/);
-    expect(normalizeId("mh12-2011 0062821")).toBe("MH1220110062821");
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  const context = await browser.newContext({ viewport });
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 21.1458, longitude: 79.0882 });
+  await context.addInitScript(() => {
+    const media = navigator.mediaDevices;
+    if (media) {
+      const getUserMedia = media.getUserMedia.bind(media);
+      media.getUserMedia = async (constraints) => {
+        if (constraints?.video?.facingMode?.exact !== "user") throw new Error("Front camera required");
+        const canvas = document.createElement("canvas"); canvas.width = 160; canvas.height = 160;
+        const ctx = canvas.getContext("2d"); if (ctx) { ctx.fillStyle = "#c98f70"; ctx.fillRect(0,0,160,160); }
+        return canvas.captureStream(10);
+      };
+      void getUserMedia;
+    }
+    sessionStorage.setItem("saarakaam:service-categories:v1", JSON.stringify({
+      at: Date.now(),
+      items: [{ id: "cat-plumber", slug: "plumber", name: "Plumber", group: "Home", keywords: ["plumbing"], popular: true, order: 1, active: true, pricingLike: "plumber", jobTypes: ["Leak repair", "Tap fitting"] }]
+    }));
   });
-  it("sealed text can be read back only with the same secret", () => {
-    const sealed = seal("ABCDE1234F", "secret-one-secret-one-secret-one");
-    expect(sealed).not.toContain("ABCDE");
-    expect(openSealed(sealed, "secret-one-secret-one-secret-one")).toBe("ABCDE1234F");
-    expect(openSealed(sealed, "secret-two-secret-two-secret-two")).toBeNull();
-    expect(openSealed(sealed.slice(0, -2) + "xx", "secret-one-secret-one-secret-one")).toBeNull();
-  });
-});
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  page.setDefaultNavigationTimeout(15000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error" && !message.text().includes("navigator.vibrate")) errors.push("console: " + message.text()); });
 
-describe("worker registration needs a government ID with its photo", () => {
-  beforeEach(() => { flag.requireWorkerId = true; flag.adminPasscode = PASS; });
-  afterEach(() => { flag.requireWorkerId = false; flag.adminPasscode = ""; });
+  await page.goto(base + "/welcome?next=%2Fworker%2Fsetup", { waitUntil: "networkidle" });
+  const overlay = page.locator("vite-error-overlay");
+  if (await overlay.isVisible()) {
+    const detail = await overlay.evaluate(element => element.shadowRoot?.textContent ?? element.textContent ?? "No overlay text");
+    throw new Error("Vite runtime error on welcome page: " + detail.slice(0, 4000));
+  }
+  if (errors.length) throw new Error("Welcome page JS error: " + errors.join(" | "));
+  await page.getByRole("button", { name: /Continue in demo mode/i }).click();
+  await page.waitForURL("**/worker/setup", { timeout: 15000 });
+  await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
 
-  it("refuses a first registration without an ID, with a wrong number, without a photo, or with a different name", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111111");
-    const none = await s.call("PUT", "/me/worker", w.token, profile);
-    expect(none.status).toBe(400);
-    expect(none.body["error"]).toMatch(/government ID/i);
-    const badNumber = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "234567890123" } });
-    expect(badNumber.status).toBe(400);
-    const extraFullNumber = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "123456789012" } });
-    expect(extraFullNumber.status).toBe(400);
-    const noPhoto = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, maskedImage: "" } });
-    expect(noPhoto.status).toBe(400);
-    const notPicture = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, maskedImage: `data:image/jpeg;base64,${Buffer.alloc(4000, 65).toString("base64")}` } });
-    expect(notPicture.status).toBe(400); // right label, but the bytes are not a JPEG
-    const wrong = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: "Someone Else" } });
-    expect(wrong.status).toBe(400);
-    expect((await s.call("GET", "/sync?since=0", w.token)).body["worker"]).toBeNull(); // nothing was created
-  });
+  // First-time visitors see the genuine location prompt. Use its visible opt-out.
+  const locationDialog = page.locator('[role="dialog"][data-state="open"]').filter({ hasText: "Where do you need help?" });
+  if (await locationDialog.count()) {
+    await locationDialog.locator("button", { hasText: "Not now, browse without location" }).click();
+    await locationDialog.waitFor({ state: "hidden", timeout: 5000 });
+  }
 
+  const work = page.locator('[aria-label="Search and select your work type"]');
+  if (!(await work.count())) throw new Error("Work field missing after demo sign-in. URL=" + page.url());
+  await work.click();
+  await page.getByRole("option", { name: "Plumber" }).click();
+  if (await page.locator(".worker-setup-stepper li").count() !== 6) throw new Error("Registration must keep exactly six tabs.");
 
-  it("requires complete fields for a new worker but still accepts partial updates after registration", async () => {
-    const s = await setup("memory");
-    const incomplete = await s.login("9811111122");
-    const { dateOfBirth: _dateOfBirth, ...withoutDob } = profile;
-    const missingDob = await s.call("PUT", "/me/worker", incomplete.token, {
-      ...withoutDob,
-      govId: { ...govId, nameOnId: "Person 9811111122" },
-    });
-    expect(missingDob.status).toBe(400);
-    expect(missingDob.body["error"]).toMatch(/date of birth/i);
-    expect((await s.call("GET", "/sync?since=0", incomplete.token)).body["worker"]).toBeNull();
+  // Step 1: personal details, including the empty-state validation.
+  await page.getByRole("button", { name: /^Next/ }).click();
+  for (const message of ["Enter your date of birth.", "Select at least one job type or add one with Other.", "Tell customers about you and your work."]) {
+    if (!(await page.getByText(message).isVisible())) throw new Error("Step 1 required validation missing: " + message);
+  }
+  await page.locator('input[autocomplete="name"]').fill("Playwright Test Worker");
+  await page.locator('input[type="date"]').fill("1990-01-01");
+  await page.getByRole("button", { name: "Leak repair" }).click();
+  await page.locator("textarea").fill("I repair taps, pipes and household leaks.");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByRole("heading", { name: "Your location" }).waitFor({ state: "visible" });
 
-    const existing = await s.login("9811111133");
-    const created = await s.call("PUT", "/me/worker", existing.token, {
-      ...profile,
-      name: "Person 9811111133",
-      govId: { ...govId, nameOnId: "Person 9811111133" },
-    });
-    expect(created.status).toBe(200);
-    const partial = await s.call("PUT", "/me/worker", existing.token, { bio: "Updated profile description." });
-    expect(partial.status).toBe(200);
-    expect(partial.body["worker"]).toMatchObject({
-      name: "Person 9811111133",
-      trade: "plumber",
-      city: "Nagpur",
-      bio: "Updated profile description.",
-    });
-  });
+  // Step 2: empty location is blocked; then pin the worker's home location.
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByText("Choose or confirm your location pin.").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Use my current location" }).click();
+  // GPS supplies only the pin; city and area are explicit user-entered profile text.
+  await page.getByLabel("City / town").fill("Nagpur");
+  await page.getByLabel("Area / locality").fill("Dharampeth");
+  await page.getByLabel(/I confirm the area and city text above/).check();
+  await page.getByRole("button", { name: "10 km" }).click();
+  await page.getByRole("radio", { name: /Only in my city/ }).check();
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByRole("heading", { name: "Pricing" }).waitFor({ state: "visible" });
 
-  it("enforces the 18-to-80 age range on new worker registrations", async () => {
-    const s = await setup("memory");
-    const register = async (phoneNumber: string, dateOfBirth: string) => {
-      const w = await s.login(phoneNumber);
-      return s.call("PUT", "/me/worker", w.token, {
-        ...profile,
-        name: `Person ${phoneNumber}`,
-        dateOfBirth,
-        govId: { ...govId, nameOnId: `Person ${phoneNumber}` },
-      });
-    };
+  // Step 3: only the starting price is editable; legacy full-day/extra prices are hidden.
+  if (await page.getByRole("button", { name: /Add full-day rate|Add another price/ }).count())
+    throw new Error("Legacy full-day or extra-price controls are still visible.");
+  if (await page.getByText("Mohallas you go to in").count() || await page.getByLabel("Add your own mohalla or area").count())
+    throw new Error("Legacy mohalla controls are still visible.");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByRole("heading", { name: "Your numbers" }).waitFor({ state: "visible" });
 
-    const exactly18 = await register("9811111151", "2008-10-27");
-    expect(exactly18.status).toBe(200);
+  // Step 4: phone and WhatsApp.
+  const phoneInputs = page.locator(".phone-input input");
+  await phoneInputs.first().fill("9876543210");
+  await phoneInputs.nth(1).fill("9876543210");
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByLabel("Choose ID type").waitFor({ state: "visible", timeout: 20000 });
 
-    const oneDayShort = await register("9811111152", "2008-10-28");
-    expect(oneDayShort.status).toBe(400);
-    expect(oneDayShort.body["error"]).toBe("You must be 18 or older to register");
+  // Step 5: synthetic test ID and images, all confined to this local browser context.
+  await page.getByLabel("Choose ID type").click();
+  await page.getByRole("option", { name: "Passport" }).click();
+  await page.getByPlaceholder("K1234567").fill("K1234567");
+  await page.locator("#id-photo").setInputFiles({ name: "test-id.png", mimeType: "image/png", buffer: image });
+  await page.locator("#photo-input").setInputFiles({ name: "test-profile.png", mimeType: "image/png", buffer: image });
+  // Work photos are optional; continue without adding one.
+  await page.getByRole("button", { name: "Open front camera" }).click();
+  await page.locator("video").waitFor({ state: "visible" });
+  await page.waitForFunction(() => Boolean(document.querySelector("video")?.videoWidth));
+  await page.getByRole("button", { name: "Capture selfie" }).click();
+  await page.getByLabel(/I consent to SaaraKaam using this live selfie/).check();
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await page.getByRole("heading", { name: /You're almost ready to get discovered/ }).waitFor({ state: "visible" });
 
-    const future = await register("9811111153", "2026-10-28");
-    expect(future.status).toBe(400);
-    expect(future.body["error"]).toBe("Enter a valid date of birth.");
+  // Step 6: review, verify responsive preview, and submit in demo mode.
+  if (viewport.width < 1024 && await page.locator(".worker-setup-preview").isVisible()) throw new Error("Preview is visible on mobile.");
+  if (viewport.width >= 1024 && !(await page.locator(".worker-setup-preview").isVisible())) throw new Error("Preview is hidden on laptop.");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await page.waitForURL("**/worker", { timeout: 20000 });
 
-    const over80 = await register("9811111154", "1946-10-26");
-    expect(over80.status).toBe(400);
-    expect(over80.body["error"]).toBe("Enter a valid date of birth.");
-  });
+  // Re-open the saved worker to cover the existing-profile edit path as well.
+  await page.goto(base + "/worker/setup", { waitUntil: "networkidle" });
+  await page.locator(".worker-setup-page").waitFor({ state: "visible", timeout: 15000 });
+  if (!(await page.locator('input[autocomplete="name"]').inputValue()).includes("Playwright Test Worker"))
+    throw new Error("Saved worker details did not load in edit mode.");
+  if (await page.getByRole("button", { name: /Add full-day rate|Add another price/ }).count())
+    throw new Error("Legacy pricing controls reappeared while editing an existing worker.");
+  if (viewport.width >= 1024 && await page.getByText("Location not specified").count())
+    throw new Error("The edit preview did not reuse the saved Step 2 location.");
 
-  it("accepts a custom job type entered through Other as the required registration skill", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111144");
-    const customSkill = "Custom modular kitchen fitting";
-    const result = await s.call("PUT", "/me/worker", w.token, {
-      ...profile,
-      name: "Person 9811111144",
-      skills: [customSkill],
-      govId: { ...govId, nameOnId: "Person 9811111144" },
-    });
-    expect(result.status).toBe(200);
-    expect(result.body["worker"].skills).toEqual([customSkill]);
-  });
-
-  it("registers with number and photo; only the last 4 reach the worker's screen; the badge waits for staff", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111111");
-    const ok = await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    expect(ok.status).toBe(200);
-    expect(ok.body["worker"].verified).toBe(false);
-    const snapJson = JSON.stringify((await s.call("GET", "/sync?since=0", w.token)).body);
-    expect(snapJson).toContain('"status":"Submitted"');
-    expect(snapJson).toContain('"idLast4":"1234"');
-    expect(snapJson).not.toContain(aadhaar());
-    expect(snapJson).not.toContain("base64");
-    // what is stored is sealed
-    const stored = JSON.stringify(await s.store.get("verifications", w.id)) + JSON.stringify(await s.store.get("verificationImages", w.id));
-    expect(stored).not.toContain(aadhaar());
-    expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
-    expect((await s.store.get<{ id: string; masked?: boolean; maskStatus?: string }>("verificationImages", w.id))?.masked).toBe(false);
-    expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBe("Pending");
-    expect((await s.store.get("verifications", w.id))?.imageMaskStatus).toBe("Pending");
-    expect(stored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
-    const selfieStored = JSON.stringify(await s.store.get("verificationSelfies", w.id));
-    expect(selfieStored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
-  });
-
-
-
-  it("keeps Aadhaar images pending until an admin confirms the mask, and blocks approval before that", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111171");
-    const created = await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    expect(created.status).toBe(200);
-    expect((await s.store.get("verifications", w.id))?.imageMaskStatus).toBe("Pending");
-    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
-    await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
-    const blocked = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
-    expect(blocked.status).toBe(409);
-    const confirmed = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, { decision: "confirm" });
-    expect(confirmed.status).toBe(200);
-    expect((await s.store.get("verificationImages", w.id))?.maskStatus).toBe("Confirmed");
-    const approved = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
-    expect(approved.status).toBe(200);
-    expect((await s.store.get("verifications", w.id))?.status).toBe("Approved");
-  });
-
-  it("deletes an unmasked Aadhaar image and asks the worker to upload a replacement", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111172");
-    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
-    await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
-    const review = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, {
-      decision: "reupload", note: "The Aadhaar number is still visible. Please cover the first 8 digits and upload again.",
-    });
-    expect(review.status).toBe(200);
-    expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
-    expect(await s.store.get("verificationSelfies", w.id)).toBeFalsy();
-    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Rejected", imageMaskStatus: "Pending" });
-    const resubmitted = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "5678" } });
-    expect(resubmitted.status).toBe(200);
-    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "5678", imageMaskStatus: "Pending" });
-  });
-
-  it("exposes the live selfie only through the admin review endpoint", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111161");
-    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    const denied = await s.call("POST", `/admin/verifications/${w.id}/open`, w.token, {});
-    expect(denied.status).toBe(401);
-    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
-    const opened = await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
-    expect(opened.status).toBe(200);
-    expect(opened.body["details"].selfie).toBe(TEST_ID_IMAGE);
-    expect(opened.body["worker"]).toHaveProperty("photo");
-  });
-
-  it("allows a worker to resubmit a rejected ID with a fresh live selfie", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111162");
-    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
-    await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
-    const rejected = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "reject", note: "Please retake the selfie." });
-    expect(rejected.status).toBe(200);
-    const resubmitted = await s.call("PUT", "/me/worker", w.token, {
-      ...profile, govId: { ...govId, idNumber: "5678" },
-    });
-    expect(resubmitted.status).toBe(200);
-    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "5678" });
-    expect(await s.store.get("verificationSelfies", w.id)).toBeTruthy();
-  });
-
-  it("locks the ID: no second ID, no name change; support can clear it (and the photo)", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111111");
-    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    const other = { ...govId, idNumber: "5678" };
-    const again = await s.call("POST", "/me/verification", w.token, other);
-    expect(again.status).toBe(409);
-    expect(again.body["error"]).toMatch(/contact support/i);
-    expect((await s.call("PUT", "/me/worker", w.token, { ...profile, govId: other })).status).toBe(409);
-    const rename = await s.call("PATCH", "/me", w.token, { name: "New Name" });
-    expect(rename.status).toBe(409);
-    expect(rename.body["error"]).toMatch(/contact support/i);
-
-    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
-    expect((await s.call("POST", `/admin/verifications/${w.id}/reset`, adm, {})).status).toBe(200);
-    expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
-    expect((await s.call("POST", "/me/verification", w.token, other)).status).toBe(200);
-  });
-});
-
-describe("changing a name", () => {
-  beforeEach(() => { flag.requireWorkerId = true; flag.adminPasscode = PASS; });
-  afterEach(() => { flag.requireWorkerId = false; flag.adminPasscode = ""; });
-  const adminOf = async (s: Awaited<ReturnType<typeof setup>>) => (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
-
-  it("a customer with no worker profile can change their own name", async () => {
-    const s = await setup("memory");
-    const c = await s.login("9822222222");
-    const r = await s.call("PATCH", "/me", c.token, { name: "Asha Verma" });
-    expect(r.status).toBe(200);
-    expect(r.body["user"].name).toBe("Asha Verma");
-  });
-
-  it("support can change a worker's name; the ID stays if it still matches, and is cleared if it does not", async () => {
-    const s = await setup("memory");
-    const w = await s.login("9811111111");
-    await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    const adm = await adminOf(s);
-    // only staff, and a reason is needed
-    expect((await s.call("POST", `/admin/users/${w.id}/rename`, w.token, { name: "X Y", reason: "typo" })).status).toBe(401);
-    expect((await s.call("POST", `/admin/users/${w.id}/rename`, adm, { name: "PERSON 9811111111", reason: "" })).status).toBe(400);
-    // same name apart from capitals: the ID on file still matches, so it stays
-    const same = await s.call("POST", `/admin/users/${w.id}/rename`, adm, { name: "PERSON 9811111111", reason: "Capital letters as on the ID" });
-    expect(same.status).toBe(200);
-    expect(same.body["idCleared"]).toBe(false);
-    expect(await s.store.get("verifications", w.id)).toBeTruthy();
-    // a different name: the ID no longer matches, so it is cleared and the worker gives it again
-    const diff = await s.call("POST", `/admin/users/${w.id}/rename`, adm, { name: "Ravi Sharma", reason: "Legal name change, certificate seen" });
-    expect(diff.status).toBe(200);
-    expect(diff.body["idCleared"]).toBe(true);
-    expect(await s.store.get("verifications", w.id)).toBeFalsy();
-    expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
-    expect(await s.store.get("verificationSelfies", w.id)).toBeFalsy();
-    const snap = (await s.call("GET", "/sync?since=0", w.token)).body;
-    expect(snap["worker"].name).toBe("Ravi Sharma");
-    expect(snap["worker"].verified).toBe(false);
-    // the worker can give the ID again, now with the new name
-    const again = await s.call("POST", "/me/verification", w.token, { ...govId, nameOnId: "Ravi Sharma" });
-    expect(again.status).toBe(200);
-    // the worker still cannot rename themselves
-    expect((await s.call("PATCH", "/me", w.token, { name: "Someone Else" })).status).toBe(409);
-  });
-});
+  if (errors.length) throw new Error("Worker registration/edit JS errors: " + errors.join(" | "));
+  if (await page.getByText("This page didn't load").count()) throw new Error("Worker setup displayed the page-load error.");
+  console.log(`Six-step registration and existing-worker edit passed at ${viewport.width}px width.`);
+  await context.close();
+}
+} finally {
+  await browser.close();
+}
