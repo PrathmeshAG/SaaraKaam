@@ -10,6 +10,7 @@ import { idProblem, normalizeId, type GovIdType } from "@/lib/govid";
 import { api, apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
 import { myWorker, type IdType } from "@/lib/store";
+import { getWorkerVerificationCardState } from "@/lib/verification-status";
 
 /** The worker asks for an ID check. Proof is submitted to the private server endpoint. */
 export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?: string }) {
@@ -41,20 +42,20 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
     };
   }, [open, busy]);
 
-  // Before the first sync "no ID on file" is not known yet: show nothing rather than the banner.
-  if (!verified && !v && apiEnabled && !state.serverLive) return null;
-  if (verified)
+  const cardState = getWorkerVerificationCardState({ verified, verification: v, serverLive: state.serverLive });
+
+  if (cardState === "checking")
+    return <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700" role="status">Checking your ID verification status…</p>;
+  if (cardState === "verified")
     return (
-      <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
-        <BadgeCheck size={16} /> Your ID is verified. The green tick shows on your profile.
+      <p className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
+        <BadgeCheck size={16} /> Verified. Your ID is approved and your profile has the green tick.
       </p>
     );
-  if (v && v.status !== "Rejected")
-    return (
-      <div className="grid gap-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900" role="status">
-        <ViewDetails v={v} name={nameOnId} />
-      </div>
-    );
+  if (cardState === "submitted")
+    return <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900" role="status">Under review. Our verification team will contact you if needed.</p>;
+  if (cardState === "approved-unverified")
+    return <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950" role="status">Verification removed. Contact support to submit again.</p>;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
