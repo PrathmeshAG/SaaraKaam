@@ -858,7 +858,7 @@ export class Core {
     );
     await this.store.set("workers", record);
     if (incoming.jobPrices !== undefined) {
-      if (process.env.NODE_ENV === "production" && config.store !== "firestore") {
+      if (process.env["NODE_ENV"] === "production" && config.store !== "firestore") {
         throw new HttpError(503, "Starting prices cannot be confirmed because persistent Firestore storage is not enabled.");
       }
       const persisted = await this.store.get<WorkerDoc>("workers", record.id);
