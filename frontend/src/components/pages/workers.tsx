@@ -1,3 +1,4 @@
+import { matchContext } from "@/lib/match-context";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Search, UserPlus, Zap } from "lucide-react";
@@ -63,14 +64,11 @@ export function WorkersPage({
   const lang = state.settings.language;
   const [query, setQuery] = useState(qParam ?? "");
   const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city) || DEFAULT_CITY);
-  const [customerPin, setCustomerPin] = useState<Pin | null>(() => {
-    const saved = readBrowseLocation(state.profile.city);
-    if (saved?.lat !== null && saved?.lng !== null && saved) return { lat: saved.lat, lng: saved.lng };
-    return typeof state.profile.lat === "number" && typeof state.profile.lng === "number"
-      ? { lat: state.profile.lat, lng: state.profile.lng }
-      : null;
-  });
-  const [customerArea, setCustomerArea] = useState(() => readBrowseLocation(state.profile.city)?.area || (state.profile.locality === DEFAULT_AREA ? "" : (state.profile.locality ?? "")));
+  const [initial] = useState(() => matchContext(state.profile, readBrowseLocation(state.profile.city), city));
+  const [customerPin, setCustomerPin] = useState<Pin | null>(() =>
+    initial.lat !== undefined && initial.lng !== undefined ? { lat: initial.lat, lng: initial.lng } : null,
+  );
+  const [customerArea, setCustomerArea] = useState(() => (initial.area === DEFAULT_AREA ? "" : initial.area));
   // Location is managed from the shared header city selector on this page.
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
   useEffect(() => {
@@ -78,8 +76,9 @@ export function WorkersPage({
     const sync = () => {
       const selectedLocation = readBrowseLocation(state.profile.city);
       const selectedCity = selectedLocation?.city || readBrowseCity(state.profile.city);
-      setCustomerArea(selectedLocation?.area ?? "");
-      setCustomerPin(selectedLocation?.lat !== null && selectedLocation?.lng !== null && selectedLocation ? { lat: selectedLocation.lat, lng: selectedLocation.lng } : null);
+      const next = matchContext(state.profile, selectedLocation, cityOverride?.trim() || selectedCity);
+      setCustomerArea(next.area === DEFAULT_AREA ? "" : next.area);
+      setCustomerPin(next.lat !== undefined && next.lng !== undefined ? { lat: next.lat, lng: next.lng } : null);
       if (cityOverride?.trim()) {
         if (selectedCity && selectedCity !== cityOverride.trim() && tradeParam) {
           const url = getServiceUrl(tradeParam, selectedCity);
@@ -91,7 +90,7 @@ export function WorkersPage({
     };
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile.city, cityOverride, tradeParam, navigate]);
+  }, [state.profile, cityOverride, tradeParam, navigate]);
   const area = customerArea;
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
@@ -112,7 +111,8 @@ export function WorkersPage({
   }, [activeTrade]);
   const isSeoRoute = Boolean(cityOverride?.trim());
   // Seed profiles are demo examples, not real availability for SEO landing pages.
-  const cityWorkers = seoPage ? workers.filter((w) => w.source !== "seed") : (matchedWorkers ?? workers);
+  const listed = matchedWorkers ?? workers;
+  const cityWorkers = seoPage ? listed.filter((w) => w.source !== "seed") : listed;
   const seoWorkerCount = isSeoRoute && activeTrade
     ? cityWorkers.filter((w) => w.accepting && w.trade === activeTrade.key && serveability(w, city, 0, area).ok).length
     : 0;
@@ -132,6 +132,7 @@ export function WorkersPage({
       return;
     }
     let cancelled = false;
+    setMatchedWorkers(null);
     const params = new URLSearchParams({ trade: activeTrade.key });
     if (city) params.set("city", city);
     if (customerPin) {

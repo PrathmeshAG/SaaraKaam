@@ -26,7 +26,8 @@ import { SectionHeading } from "@/components/sabkaam-shell";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { sortWorkers, tradeOf } from "@/lib/workers";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
-import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
+import { getServiceUrl, readBrowseLocation } from "@/lib/browse-location";
+import { matchContext } from "@/lib/match-context";
 import { HOME_IMAGE_PATHS } from "@/lib/home-images";
 import "./home-redesign.css";
 
@@ -472,7 +473,7 @@ export function HomePage() {
   const navigate = useNavigate();
   const { state, workers, businessFlowAccess } = useDemoState();
   const { categories } = useCategories();
-  const [browseCity, setBrowseCity] = useState(() => readBrowseCity(state.profile.city) || "Wardha");
+  const [browse, setBrowse] = useState(() => readBrowseLocation(state.profile.city));
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -483,7 +484,7 @@ export function HomePage() {
   }, []);
 
   useEffect(() => {
-    const sync = () => setBrowseCity(readBrowseCity(state.profile.city) || "Wardha");
+    const sync = () => setBrowse(readBrowseLocation(state.profile.city));
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
   }, [state.profile.city]);
@@ -495,12 +496,8 @@ export function HomePage() {
   const nextBooking = bookings.find((booking) =>
     booking.status === "Confirmed" || booking.status === "Requested" || booking.status === "Awaiting payment",
   );
-  const ctx = {
-    city: state.profile.city,
-    area: state.profile.locality,
-    lat: state.profile.lat,
-    lng: state.profile.lng,
-  };
+  const browseCity = browse?.city || state.profile.city.trim() || "Wardha";
+  const ctx = matchContext(state.profile, browse, browseCity);
   const nearby = sortWorkers(
     workers.filter((worker) => worker.city === ctx.city && worker.accepting),
     "Best match",
