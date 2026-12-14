@@ -817,12 +817,12 @@ function WorkerContactSettings({ me }: { me: Worker }) {
         <p className="mt-1 text-sm text-muted-foreground">Choose how customers can reach you after they pay. In-app chat stays available.</p>
       </div>
       <div className="grid gap-2">
-        <label className="worker-setup-toggle-row">
-          <span><strong>Phone call</strong><small>Allow customers to call after a booking.</small></span>
+        <label className="flex min-h-[60px] w-full items-center justify-between gap-4 border-b border-border py-3 text-sm">
+          <span className="grid min-w-0 gap-1"><strong className="font-semibold">Phone call</strong><small className="text-xs text-muted-foreground">Allow customers to call after a booking.</small></span>
           <Switch checked={allowCall} onCheckedChange={setAllowCall} aria-label="Phone call" />
         </label>
-        <label className="worker-setup-toggle-row">
-          <span><strong>WhatsApp</strong><small>Allow customers to message you after a booking.</small></span>
+        <label className="flex min-h-[60px] w-full items-center justify-between gap-4 py-3 text-sm">
+          <span className="grid min-w-0 gap-1"><strong className="font-semibold">WhatsApp</strong><small className="text-xs text-muted-foreground">Allow customers to message you after a booking.</small></span>
           <Switch checked={allowWhatsapp} onCheckedChange={setAllowWhatsapp} aria-label="WhatsApp" />
         </label>
         <p className="text-xs text-muted-foreground">Your number stays hidden until you accept a booking.</p>
@@ -833,12 +833,12 @@ function WorkerContactSettings({ me }: { me: Worker }) {
           <p className="mt-1 text-sm text-muted-foreground">Add your Instagram or Facebook so customers can see more of your work.</p>
         </div>
         <label className="grid gap-1 text-sm font-medium">
-          Instagram <span className="worker-setup-optional-tag">Optional</span>
+          Instagram <span className="text-xs font-normal text-muted-foreground">Optional</span>
           <Input value={instagram} maxLength={80} placeholder="@yourname" disabled={!pro}
             onChange={(event) => setInstagram(event.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-medium">
-          Facebook <span className="worker-setup-optional-tag">Optional</span>
+          Facebook <span className="text-xs font-normal text-muted-foreground">Optional</span>
           <Input value={facebook} maxLength={80} placeholder="facebook.com/yourpage" disabled={!pro}
             onChange={(event) => setFacebook(event.target.value)} />
         </label>
