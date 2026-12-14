@@ -59,11 +59,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
   // Step 1: personal details, including the empty-state validation.
   await page.getByRole("button", { name: /^Next/ }).click();
-  for (const message of ["Enter your date of birth.", "Select at least one job type or add one with Other.", "Tell customers about you and your work."]) {
+  for (const message of ["Enter your date of birth.", "Enter a 10-digit mobile number starting with 6–9.", "Enter a valid WhatsApp number.", "Select at least one job type or add one with Other.", "Tell customers about you and your work."]) {
     if (!(await page.getByText(message).isVisible())) throw new Error("Step 1 required validation missing: " + message);
   }
   await page.locator('input[autocomplete="name"]').fill("Playwright Test Worker");
   await page.locator('input[type="date"]').fill("1990-01-01");
+  const stepOnePhones = page.locator(".phone-input input");
+  await stepOnePhones.nth(0).fill("9876543210");
+  await stepOnePhones.nth(1).fill("9876543210");
   await page.getByRole("button", { name: "Leak repair" }).click();
   await page.locator("textarea").fill("I repair taps, pipes and household leaks.");
   await page.getByRole("button", { name: /^Next/ }).click();
@@ -88,16 +91,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   if (await page.getByText("Mohallas you go to in").count() || await page.getByLabel("Add your own mohalla or area").count())
     throw new Error("Legacy mohalla controls are still visible.");
   await page.getByRole("button", { name: /^Next/ }).click();
-  await page.getByRole("heading", { name: "Your numbers" }).waitFor({ state: "visible" });
-
-  // Step 4: phone and WhatsApp.
-  const phoneInputs = page.locator(".phone-input input");
-  await phoneInputs.first().fill("9876543210");
-  await phoneInputs.nth(1).fill("9876543210");
-  await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByLabel("Choose ID type").waitFor({ state: "visible", timeout: 20000 });
 
-  // Step 5: synthetic test ID and images, all confined to this local browser context.
+  // Step 4: synthetic test ID and images, all confined to this local browser context.
   await page.getByLabel("Choose ID type").click();
   await page.getByRole("option", { name: "Aadhaar" }).click();
   await page.getByPlaceholder("1234").fill("1234");
@@ -114,7 +110,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: /You're almost ready to get discovered/ }).waitFor({ state: "visible" });
 
-  // Step 6: review, verify responsive preview, and submit in demo mode.
+  // Step 5: review, verify responsive preview, and submit in demo mode.
   if (viewport.width < 1024 && await page.locator(".worker-setup-preview").isVisible()) throw new Error("Preview is visible on mobile.");
   if (viewport.width >= 1024 && !(await page.locator(".worker-setup-preview").isVisible())) throw new Error("Preview is hidden on laptop.");
   await page.getByRole("checkbox").check();
