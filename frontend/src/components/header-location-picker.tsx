@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -155,7 +156,7 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
         <ChevronDown size={14} />
       </button>
     </PopoverTrigger>
-    {open && <button type="button" className="area-picker-overlay" aria-label="Close location picker" tabIndex={-1} onClick={() => setOpen(false)} />}
+    {open && typeof document !== "undefined" && createPortal(<button type="button" className="area-picker-overlay" aria-label="Close location picker" tabIndex={-1} onClick={() => setOpen(false)} />, document.body)}
     <PopoverContent align="start" sideOffset={8} className="locality-popover area-location-popover" onOpenAutoFocus={(event) => event.preventDefault()}>
       <div className="area-picker-top">
         <div className="area-picker-heading"><strong>Change location</strong></div>
