@@ -33,8 +33,6 @@ export type Trade = {
   tone: string;
   /** What the starting price is for: "per visit", "per event"… */
   unit: string;
-  /** Typical starting price, used as the default when a worker registers. */
-  from: number;
   /** A one-line promise shown on the category tile. */
   blurb: string;
   /** Words (English + Hinglish) that make a search land on this trade. */
@@ -52,7 +50,6 @@ export const TRADES: readonly Trade[] = [
     art: "plumber",
     tone: "sky",
     unit: "per visit",
-    from: 250,
     blurb: "Leaks, taps, drains",
     keywords: /plumb|nal\b|pipe|leak|tap\b|drain|bathroom|tanki|tank\b|geyser/i,
     problems: ["Tap or pipe leak", "Blocked drain", "Toilet or flush repair", "Water tank / motor"],
@@ -65,7 +62,6 @@ export const TRADES: readonly Trade[] = [
     art: "electrician",
     tone: "peach",
     unit: "per visit",
-    from: 250,
     blurb: "Wiring, fans, switches",
     keywords: /electric|bijli|wiring|switch|fan\b|inverter|light\b|mcb|meter/i,
     problems: ["Switch / socket repair", "Fan or light fitting", "Wiring fault", "Inverter / MCB"],
@@ -78,7 +74,6 @@ export const TRADES: readonly Trade[] = [
     art: "carpenter",
     tone: "peach",
     unit: "per visit",
-    from: 350,
     blurb: "Furniture, doors, repairs",
     keywords: /carpent|badhai|sutar|furniture|door\b|wood|sofa|wardrobe|cupboard|almirah/i,
     problems: [
@@ -96,7 +91,6 @@ export const TRADES: readonly Trade[] = [
     art: "painter",
     tone: "lavender",
     unit: "per day",
-    from: 900,
     blurb: "Rooms, walls, polish",
     keywords: /paint|rang\b|colour|color|putty|whitewash|polish|waterproof/i,
     problems: ["Full home painting", "Single room", "Putty / wall repair", "Waterproofing"],
@@ -109,7 +103,6 @@ export const TRADES: readonly Trade[] = [
     art: "photo",
     tone: "mint",
     unit: "per event",
-    from: 3500,
     blurb: "Weddings, events, shoots",
     keywords: /photo|camera|wedding|shoot|album|video|prewedding|pre-wedding|reel/i,
     problems: [
@@ -127,7 +120,6 @@ export const TRADES: readonly Trade[] = [
     art: "ac",
     tone: "sky",
     unit: "per service",
-    from: 400,
     blurb: "AC, fridge, washing machine",
     keywords: /\bac\b|air.?con|cooling|fridge|refrigerator|washing machine|cooler|appliance/i,
     problems: ["AC service", "AC not cooling", "Fridge repair", "Washing machine"],
@@ -140,7 +132,6 @@ export const TRADES: readonly Trade[] = [
     art: "cleaning",
     tone: "mint",
     unit: "per home",
-    from: 1200,
     blurb: "Deep clean, kitchen, bathroom",
     keywords: /clean|safai|sofa clean|deep clean|bathroom clean|maid/i,
     problems: ["Deep home clean", "Kitchen clean", "Bathroom clean", "Sofa / carpet clean"],
@@ -153,7 +144,6 @@ export const TRADES: readonly Trade[] = [
     art: "moving",
     tone: "lavender",
     unit: "per trip",
-    from: 1800,
     blurb: "Shifting and loading",
     keywords: /mover|packer|shift|transport|loading|tempo|relocat/i,
     problems: ["Within the city", "Furniture only", "Full house shifting", "Loading / unloading"],
@@ -166,7 +156,6 @@ export const TRADES: readonly Trade[] = [
     art: "tutor",
     tone: "lavender",
     unit: "per hour",
-    from: 400,
     blurb: "School subjects, spoken English",
     keywords: /tutor|tuition|teacher|class\b|coaching|maths|science/i,
     problems: ["Classes 1–5", "Classes 6–10", "Class 11–12", "Spoken English"],
@@ -179,7 +168,6 @@ export const TRADES: readonly Trade[] = [
     art: "kitchen",
     tone: "peach",
     unit: "per event",
-    from: 1500,
     blurb: "Home cook, party catering",
     keywords: /cook|chef|catering|halwai|tiffin|rasoi/i,
     problems: ["Daily home cook", "Party for 20–50", "Wedding catering", "Tiffin service"],
@@ -192,7 +180,6 @@ export const TRADES: readonly Trade[] = [
     art: "garden",
     tone: "mint",
     unit: "per visit",
-    from: 300,
     blurb: "Lawn, plants, terrace garden",
     keywords: /garden|mali\b|plant|lawn|terrace/i,
     problems: [
@@ -210,7 +197,6 @@ export const TRADES: readonly Trade[] = [
     art: "event",
     tone: "peach",
     unit: "per day",
-    from: 700,
     blurb: "Tent, decor, guest handling",
     keywords: /event|tent|decor|helper|waiter|stage|mandap/i,
     problems: ["Wedding crew", "Decoration setup", "Serving staff", "Stage and sound"],
