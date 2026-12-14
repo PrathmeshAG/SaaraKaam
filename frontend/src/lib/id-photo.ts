@@ -5,7 +5,8 @@ const FAILURE = "Card seedha rakho, achhi roshni mein dobara photo lo.";
 const SUPPORT = "Support se contact karo";
 type Box = { x: number; y: number; width: number; height: number };
 type OcrLine = { text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } };
-type OcrWorker = { recognize(image: HTMLCanvasElement, options?: Record<string, unknown>, output?: Record<string, unknown>): Promise<{ data: { lines?: OcrLine[] } }> };
+type OcrBlock = { paragraphs?: { lines?: OcrLine[] }[] };
+type OcrWorker = { recognize(image: HTMLCanvasElement, options?: Record<string, unknown>, output?: Record<string, unknown>): Promise<{ data: { blocks?: OcrBlock[] | null; lines?: OcrLine[] } }> };
 let workerPromise: Promise<OcrWorker> | null = null;
 let progressHandler: ((progress: number) => void) | undefined;
 let failures = 0;
@@ -67,7 +68,7 @@ function findValid(lines: OcrLine[]) {
 }
 async function inspect(canvas: HTMLCanvasElement, worker: OcrWorker) {
   const { data } = await worker.recognize(canvas, {}, { blocks: true });
-  const lines = data.lines ?? [], hits = findValid(lines);
+  const lines = data.blocks?.flatMap(block => block.paragraphs?.flatMap(paragraph => paragraph.lines ?? []) ?? []) ?? data.lines ?? [], hits = findValid(lines);
   if (hits.length !== 1) return null;
   const hit = hits[0]!, box = bounds(hit.line, canvas.width, canvas.height);
   if (!box || (hit.line.confidence ?? 0) < 55) return null;
