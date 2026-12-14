@@ -171,7 +171,7 @@ export async function startPurchase(
   } catch (error) {
     // A 401 is rejected before order creation. Refresh the Firebase-backed app session, then retry once.
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    const refreshed = await refreshAppSession().catch(() => false);
+    const refreshed = await refreshAppSession();
     if (!refreshed) await returnToLogin();
     try {
       order = await createOrder();
