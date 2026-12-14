@@ -741,9 +741,9 @@ describe("the exact pin and booking for someone else", () => {
   async function ready() {
     const { s, w, c, wid } = await world();
     const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
-  // The worker fixture is open from 9 AM to 7 PM; use a deterministic next-day slot.
-  // Deriving this from slotsFor() made the integration fixture depend on runtime timezone.
-  const time = "10:00 AM";
+    // The worker fixture is open from 9 AM to 7 PM; use a deterministic next-day slot.
+    // Deriving this from slotsFor() made the integration fixture depend on runtime timezone.
+    const time = "10:00 AM";
     const body = (over: object = {}) => ({
       workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Flat 4, Sai Apartments, Dharampeth", lat: 21.1458, lng: 79.0882,
       date, time, estimate: 300, kind: "visit", ...over,
