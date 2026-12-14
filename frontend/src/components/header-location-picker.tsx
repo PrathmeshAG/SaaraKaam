@@ -186,11 +186,11 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
       </button>
     </PopoverTrigger>
     {open && anchorRect && typeof document !== "undefined" && createPortal(
-      <div className="area-picker-overlay" aria-hidden="true">
-        <div className="area-picker-shade" style={{ top: 0, left: 0, width: "100%", height: anchorRect.top }} onClick={() => setOpen(false)} />
-        <div className="area-picker-shade" style={{ top: anchorRect.top, left: 0, width: anchorRect.left, height: anchorRect.height }} onClick={() => setOpen(false)} />
-        <div className="area-picker-shade" style={{ top: anchorRect.top, left: anchorRect.right, width: Math.max(0, window.innerWidth - anchorRect.right), height: anchorRect.height }} onClick={() => setOpen(false)} />
-        <div className="area-picker-shade" style={{ top: anchorRect.bottom, left: 0, width: "100%", height: Math.max(0, window.innerHeight - anchorRect.bottom) }} onClick={() => setOpen(false)} />
+      <div className="area-picker-overlay">
+        <button type="button" aria-label="Close location picker" className="area-picker-shade" style={{ top: 0, left: 0, width: "100%", height: anchorRect.top }} onClick={() => setOpen(false)} />
+        <button type="button" aria-label="Close location picker" className="area-picker-shade" style={{ top: anchorRect.top, left: 0, width: anchorRect.left, height: anchorRect.height }} onClick={() => setOpen(false)} />
+        <button type="button" aria-label="Close location picker" className="area-picker-shade" style={{ top: anchorRect.top, left: anchorRect.right, width: Math.max(0, window.innerWidth - anchorRect.right), height: anchorRect.height }} onClick={() => setOpen(false)} />
+        <button type="button" aria-label="Close location picker" className="area-picker-shade" style={{ top: anchorRect.bottom, left: 0, width: "100%", height: Math.max(0, window.innerHeight - anchorRect.bottom) }} onClick={() => setOpen(false)} />
       </div>,
       document.body,
     )}
