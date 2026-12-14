@@ -10971,3 +10971,79 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     font-size: clamp(1.25rem, 6vw, 1.8rem);
   }
 }
+
+
+/* Worker cards: preserve readable identity and a stable, bottom-aligned price row. */
+.wc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.wc-top {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.wc-id {
+  min-width: 0;
+}
+.wc-id h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 4px 5px;
+}
+.wc-id .wc-name {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  line-height: 1.18;
+}
+.wc-id .wc-badge {
+  justify-self: start;
+  align-self: flex-start;
+  margin: 3px 0 0;
+  white-space: nowrap;
+}
+.wc-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: end;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  margin-top: auto;
+}
+.wc-foot > span {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.2;
+}
+.wc-foot small {
+  font-size: .67rem;
+  line-height: 1.2;
+}
+.wc-foot strong {
+  max-width: 100%;
+  font-size: .95rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.wc-foot > span:nth-child(2) strong {
+  font-size: .78rem;
+}
+.wc-foot em {
+  justify-self: end;
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  white-space: nowrap;
+}

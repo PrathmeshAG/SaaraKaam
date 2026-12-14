@@ -169,7 +169,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
         <WorkerAvatar worker={worker} size={64} />
         <div className="wc-id">
           <h3>
-            <span className="truncate">{worker.name}</span>
+            <span className="wc-name">{worker.name}</span>
             {worker.verified && <BadgeCheck size={16} className="wc-tick" aria-label="Verified" />}
             <PlanBadge worker={worker} />
           </h3>
@@ -177,8 +177,8 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
             {trade?.label} · {worker.experienceYears} yrs · {worker.jobsDone} jobs
           </p>
           <RatingBadge worker={worker} />
+          {freeVisit ? <span className="wc-badge is-new">First 3 visits free</span> : null}
         </div>
-        {freeVisit ? <span className="wc-badge is-new">First 3 visits free</span> : null}
       </div>
       <p className="wc-headline">{worker.bio || worker.headline}</p>
       <div className="wc-meta">
@@ -210,7 +210,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
         </span>
         <span>
           <small>Visit charge</small>
-          <strong>{freeVisit ? `Free · then ${formatINR(visitCharge(worker))}` : formatINR(visitCharge(worker))}</strong>
+          <strong>{freeVisit ? `Free, then ${formatINR(visitCharge(worker))}` : formatINR(visitCharge(worker))}</strong>
         </span>
         <em>
           Book <ChevronRight size={14} />
