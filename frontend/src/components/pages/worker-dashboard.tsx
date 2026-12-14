@@ -124,6 +124,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   const { state, me, dispatch } = useDemoState();
   const navigate = useNavigate();
   const wallet = useExtra<WalletInfo>("wallet");
+  const [visitPaymentsPage, setVisitPaymentsPage] = useState(1);
   const setTab = (tab: WorkerTab) => navigate({ to: "/worker", search: { tab }, replace: true });
 
   const { categories } = useCategories();
@@ -402,47 +403,72 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
             <ProfileChecklist me={me} />
           </section>
         )}
-        {tabParam === "earnings" && (
-          <section className="worker-dash-card worker-earn-section">
-            <div className="worker-earn-heading">
-              <SectionHeading title="Earnings" />
-            </div>
-            <WalletCard />
-            <div className="worker-earn-stats">
-              <article className="worker-earn-stat">
-                <span className="worker-earn-stat-icon"><Wallet size={17} /></span>
-                <strong>{formatINR(earnings.total)}</strong>
-                <small>Visit charges received</small>
-              </article>
-              <article className="worker-earn-stat">
-                <span className="worker-earn-stat-icon"><CalendarDays size={17} /></span>
-                <strong>{formatINR(earnings.pending)}</strong>
-                <small>Visit charges on the way</small>
-              </article>
-              <article className="worker-earn-stat">
-                <span className="worker-earn-stat-icon"><BriefcaseBusiness size={17} /></span>
-                <strong>{earnings.jobs}</strong>
-                <small>Jobs completed</small>
-              </article>
-            </div>
-            <div className="worker-earn-info-note">
-              <span className="worker-earn-info-icon"><Wallet size={17} /></span>
-              <p>
-                Only visit charges paid through SaaraKaam are listed here. You collect the work price from the customer directly (cash or UPI), so it is not shown. SaaraKaam takes no commission on it. A visit charge reaches your wallet when the customer confirms the job, or 3 hours after you mark it done if no problem is reported.
-              </p>
-            </div>
-            {requests.filter((r) => r.status === "Completed").length === 0 ? <EmptyState title="No completed jobs yet." text="Accept a request and mark it done to see your earnings here." /> : (
-              <div className="activity-list worker-earn-activity-list">{requests.filter((r) => r.status === "Completed").map((r) => (
-                <article key={r.id} className="earn-row worker-earn-row">
-                  <span className="activity-entry-icon activity-booking"><Wallet size={17} /></span>
-                  <span className="earn-main"><strong>{r.customer}</strong><small>{r.area} · <Time iso={r.createdAt} mode="date" /></small></span>
-                  <strong className="earn-amount" title="Visit charge">{formatINR(r.payout)}</strong>
-                  {r.feedback && <small className="earn-feedback">Customer feedback: “{r.feedback}”</small>}
+        {tabParam === "earnings" && (() => {
+          const completedPayments = requests
+            .filter((r) => r.status === "Completed")
+            .sort((a, b) => Date.parse(b.doneAt || b.createdAt) - Date.parse(a.doneAt || a.createdAt));
+          const visitPaymentsPageCount = Math.max(1, Math.ceil(completedPayments.length / 6));
+          const currentVisitPaymentsPage = Math.min(visitPaymentsPage, visitPaymentsPageCount);
+          const visibleVisitPayments = completedPayments.slice((currentVisitPaymentsPage - 1) * 6, currentVisitPaymentsPage * 6);
+          return (
+            <section className="worker-dash-card worker-earn-section">
+              <div className="worker-earn-heading">
+                <SectionHeading title="Earnings" />
+              </div>
+              <WalletCard />
+              <section className="worker-earn-payments" aria-label="Visit charge payments">
+                <div className="worker-dash-section-heading">
+                  <div><h2>Visit charge payments</h2><p>Completed visits · newest first</p></div>
+                  <span>{completedPayments.length}</span>
+                </div>
+                {completedPayments.length === 0 ? (
+                  <EmptyState title="No completed jobs yet." text="Accept a request and mark it done to see your earnings here." />
+                ) : (
+                  <>
+                    <div className="activity-list worker-earn-activity-list">
+                      {visibleVisitPayments.map((r) => (
+                        <article key={r.id} className="earn-row worker-earn-row">
+                          <span className="activity-entry-icon activity-booking"><Wallet size={17} /></span>
+                          <span className="earn-main"><strong>{r.customer}</strong><small>{r.area} · <Time iso={r.createdAt} mode="date" /></small></span>
+                          <strong className="earn-amount" title="Visit charge">{formatINR(r.payout)}</strong>
+                          {r.feedback && <small className="earn-feedback">Customer feedback: “{r.feedback}”</small>}
+                        </article>
+                      ))}
+                    </div>
+                    <div className="worker-earn-pagination" aria-label="Visit charge payments pagination">
+                      <Button type="button" variant="outline" size="sm" disabled={currentVisitPaymentsPage === 1} onClick={() => setVisitPaymentsPage(currentVisitPaymentsPage - 1)}>Previous</Button>
+                      <span aria-live="polite">Page {currentVisitPaymentsPage} of {visitPaymentsPageCount}</span>
+                      <Button type="button" variant="outline" size="sm" disabled={currentVisitPaymentsPage === visitPaymentsPageCount} onClick={() => setVisitPaymentsPage(currentVisitPaymentsPage + 1)}>Next</Button>
+                    </div>
+                  </>
+                )}
+              </section>
+              <div className="worker-earn-stats">
+                <article className="worker-earn-stat">
+                  <span className="worker-earn-stat-icon"><Wallet size={17} /></span>
+                  <strong>{formatINR(earnings.total)}</strong>
+                  <small>Visit charges received</small>
                 </article>
-              ))}</div>
-            )}
-          </section>
-        )}
+                <article className="worker-earn-stat">
+                  <span className="worker-earn-stat-icon"><CalendarDays size={17} /></span>
+                  <strong>{formatINR(earnings.pending)}</strong>
+                  <small>Visit charges on the way</small>
+                </article>
+                <article className="worker-earn-stat">
+                  <span className="worker-earn-stat-icon"><BriefcaseBusiness size={17} /></span>
+                  <strong>{earnings.jobs}</strong>
+                  <small>Jobs completed</small>
+                </article>
+              </div>
+              <div className="worker-earn-info-note">
+                <span className="worker-earn-info-icon"><Wallet size={17} /></span>
+                <p>
+                  Only visit charges paid through SaaraKaam are listed here. You collect the work price from the customer directly (cash or UPI), so it is not shown. SaaraKaam takes no commission on it. A visit charge reaches your wallet when the customer confirms the job, or 3 hours after you mark it done if no problem is reported.
+                </p>
+              </div>
+            </section>
+          );
+        })()}
       </div>
 
       <nav className="worker-dash-mobile-nav" aria-label="Worker quick navigation">

@@ -11227,3 +11227,23 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     max-width: 50vw;
   }
 }
+
+
+/* Earnings tab: keep the requested vertical flow and independent payment pagination usable on narrow screens. */
+.worker-earn-section { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.worker-earn-section > .worker-earn-wallet,
+.worker-earn-section > .worker-earn-payments,
+.worker-earn-section > .worker-earn-stats,
+.worker-earn-section > .worker-earn-info-note { width: 100%; min-width: 0; }
+.worker-earn-payments { display: grid; gap: .65rem; }
+.worker-earn-payments .worker-dash-section-heading { margin-bottom: 0; }
+.worker-earn-payments .worker-earn-activity-list { min-width: 0; }
+@media (max-width: 560px) {
+  .worker-earn-section { padding: .8rem; }
+  .worker-earn-wallet .wallet-withdraw { padding: .85rem; }
+  .worker-earn-wallet .wallet-form > button { width: 100%; }
+  .worker-earn-pagination { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .worker-earn-pagination button:first-child { justify-self: start; }
+  .worker-earn-pagination button:last-child { justify-self: end; }
+  .worker-earn-pagination > span { text-align: center; }
+}
