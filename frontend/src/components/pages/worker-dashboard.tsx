@@ -122,7 +122,6 @@ function ProfileChecklist({ me, pendingOnly = false }: { me: Worker; pendingOnly
 
 export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   const { state, me, dispatch } = useDemoState();
-  const [finishedPage, setFinishedPage] = useState(1);
   const navigate = useNavigate();
   const wallet = useExtra<WalletInfo>("wallet");
   const setTab = (tab: WorkerTab) => navigate({ to: "/worker", search: { tab }, replace: true });
@@ -157,15 +156,6 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   const activeRequests = requests.filter((r) => !DONE_STATUSES.includes(r.status));
   const upcomingJobs = requests.filter((r) => UPCOMING_STATUSES.includes(r.status));
   const finishedJobs = requests.filter((r) => DONE_STATUSES.includes(r.status));
-  const finishedJobsNewestFirst = [...finishedJobs].sort(
-    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-  );
-  const finishedPageCount = Math.max(1, Math.ceil(finishedJobsNewestFirst.length / 10));
-  const currentFinishedPage = Math.min(finishedPage, finishedPageCount);
-  const visibleFinishedJobs = finishedJobsNewestFirst.slice(
-    (currentFinishedPage - 1) * 10,
-    currentFinishedPage * 10,
-  );
   const earnings = workerEarnings(state);
   const credits = leadsLeft(state, me);
   const activePlan = planTier(me) > 0 ? WORKER_PLANS.find((p) => p.id === me.plan) : undefined;
@@ -418,27 +408,6 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
               <SectionHeading title="Earnings" />
             </div>
             <WalletCard />
-            {completedEarningRequests.length === 0 ? <EmptyState title="No completed jobs yet." text="Accept a request and mark it done to see your earnings here." /> : (
-              <section className="worker-dash-card worker-earn-payments" aria-label="Visit charge payments">
-                <div className="worker-dash-section-heading">
-                  <div><h2>Visit charge payments</h2><p>Completed jobs · newest first</p></div>
-                  <span>{completedEarningRequests.length}</span>
-                </div>
-                <div className="activity-list worker-earn-activity-list">{visibleVisitPayments.map((r) => (
-                  <article key={r.id} className="earn-row worker-earn-row">
-                    <span className="activity-entry-icon activity-booking"><Wallet size={17} /></span>
-                    <span className="earn-main"><strong>{r.customer}</strong><small>{r.area} · <Time iso={r.doneAt || r.createdAt} mode="date" /></small></span>
-                    <strong className="earn-amount" title="Visit charge">{formatINR(r.payout)}</strong>
-                    {r.feedback && <small className="earn-feedback">Customer feedback: “{r.feedback}”</small>}
-                  </article>
-                ))}</div>
-                <div className="worker-earn-pagination" aria-label="Visit charge payments pagination">
-                  <Button type="button" variant="outline" size="sm" disabled={currentVisitPaymentsPage === 1} onClick={() => setVisitPaymentsPage(currentVisitPaymentsPage - 1)}>Previous</Button>
-                  <span aria-live="polite">Page {currentVisitPaymentsPage} of {visitPaymentsPageCount}</span>
-                  <Button type="button" variant="outline" size="sm" disabled={currentVisitPaymentsPage === visitPaymentsPageCount} onClick={() => setVisitPaymentsPage(currentVisitPaymentsPage + 1)}>Next</Button>
-                </div>
-              </section>
-            )}
             <div className="worker-earn-stats">
               <article className="worker-earn-stat">
                 <span className="worker-earn-stat-icon"><Wallet size={17} /></span>
@@ -462,6 +431,16 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
                 Only visit charges paid through SaaraKaam are listed here. You collect the work price from the customer directly (cash or UPI), so it is not shown. SaaraKaam takes no commission on it. A visit charge reaches your wallet when the customer confirms the job, or 3 hours after you mark it done if no problem is reported.
               </p>
             </div>
+            {requests.filter((r) => r.status === "Completed").length === 0 ? <EmptyState title="No completed jobs yet." text="Accept a request and mark it done to see your earnings here." /> : (
+              <div className="activity-list worker-earn-activity-list">{requests.filter((r) => r.status === "Completed").map((r) => (
+                <article key={r.id} className="earn-row worker-earn-row">
+                  <span className="activity-entry-icon activity-booking"><Wallet size={17} /></span>
+                  <span className="earn-main"><strong>{r.customer}</strong><small>{r.area} · <Time iso={r.createdAt} mode="date" /></small></span>
+                  <strong className="earn-amount" title="Visit charge">{formatINR(r.payout)}</strong>
+                  {r.feedback && <small className="earn-feedback">Customer feedback: “{r.feedback}”</small>}
+                </article>
+              ))}</div>
+            )}
           </section>
         )}
       </div>
