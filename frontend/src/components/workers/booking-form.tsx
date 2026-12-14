@@ -61,7 +61,6 @@ export function BookingForm({
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const first: string = anonymous ? "the worker" : (worker.name.split(" ")[0] ?? "the worker");
-  const First = first.charAt(0).toUpperCase() + first.slice(1);
   const serviceCategory = categories.find((item) => item.slug === worker.trade);
   const pricingSlug = serviceCategory?.pricingLike ?? worker.trade;
   const trade = tradeOf(pricingSlug);
@@ -292,7 +291,9 @@ export function BookingForm({
         </div>
         <p className={visit ? "rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900" : "text-xs text-muted-foreground"} role={visit ? "status" : undefined}>
           {visit
-            ? "The worker will inspect the work and share the final price and timeline. The visit charge is separate from the work price."
+            ? workerPrice !== null
+              ? `Indicative starting price ${formatINR(workerPrice)}. The worker will inspect the work and confirm the final amount; payment goes directly to the worker. The visit charge is separate.`
+              : "The worker will inspect the work. Final price worker confirm karega; the visit charge is separate."
             : workerPrice !== null
               ? `Indicative starting price ${formatINR(workerPrice)}; the worker will confirm the final amount before work starts. Payment for the work goes directly to the worker.`
               : "Final price worker confirm karega."}
@@ -542,10 +543,7 @@ export function BookingForm({
             <span>You pay after {first} accepts</span>
             <strong>{anonymous ? "Visit + platform charge" : "Final amount shown before payment"}</strong>
           </div>
-          <div>
-            <span>Work price</span>
-            <strong>{visit ? "Final quote after inspection" : workerPrice !== null ? `Starts from ${formatINR(workerPrice)}` : "Final price worker confirm karega"}</strong>
-          </div>
+          {workerPrice !== null && <div><span>Work price</span><strong>Starts from {formatINR(workerPrice)}</strong></div>}
         </div>
         <p className="text-xs text-muted-foreground">
           {anonymous
