@@ -4,7 +4,7 @@
  * when the app and the browser are closed. That is how a worker learns about a booking at no cost.
  * Payload shape: { "title": "New booking request", "body": "Anjali · Dharampeth · tomorrow 10 AM", "url": "/worker?tab=requests" }
  */
-const CACHE = "sabkaam-v1";
+const CACHE = "sabkaam-v2";
 const OFFLINE = "/offline.html";
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/assets/")) {
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/ocr/")) {
     event.respondWith(
       caches.open(CACHE).then(async (c) => {
         const hit = await c.match(req);
