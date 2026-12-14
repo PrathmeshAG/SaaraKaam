@@ -11047,3 +11047,23 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   padding: 8px 10px;
   white-space: nowrap;
 }
+
+/* Header locality search: desktop dropdown and keyboard-safe mobile sheet. */
+.area-location-popover{width:min(390px,calc(100vw - 24px));padding:14px;display:grid;gap:11px}
+.area-picker-heading{display:grid;gap:3px;padding:0 2px 2px}
+.area-picker-heading strong{font-size:15px;color:var(--color-foreground)}
+.area-picker-heading span,.area-picker-city-fallback>span{color:var(--color-muted-foreground);font-size:12px}
+.area-picker-label{font-size:12px;font-weight:650}
+.area-picker-search{display:flex;align-items:center;gap:8px;padding-left:10px;border:1px solid var(--color-input);border-radius:7px;color:var(--color-muted-foreground)}
+.area-picker-search input{border:0;box-shadow:none}
+.area-picker-results{display:grid;max-height:250px;overflow-y:auto;overscroll-behavior:contain}
+.area-picker-results>button{display:flex;align-items:flex-start;gap:10px;padding:10px 8px;border:0;border-radius:6px;background:transparent;color:var(--color-foreground);text-align:left}
+.area-picker-results>button:hover,.area-picker-results>button:focus-visible{background:var(--color-muted);outline:none}
+.area-picker-results>button>svg{margin-top:2px;flex:0 0 auto;color:var(--color-primary)}
+.area-picker-results>button>span{display:grid;min-width:0;gap:2px}
+.area-picker-results>button strong{font-size:13px}
+.area-picker-results>button small{color:var(--color-muted-foreground);font-size:11px}
+.area-picker-message{padding:8px;color:var(--color-muted-foreground);font-size:12px}
+.area-picker-city-fallback{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding-top:10px;border-top:1px solid var(--color-border)}
+.area-picker-city-fallback>span{grid-column:1/-1}
+@media(max-width:767px){.area-location-popover{position:fixed!important;inset:auto 0 0!important;transform:none!important;width:100vw;max-width:none;max-height:min(82dvh,680px);overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));z-index:80}.area-picker-results{max-height:min(34dvh,270px)}}
