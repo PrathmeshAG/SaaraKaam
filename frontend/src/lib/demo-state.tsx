@@ -584,6 +584,13 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
             revRef.current = snapshot.rev;
             rawDispatch({ type: "serverSync", snapshot: snapshot as ServerSnapshot });
           }
+          if (worker.jobPrices !== undefined) {
+            const expected = JSON.stringify(Object.entries(worker.jobPrices).sort(([a], [b]) => a.localeCompare(b)));
+            const persisted = JSON.stringify(Object.entries(snapshot.worker?.jobPrices ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+            if (!snapshot.worker || expected !== persisted) {
+              throw new Error("Starting prices were not confirmed by the server. Please retry.");
+            }
+          }
         }
         await pullAdmin();
       },

@@ -11,6 +11,7 @@ import { useDemoState } from "@/lib/demo-state";
 import { isIos, isStandalone, registerWorker } from "@/lib/push";
 import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, sizesOf, type Worker } from "@/lib/workers";
 import { useCategories } from "@/lib/use-categories";
+import { serverMode } from "@/lib/server-sync";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
@@ -98,8 +99,8 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
     try {
       await saveWorker(next);
       toast.success(success);
-    } catch {
-      toast.error("Could not save. Check your internet and try again.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save. Check your internet and try again.");
     } finally {
       setSaving(false);
     }
@@ -113,6 +114,12 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
   ] as const;
 
   const savePrices = () => {
+    if (!serverMode()) {
+      const message = "Starting prices need a live server connection. Please log in again and retry.";
+      setPriceError(message);
+      toast.error(message);
+      return;
+    }
     const next: Record<string, number> = {};
     for (const size of priceSizes) {
       const key = jobPriceKey(size);

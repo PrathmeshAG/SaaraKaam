@@ -855,6 +855,17 @@ export class Core {
       at,
     );
     await this.store.set("workers", record);
+    if (incoming.jobPrices !== undefined) {
+      if (process.env.NODE_ENV === "production" && config.store !== "firestore") {
+        throw new HttpError(503, "Starting prices cannot be confirmed because persistent Firestore storage is not enabled.");
+      }
+      const persisted = await this.store.get<WorkerDoc>("workers", record.id);
+      const expected = JSON.stringify(Object.entries(record.jobPrices ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+      const actual = JSON.stringify(Object.entries(persisted?.jobPrices ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+      if (!persisted || expected !== actual) {
+        throw new HttpError(503, "Starting prices could not be confirmed in persistent storage. Please try again.");
+      }
+    }
     this.workers.upsert(record);
     // Keep the account's default city aligned with the worker's service city. Public discovery
     // must not depend on a stale customer/account city after a worker edits their location.
