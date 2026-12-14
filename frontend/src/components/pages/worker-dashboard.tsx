@@ -346,7 +346,6 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "rules" && <section className="worker-dash-card"><WorkerRulesTab /></section>}
         {tabParam === "profile" && (
           <section className="worker-dash-card grid gap-4">
-            </div>
             <div className="flex flex-wrap gap-2">
               <Button asChild><Link to="/worker/setup">Edit profile</Link></Button>
               <Button variant="outline" onClick={async () => {
