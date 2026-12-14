@@ -36,9 +36,9 @@ body.workers-hub-active .v2-search { display: none !important; }
 .workers-group-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:10px; }
 .workers-group-heading h2 { font-size:22px; }
 .workers-group-heading>span { color:#8a9aaa; font-size:11px; font-weight:600; }
-.workers-category-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); column-gap:16px; row-gap:8px; }
-.workers-category-row { display:flex; min-width:0; min-height:64px; align-items:center; gap:12px; padding:5px 8px; border:0; border-radius:12px; background:transparent; text-align:left; transition:background .18s ease,transform .18s ease; animation:workers-fade-up .42s ease both; }
-.workers-category-row:hover { background:rgba(34,184,154,.07); transform:translateY(-1px); }
+.workers-category-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:14px; row-gap:10px; }
+.workers-category-row { display:flex; min-width:0; min-height:72px; align-items:center; gap:12px; padding:8px 10px; border:1px solid #e5edf0; border-radius:14px; background:#fff; text-align:left; box-shadow:0 2px 8px rgba(16,44,78,.035); transition:border-color .18s ease,background .18s ease,transform .18s ease,box-shadow .18s ease; animation:workers-fade-up .42s ease both; }
+.workers-category-row:hover { border-color:rgba(34,184,154,.45); background:#f7fcfa; box-shadow:0 5px 14px rgba(16,44,78,.07); transform:translateY(-1px); }
 .workers-category-art-row,.workers-row-image { display:flex; width:52px; height:52px; flex:0 0 52px; align-items:center; justify-content:center; overflow:hidden; border-radius:50%; }
 .workers-row-image { object-fit:cover; }
 .workers-category-art-row .workers-category-art-svg { width:46px; height:42px; }
@@ -62,9 +62,11 @@ body.workers-hub-active .v2-search { display: none !important; }
 .workers-search-chips button { padding:7px 12px; border:1px solid #dce8e6; border-radius:999px; color:#0e806c; font-size:12px; font-weight:700; }
 @keyframes workers-fade-up { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
 @media (prefers-reduced-motion:reduce) { .workers-group-section,.workers-category-row { animation:none !important; } .workers-popular-card,.workers-category-row,.workers-rail-arrow { transition:none !important; } }
-@media (max-width:900px) {
+@media (max-width:1100px) {
   .workers-rail-arrow { opacity:1; pointer-events:auto; }
-  .workers-category-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (min-width:641px) and (max-width:900px) {
+  .workers-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:640px) {
   .workers-hub-page { gap:24px; }
@@ -75,6 +77,8 @@ body.workers-hub-active .v2-search { display: none !important; }
   .workers-hub-page .workers-category-grid { display:grid; width:100%; min-width:0; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-flow:row; justify-content:stretch; justify-items:stretch; align-items:start; row-gap:20px; column-gap:8px; }
   .workers-hub-page .workers-category-grid .workers-category-row { display:flex; width:100%; min-width:0; min-height:118px; grid-column:auto; justify-self:stretch; box-sizing:border-box; flex-direction:column; align-items:center; justify-content:flex-start; gap:6px; margin:0; padding:5px 2px; text-align:center; }
   .workers-category-art-row,.workers-row-image { width:64px; height:64px; flex:0 0 64px; }
+  .workers-category-row { border-color:transparent; background:transparent; box-shadow:none; }
+  .workers-category-row:hover { border-color:rgba(34,184,154,.25); background:rgba(34,184,154,.06); box-shadow:none; }
   .workers-category-copy { width:100%; min-height:34px; flex-direction:column; justify-content:flex-start; align-items:center; gap:2px; }
   .workers-category-copy strong { display:-webkit-box; max-width:100%; overflow:hidden; font-size:12px; font-weight:600; line-height:1.25; text-align:center; white-space:normal; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
   .workers-category-copy em { margin:0; padding:0; background:transparent; font-size:8px; }
