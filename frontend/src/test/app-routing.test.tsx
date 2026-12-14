@@ -3,6 +3,7 @@ import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
+import { Route as SeoSlugRoute } from "@/routes/$seoSlug";
 
 // Match routes without running loaders or rendering: loaders may need a server or
 // network the test run lacks, and jsdom never loads the stylesheets React waits on.
@@ -55,9 +56,13 @@ describe("App routing", () => {
     expect(router.matchRoutes(path).at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("falls back to not found for an unknown path", () => {
-    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+  it("rejects an unknown SEO slug with notFound", async () => {
+    const loader = SeoSlugRoute.options.loader as unknown as (context: {
+      params: { seoSlug: string };
+    }) => Promise<unknown>;
 
-    expect(router.matchRoutes("/not-a-page").at(-1)?.routeId).toBe(rootRouteId);
+    await expect(loader({ params: { seoSlug: "not-a-page" } })).rejects.toMatchObject({
+      isNotFound: true,
+    });
   });
 });
