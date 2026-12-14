@@ -479,7 +479,10 @@ export class Core {
   private async bump(userIds: Iterable<string>) {
     for (const id of new Set(userIds)) {
       if (!id || id === "seed") continue;
-      const prev = (await this.user(id))?.rev ?? 0;
+      // Revisions are shared across serverless instances. Never calculate one from this
+      // instance's short-lived user cache: another instance may already have advanced it.
+      const current = await this.store.get<UserDoc>("users", id);
+      const prev = current?.rev ?? 0;
       this.lastRev = Math.max(this.lastRev + 1, Date.now());
       const rev = Math.max(prev + 1, this.lastRev);
       try {
@@ -487,8 +490,7 @@ export class Core {
       } catch {
         continue; // the person was removed
       }
-      const u = this.userCache.peek(id);
-      if (u) this.userCache.put(id, { ...u, rev });
+      if (current) this.userCache.put(id, { ...current, rev });
     }
   }
   async updateProfile(id: string, patch: { name?: string | undefined; city?: string | undefined; locality?: string | undefined; phone?: string | undefined }) {
@@ -2367,7 +2369,10 @@ export class Core {
 
   // ---------- what a signed-in person's screens need ----------
   async syncFor(userId: string, since: number): Promise<{ rev: number; changed: false } | ({ changed: true } & Snapshot)> {
-    const u = await this.mustUser(userId);
+    // /sync can land on a different serverless instance than the write. Read the
+    // authoritative revision directly so a stale per-instance user cache cannot
+    // select an older 60-second snapshot.
+    const u = await this.mustUserFresh(userId);
     if (since === u.rev) return { rev: u.rev, changed: false };
     const snap = await this.snapshots.get(`${userId}:${u.rev}`, async () => {
       const [asCustomer, asWorker, notes, pays, worker] = await Promise.all([
