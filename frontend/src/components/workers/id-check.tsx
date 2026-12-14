@@ -49,7 +49,7 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
         <BadgeCheck size={16} /> Your ID is verified. The green tick shows on your profile.
       </p>
     );
-  if (v)
+  if (v && v.status !== "Rejected")
     return (
       <div className="grid gap-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900" role="status">
         <ViewDetails v={v} name={nameOnId} />
@@ -86,8 +86,11 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950">
-        <strong>Get your green ID verified tick</strong>
-        <Button size="sm" onClick={() => { setError(""); setOpen(true); }}>Verify now</Button>
+        <div className="grid gap-1">
+          <strong>{v?.status === "Rejected" ? "Your ID verification was rejected" : "Get your green ID verified tick"}</strong>
+          {v?.status === "Rejected" && <p>{v.note || "The details did not match. Please check your ID details and try again."}</p>}
+        </div>
+        <Button size="sm" onClick={() => { setError(""); setOpen(true); }}>{v?.status === "Rejected" ? "Verify again" : "Verify now"}</Button>
       </div>
       {open && createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-0 sm:p-4">
@@ -125,7 +128,9 @@ export function IdCheckCard({ verified, name = "" }: { verified: boolean; name?:
                   Name as written on the ID <span className="text-destructive">*</span>
                   <Input value={nameOnId} readOnly aria-readonly className="bg-muted" />
                   <span className="text-xs font-normal text-muted-foreground">
-                    Must match your profile name. You can send your ID details only once. To change them later, contact support.
+                    {v?.status === "Rejected"
+                      ? "Must match your profile name and ID. Check your details before submitting again."
+                      : "Must match your profile name. You can send your ID details only once. To change them later, contact support."}
                   </span>
                 </label>
                 {error && <p className="form-error" role="alert">{error}</p>}
