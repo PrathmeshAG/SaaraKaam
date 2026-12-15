@@ -17,6 +17,8 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const [permissionPrompt, setPermissionPrompt] = useState(false);
   const current = useBrowseLocation();
   const autoStarted = useRef(false);
+  const startupPending = useRef(false);
+  const pendingPickerOpen = useRef(false);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [busy, setBusy] = useState(false);
@@ -28,13 +30,20 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const [dialogPosition, setDialogPosition] = useState({ top: 72, left: 24, maxHeight: 620 });
 
   const finishLocationStep = () => {
+    startupPending.current = false;
     try {
       sessionStorage.setItem("sk-location-flow-complete", "1");
       sessionStorage.removeItem("sk-location-flow-attempted");
     } catch { /* Session storage can be unavailable in private browsing. */ }
+    if (pendingPickerOpen.current) {
+      pendingPickerOpen.current = false;
+      setOpen(true);
+      return;
+    }
     window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
   };
   const closePicker = () => {
+    pendingPickerOpen.current = false;
     setOpen(false);
     setPermissionPrompt(false);
     finishLocationStep();
@@ -42,6 +51,10 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
 
   useEffect(() => {
     const openPicker = () => {
+      if (autoPrompt && (startupPending.current || !autoStarted.current)) {
+        pendingPickerOpen.current = true;
+        return;
+      }
       setPermissionPrompt(false);
       setQuery("");
       setNotice("");
@@ -49,7 +62,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     };
     window.addEventListener("saarakaam:open-location-picker", openPicker);
     return () => window.removeEventListener("saarakaam:open-location-picker", openPicker);
-  }, []);
+  }, [autoPrompt]);
 
   useEffect(() => {
     if (!autoPrompt) finishLocationStep();
@@ -60,12 +73,15 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     const nonCustomerRoute = /^\/(?:worker(?:\/|$)|admin(?:\/|$)|business(?:\/|$)|login(?:\/|$)|register(?:\/|$))/.test(path);
     if (!autoPrompt || autoStarted.current || nonCustomerRoute) return;
     autoStarted.current = true;
+    startupPending.current = true;
     try {
       if (sessionStorage.getItem("sk-location-flow-complete") === "1") {
+        startupPending.current = false;
         window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
         return;
       }
       if (sessionStorage.getItem("sk-location-flow-attempted") === "1") {
+        startupPending.current = false;
         setNotice(LOCATION_GUIDANCE);
         setOpen(true);
         return;
@@ -76,6 +92,8 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       return;
     }
     const showChangeDialog = (message = LOCATION_GUIDANCE) => {
+      startupPending.current = false;
+      pendingPickerOpen.current = false;
       try { sessionStorage.setItem("sk-location-flow-attempted", "1"); } catch { /* no-op */ }
       clearGpsBrowseLocation();
       setPermissionPrompt(false);
@@ -388,7 +406,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       </div>,
       document.body,
     )}
-    <button ref={chipRef} type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`} aria-expanded={open} onClick={() => openChangeLocation()}>
+    <button ref={chipRef} type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`} aria-expanded={open} onClick={() => { startupPending.current = false; pendingPickerOpen.current = false; openChangeLocation(); }}>
       <span className="location-dot" />
       <span className="location-text"><strong title={label}>{label}</strong><small>Find workers</small></span>
       <span aria-hidden="true">⌄</span>
