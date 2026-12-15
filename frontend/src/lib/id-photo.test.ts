@@ -192,7 +192,7 @@ describe("Aadhaar word-box masking output pixels", () => {
     const result = await maskAadhaarCanvas(canvas, worker, undefined, value => progress.push(value));
     expect(result?.last4).toBe("4327");
     expect(calls).toBe(20);
-    expect(progress.at(-1)).toBe(100);
+    expect(progress[progress.length - 1]).toBe(100);
     expect(progress.every((value, index) => index === 0 || value >= progress[index - 1]!)).toBe(true);
   });
 
