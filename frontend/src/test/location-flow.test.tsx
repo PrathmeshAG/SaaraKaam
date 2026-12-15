@@ -145,6 +145,26 @@ describe("single location flow", () => {
     expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 
+  it("ignores legacy saved locations without an explicit manual or GPS source", () => {
+    sessionStorage.setItem("saarakaam:browse-location", JSON.stringify({
+      city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61,
+    }));
+    document.cookie = "saarakaam:browse-city=Wardha; Path=/";
+    expect(readSavedBrowseLocation()).toBeNull();
+  });
+
+  it("refreshes an old automatic GPS location when permission is granted", async () => {
+    writeBrowseLocation({ city: "Wardha", area: "", state: "Maharashtra", lat: 20.7453, lng: 78.6022, source: "gps" });
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) },
+      geolocation: { getCurrentPosition: vi.fn((success: PositionCallback) => success({
+        coords: { latitude: 21.1458, longitude: 79.0882 },
+      } as unknown as GeolocationPosition)) },
+    });
+    render(<HeaderLocationPicker />);
+    await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Nagpur", source: "gps" }));
+  });
+
   it("does not silently fall back to an account city when no browse location is saved", () => {
     expect(readBrowseCity()).toBe("");
     expect(readSavedBrowseLocation()).toBeNull();
