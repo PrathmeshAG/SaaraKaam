@@ -24,7 +24,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const sequence = useRef(0);
   const chipRef = useRef<HTMLButtonElement | null>(null);
-  const dialogRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLElementTagNameMap["section"]>(null);
   const [dialogPosition, setDialogPosition] = useState({ top: 72, left: 24, maxHeight: 620 });
 
   const finishLocationStep = () => {
