@@ -33,7 +33,7 @@ export const DEFAULT_SERVICE_CITIES: readonly ServiceCity[] = [
   city("Nagpur", 21.1458, 79.0882, 25, ["Dharampeth", "Sitabuldi", "Manish Nagar", "Sadar", "Itwari", "Pratap Nagar", "Wardha Road", "Hingna", "Kamptee"]),
   city("Pune", 18.5204, 73.8567, 35, ["Kothrud", "Hadapsar", "Wakad", "Baner", "Viman Nagar"]),
   city("Chandrapur", 19.9615, 79.2961, 15),
-  city("Wardha", 20.7453, 78.6022, 12, ["Civil Lines", "Station Road", "Ramnagar", "Sawangi"]),
+  city("Wardha", 20.7453, 78.6022, 12, ["Civil Lines", "Station Road", "Ramnagar", "Sawangi", "Pipri"]),
   city("Amravati", 20.9374, 77.7796, 15, ["Camp", "Rajapeth", "Badnera Road", "Gadge Nagar"]),
   city("Akola", 20.7096, 77.0082, 12),
   city("Yavatmal", 20.3899, 78.1307, 10),

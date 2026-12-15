@@ -2,7 +2,17 @@ import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
 const BROWSE_LOCATION_KEY = "saarakaam:browse-location";
 export type BrowseLocation = { city: string; area: string; state: string; lat: number | null; lng: number | null };
-export function readBrowseCity(profileCity: string): string {
+export function readSavedBrowseLocation(): BrowseLocation | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
+    if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
+    const cookieCity = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
+    if (cookieCity) { const city = decodeURIComponent(cookieCity); if (isValidCityName(city)) return { city: normalizeCityName(city), area: "", state: findCity(city)?.state ?? "", lat: null, lng: null }; }
+  } catch { /* no saved browse location */ }
+  return null;
+}
+export function readBrowseCity(_profileCity = ""): string {
   if (typeof window !== "undefined") {
     try {
       const saved = window.sessionStorage.getItem(BROWSE_CITY_KEY);
@@ -11,18 +21,9 @@ export function readBrowseCity(profileCity: string): string {
       if (selected && isValidCityName(selected)) return normalizeCityName(selected);
     } catch { /* use profile fallback */ }
   }
-  return profileCity.trim();
+  return "";
 }
-export function readBrowseLocation(profileCity: string): BrowseLocation | null {
-  if (typeof window !== "undefined") {
-    try {
-      const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
-      if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
-    } catch { /* use legacy city */ }
-  }
-  const city = readBrowseCity(profileCity);
-  return city ? { city, area: "", state: findCity(city)?.state ?? "", lat: null, lng: null } : null;
-}
+export function readBrowseLocation(_profileCity = ""): BrowseLocation | null { return readSavedBrowseLocation(); }
 export function gpsBrowseCity(cityName: string, known: boolean): string | null { return known ? findCity(cityName)?.name ?? null : null; }
 export function writeBrowseLocation(value: BrowseLocation): boolean {
   const city = normalizeCityName(value.city);

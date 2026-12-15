@@ -7,6 +7,7 @@ import { validateWorkerProfileSearch } from "@/routes/workers.$workerId_";
 import { CITIES } from "@/lib/geo";
 import { getSeoLandingPage } from "@/data/seoLocations";
 import { nearestCity } from "@/lib/ranking";
+import { readBrowseCity, readSavedBrowseLocation, writeBrowseLocation } from "@/lib/browse-location";
 import { DemoStateProvider, useDemoState } from "@/lib/demo-state";
 
 const STORAGE_KEY = "sab-kaam-prototype-v3";
@@ -77,6 +78,17 @@ describe("single location flow", () => {
     expect(String(request?.[0]).endsWith("/me")).toBe(true);
     expect(request?.[1]?.method).toBe("PATCH");
     expect(request?.[1]?.body).toBe(JSON.stringify({ city: "Wardha", locality: "Civil Lines" }));
+  });
+
+  it("does not silently fall back to an account city when no browse location is saved", () => {
+    expect(readBrowseCity("Pipri")).toBe("");
+    expect(readSavedBrowseLocation()).toBeNull();
+  });
+
+  it("stores a manually selected locality against its serviceable city", () => {
+    expect(writeBrowseLocation({ city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61 })).toBe(true);
+    expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", area: "Pipri" });
+    expect(readBrowseCity("Nagpur")).toBe("Wardha");
   });
 
   it("uses the nearest known city for a pin and ignores legacy worker-link city queries", () => {
