@@ -125,12 +125,12 @@ describe("single location flow", () => {
   });
 
   it("never treats the signed-in account city, locality or pin as customer browse location", () => {
-    expect(matchContext({ city: "Nagpur", locality: "Dharampeth", lat: 21.1458, lng: 79.0882 }, null)).toEqual({ city: "", area: "", lat: undefined, lng: undefined });
+    expect(matchContext(null)).toEqual({ city: "", area: "", lat: undefined, lng: undefined });
   });
 
   it("uses only the selected browse location for customer matching", () => {
     const browse = { city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61, source: "manual" as const };
-    expect(matchContext({ city: "Nagpur", locality: "Dharampeth", lat: 21.1458, lng: 79.0882 }, browse)).toEqual({ city: "Wardha", area: "Pipri", lat: 20.73, lng: 78.61 });
+    expect(matchContext(browse)).toEqual({ city: "Wardha", area: "Pipri", lat: 20.73, lng: 78.61 });
   });
 
   it("stores a manually selected locality against its serviceable city", () => {
