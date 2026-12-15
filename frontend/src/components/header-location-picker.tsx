@@ -85,7 +85,9 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     const value = query.trim(), request = ++sequence.current;
     if (value.length < 3) {
       setSuggestions([]);
-      setNotice(value ? "Type at least 3 characters to search." : "");
+      setNotice((current) => current.startsWith("Location band hai.")
+        ? current
+        : value ? "Type at least 3 characters to search." : "");
       return;
     }
     const timer = window.setTimeout(async () => {
