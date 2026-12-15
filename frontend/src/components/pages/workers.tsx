@@ -6,9 +6,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Art } from "@/components/art";
 import { DemoNotice, PageFrame } from "@/components/sabkaam-shell";
 import "./workers-hub.css";
+import "./worker-listing.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { WorkerCard } from "@/components/workers/worker-ui";
+import { WorkerListingCard } from "@/components/workers/worker-listing-card";
 import type { Pin } from "@/components/location-pin-picker";
 import { useDemoState } from "@/lib/demo-state";
 import { api, apiEnabled } from "@/lib/api";
@@ -257,18 +258,20 @@ export function WorkersPage({
       title={isSeoRoute ? `${activeTrade.label} in ${city}` : `${tradeName(activeTrade, lang)} near you`}
       description={`${activeTrade.blurb}. Compare ratings and prices, or let us pick a good one for you.`}
       action={
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => choose(null)}>
+        <div className="wl-heading-actions">
+          <Button className="wl-all-categories" variant="outline" onClick={() => choose(null)}>
             All categories
           </Button>
-          <Button onClick={startUrgentBooking}>
+          <Button className="wl-urgent" onClick={startUrgentBooking}>
             <Zap size={15} /> Urgent Booking
           </Button>
         </div>
       }
     >
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3">
-        <label className="grid gap-1 text-xs font-medium">
+      <div className="wl-redesign">
+      <div className="wl-filter-bar">
+        <div className="wl-filter-fields">
+        <label className="wl-job-size grid gap-1 text-xs font-medium">
           Job size (₹, optional)
           <Input
             inputMode="numeric"
@@ -276,10 +279,10 @@ export function WorkersPage({
             value={budgetText}
             onChange={(e) => setBudgetText(e.target.value.slice(0, 9))}
             aria-invalid={!budgetOk}
-            className="w-36"
+            className="wl-job-size-input w-36"
           />
         </label>
-        <label className="grid gap-1 text-xs font-medium">
+        <label className="wl-sort grid gap-1 text-xs font-medium">
           Sort by
           <select
             className="full-select !mt-0"
@@ -291,8 +294,9 @@ export function WorkersPage({
             ))}
           </select>
         </label>
-        <div className="flex flex-wrap gap-3 pb-1.5 text-sm">
-          <label className="check-row">
+        </div>
+        <div className="wl-filter-toggles">
+          <label className="wl-filter-chip">
             <input
               type="checkbox"
               checked={verifiedOnly}
@@ -300,7 +304,7 @@ export function WorkersPage({
             />{" "}
             Verified only
           </label>
-          <label className="check-row">
+          <label className="wl-filter-chip">
             <input
               type="checkbox"
               checked={todayOnly}
@@ -345,9 +349,9 @@ export function WorkersPage({
           <h2 className="mb-2 mt-5 flex items-center gap-2 text-base font-semibold">
             Featured <span className="plan-badge is-ustaad">★ Premium</span>
           </h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="wl-cards-grid">
             {featured.map((w) => (
-              <WorkerCard key={w.id} worker={w} ctx={ctx} />
+              <WorkerListingCard key={w.id} worker={w} ctx={ctx} />
             ))}
           </div>
         </section>
@@ -358,11 +362,11 @@ export function WorkersPage({
             In {city}{" "}
             <span className="text-sm font-normal text-muted-foreground">({here.length})</span>
           </h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="wl-cards-grid">
             {here
               .filter((w) => !featured.includes(w))
               .map((w) => (
-                <WorkerCard key={w.id} worker={w} ctx={ctx} />
+                <WorkerListingCard key={w.id} worker={w} ctx={ctx} />
               ))}
           </div>
           {sort === "Best match" && (
@@ -382,14 +386,15 @@ export function WorkersPage({
           <p className="mb-2 text-xs text-muted-foreground">
             They come for bigger jobs only. Enter your job size above to see who can take it.
           </p>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="wl-cards-grid">
             {travelling.map((w) => (
-              <WorkerCard key={w.id} worker={w} ctx={ctx} />
+              <WorkerListingCard key={w.id} worker={w} ctx={ctx} />
             ))}
           </div>
         </section>
       )}
       {seoContent}
+      </div>
     </PageFrame>
   );
 }
