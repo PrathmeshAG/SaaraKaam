@@ -16,7 +16,7 @@ describe("browse city isolation", () => {
     localStorage.setItem("sab-kaam-prototype-v3", guest);
     expect(writeBrowseCity("Pune")).toBe(true);
     expect(sessionStorage.getItem("saarakaam:browse-city")).toBe("Pune");
-    expect(readBrowseCity("Wardha")).toBe("Pune");
+    expect(readBrowseCity()).toBe("Pune");
     expect(localStorage.getItem("sab-kaam-prototype-v3")).toBe(guest);
   });
 
@@ -24,11 +24,11 @@ describe("browse city isolation", () => {
     expect(writeBrowseCity("Nagpur")).toBe(true);
     expect(writeBrowseCity("Goa")).toBe(true);
     expect(sessionStorage.getItem("saarakaam:browse-city")).toBe("Goa");
-    expect(readBrowseCity("Wardha")).toBe("Goa");
+    expect(readBrowseCity()).toBe("Goa");
   });
 
-  it("keeps an unsupported legacy profile city as fallback and rejects unsupported GPS cities", () => {
-    expect(readBrowseCity("Goa")).toBe("Goa");
+  it("does not use an account city as browse fallback and rejects unsupported GPS cities", () => {
+    expect(readBrowseCity()).toBe("");
     expect(gpsBrowseCity("Goa", false)).toBeNull();
     expect(gpsBrowseCity("Goa", true)).toBeNull();
     expect(gpsBrowseCity("Pune", true)).toBe("Pune");
