@@ -139,7 +139,7 @@ describe("single location flow", () => {
   });
 
   it("does not offer a Not now or skip action in the permission dialog", async () => {
-    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) } });
+    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) }, geolocation: { getCurrentPosition: vi.fn() } });
     render(<HeaderLocationPicker />);
     expect(await screen.findByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow location" })).toBeTruthy();
