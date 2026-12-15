@@ -86,7 +86,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const { state, blocked, unreadNotifications, unreadMessages, businessFlowAccess, me } = useDemoState();
   const shouldAutoPromptLocation =
     state.profile.role !== "Service provider" &&
-    !/^\\/(?:worker(?:\\/|$)|admin(?:\\/|$)|staff(?:\\/|$)|business(?:\\/|$)|login(?:\\/|$)|register(?:\\/|$))/.test(pathname);
+    !/^\/(?:worker(?:\/|$)|admin(?:\/|$)|staff(?:\/|$)|business(?:\/|$)|login(?:\/|$)|register(?:\/|$))/.test(pathname);
   const t = useT();
   useEffect(() => startReveal(), [pathname]);
   const firstName = state.profile.name.split(" ")[0] || "You";
