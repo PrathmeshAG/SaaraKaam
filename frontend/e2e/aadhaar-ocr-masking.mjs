@@ -46,6 +46,10 @@ try {
       ctx.strokeStyle = "#8b7854"; ctx.lineWidth = 8 * factor; ctx.strokeRect(35 * factor, 35 * factor, 1130 * factor, 650 * factor);
       ctx.fillStyle = "#8b7854"; ctx.font = "bold " + (26 * factor) + "px Arial";
       ctx.fillText("SYNTHETIC TEST CARD", 85 * factor, 115 * factor);
+      ctx.fillStyle = "#343434";
+      ctx.font = "24px Arial";
+      ctx.fillText("DATE OF BIRTH: 14/08/2002", 85 * factor, 205 * factor);
+      ctx.fillText("ISSUE DATE: 22/03/2021", 85 * factor, 265 * factor);
       const zones = [];
       ctx.fillStyle = "#b00020";
       ctx.font = "bold " + (scenario.size * factor) + "px " + scenario.font;
