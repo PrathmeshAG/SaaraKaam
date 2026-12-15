@@ -1,4 +1,4 @@
-import { apiEnabled, warmUpApi } from "@/lib/api";
+import { apiEnabled } from "@/lib/api";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
@@ -9,7 +9,6 @@ import {
   Compass,
   Home,
   LifeBuoy,
-  LocateFixed,
   MapPin,
   Menu,
   MessageCircle,
@@ -23,17 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { toast } from "sonner";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cleanText } from "@/lib/contact";
-import { locate } from "@/lib/place";
 import { SocialLinks } from "@/components/social-links";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";

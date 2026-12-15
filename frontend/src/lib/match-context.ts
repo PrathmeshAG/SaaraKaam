@@ -7,7 +7,7 @@ type ProfileLocation = { city: string; locality: string; lat?: number | undefine
  * are used only when the profile is in that same city.
  */
 export function matchContext(profile: ProfileLocation, browse: BrowseLocation | null, cityOverride?: string) {
-  const city = cityOverride?.trim() || browse?.city || profile.city.trim();
+  const city = cityOverride?.trim() || browse?.city || "";
   const is = (other: string) => other.trim().toLowerCase() === city.toLowerCase();
   const picked = browse && is(browse.city) ? browse : null;
   const own = is(profile.city);

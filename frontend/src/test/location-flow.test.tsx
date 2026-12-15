@@ -31,10 +31,12 @@ function LocationProbe() {
 }
 
 describe("single location flow", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
   afterEach(() => {
     cleanup();
     localStorage.clear();
+    sessionStorage.clear();
+    document.cookie = "saarakaam:browse-city=; Max-Age=0; Path=/";
     vi.unstubAllGlobals();
   });
 

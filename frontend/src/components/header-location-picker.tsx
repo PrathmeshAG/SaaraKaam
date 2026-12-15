@@ -28,11 +28,11 @@ export function HeaderLocationPicker() {
     const sync = () => setCurrent(readSavedBrowseLocation());
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [profileCity]);
+  }, []);
 
   useEffect(() => {
     const openPicker = () => {
-      setCurrent(readBrowseLocation(profileCity));
+      setCurrent(readSavedBrowseLocation());
       setQuery("");
       setNotice("");
       setOpen(true);
@@ -55,7 +55,10 @@ export function HeaderLocationPicker() {
     if (!navigator.permissions?.query) { showPickerOnce(); return; }
     void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
       if (readSavedBrowseLocation()) return;
-      if (permission.state === "granted") void useGps(true);
+      if (permission.state === "granted") {
+        try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
+        void useGps(true);
+      }
       else showPickerOnce();
     }).catch(showPickerOnce);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,6 +166,7 @@ export function HeaderLocationPicker() {
       } catch { /* GPS coordinates still map to the nearest live city */ }
       const match = cityForPoint(point) ?? nearestLiveCity(point);
       if (!match) throw new Error("No serviceable city is available yet.");
+      if (automatic && readSavedBrowseLocation()) return;
       save({ city: match.city.name, area, state: match.city.state, lat: point.lat, lng: point.lng }, automatic);
     } catch (error) {
       const raw = error instanceof Error ? error.message : "";
@@ -214,8 +218,8 @@ export function HeaderLocationPicker() {
             <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
           </div>
           <div className="area-picker-search"><Search size={17} /><Input id="header-area-search-mobile" value={query} maxLength={100} autoComplete="off" placeholder="Search area, city or PIN code" onChange={(event) => setQuery(event.target.value)} /></div>
-          <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={() => void useGps(false)}
-            <LocateFixed size={16} /> {busy ? "Finding location…" : "Use current location"}
+          <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={() => void useGps(false)}>
+            <LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}
           </Button>
           <div className="area-picker-results area-picker-mobile-results" role="listbox" aria-label="Area suggestions" aria-busy={busy}>
             {suggestions.map((item) => <button type="button" role="option" aria-selected="false" key={item.id} disabled={busy} onClick={() => void choose(item)}>
@@ -246,7 +250,7 @@ export function HeaderLocationPicker() {
         <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
       </div>
       <div className="area-picker-actions">
-        <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={useGps}>
+        <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={() => void useGps(false)}>
           <LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}
         </Button>
         <span className="area-picker-or">OR</span>

@@ -3,7 +3,7 @@ import { getServiceCities, type ServiceCity } from "@/lib/service-cities";
 import { TRADES, type Trade } from "@/lib/workers";
 export type SeoLandingPage = { slug: string; service: Trade; location: { slug: string; name: string; displayName: string; city: string; state: string }; isSupported: boolean };
 export function slugifySeoCity(city: string): string {
-  return city.trim().toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return city.trim().toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 export const SEO_LOCATIONS = getServiceCities().filter((city) => city.live).map((city) => ({
   slug: slugifySeoCity(city.name), name: city.name, displayName: city.name, city: city.name, state: city.state,

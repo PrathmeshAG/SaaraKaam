@@ -5,7 +5,7 @@ import { TRADES } from "@/lib/workers";
 import { resolveSeoLandingPage, SEO_LANDING_PAGES } from "@/data/seoLocations";
 describe("single WorkersPage service-city destinations", () => {
   it("uses every configured trade and supported picker city for sitemap destinations", () => {
-    expect(SEO_LANDING_PAGES).toHaveLength(TRADES.length * getServiceCities().filter((city) => city.live).length)
+    expect(SEO_LANDING_PAGES).toHaveLength(TRADES.length * getServiceCities().filter((city) => city.live).length);
     expect(SEO_LANDING_PAGES.every((page) => page.isSupported)).toBe(true);
     expect(SEO_LANDING_PAGES.some((page) => page.slug === "cook-in-wardha")).toBe(true);
   });
