@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AlertsPrompt } from "@/components/alerts-prompt";
+import { AlertsPrompt, resetAlertsPromptForTests } from "@/components/alerts-prompt";
 import { HeaderLocationPicker } from "@/components/header-location-picker";
+import { resetLocationFlowForTests } from "@/lib/location-flow";
 
 const mocks = vi.hoisted(() => ({
   state: { value: { signedIn: true, settings: { notificationsOn: true }, profile: { role: "Looking for work" } } },
@@ -26,6 +27,8 @@ const showAfterLocation = () => window.dispatchEvent(new Event("saarakaam:locati
 describe("location then notification onboarding", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    resetLocationFlowForTests();
+    resetAlertsPromptForTests();
     mocks.state.value = { signedIn: true, settings: { notificationsOn: true }, profile: { role: "Looking for work" } };
     mocks.api.mockReset().mockResolvedValue({ push: { publicKey: "public-key" } });
     mocks.enablePush.mockReset().mockResolvedValue({ ok: true, message: "Phone alerts are on for this device." });

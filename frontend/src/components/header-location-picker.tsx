@@ -8,6 +8,7 @@ import { locate } from "@/lib/place";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
 import { clearGpsBrowseLocation, readSavedBrowseLocation, useBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
 import { nearestLiveCity, resolveServiceCityForPlace } from "@/lib/service-cities";
+import { isLocationFlowDone, markLocationFlowDone } from "@/lib/location-flow";
 
 type Suggestion = { id: string; primary: string; secondary: string; prediction: google.maps.places.PlacePrediction };
 const LOCATION_GUIDANCE = "Location band hai. Address bar ke pin icon se Allow karo, ya neeche area search karo.";
@@ -37,11 +38,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
 
   const finishLocationStep = () => {
     startupPending.current = false;
-    try {
-      sessionStorage.setItem("sk-location-flow-complete", "1");
-      sessionStorage.removeItem("sk-location-flow-attempted");
-    } catch { /* Session storage can be unavailable in private browsing. */ }
-    window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
+    markLocationFlowDone();
   };
   const closePicker = () => {
     setOpen(false);
@@ -66,37 +63,21 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   }, [autoPrompt]);
 
   useEffect(() => {
-    if (!autoPrompt) finishLocationStep();
-  }, [autoPrompt]);
-
-  useEffect(() => {
     const path = window.location.pathname;
     const nonCustomerRoute = /^\/(?:worker(?:\/|$)|admin(?:\/|$)|business(?:\/|$)|login(?:\/|$)|register(?:\/|$))/.test(path);
     if (!autoPrompt || autoStarted.current || nonCustomerRoute) return;
     autoStarted.current = true;
     startupPending.current = true;
-    try {
-      if (sessionStorage.getItem("sk-location-flow-complete") === "1") {
-        startupPending.current = false;
-        window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
-        return;
-      }
-      if (sessionStorage.getItem("sk-location-flow-attempted") === "1") {
-        startupPending.current = false;
-        ensureChipVisible();
-        setNotice(LOCATION_GUIDANCE);
-        setOpen(true);
-        return;
-      }
-    } catch { /* Continue without session storage. */ }
+    if (isLocationFlowDone()) {
+      startupPending.current = false;
+      return;
+    }
     if (readSavedBrowseLocation()?.source === "manual") {
       finishLocationStep();
       return;
     }
     const showChangeDialog = (message = LOCATION_GUIDANCE) => {
       startupPending.current = false;
-      pendingPickerOpen.current = false;
-      try { sessionStorage.setItem("sk-location-flow-attempted", "1"); } catch { /* no-op */ }
       clearGpsBrowseLocation();
       setPermissionPrompt(false);
       setNotice(message);
@@ -108,7 +89,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         showChangeDialog();
         return;
       }
-      try { sessionStorage.setItem("sk-location-flow-attempted", "1"); } catch { /* no-op */ }
       setBusy(true);
       let settled = false;
       const fallback = window.setTimeout(() => {
@@ -412,7 +392,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       </div>,
       document.body,
     )}
-    <button ref={chipRef} type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`} aria-expanded={open} onClick={() => { startupPending.current = false; pendingPickerOpen.current = false; openChangeLocation(); }}>
+    <button ref={chipRef} type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`} aria-expanded={open} onClick={() => { startupPending.current = false; openChangeLocation(); }}>
       <span className="location-dot" />
       <span className="location-text"><strong title={label}>{label}</strong><small>Find workers</small></span>
       <span aria-hidden="true">⌄</span>

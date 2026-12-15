@@ -10,6 +10,7 @@ import { getSeoLandingPage, resolveSeoLandingPage, resolveSeoLocationSlug } from
 import { nearestCity } from "@/lib/ranking";
 import { readBrowseCity, readSavedBrowseLocation, writeBrowseLocation } from "@/lib/browse-location";
 import { matchContext } from "@/lib/match-context";
+import { resetLocationFlowForTests } from "@/lib/location-flow";
 import { HeaderLocationPicker } from "@/components/header-location-picker";
 import { DemoStateProvider, useDemoState } from "@/lib/demo-state";
 
@@ -34,7 +35,7 @@ function LocationProbe() {
 }
 
 describe("single location flow", () => {
-  beforeEach(() => { window.history.replaceState({}, "", "/"); localStorage.clear(); sessionStorage.clear(); });
+  beforeEach(() => { window.history.replaceState({}, "", "/"); localStorage.clear(); sessionStorage.clear(); resetLocationFlowForTests(); });
   afterEach(() => {
     cleanup();
     localStorage.clear();
@@ -220,7 +221,7 @@ describe("single location flow", () => {
     render(<HeaderLocationPicker />);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
-    await act(async () => { vi.advanceTimersByTime(3000); });
+    await act(async () => { vi.advanceTimersByTime(12000); });
     expect(screen.getByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow location" })).toBeTruthy();
     expect(screen.queryByText(/Baad me|Not now/i)).toBeNull();
