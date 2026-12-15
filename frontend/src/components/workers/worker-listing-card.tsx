@@ -1,0 +1,83 @@
+import { Link } from "@tanstack/react-router";
+import { BadgeCheck, ChevronRight, Clock3 } from "lucide-react";
+import { RatingBadge, TravelNote, WorkerAvatar } from "@/components/workers/worker-ui";
+import { useDemoState } from "@/lib/demo-state";
+import { useCategories } from "@/lib/use-categories";
+import { availabilityText } from "@/lib/schedule";
+import { useNow } from "@/lib/use-now";
+import { formatINR } from "@/lib/sabkaam";
+import { isFreeVisit, isPremium, startFrom, tradeOf, visitCharge, type RankContext, type Worker } from "@/lib/workers";
+
+export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankContext }) {
+  const { categories } = useCategories();
+  const serviceCategory = categories.find((item) => item.slug === worker.trade);
+  const trade = tradeOf(serviceCategory?.pricingLike ?? worker.trade);
+  const { state } = useDemoState();
+  const nowMs = useNow(60000);
+  const availability = nowMs > 0 ? availabilityText(worker, new Date(nowMs)) : "";
+  const freeVisit = isFreeVisit(worker, state.adminSettings.newWorkerVisits);
+  const from = startFrom(worker) ?? worker.price;
+
+  return (
+    <Link
+      to="/workers/$workerId"
+      params={{ workerId: worker.id }}
+      data-reveal
+      className="wl-card"
+    >
+      <div className="wl-card-top">
+        <WorkerAvatar worker={worker} size={56} />
+        <div className="wl-card-identity">
+          <div className="wl-card-name-row">
+            <h3>{worker.name}</h3>
+            {isPremium(worker) && <span className="wl-premium-pill">Premium</span>}
+            {worker.verified && (
+              <span className="wl-verified-pill">
+                <BadgeCheck size={12} /> ID Verified
+              </span>
+            )}
+          </div>
+          <p>{trade?.label ?? serviceCategory?.name ?? worker.trade} · {worker.experienceYears} yrs · {worker.jobsDone} jobs</p>
+        </div>
+        <div className="wl-card-rating">
+          <RatingBadge worker={worker} />
+        </div>
+      </div>
+
+      {(worker.bio || worker.headline) && (
+        <p className="wl-card-bio">{worker.bio || worker.headline}</p>
+      )}
+
+      <div className="wl-card-meta">
+        <TravelNote
+          worker={worker}
+          city={ctx.city}
+          area={ctx.area}
+          {...(ctx.budget ? { budget: ctx.budget } : {})}
+        />
+        {typeof worker.responseMins === "number" && (
+          <span><Clock3 size={12} /> Replies in ~{worker.responseMins} min</span>
+        )}
+        {availability && (
+          <span className={availability === "Free today" ? "is-free" : ""}>
+            <Clock3 size={12} /> {availability}
+          </span>
+        )}
+      </div>
+
+      <div className="wl-card-footer">
+        {from > 0 && (
+          <span className="wl-card-price">
+            <small>Starting price</small>
+            <strong>{formatINR(from)}</strong>
+          </span>
+        )}
+        <span className="wl-card-price">
+          <small>Visit charge</small>
+          <strong>{freeVisit ? "Free" : formatINR(visitCharge(worker))}</strong>
+        </span>
+        <span className="wl-card-book">Book <ChevronRight size={15} /></span>
+      </div>
+    </Link>
+  );
+}
