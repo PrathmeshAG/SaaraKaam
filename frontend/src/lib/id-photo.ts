@@ -243,12 +243,14 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   // Re-OCR the masked pixels at every scale and segmentation mode. Any surviving
   // eight-digit run is a hard rejection, even if it no longer has a valid checksum.
   let residualDigits = false;
-  await collectOcrPasses(source, worker, (words, _scaled, rotated) => {
+  await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
     if (words.some(word => /\d{8,}/.test((word.text ?? "").replace(/\D/g, "")))) residualDigits = true;
     if (findNumberHits(words, rotated.width, rotated.height, 8).length) residualDigits = true;
     if (words.some(word => {
       const box = wordBox(word, rotated.width, rotated.height);
-      return Boolean(box && /\d/.test(word.text ?? "") && uniqueMasks.some(mask => overlaps(box, mask)));
+      if (!box || !/\d/.test(word.text ?? "")) return false;
+      const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
+      return uniqueMasks.some(mask => overlaps(mapped, mask));
     })) residualDigits = true;
   });
   if (residualDigits) return null;
