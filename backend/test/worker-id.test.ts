@@ -184,7 +184,7 @@ describe("worker registration needs a government ID with its photo", () => {
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       const submitted = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: profile.name } });
-      expect(submitted.status).toBe(200);
+      expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
       await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
       const rejected = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "reject", note: "Please correct the image." });
       expect(rejected.status).toBe(200);
