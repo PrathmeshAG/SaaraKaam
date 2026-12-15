@@ -71,7 +71,7 @@ export function BookingForm({
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
 
-  const [city, setCity] = useState(previous?.city ?? readBrowseCity(state.profile.city));
+  const [city, setCity] = useState(readBrowseCity());
   const [sizeIdx, setSizeIdx] = useState(0);
   const urgent = urgentMode;
   const [date, setDate] = useState("");
@@ -82,9 +82,7 @@ export function BookingForm({
   const [pin, setPin] = useState<Pin | null>(
     previous?.lat !== undefined && previous.lng !== undefined
       ? { lat: previous.lat, lng: previous.lng }
-      : !previous?.contactName && state.profile.lat !== undefined && state.profile.lng !== undefined
-        ? { lat: state.profile.lat, lng: state.profile.lng }
-        : null,
+      : null,
   );
   const [forName, setForName] = useState(previous?.contactName ?? "");
   const [forPhone, setForPhone] = useState(previous?.contactPhone ?? "");
@@ -163,7 +161,10 @@ export function BookingForm({
 
   const validate = () => {
     const next: Record<string, string> = {};
-    if (!findServiceCity(city)?.live) next["city"] = "Choose the city where the work is needed.";
+    if (!findServiceCity(city)?.live) {
+      next["city"] = "Choose the city where the work is needed.";
+      window.dispatchEvent(new Event("saarakaam:open-location-picker"));
+    }
     if (address.trim().length < 8)
       next["address"] = "Add the full address: house/shop, street, landmark.";
     if (!normalizeIndianMobile(phone))
@@ -409,7 +410,7 @@ export function BookingForm({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-semibold">Booking for:</span>
             <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5" role="radiogroup" aria-label="Booking for">
-              <Button type="button" variant={!forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (state.profile.lat !== undefined && state.profile.lng !== undefined) setPin({ lat: state.profile.lat, lng: state.profile.lng }); }}>Me</Button>
+              <Button type="button" variant={!forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={!forOther} onClick={() => { setForOther(false); if (previous?.lat !== undefined && previous.lng !== undefined) setPin({ lat: previous.lat, lng: previous.lng }); }}>Me</Button>
               <Button type="button" variant={forOther ? "default" : "ghost"} size="sm" className="h-7 px-2 text-xs" role="radio" aria-checked={forOther} onClick={() => { setForOther(true); setPin(null); }}>Someone else</Button>
             </div>
           </div>
