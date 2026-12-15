@@ -1,0 +1,15 @@
+import { mkdir, readdir, copyFile } from "node:fs/promises";
+import path from "node:path";
+const root = process.cwd(), out = path.join(root, "public", "ocr");
+const flatten = async dir => { const entries = await readdir(dir, { withFileTypes: true }); const all = []; for (const e of entries) { const p = path.join(dir, e.name); if (e.isDirectory()) all.push(...await flatten(p)); else all.push(p); } return all; };
+await mkdir(path.join(out, "core"), { recursive: true }); await mkdir(path.join(out, "lang"), { recursive: true });
+await copyFile(path.join(root, "node_modules/tesseract.js/dist/worker.min.js"), path.join(out, "worker.min.js"));
+const core = await flatten(path.join(root, "node_modules/tesseract.js-core"));
+const wasm = core.filter(file => /^tesseract-core.*\.wasm(?:\.js)?$/.test(path.basename(file)));
+if (wasm.length < 8) throw new Error("Tesseract core assets incomplete: expected WASM JS and binary variants.");
+for (const file of wasm) await copyFile(file, path.join(out, "core", path.basename(file)));
+const language = await flatten(path.join(root, "node_modules/@tesseract.js-data/eng"));
+const trained = language.find(file => file.split(path.sep).includes("4.0.0_best_int") && path.basename(file) === "eng.traineddata.gz");
+if (!trained) throw new Error("eng.traineddata.gz not found in @tesseract.js-data/eng.");
+await copyFile(trained, path.join(out, "lang/eng.traineddata.gz"));
+console.log("Local Tesseract worker, WASM and English traineddata copied to public/ocr.");

@@ -1,11 +1,13 @@
 import { chromium } from "playwright";
+import { writeFile } from "node:fs/promises";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 try {
-const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p1sAAAAASUVORK5CYII=", "base64");
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+const viewports = [{ width: 390, height: 844 }, { width: 1440, height: 900 }];
+
+for (const viewport of viewports) {
   const context = await browser.newContext({ viewport });
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 21.1458, longitude: 79.0882 });
@@ -55,7 +57,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   if (!(await work.count())) throw new Error("Work field missing after demo sign-in. URL=" + page.url());
   await work.click();
   await page.getByRole("option", { name: "Plumber" }).click();
-  if (await page.locator(".worker-setup-stepper li").count() !== 6) throw new Error("Registration must keep exactly six tabs.");
+  if (await page.locator(".worker-setup-stepper li").count() !== 5) throw new Error("Registration must keep exactly five tabs.");
 
   // Step 1: personal details, including the empty-state validation.
   await page.getByRole("button", { name: /^Next/ }).click();
@@ -66,17 +68,46 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.locator('input[type="date"]').fill("1990-01-01");
   await page.getByRole("button", { name: "Leak repair" }).click();
   await page.locator("textarea").fill("I repair taps, pipes and household leaks.");
+  const phoneInputs = page.locator(".phone-input input");
+  await phoneInputs.first().fill("9876543210");
+  await phoneInputs.nth(1).fill("9876543210");
   await page.getByRole("button", { name: /^Next/ }).click();
-  await page.getByRole("heading", { name: "Your location" }).waitFor({ state: "visible" });
+  try {
+    await page.getByRole("heading", { name: "Your location" }).waitFor({ state: "visible" });
+  } catch (error) {
+    if (viewport.width >= 1024) {
+      const nextButtons = await page.getByRole("button", { name: /^Next/ }).evaluateAll(buttons =>
+        buttons.map(button => ({ text: button.textContent?.trim() ?? "", disabled: button.disabled, ariaDisabled: button.getAttribute("aria-disabled") }))
+      );
+      const validationMessages = await page.locator('[role="alert"], [aria-live="assertive"], [data-sonner-toast]').allTextContents();
+      const diagnostics = {
+        viewport,
+        url: page.url(),
+        headingVisible: await page.getByRole("heading", { name: "Your location" }).isVisible().catch(() => false),
+        validationMessages,
+        nextButtons,
+        consoleAndPageErrors: errors,
+        bodyText: (await page.locator("body").innerText().catch(() => "")).slice(0, 12000),
+        timeout: error.message
+      };
+      try {
+        await page.screenshot({ path: "/tmp/worker-registration-desktop-location-timeout.png", fullPage: true });
+      } catch (screenshotError) {
+        diagnostics.screenshotError = screenshotError.message;
+      }
+      await writeFile("/tmp/worker-registration-desktop-location-diagnostics.json", JSON.stringify(diagnostics, null, 2));
+      console.error("DESKTOP LOCATION FAILURE DIAGNOSTICS " + JSON.stringify(diagnostics));
+    }
+    throw error;
+  }
 
   // Step 2: empty location is blocked; then pin the worker's home location.
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByText("Choose or confirm your location pin.").waitFor({ state: "visible" });
+  // Select the city first; changing it resets pin confirmation.
+  await page.getByLabel("Your city").selectOption("Nagpur");
   await page.getByRole("button", { name: "Use my current location" }).click();
-  // GPS supplies only the pin; city and area are explicit user-entered profile text.
-  await page.getByLabel("City / town").fill("Nagpur");
-  await page.getByLabel("Area / locality").fill("Dharampeth");
-  await page.getByLabel(/I confirm the area and city text above/).check();
+  // GPS supplies the pin; city and area are explicit user-entered profile text.
   await page.getByRole("button", { name: "10 km" }).click();
   await page.getByRole("radio", { name: /Only in my city/ }).check();
   await page.getByRole("button", { name: /^Next/ }).click();
@@ -88,22 +119,30 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   if (await page.getByText("Mohallas you go to in").count() || await page.getByLabel("Add your own mohalla or area").count())
     throw new Error("Legacy mohalla controls are still visible.");
   await page.getByRole("button", { name: /^Next/ }).click();
-  await page.getByRole("heading", { name: "Your numbers" }).waitFor({ state: "visible" });
+  await page.getByLabel("ID type").waitFor({ state: "visible", timeout: 20000 });
 
-  // Step 4: phone and WhatsApp.
-  const phoneInputs = page.locator(".phone-input input");
-  await phoneInputs.first().fill("9876543210");
-  await phoneInputs.nth(1).fill("9876543210");
-  await page.getByRole("button", { name: /^Next/ }).click();
-  await page.getByLabel("Choose ID type").waitFor({ state: "visible", timeout: 20000 });
-
-  // Step 5: synthetic test ID and images, all confined to this local browser context.
-  await page.getByLabel("Choose ID type").click();
-  await page.getByRole("option", { name: "Aadhaar" }).click();
-  await page.getByPlaceholder("1234").fill("1234");
-  await page.locator("#id-photo").setInputFiles({ name: "dummy-aadhaar-front.png", mimeType: "image/png", buffer: image });
-  await page.getByRole("button", { name: "Confirm masked photo" }).waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "Confirm masked photo" }).click();
+  // Step 4: local OCR and masking use a synthetic test image only.
+  const synthetic = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 1200; canvas.height = 700;
+    const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Canvas unavailable");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 1200, 700);
+    ctx.fillStyle = "#111"; ctx.font = "bold 72px Arial"; ctx.fillText("2369 8765 4327", 90, 390);
+    ctx.font = "30px Arial"; ctx.fillText("Synthetic test identity card — not a real Aadhaar", 90, 500);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const image = Buffer.from(synthetic, "base64");
+  await page.locator("#id-photo").setInputFiles({ name: "synthetic-test-id.png", mimeType: "image/png", buffer: image });
+  await page.waitForFunction(() => {
+    const value = document.querySelector('input[placeholder="1234"]')?.value;
+    const problem = [...document.querySelectorAll('[role="alert"]')].map(node => node.textContent ?? "").join(" ");
+    return value === "4327" || problem.includes("Card seedha") || problem.includes("Support se contact") || problem.includes("Could not process");
+  }, null, { timeout: 60000 });
+  const detectedLast4 = await page.locator('input[placeholder="1234"]').inputValue();
+  if (detectedLast4 !== "4327") {
+    const problem = await page.locator('[role="alert"]').allTextContents();
+    throw new Error("Synthetic Aadhaar OCR did not detect the test number. Last4=" + detectedLast4 + "; messages=" + problem.join(" | "));
+  }
+  await page.getByAltText("Masked ID photo preview").waitFor({ state: "visible", timeout: 15000 });
   await page.locator("#photo-input").setInputFiles({ name: "test-profile.png", mimeType: "image/png", buffer: image });
   // Work photos are optional; continue without adding one.
   await page.getByRole("button", { name: "Open front camera" }).click();
@@ -114,7 +153,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByRole("heading", { name: /You're almost ready to get discovered/ }).waitFor({ state: "visible" });
 
-  // Step 6: review, verify responsive preview, and submit in demo mode.
+  // Step 5: review, verify responsive preview, and submit in demo mode.
   if (viewport.width < 1024 && await page.locator(".worker-setup-preview").isVisible()) throw new Error("Preview is visible on mobile.");
   if (viewport.width >= 1024 && !(await page.locator(".worker-setup-preview").isVisible())) throw new Error("Preview is hidden on laptop.");
   await page.getByRole("checkbox").check();
@@ -134,7 +173,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
   if (errors.length) throw new Error("Worker registration/edit JS errors: " + errors.join(" | "));
   if (await page.getByText("This page didn't load").count()) throw new Error("Worker setup displayed the page-load error.");
-  console.log(`Six-step registration and existing-worker edit passed at ${viewport.width}px width.`);
+  console.log(`Five-step registration and existing-worker edit passed at ${viewport.width}px width.`);
   await context.close();
 }
 } finally {
