@@ -5,8 +5,12 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
 import { enablePush, isIos, isStandalone, pushState } from "@/lib/push";
+import { isLocationFlowDone, LOCATION_FLOW_EVENT } from "@/lib/location-flow";
 
-const ASKED = "sk-alerts-asked";
+// Once per page load (not per session): while permission is still "default" the dialog
+// comes back every time the app is opened, like other apps. Granting or blocking ends it.
+let shownThisLoad = false;
+export function resetAlertsPromptForTests(): void { shownThisLoad = false; }
 
 export function AlertsPrompt() {
   const { state, ready } = useDemoState();
@@ -17,22 +21,17 @@ export function AlertsPrompt() {
     if (!ready || !state.signedIn) return;
     if (pushState() !== "default" || (isIos() && !isStandalone())) return;
     const showPrompt = () => {
-      try {
-        if (sessionStorage.getItem(ASKED) === "1") return;
-        sessionStorage.setItem(ASKED, "1");
-      } catch { /* Continue for this mount if session storage is unavailable. */ }
+      if (shownThisLoad) return;
+      shownThisLoad = true;
       setOpen(true);
     };
-    const locationSkippedRoute = /^\/(?:admin|business|worker)(?:\/|$)/.test(window.location.pathname);
-    if (state.profile.role === "Service provider" || locationSkippedRoute) {
+    const locationSkippedRoute = /^\/(?:admin|business|worker|staff|login|register)(?:\/|$)/.test(window.location.pathname);
+    if (state.profile.role === "Service provider" || locationSkippedRoute || isLocationFlowDone()) {
       showPrompt();
       return;
     }
-    window.addEventListener("saarakaam:location-flow-complete", showPrompt);
-    try {
-      if (sessionStorage.getItem("sk-location-flow-complete") === "1") showPrompt();
-    } catch { /* The location picker will dispatch the completion event. */ }
-    return () => window.removeEventListener("saarakaam:location-flow-complete", showPrompt);
+    window.addEventListener(LOCATION_FLOW_EVENT, showPrompt);
+    return () => window.removeEventListener(LOCATION_FLOW_EVENT, showPrompt);
   }, [ready, state.signedIn, state.profile.role]);
 
   const allowNotifications = async () => {
