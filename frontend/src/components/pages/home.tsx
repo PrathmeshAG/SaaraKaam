@@ -177,7 +177,7 @@ function TrustBanner() {
   }, [active, paused, reducedMotion, inView, pageVisible]);
 
   const move = (direction: number) => setActive((current) => (current + direction + slides.length) % slides.length);
-  const slide = slides[active];
+  const slide = slides[active]!;
   const SlideIcon = slide.icon;
 
   return (
@@ -359,12 +359,13 @@ function CategoryGrid({ browseCity, categories }: { browseCity: string; categori
         </Link>
       </div>
       <div className={`home-category-grid ${hasEntered ? "is-visible" : ""}`}>
-        {visibleCategories.map((trade, index) => (
+        {visibleCategories.map((trade, index) => {
+          const serviceUrl = getServiceUrl(trade.slug, browseCity);
+          return (
           <Link
             key={trade.slug}
-            to={getServiceUrl(trade.slug, browseCity) ? "/$seoSlug" : "/workers"}
-            params={getServiceUrl(trade.slug, browseCity) ? { seoSlug: getServiceUrl(trade.slug, browseCity)!.slice(1) } : undefined}
-            search={getServiceUrl(trade.slug, browseCity) ? undefined : { trade: trade.slug }}
+            to={serviceUrl ? "/$seoSlug" : "/workers"}
+            {...(serviceUrl ? { params: { seoSlug: serviceUrl.slice(1) } } : { search: { trade: trade.slug } })}
             className="home-category-tile"
             onClick={(event) => { if (!browseCity) { event.preventDefault(); openHeaderLocationPicker(); } }}
             style={{ "--category-index": index } as React.CSSProperties}
@@ -379,13 +380,11 @@ function CategoryGrid({ browseCity, categories }: { browseCity: string; categori
                 className="home-category-image"
               />
               {(trade.imageUrl) && <img src={trade.imageUrl} alt="" loading="lazy" className="home-category-image" />}
-              {typeof tradeOf(trade.pricingLike ?? trade.slug)?.from === "number" && (
-                <span className="home-category-price">From Rs {tradeOf(trade.pricingLike ?? trade.slug)!.from.toLocaleString("en-IN")}</span>
-              )}
             </span>
             <span className="home-category-name">{trade.name}</span>
           </Link>
-        ))}
+          );
+        })}
         <Link to="/workers" search={{}} className="home-category-tile home-category-all" aria-label="View all services">
           <span className="home-category-media">
             <Compass size={34} aria-hidden="true" />
@@ -615,8 +614,7 @@ export function HomePage() {
                     <Link
                       key={trade.slug}
                       to={serviceUrl ? "/$seoSlug" : "/workers"}
-                      params={serviceUrl ? { seoSlug: serviceUrl.slice(1) } : undefined}
-                      search={serviceUrl ? undefined : { trade: trade.slug }}
+                      {...(serviceUrl ? { params: { seoSlug: serviceUrl.slice(1) } } : { search: { trade: trade.slug } })}
                       className={`home-spotlight-card spotlight-card-${index + 1}`}
                       onClick={(event) => { if (!browseCity) { event.preventDefault(); openHeaderLocationPicker(); } }}
                       aria-label={duplicate ? undefined : `Explore ${trade.name} services`}
