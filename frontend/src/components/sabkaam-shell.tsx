@@ -143,7 +143,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           >
             <BrandLogo size={34} />
           </Link>
-          <HeaderLocationPicker />
+          <HeaderLocationPicker autoPrompt={pathname === "/"} />
           <form
             className="v2-search"
             role="search"
