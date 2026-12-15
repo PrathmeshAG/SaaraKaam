@@ -89,10 +89,10 @@ export function cityForPoint(point: Point): { city: ServiceCity; km: number } | 
 }
 /** Match a Google Places locality against the canonical live-city area registry. */
 export function cityForArea(areaName: string): ServiceCity | null {
-  const key = areaName.trim().toLocaleLowerCase();
-  if (!key) return null;
+  const keys = areaName.split(",").map((part) => part.trim().toLocaleLowerCase()).filter(Boolean);
+  if (!keys.length) return null;
   const match = registry.find((candidate) =>
-    candidate.live && (candidate.areas ?? []).some((area) => area.trim().toLocaleLowerCase() === key),
+    candidate.live && (candidate.areas ?? []).some((area) => keys.includes(area.trim().toLocaleLowerCase())),
   );
   return match ?? null;
 }
