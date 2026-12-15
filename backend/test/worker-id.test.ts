@@ -181,9 +181,10 @@ describe("worker registration needs a government ID with its photo", () => {
   it("limits Aadhaar submissions to three per user per day across retries", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111199");
+    const rateProfile = { ...profile, name: "Person 9811111199", contact: { ...profile.contact, phone: "9811111199", whatsapp: "9811111199" } };
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
-      const submitted = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: profile.name } });
+      const submitted = await s.call("PUT", "/me/worker", w.token, { ...rateProfile, govId: { ...govId, nameOnId: rateProfile.name } });
       expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
       await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
       const rejected = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "reject", note: "Please correct the image." });
