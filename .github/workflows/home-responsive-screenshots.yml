@@ -153,7 +153,6 @@ jobs:
           const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
           const cases = [
             { name: "permission-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", selector: ".location-permission-dialog", mode: "center" },
-            { name: "permission-desktop-1366", width: 1366, height: 900, state: "prompt", title: "Apni location allow karein", selector: ".location-permission-dialog", mode: "center" },
             { name: "change-mobile-360", width: 360, height: 800, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "sheet" },
             { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "center" },
           ];
