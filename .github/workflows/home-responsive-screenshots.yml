@@ -179,17 +179,26 @@ jobs:
                 const cx = (geometry.left + geometry.right) / 2;
                 const cy = (geometry.top + geometry.bottom) / 2;
                 if (Math.abs(cx - item.width / 2) > 3 || Math.abs(cy - item.height / 2) > 3) throw new Error(item.name + ": modal is not centered " + JSON.stringify(geometry));
-              } else {
+              } else if (item.mode === "sheet") {
                 if (Math.abs(geometry.left) > 1 || Math.abs(geometry.right - item.width) > 1 || Math.abs(geometry.bottom - item.height) > 3) throw new Error(item.name + ": sheet is not viewport-aligned " + JSON.stringify(geometry));
+                await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
                 await page.locator("#header-area-search").focus();
-                await page.setViewportSize({ width: item.width, height: 500 });
+                await page.evaluate(() => {
+                  const viewport = window.visualViewport;
+                  if (!viewport) throw new Error("visualViewport is unavailable");
+                  Object.defineProperty(viewport, "height", { configurable: true, value: 500 });
+                  Object.defineProperty(viewport, "offsetTop", { configurable: true, value: 0 });
+                  viewport.dispatchEvent(new Event("resize"));
+                });
                 const keyboardGeometry = await page.locator(item.selector).evaluate((element) => {
                   const rect = element.getBoundingClientRect();
                   return { top: rect.top, bottom: rect.bottom, height: rect.height };
                 });
                 if (Math.abs(keyboardGeometry.bottom - 500) > 3 || keyboardGeometry.height > 488) throw new Error(item.name + ": sheet did not adapt to reduced visual viewport " + JSON.stringify(keyboardGeometry));
+                await page.screenshot({ path: "artifacts/location-change-mobile-360-keyboard.png", animations: "disabled" });
+              } else {
+                await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
               }
-              await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
               console.log(item.name + ": PASS " + JSON.stringify(geometry));
               await context.close();
             }
