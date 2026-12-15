@@ -150,7 +150,7 @@ jobs:
 
           const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
           const cases = [
-            { name: "permission-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", mode: "center" },
+            { name: "fallback-mobile-360", width: 360, height: 800, state: "granted", title: "Apni location allow karein", mode: "center" },
             { name: "change-mobile-360", width: 360, height: 800, state: "denied", title: "Change location", mode: "sheet" },
             { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "anchored" },
           ];
@@ -158,12 +158,13 @@ jobs:
           try {
             for (const item of cases) {
               const context = await browser.newContext({ viewport: { width: item.width, height: item.height }, deviceScaleFactor: 1 });
+              if (item.state === "granted") await context.grantPermissions(["geolocation"], { origin: "http://127.0.0.1:8080" });
               await context.addInitScript((state) => {
                 Object.defineProperty(navigator, "permissions", {
                   configurable: true,
                   value: { query: async () => ({ state, addEventListener() {}, removeEventListener() {} }) },
                 });
-                if (state === "prompt") {
+                if (state !== "denied") {
                   const geolocation = navigator.geolocation;
                   if (geolocation) {
                     Object.defineProperty(geolocation, "getCurrentPosition", { configurable: true, value() {} });
@@ -179,7 +180,7 @@ jobs:
               });
               page.on("pageerror", (error) => consoleErrors.push(error.stack || error.message));
               await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 120000 });
-              if (item.state === "prompt") await page.waitForTimeout(3200);
+              if (item.state !== "denied") await page.waitForTimeout(3200);
               const dialog = page.getByRole("dialog", { name: item.title });
               const diagnostics = async () => page.evaluate((errors) => {
                 const describe = (element) => {
