@@ -2715,3 +2715,112 @@
 .v2-footer-base {
   border-top-color: rgb(255 255 255 / 18%);
 }
+
+
+/* Sign-in page refresh — scoped exclusively to the WelcomePage. */
+.page-container:has(.login-hero) {
+  width: min(100% - 40px, 1120px);
+  padding: clamp(26px, 4vw, 44px) clamp(16px, 3vw, 30px) 54px;
+  border-radius: 30px;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgb(197 246 225 / .72), transparent 48%),
+    linear-gradient(155deg, #f1fbf6 0%, #f8fcfa 54%, #f3faf7 100%);
+}
+.login-hero {
+  max-width: 790px;
+  margin: 0 auto 30px;
+  text-align: center;
+}
+.login-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 1px solid #bcebd7;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .78);
+  color: #087a58;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+.login-hero h1 {
+  margin: 16px 0 0;
+  color: #102b3b;
+  font-size: clamp(32px, 4.5vw, 48px);
+  font-weight: 850;
+  letter-spacing: -.055em;
+  line-height: 1.08;
+}
+.login-hero h1 span {
+  text-decoration-line: underline;
+  text-decoration-color: #25b77e;
+  text-decoration-thickness: .15em;
+  text-underline-offset: .13em;
+  text-decoration-skip-ink: none;
+}
+.login-hero > p {
+  max-width: 580px;
+  margin: 14px auto 0;
+  color: #536b68;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.page-container:has(.login-hero) .welcome-layout {
+  grid-template-columns: minmax(0, 1.08fr) minmax(340px, .82fr);
+  gap: 24px;
+}
+.page-container:has(.login-hero) .welcome-copy {
+  min-width: 0;
+  min-height: 550px;
+}
+.page-container:has(.login-hero) .welcome-auth {
+  min-width: 0;
+  background: #fff;
+}
+.page-container:has(.login-hero) .welcome-auth .login-perks svg {
+  color: #159768;
+}
+.page-container:has(.login-hero) .welcome-auth > .button[data-variant="ghost"] {
+  gap: 8px;
+  color: #087a58;
+  font-size: 12px;
+  font-weight: 700;
+}
+.page-container:has(.login-hero) .welcome-auth > small {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .page-container:has(.login-hero) {
+    width: min(100% - 24px, 520px);
+    padding: 24px 12px 30px;
+    border-radius: 22px;
+  }
+  .login-hero {
+    margin-bottom: 20px;
+    padding: 0 5px;
+  }
+  .login-hero-badge {
+    padding: 7px 11px;
+    font-size: 9px;
+  }
+  .login-hero h1 {
+    margin-top: 13px;
+    font-size: clamp(29px, 8vw, 37px);
+    line-height: 1.12;
+  }
+  .login-hero > p {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .page-container:has(.login-hero) .welcome-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .page-container:has(.login-hero) .welcome-copy {
+    min-height: 0;
+  }
+  .page-container:has(.login-hero) .welcome-auth {
+    width: 100%;
+  }
+}
