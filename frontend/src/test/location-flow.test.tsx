@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +41,7 @@ describe("single location flow", () => {
     sessionStorage.clear();
     document.cookie = "saarakaam:browse-city=; Max-Age=0; Path=/";
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("persists a guest's header location in localStorage for the next visit", async () => {
@@ -96,7 +97,7 @@ describe("single location flow", () => {
     expect(screen.getByRole("button", { name: "Change locality. Currently Wardha" })).toBeTruthy();
   });
 
-  it("shows the permission popup first and requests GPS from the Allow click", async () => {
+  it("requests the native browser location prompt on page load before showing any app dialog", async () => {
     const getCurrentPosition = vi.fn((success: PositionCallback) => success({
       coords: { latitude: 20.7453, longitude: 78.6022 },
     } as unknown as GeolocationPosition));
@@ -105,11 +106,27 @@ describe("single location flow", () => {
       geolocation: { getCurrentPosition },
     });
     render(<HeaderLocationPicker />);
-    expect(await screen.findByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Allow location" }));
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Change location" })).toBeNull();
     await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
+  });
+
+  it("shows the app Allow location fallback only when the native request has no callback after three seconds", async () => {
+    vi.useFakeTimers();
+    const getCurrentPosition = vi.fn();
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) },
+      geolocation: { getCurrentPosition },
+    });
+    render(<HeaderLocationPicker />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Change locality. Currently Wardha" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(screen.getByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Change location" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Allow location" })).toBeTruthy();
   });
 
   it("shows the restored Change location dialog directly when permission is denied", async () => {
