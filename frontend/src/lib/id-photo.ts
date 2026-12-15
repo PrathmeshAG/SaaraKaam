@@ -13,6 +13,7 @@ type OcrWord = {
 type OcrLine = { words?: OcrWord[] };
 type OcrBlock = { paragraphs?: { lines?: OcrLine[] }[] };
 type OcrWorker = {
+  setParameters(parameters: Record<string, string | number>): Promise<unknown>;
   recognize(image: HTMLCanvasElement, options?: Record<string, unknown>, output?: Record<string, unknown>):
     Promise<{ data: { words?: OcrWord[]; blocks?: OcrBlock[] | null } }>;
 };
@@ -53,6 +54,13 @@ async function getWorker(onProgress?: (progress: number) => void): Promise<OcrWo
     }) as unknown as OcrWorker;
   })().catch(error => { workerPromise = null; throw error; });
   return workerPromise;
+}
+function scaleCanvas(source: HTMLCanvasElement, scale: number) {
+  const width = Math.max(1, Math.round(source.width * scale));
+  const height = Math.max(1, Math.round(source.height * scale));
+  const { canvas, ctx } = makeCanvas(width, height);
+  ctx.drawImage(source, 0, 0, width, height);
+  return canvas;
 }
 function rotateCanvas(source: HTMLCanvasElement, degrees: number) {
   const radians = degrees * Math.PI / 180, swap = Math.abs(degrees) === 90;
@@ -138,7 +146,7 @@ function findNumberHits(words: OcrWord[], width: number, height: number, length 
   }
   return hits;
 }
-function mapBoxToSource(box: Box, source: HTMLCanvasElement, rotated: HTMLCanvasElement, degrees: number): Box {
+function mapBoxToSource(box: Box, source: HTMLCanvasElement, rotated: HTMLCanvasElement, degrees: number, scale: number): Box {
   const radians = degrees * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
   const points = [
     [box.x, box.y], [box.x + box.width, box.y],
@@ -153,7 +161,11 @@ function mapBoxToSource(box: Box, source: HTMLCanvasElement, rotated: HTMLCanvas
   const xs = points.map(point => point.x), ys = points.map(point => point.y);
   const left = Math.max(0, Math.floor(Math.min(...xs))), top = Math.max(0, Math.floor(Math.min(...ys)));
   const right = Math.min(source.width, Math.ceil(Math.max(...xs))), bottom = Math.min(source.height, Math.ceil(Math.max(...ys)));
-  return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  return {
+    x: left / scale, y: top / scale,
+    width: Math.max(0, right - left) / scale,
+    height: Math.max(0, bottom - top) / scale,
+  };
 }
 function overlaps(a: Box, b: Box) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -171,46 +183,75 @@ function verifyBlackPixels(canvas: HTMLCanvasElement, boxes: Box[]) {
   }
   return true;
 }
-async function inspectWords(canvas: HTMLCanvasElement, worker: OcrWorker) {
+async function inspectWords(canvas: HTMLCanvasElement, worker: OcrWorker, sparse: boolean) {
+  // Tesseract PSM.AUTO=3; PSM.SPARSE_TEXT=11.
+  await worker.setParameters({ tessedit_pageseg_mode: sparse ? "11" : "3" });
   const { data } = await worker.recognize(canvas, {}, { blocks: true, text: true });
   return wordsFrom(data);
+}
+const OCR_SCALES = [1, 0.5, 0.35] as const;
+const OCR_ANGLES = [0, -8, 8, -90, 90, 180, -4, 4] as const;
+async function collectOcrPasses(
+  source: HTMLCanvasElement,
+  worker: OcrWorker,
+  onWords: (words: OcrWord[], rotated: HTMLCanvasElement, angle: number, scale: number) => void,
+) {
+  for (const scale of OCR_SCALES) {
+    const scaled = scale === 1 ? source : scaleCanvas(source, scale);
+    for (const sparse of [false, true]) {
+      for (const angle of OCR_ANGLES) {
+        const rotated = rotateCanvas(scaled, angle);
+        const words = await inspectWords(rotated, worker, sparse);
+        onWords(words, rotated, angle, scale);
+      }
+    }
+  }
 }
 export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker) {
   const masks: Box[] = [], last4 = new Set<string>();
   let confidentValidMatch = false;
-  for (const angle of [0, -8, 8, -90, 90, 180, -4, 4]) {
-    const rotated = rotateCanvas(source, angle), words = await inspectWords(rotated, worker);
-    const hits = findNumberHits(words, rotated.width, rotated.height);
-    for (const hit of hits) {
-      if (hit.valid && hit.confident) { last4.add(hit.digits.slice(-4)); confidentValidMatch = true; }
+  // Keep every OCR pass independent and map its word boxes back to source pixels.
+  await collectOcrPasses(source, worker, (words, rotated, angle, scale) => {
+    for (const hit of findNumberHits(words, rotated.width, rotated.height)) {
+      if (hit.valid && hit.confident) {
+        last4.add(hit.digits.slice(-4));
+        confidentValidMatch = true;
+      }
       for (const box of hit.boxes) {
-        const mapped = mapBoxToSource(box, source, rotated, angle);
+        const mapped = mapBoxToSource(box, source, rotated, angle, scale);
         if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
       }
     }
-    // A 16-digit VID is not an Aadhaar; preserve the existing conservative protection by masking its word boxes.
+    // A 16-digit VID is not an Aadhaar; retain the existing conservative masking.
     for (const hit of findNumberHits(words, rotated.width, rotated.height, 16)) {
       for (const box of hit.boxes) {
-        const mapped = mapBoxToSource(box, source, rotated, angle);
+        const mapped = mapBoxToSource(box, source, rotated, angle, scale);
         if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
       }
     }
-  }
+  });
   if (!masks.length || !confidentValidMatch || last4.size !== 1) return null;
   const uniqueMasks = [...new Map(masks.map(box => [
-    [box.x, box.y, box.width, box.height].join(":"), box,
+    [box.x, box.y, box.width, box.height].join(":"),
+    box,
   ])).values()];
   const ctx = source.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
   uniqueMasks.forEach(box => black(ctx, box));
   if (!verifyBlackPixels(source, uniqueMasks)) return null;
-  // Re-run OCR on the actual masked canvas. Any digits still detected in a masked word box fail closed.
-  const afterWords = await inspectWords(source, worker);
-  if (afterWords.some(word => {
-    const box = wordBox(word, source.width, source.height);
-    return Boolean(box && /\d/.test(word.text ?? "") && uniqueMasks.some(mask => overlaps(box, mask)));
-  })) return null;
-  if (findNumberHits(afterWords, source.width, source.height, 12).length) return null;
+
+  // Re-OCR the masked pixels at every scale and segmentation mode. Any surviving
+  // eight-digit run is a hard rejection, even if it no longer has a valid checksum.
+  let residualDigits = false;
+  await collectOcrPasses(source, worker, (words, rotated) => {
+    if (words.some(word => /\d{8,}/.test((word.text ?? "").replace(/\D/g, "")))) residualDigits = true;
+    if (findNumberHits(words, rotated.width, rotated.height, 8).length) residualDigits = true;
+    if (words.some(word => {
+      const box = wordBox(word, rotated.width, rotated.height);
+      return Boolean(box && /\d/.test(word.text ?? "") && uniqueMasks.some(mask => overlaps(box, mask)));
+    })) residualDigits = true;
+  });
+  if (residualDigits) return null;
   return { canvas: source, last4: [...last4][0]! };
 }
 async function makeSourceCanvas(image: HTMLImageElement) {
