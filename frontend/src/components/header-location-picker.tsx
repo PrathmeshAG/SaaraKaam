@@ -29,6 +29,13 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const dialogRef = useRef<HTMLElementTagNameMap["section"]>(null);
   const [dialogPosition, setDialogPosition] = useState({ top: 72, left: 24, maxHeight: 620 });
 
+  const ensureChipVisible = () => {
+    const chip = chipRef.current;
+    if (!chip) return;
+    const rect = chip.getBoundingClientRect();
+    if (rect.bottom < 0 || rect.top > window.innerHeight) window.scrollTo({ top: 0, behavior: "auto" });
+  };
+
   const finishLocationStep = () => {
     startupPending.current = false;
     try {
@@ -37,6 +44,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     } catch { /* Session storage can be unavailable in private browsing. */ }
     if (pendingPickerOpen.current) {
       pendingPickerOpen.current = false;
+      ensureChipVisible();
       setOpen(true);
       return;
     }
@@ -56,6 +64,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         pendingPickerOpen.current = true;
         return;
       }
+      ensureChipVisible();
       setPermissionPrompt(false);
       setQuery("");
       setNotice("");
@@ -83,6 +92,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       }
       if (sessionStorage.getItem("sk-location-flow-attempted") === "1") {
         startupPending.current = false;
+        ensureChipVisible();
         setNotice(LOCATION_GUIDANCE);
         setOpen(true);
         return;
@@ -99,6 +109,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       clearGpsBrowseLocation();
       setPermissionPrompt(false);
       setNotice(message);
+      ensureChipVisible();
       setOpen(true);
     };
     const requestNativeLocation = () => {
@@ -320,6 +331,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const openChangeLocation = (message = "") => {
     setPermissionPrompt(false);
     setNotice(message);
+    ensureChipVisible();
     setOpen(true);
   };
 
