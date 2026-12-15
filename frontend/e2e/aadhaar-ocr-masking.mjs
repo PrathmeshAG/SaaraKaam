@@ -2,12 +2,12 @@ import { chromium } from "playwright";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-const report = { total: 12, masked: 0, rejected: 0, cases: [], unmaskedUploads: 0 };
+const report = { total: 12, masked: 0, rejected: 0, cases: [], imageUploadRequestsObserved: 0, uploadPathExercised: false };
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on("request", request => {
     if (["POST", "PUT", "PATCH"].includes(request.method()) && /worker|verification|upload|id-photo/i.test(request.url())) {
-      report.unmaskedUploads += 1;
+      report.imageUploadRequestsObserved += 1;
     }
   });
   await page.goto(base, { waitUntil: "networkidle" });
@@ -138,7 +138,8 @@ try {
     report.cases.push(item);
   }
   if (report.masked < 8) throw new Error("Fewer than 8/9 clear synthetic cards were masked.");
-  if (report.unmaskedUploads !== 0) throw new Error("An unmasked original image was uploaded.");
+  if (report.imageUploadRequestsObserved !== 0) throw new Error("The local-only OCR audit unexpectedly issued an image upload request.");
+  report.note = "Local masked-draft audit only; upload endpoint is not invoked by this synthetic test.";
   console.log("REAL TESSERACT 12-CARD AADHAAR AUDIT " + JSON.stringify(report));
 } finally {
   await browser.close();
