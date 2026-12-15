@@ -2691,3 +2691,19 @@
     min-height: 180px;
   }
 }
+
+
+/* Footer palette update: dark navy surface with mint section headings. */
+.v2-footer {
+  background: #0F1A28;
+  color: #f4f7fa;
+}
+.v2-footer .brand-mark,
+.v2-footer h2,
+.v2-footer h3,
+.v2-footer-inner nav h3 {
+  color: #2DD49A;
+}
+.v2-footer-base {
+  border-top-color: rgb(255 255 255 / 16%);
+}
