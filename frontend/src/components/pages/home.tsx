@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
 import { SectionHeading, openHeaderLocationPicker } from "@/components/sabkaam-shell";
 import { WorkerCard } from "@/components/workers/worker-ui";
-import { sortWorkers, tradeOf } from "@/lib/workers";
+import { sortWorkers } from "@/lib/workers";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, useBrowseLocation } from "@/lib/browse-location";
 import { matchContext } from "@/lib/match-context";
