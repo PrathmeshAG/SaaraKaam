@@ -79,7 +79,7 @@ export function ExplorePage() {
               return (
                 <Link key={t.slug} to={getServiceUrl(t.slug, city) ? "/$seoSlug" : "/workers"} params={getServiceUrl(t.slug, city) ? { seoSlug: getServiceUrl(t.slug, city)!.slice(1) } : undefined} search={getServiceUrl(t.slug, city) ? undefined : { trade: t.slug }} className="category-tile" onClick={(event) => { if (!city) { event.preventDefault(); openHeaderLocationPicker(); } }}>
                   <span className={`category-art category-tone-${index % 4}`}>
-                    <Art name={t.art} />
+                    <Art name={tradeOf(t.pricingLike ?? t.slug)?.art ?? "plumber"} />
                   </span>
                   <span>
                     <strong>{t.name}</strong>
