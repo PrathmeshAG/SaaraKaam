@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDemoState } from "@/lib/demo-state";
 import { zoneDecision, zoneMessage } from "@/lib/zones";
 import { locate, pinLink, validPin } from "@/lib/place";
-import { readBrowseCity } from "@/lib/browse-location";
+import { useBrowseLocation } from "@/lib/browse-location";
 import { useServiceCities } from "@/lib/use-service-cities";
 import { findServiceCity, insideCity } from "@/lib/service-cities";
 import { addressLabelFields, addressLabelProblem, type AddressLabel } from "@/lib/booking-location";
@@ -71,7 +71,8 @@ export function BookingForm({
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
 
-  const [city, setCity] = useState(readBrowseCity());
+  const browseLocation = useBrowseLocation();
+  const city = browseLocation?.city ?? "";
   const [sizeIdx, setSizeIdx] = useState(0);
   const urgent = urgentMode;
   const [date, setDate] = useState("");
