@@ -15,7 +15,7 @@ vi.mock("@/lib/demo-state", () => ({
       profile: { city: "Nagpur", locality: "", lat: 21.1458, lng: 79.0882, name: "" },
       signedIn: mockAccess.signedIn,
     },
-    workers: [],
+    workers: [{ id: "profile-city-worker", name: "Profile city fallback worker", city: "Nagpur", accepting: true }],
     businessFlowAccess: mockAccess.businessFlowAccess,
   }),
 }));
@@ -42,7 +42,7 @@ vi.mock("@/components/sabkaam-shell", async () => {
 
 vi.mock("@/components/workers/worker-ui", () => ({
   WorkerAvatar: () => null,
-  WorkerCard: () => null,
+  WorkerCard: ({ worker }: { worker: { name: string } }) => React.createElement("div", null, worker.name),
 }));
 
 describe("homepage and About server rendering", () => {
@@ -69,6 +69,7 @@ describe("homepage and About server rendering", () => {
     expect(home).toContain("Apni location set karo");
     expect(home).not.toContain("Nagpur");
     expect(home).toContain("Top rated near you");
+    expect(home).not.toContain("Profile city fallback worker");
   });
 
   it("renders the same job and business entry points for an allowlisted user", () => {
