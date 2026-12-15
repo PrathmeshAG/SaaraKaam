@@ -21,6 +21,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageFrame } from "@/components/sabkaam-shell";
+import "./worker-profile-redesign.css";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -172,6 +173,7 @@ export function WorkerDetailPage({
       title={worker.name}
       description={[worker.area, worker.city].filter(Boolean).join(", ") || "Location not specified"}
     >
+      <div className="wp-redesign">
       {worker.status !== "Live" && (
         <div className="inline-alert" role="status">
           Only you can see this workman profile. Status: <StatusChip status={worker.status} />
@@ -434,6 +436,7 @@ export function WorkerDetailPage({
         >
           Book Now <ArrowRight size={15} />
         </Button>
+      </div>
       </div>
       </div>
     </PageFrame>
