@@ -172,7 +172,10 @@ jobs:
               await dialog.waitFor({ state: "visible", timeout: 30000 });
               const geometry = await page.locator(item.selector).evaluate((element) => {
                 const rect = element.getBoundingClientRect();
-                return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+                const style = getComputedStyle(element);
+                const parent = element.parentElement;
+                const parentRect = parent?.getBoundingClientRect();
+                return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height, display: style.display, position: style.position, visibility: style.visibility, parentClass: parent?.className, parentDisplay: parent ? getComputedStyle(parent).display : null, parentRect: parentRect ? { left: parentRect.left, top: parentRect.top, right: parentRect.right, bottom: parentRect.bottom, width: parentRect.width, height: parentRect.height } : null, innerWidth: window.innerWidth, innerHeight: window.innerHeight, visualViewportHeight: window.visualViewport?.height };
               });
               if (item.mode === "center") {
                 const cx = (geometry.left + geometry.right) / 2;
