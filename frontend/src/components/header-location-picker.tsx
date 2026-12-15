@@ -37,7 +37,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
 
   useEffect(() => {
     const path = window.location.pathname;
-    const customerRoute = path === "/" || path === "/workers" || path.startsWith("/workers/") || path === "/explore" || path === "/services" || path.startsWith("/bookings/");
+    const customerRoute = path === "/" || path === "/$seoSlug" || path === "/workers" || path.startsWith("/workers/") || path === "/explore" || path === "/services" || path.startsWith("/bookings/");
     if (!autoPrompt || autoStarted.current || !customerRoute || path.includes("-in-")) return;
     autoStarted.current = true;
     if (readSavedBrowseLocation()?.source === "manual") return;
