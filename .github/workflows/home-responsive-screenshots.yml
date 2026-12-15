@@ -176,10 +176,13 @@ jobs:
                     skills: [],
                   },
                 }));
-                Object.defineProperty(navigator, "permissions", {
-                  configurable: true,
-                  value: { query: async () => ({ state, addEventListener() {}, removeEventListener() {} }) },
-                });
+                const permissionStatus = { state, addEventListener() {}, removeEventListener() {} };
+                const permissions = navigator.permissions;
+                if (permissions) {
+                  Object.defineProperty(permissions, "query", { configurable: true, value: async () => permissionStatus });
+                } else {
+                  Object.defineProperty(navigator, "permissions", { configurable: true, value: { query: async () => permissionStatus } });
+                }
                 if (state !== "denied") {
                   const geolocation = navigator.geolocation;
                   if (geolocation) {
