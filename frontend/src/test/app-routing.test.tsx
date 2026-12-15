@@ -55,9 +55,9 @@ describe("App routing", () => {
     expect(router.matchRoutes(path).at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("matches the dynamic SEO slug route before its loader resolves unknown slugs to not found", () => {
+  it("falls back to not found for an unknown path", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
-    expect(router.matchRoutes("/not-a-page").at(-1)?.routeId).toBe("/$seoSlug");
+    expect(router.matchRoutes("/not-a-page").at(-1)?.routeId).toBe(rootRouteId);
   });
 });

@@ -297,7 +297,7 @@ export const jobPriceKey = (size: Pick<JobSize, "label">): string =>
   size.label.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 export const workerJobPrice = (worker: Pick<Worker, "jobPrices">, size: Pick<JobSize, "label">): number | null => {
   const value = worker.jobPrices?.[jobPriceKey(size)];
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 100_000 ? value : null;
+  return Number.isSafeInteger(value) && value > 0 && value <= 100_000 ? value : null;
 };
 
 export const tradeOf = (key: string): Trade | undefined => TRADES.find((t) => t.key === key);
