@@ -2452,3 +2452,11 @@
   .worker-profile-main .wd-head-top > img, .worker-profile-main .wd-head-top > span { width: 60px !important; height: 60px !important; }
   .worker-profile-main .wd-head-id h2 { font-size: 20px; }
 }
+
+.worker-profile-subtitle { margin: 0; color: #718196; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.worker-profile-main .wd-stats dt { display: flex; align-items: center; gap: 5px; }
+.worker-profile-main .wd-stats dt svg { flex: 0 0 auto; color: #0f9d8a; }
+.book-cta.worker-profile-cta { display: none; }
+@media (max-width: 767px) {
+  .book-cta.worker-profile-cta { display: flex; }
+}
