@@ -11,11 +11,11 @@ afterEach(() => {
 });
 
 describe("browse city isolation", () => {
-  it("stores any valid browse city in sessionStorage and leaves guest localStorage unchanged", () => {
+  it("stores the full browse location in one sessionStorage record and leaves guest localStorage unchanged", () => {
     const guest = JSON.stringify({ profile: { city: "Wardha", locality: "Civil Lines" } });
     localStorage.setItem("sab-kaam-prototype-v3", guest);
     expect(writeBrowseCity("Pune")).toBe(true);
-    expect(sessionStorage.getItem("saarakaam:browse-city")).toBe("Pune");
+    expect(JSON.parse(sessionStorage.getItem("saarakaam:browse-location") ?? "{}").city).toBe("Pune");
     expect(readBrowseCity()).toBe("Pune");
     expect(localStorage.getItem("sab-kaam-prototype-v3")).toBe(guest);
   });
@@ -23,7 +23,7 @@ describe("browse city isolation", () => {
   it("accepts unsupported Goa and makes it the active browse city", () => {
     expect(writeBrowseCity("Nagpur")).toBe(true);
     expect(writeBrowseCity("Goa")).toBe(true);
-    expect(sessionStorage.getItem("saarakaam:browse-city")).toBe("Goa");
+    expect(JSON.parse(sessionStorage.getItem("saarakaam:browse-location") ?? "{}").city).toBe("Goa");
     expect(readBrowseCity()).toBe("Goa");
   });
 
