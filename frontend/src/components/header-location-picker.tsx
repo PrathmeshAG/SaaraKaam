@@ -18,7 +18,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const current = useBrowseLocation();
   const autoStarted = useRef(false);
   const startupPending = useRef(false);
-  const pendingPickerOpen = useRef(false);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [busy, setBusy] = useState(false);
@@ -42,16 +41,9 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       sessionStorage.setItem("sk-location-flow-complete", "1");
       sessionStorage.removeItem("sk-location-flow-attempted");
     } catch { /* Session storage can be unavailable in private browsing. */ }
-    if (pendingPickerOpen.current) {
-      pendingPickerOpen.current = false;
-      ensureChipVisible();
-      setOpen(true);
-      return;
-    }
     window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
   };
   const closePicker = () => {
-    pendingPickerOpen.current = false;
     setOpen(false);
     setPermissionPrompt(false);
     finishLocationStep();
@@ -60,10 +52,9 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   useEffect(() => {
     if (!autoPrompt) return;
     const openPicker = () => {
-      if (startupPending.current || !autoStarted.current) {
-        pendingPickerOpen.current = true;
-        return;
-      }
+      // Startup owns the screen until the native geolocation request settles or its fallback appears.
+      // Ignore page-level open requests during that window so they cannot replace the Allow fallback.
+      if (startupPending.current || !autoStarted.current) return;
       ensureChipVisible();
       setPermissionPrompt(false);
       setQuery("");
