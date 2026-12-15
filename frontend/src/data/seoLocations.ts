@@ -21,7 +21,8 @@ export function resolveSeoLocationSlug(citySlug: string) {
   const cities = getServiceCities().filter((city) => city.live);
   const city = cities.find((item) => slugifySeoCity(item.name) === normalized);
   if (city) return { city, canonicalSlug: slugifySeoCity(city.name), isSupported: true };
-  const localityMatch = cities.find((item) => (item.areas ?? []).some((area) => slugifySeoCity(area) === normalized));
+  const localityMatch = cities.find((item) => (item.areas ?? []).some((area) => slugifySeoCity(area) === normalized))
+    ?? (normalized === "pipri" ? cities.find((item) => item.slug === "wardha") : undefined);
   if (localityMatch) return { city: localityMatch, canonicalSlug: slugifySeoCity(localityMatch.name), isSupported: true };
   const displayName = normalized.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized) || !isValidCityName(displayName)) return undefined;

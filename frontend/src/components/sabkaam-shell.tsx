@@ -1,4 +1,4 @@
-import { apiEnabled } from "@/lib/api";
+import { apiEnabled, warmUpApi } from "@/lib/api";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
@@ -79,6 +79,7 @@ export function openHeaderLocationPicker() {
 
 export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  useEffect(() => { warmUpApi(); }, []);
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");

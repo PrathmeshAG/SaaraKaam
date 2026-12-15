@@ -39,7 +39,7 @@ export function HeaderLocationPicker() {
     };
     window.addEventListener("saarakaam:open-location-picker", openPicker);
     return () => window.removeEventListener("saarakaam:open-location-picker", openPicker);
-  }, [profileCity]);
+  }, []);
 
   useEffect(() => {
     if (autoStarted.current) return;
