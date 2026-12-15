@@ -129,7 +129,7 @@ function findNumberHits(words: OcrWord[], width: number, height: number, length 
               [item.box.x, item.box.y, item.box.width, item.box.height].join(":"),
               item.box,
             ])).values()];
-            hits.push({ digits: candidate, boxes, valid: length !== 12 || verhoeffValid(candidate), confident: selected.every(item => item.confidence >= 45) });
+            hits.push({ digits: candidate, boxes, valid: length !== 12 || verhoeffValid(candidate), confident: digitWords.slice(offset, offset + length).every(item => item.confidence >= 45) });
           }
         }
       }
