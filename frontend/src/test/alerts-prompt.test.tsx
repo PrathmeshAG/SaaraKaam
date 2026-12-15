@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AlertsPrompt } from "@/components/alerts-prompt";
 import { HeaderLocationPicker } from "@/components/header-location-picker";
@@ -43,7 +43,7 @@ describe("location then notification onboarding", () => {
   it("waits for location completion before showing the notification dialog", () => {
     render(<AlertsPrompt />);
     expect(screen.queryByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeNull();
-    showAfterLocation();
+    act(() => { showAfterLocation(); });
     expect(screen.getByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow notifications" })).toBeTruthy();
   });
@@ -56,7 +56,7 @@ describe("location then notification onboarding", () => {
     render(<><HeaderLocationPicker /><AlertsPrompt /></>);
     expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Close location picker" }));
+    fireEvent.click(screen.getByRole("dialog", { name: "Change location" }).querySelector(".area-picker-close") as HTMLButtonElement);
     expect(screen.getByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeTruthy();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
@@ -88,7 +88,7 @@ describe("location then notification onboarding", () => {
     requestPermission.mockImplementation(async () => { order.push("permission"); return "granted"; });
     mocks.api.mockImplementation(async () => { order.push("config"); return { push: { publicKey: "public-key" } }; });
     render(<AlertsPrompt />);
-    showAfterLocation();
+    act(() => { showAfterLocation(); });
     fireEvent.click(screen.getByRole("button", { name: "Allow notifications" }));
     expect(requestPermission).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(mocks.enablePush).toHaveBeenCalled());
