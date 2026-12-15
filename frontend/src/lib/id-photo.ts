@@ -280,9 +280,10 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   uniqueMasks.forEach(box => black(ctx, box));
   if (!verifyBlackPixels(source, uniqueMasks)) return null;
   let residualDigits = false;
+  let residualFirstEightRun = false, residualFullCandidate = false, residualDigitOverlap = false;
   await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
-    if (hasReadableEightDigitRun(words, selectedDigits.slice(0, 8), rotated.width, rotated.height)) residualDigits = true;
-    if (findNumberHits(words, rotated.width, rotated.height).some(hit => hit.digits === selectedDigits)) residualDigits = true;
+    if (hasReadableEightDigitRun(words, selectedDigits.slice(0, 8), rotated.width, rotated.height)) residualFirstEightRun = residualDigits = true;
+    if (findNumberHits(words, rotated.width, rotated.height).some(hit => hit.digits === selectedDigits)) residualFullCandidate = residualDigits = true;
     if (words.some(word => {
       if (!/\d/.test(word.text ?? "")) return false;
       const digitSymbols = (word.symbols ?? []).filter(symbol => /\d/.test(symbol.text ?? ""));
@@ -298,9 +299,9 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
       if (!box) return false;
       const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
       return uniqueMasks.some(mask => overlaps(mapped, mask));
-    })) residualDigits = true;
+    })) residualDigitOverlap = residualDigits = true;
   }, [1], [0, -90, 90, 180]);
-  onDiagnostic?.({ phase: "verification", residualEightDigitDetected: residualDigits });
+  onDiagnostic?.({ phase: "verification", residualEightDigitDetected: residualDigits, residualFirstEightRun, residualFullCandidate, residualDigitOverlap });
   if (residualDigits) return null;
   return { canvas: source, last4: selectedDigits.slice(-4) };
 }
