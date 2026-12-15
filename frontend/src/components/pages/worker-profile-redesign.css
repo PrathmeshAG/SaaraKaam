@@ -431,3 +431,21 @@
     display: flex;
   }
 }
+
+
+/* Explicitly outrank the legacy .page-container .book-cta.worker-profile-cta rule. */
+.page-container:has(.wp-redesign) .book-cta.worker-profile-cta {
+  z-index: 39;
+  right: 12px;
+  bottom: calc(61px + max(10px, env(safe-area-inset-bottom, 0px)) + 8px);
+  left: 12px;
+}
+@media (min-width: 1024px) {
+  .page-container:has(.wp-redesign) .book-cta.worker-profile-cta { display: none !important; }
+}
+@media (max-width: 767px) {
+  .page-container:has(.wp-redesign) .book-cta.worker-profile-cta { display: flex; }
+  .page-container:has(.wp-redesign):has(.worker-profile-layout) {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+}
