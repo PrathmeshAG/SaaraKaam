@@ -154,7 +154,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       if (!point) throw new Error("Missing area details");
       const coords = { lat: point.lat(), lng: point.lng() };
       const match = resolveServiceCityForPlace(coords, item.primary);
-      if (!match) { setNotice(serviceMessage(coords)); return; }
+      if (!match) { clearGpsBrowseLocation(); setNotice(serviceMessage(coords)); return; }
       const area = item.primary.trim().toLocaleLowerCase() !== match.city.name.toLocaleLowerCase() ? item.primary : "";
       save({ city: match.city.name, area, state: match.city.state, lat: coords.lat, lng: coords.lng });
       token.current = null;
@@ -184,7 +184,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       const match = resolveServiceCityForPlace(point, area);
       if (!match) {
         const message = serviceMessage(point);
-        if (automatic) clearGpsBrowseLocation();
+        clearGpsBrowseLocation();
         setNotice(message);
         if (automatic) openChangeLocation(message);
         return;
