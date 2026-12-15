@@ -2,6 +2,8 @@ import { renderToString } from "react-dom/server";
 import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "@/components/pages/home";
+import { WorkersPage } from "@/components/pages/workers";
+import { ExplorePage } from "@/components/pages/explore";
 import { AboutPage } from "@/components/pages/about";
 import { safePostLoginPath } from "@/lib/entrypoint-access";
 
@@ -13,6 +15,7 @@ vi.mock("@/lib/demo-state", () => ({
       applications: [],
       bookings: [],
       profile: { city: "Nagpur", locality: "", lat: 21.1458, lng: 79.0882, name: "" },
+      settings: { language: "English" },
       signedIn: mockAccess.signedIn,
     },
     workers: [{ id: "profile-city-worker", name: "Profile city fallback worker", city: "Nagpur", accepting: true }],
@@ -45,6 +48,14 @@ vi.mock("@/components/workers/worker-ui", () => ({
   WorkerCard: ({ worker }: { worker: { name: string } }) => createElement("div", null, worker.name),
 }));
 
+vi.mock("@/lib/browse-location", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/browse-location")>("@/lib/browse-location");
+  return { ...actual, useBrowseLocation: () => null };
+});
+vi.mock("@/lib/use-categories", () => ({ useCategories: () => ({ categories: [], loading: false }) }));
+vi.mock("@/lib/i18n", () => ({ useT: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/use-now", () => ({ useNow: () => 0 }));
+
 describe("homepage and About server rendering", () => {
   beforeEach(() => {
     mockAccess.businessFlowAccess = false;
@@ -70,6 +81,21 @@ describe("homepage and About server rendering", () => {
     expect(home).not.toContain("Nagpur");
     expect(home).toContain("Top rated near you");
     expect(home).not.toContain("Profile city fallback worker");
+  });
+
+  it("keeps home, workers and explore empty when a signed-in profile has Nagpur but browse location is unset", () => {
+    mockAccess.signedIn = true;
+    const home = renderToString(<HomePage />);
+    const workers = renderToString(<WorkersPage />);
+    const explore = renderToString(<ExplorePage />);
+
+    for (const page of [home, workers, explore]) {
+      expect(page).not.toContain("Profile city fallback worker");
+      expect(page).not.toContain("Nagpur");
+    }
+    expect(home).toContain("Top rated near you");
+    expect(explore).toContain("Apni location set karo");
+    expect(workers).toContain("Browse service categories");
   });
 
   it("renders the same job and business entry points for an allowlisted user", () => {
