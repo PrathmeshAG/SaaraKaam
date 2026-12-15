@@ -47,3 +47,14 @@ jobs:
             /tmp/worker-registration-desktop-location-diagnostics.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Run requested Vitest and Vite build validations
+        if: always()
+        run: |
+          set +e
+          npx vitest run
+          vitest_status=$?
+          npx vite build
+          vite_build_status=$?
+          echo "VITEST_EXIT_CODE=$vitest_status"
+          echo "VITE_BUILD_EXIT_CODE=$vite_build_status"
+          if [ "$vitest_status" -ne 0 ] || [ "$vite_build_status" -ne 0 ]; then exit 1; fi
