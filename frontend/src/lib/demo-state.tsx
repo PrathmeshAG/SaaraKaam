@@ -52,6 +52,7 @@ import { installErrorReporter } from "@/lib/report-errors";
 import { conversationId } from "@/lib/sync-social";
 import { errorText, sendToServer, serverMode, type ServerSnapshot } from "@/lib/server-sync";
 import { isNetworkError } from "@/lib/api";
+import { shouldHydrateFromStorage } from "@/lib/store";
 
 const STORAGE_KEY = "sab-kaam-prototype-v3";
 /** How long a simulated worker takes to accept a paid booking. Replaced by the real worker's reply later. */
@@ -203,7 +204,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   // so this tab neither shows old data nor overwrites the newer data when it saves.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      if (e.key !== STORAGE_KEY || !e.newValue || !shouldHydrateFromStorage(apiEnabled, getToken())) return;
       try {
         dispatch({ type: "hydrate", data: sanitizeSaved(JSON.parse(e.newValue)) });
       } catch {
@@ -250,7 +251,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     pulling.current = true;
     try {
       const res = await api<{ changed: boolean; rev: number } & Partial<ServerSnapshot>>(
-        `/sync?since=${force ? 0 : revRef.current}`,
+        `/sync?since=${force || !stateRef.current.serverLive ? 0 : revRef.current}`,
       );
       if (typeof res.businessFlowAccess === "boolean") setBusinessFlowAccess(res.businessFlowAccess);
       if (res.changed) {

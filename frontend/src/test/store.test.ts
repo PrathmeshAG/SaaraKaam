@@ -38,11 +38,13 @@ import {
   keywordHit,
   reducer,
   sanitizeSaved,
+  shouldHydrateFromStorage,
   visitCodeFor,
   visibleJobs,
   visibleWorkers,
 } from "@/lib/store";
 import { addDays, appointmentDate, isoDate, worksOn } from "@/lib/schedule";
+import { getWorkerVerificationCardState } from "@/lib/verification-status";
 import {
   type Worker,
   adjustedRating,
@@ -897,5 +899,46 @@ describe("review fixes", () => {
   it("fills new admin settings on old saves", () => {
     const old = sanitizeSaved({ adminSettings: { platformFeePct: 5 } });
     expect(old.adminSettings?.confirmHours).toBeGreaterThan(0);
+  });
+});
+
+
+describe("server-owned worker verification state", () => {
+  it("keeps a rejected verification through server sync and ignores server-mode storage events", () => {
+    const synced = reducer(initialState(), {
+      type: "serverSync",
+      snapshot: {
+        rev: 1,
+        user: { id: "user-1", email: "worker@example.com", phone: "", name: "Worker", city: "Nagpur", locality: "" },
+        worker: null,
+        bookings: [],
+        notifications: [],
+        payments: [],
+        referral: { code: "", credit: 0, appliedCode: "", invited: [] },
+        x: { verification: { verification: { status: "Rejected", note: "Name mismatch" } } },
+      },
+    });
+    expect(synced.serverLive).toBe(true);
+    expect(getWorkerVerificationCardState({
+      verified: false,
+      verification: synced.verification,
+      serverLive: synced.serverLive,
+      apiEnabled: true,
+    })).toBe("rejected");
+
+    expect(shouldHydrateFromStorage(true, "active-token")).toBe(false);
+    expect(shouldHydrateFromStorage(false, "")).toBe(true);
+    const afterStorageEvent = shouldHydrateFromStorage(true, "active-token")
+      ? reducer(synced, { type: "hydrate", data: { verification: null } })
+      : synced;
+
+    expect(afterStorageEvent.serverLive).toBe(true);
+    expect(afterStorageEvent.verification?.status).toBe("Rejected");
+    expect(getWorkerVerificationCardState({
+      verified: false,
+      verification: afterStorageEvent.verification,
+      serverLive: afterStorageEvent.serverLive,
+      apiEnabled: true,
+    })).toBe("rejected");
   });
 });

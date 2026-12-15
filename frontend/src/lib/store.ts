@@ -1151,6 +1151,11 @@ function closeAfterVisitLocal(
   );
 }
 
+/** Keep server-owned state authoritative across cross-tab localStorage events. */
+export function shouldHydrateFromStorage(apiIsEnabled: boolean, token: string): boolean {
+  return !apiIsEnabled || token === "";
+}
+
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case "reset":
