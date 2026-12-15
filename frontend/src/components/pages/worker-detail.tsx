@@ -16,7 +16,6 @@ import {
   LocateFixed,
   MessageCircle,
   Plane,
-  ShieldCheck,
   Star,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -183,7 +182,7 @@ export function WorkerDetailPage({
       <div className="worker-profile-layout">
         <div className="worker-profile-back">
           <Link to="/workers" search={{ trade: worker.trade }}>
-            <ArrowLeft size={16} /> Back to All {trade?.label.toLowerCase()}s
+            <ArrowLeft size={16} /> Back to All {trade?.label.toLowerCase()}
           </Link>
         </div>
         <div className="detail-grid worker-profile-grid">
