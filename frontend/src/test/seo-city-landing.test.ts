@@ -28,7 +28,7 @@ describe("single WorkersPage service-city destinations", () => {
   });
   it.each(["pipri", "sawangi", "salod"])("canonicalizes %s in both API-enabled and API-disabled SEO resolution", (locality) => {
     // API disabled: the local SEO page resolver supplies the canonical route.
-    expect(resolveSeoLandingPage(`cook-in-${locality}")?.slug).toBe("cook-in-wardha");
+    expect(resolveSeoLandingPage(`cook-in-${locality}`)?.slug).toBe("cook-in-wardha");
     // API enabled: the API category slug is combined with the shared live-city resolver.
     expect(resolveSeoLocationSlug(locality)?.canonicalSlug).toBe("wardha");
     expect(resolveSeoLocationSlug(locality)?.city.name).toBe("Wardha");
