@@ -190,11 +190,11 @@ async function inspectWords(canvas: HTMLCanvasElement, worker: OcrWorker, sparse
   return wordsFrom(data);
 }
 const OCR_SCALES = [1, 0.5, 0.35] as const;
-const OCR_ANGLES = [0, -8, 8, -90, 90, 180, -4, 4] as const;
+const OCR_ANGLES = [0, -8, 8, -90, 90, 180] as const;
 async function collectOcrPasses(
   source: HTMLCanvasElement,
   worker: OcrWorker,
-  onWords: (words: OcrWord[], rotated: HTMLCanvasElement, angle: number, scale: number) => void,
+  onWords: (words: OcrWord[], scaled: HTMLCanvasElement, rotated: HTMLCanvasElement, angle: number, scale: number) => void,
 ) {
   for (const scale of OCR_SCALES) {
     const scaled = scale === 1 ? source : scaleCanvas(source, scale);
@@ -202,7 +202,7 @@ async function collectOcrPasses(
       for (const angle of OCR_ANGLES) {
         const rotated = rotateCanvas(scaled, angle);
         const words = await inspectWords(rotated, worker, sparse);
-        onWords(words, rotated, angle, scale);
+        onWords(words, scaled, rotated, angle, scale);
       }
     }
   }
@@ -211,14 +211,14 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   const masks: Box[] = [], last4 = new Set<string>();
   let confidentValidMatch = false;
   // Keep every OCR pass independent and map its word boxes back to source pixels.
-  await collectOcrPasses(source, worker, (words, rotated, angle, scale) => {
+  await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
     for (const hit of findNumberHits(words, rotated.width, rotated.height)) {
       if (hit.valid && hit.confident) {
         last4.add(hit.digits.slice(-4));
         confidentValidMatch = true;
       }
       for (const box of hit.boxes) {
-        const mapped = mapBoxToSource(box, source, rotated, angle, scale);
+        const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
         if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
       }
     }
@@ -243,7 +243,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   // Re-OCR the masked pixels at every scale and segmentation mode. Any surviving
   // eight-digit run is a hard rejection, even if it no longer has a valid checksum.
   let residualDigits = false;
-  await collectOcrPasses(source, worker, (words, rotated) => {
+  await collectOcrPasses(source, worker, (words, _scaled, rotated) => {
     if (words.some(word => /\d{8,}/.test((word.text ?? "").replace(/\D/g, "")))) residualDigits = true;
     if (findNumberHits(words, rotated.width, rotated.height, 8).length) residualDigits = true;
     if (words.some(word => {
