@@ -87,20 +87,9 @@ try {
       const blob = await new Promise(resolve => output.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("Could not encode synthetic test card");
       const file = new File([blob], "synthetic-" + scenario.name + ".png", { type: "image/png" });
-      if (scenario.name === "straight") {
-        const { createWorker, OEM } = await import("tesseract.js");
-        const diagnosticWorker = await createWorker("eng", OEM.LSTM_ONLY, {
-          workerPath: "/ocr/worker.min.js", corePath: "/ocr/core", langPath: "/ocr/lang", gzip: true,
-        });
-        const diagnostic = await diagnosticWorker.recognize(output, {}, { blocks: true, text: true });
-        console.log("STRAIGHT RAW TESSERACT DIAGNOSTIC " + JSON.stringify({
-          text: diagnostic.data.text,
-          words: (diagnostic.data.words ?? []).map(word => ({ text: word.text, confidence: word.confidence, bbox: word.bbox })),
-        }));
-        await diagnosticWorker.terminate();
-      }
+      const diagnostics = [];
       try {
-        const draft = await createAadhaarMaskDraft(file);
+        const draft = await createAadhaarMaskDraft(file, undefined, diagnostic => diagnostics.push(diagnostic));
         if (!draft?.image || draft.last4 !== "4327") throw new Error("Accepted scan did not return masked pixels and expected last four digits");
         const maskedImage = new Image();
         maskedImage.src = draft.image;
@@ -131,9 +120,9 @@ try {
         outcomes.push({ name: scenario.name, status: "masked", largeFirst8ResidualColor: largeMasked, largeLast4ColorPixels: largeLast4, verticalFirst8ResidualColor: verticalMasked, verticalLast4ColorPixels: verticalLast4 });
       } catch (error) {
         if (scenario.name === "straight" || scenario.name === "tilted") {
-          throw new Error(scenario.name + " clear synthetic card should be maskable: " + error.message);
+          throw new Error(scenario.name + " clear synthetic card should be maskable: " + error.message + "; OCR=" + JSON.stringify(diagnostics));
         }
-        outcomes.push({ name: scenario.name, status: "rejected", reason: error.message });
+        outcomes.push({ name: scenario.name, status: "rejected", reason: error.message, diagnostics });
       }
     }
     return outcomes;
