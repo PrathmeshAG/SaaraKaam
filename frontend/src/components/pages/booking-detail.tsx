@@ -656,6 +656,11 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                   <p className="text-xs text-muted-foreground">
                     {worker.area}, {worker.city}
                   </p>
+                  {worker.reviews > 0 && (
+                    <p className="booking-professional-rating">
+                      <Star size={13} fill="currentColor" /> {worker.rating.toFixed(1)} <span>({worker.reviews} reviews)</span>
+                    </p>
+                  )}
                 </div>
                 {!closed && !completed && (
                   <Button variant="outline" size="sm" onClick={chat}>
