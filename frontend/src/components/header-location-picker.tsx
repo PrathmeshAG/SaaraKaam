@@ -36,11 +36,10 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   }, []);
 
   useEffect(() => {
-    if (!autoPrompt || autoStarted.current || window.location.pathname !== "/") return;
+    if (!autoPrompt || autoStarted.current) return;
     autoStarted.current = true;
     if (readSavedBrowseLocation()?.source === "manual") return;
     const showChangeDialog = (message = LOCATION_GUIDANCE) => {
-      if (window.location.pathname !== "/") return;
       clearGpsBrowseLocation();
       setNotice(message);
       setOpen(true);
@@ -50,11 +49,12 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       return;
     }
     void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
-      if (readSavedBrowseLocation()?.source === "manual" || window.location.pathname !== "/") return;
+      if (readSavedBrowseLocation()?.source === "manual") return;
       if (permission.state === "granted") {
         void detectLocation(true);
       } else if (permission.state === "prompt") {
         clearGpsBrowseLocation();
+        setOpen(false);
         setPermissionPrompt(true);
       } else {
         showChangeDialog();
@@ -218,7 +218,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     setBusy(true);
     setNotice("");
     try {
-      const point = await locate();
+      const point = await locate(automatic ? { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 } : undefined);
       if (automatic && readSavedBrowseLocation()?.source === "manual") { setBusy(false); return; }
       await applyGpsPoint(point, automatic);
     } catch (error) {
