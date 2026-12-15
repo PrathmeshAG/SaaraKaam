@@ -87,6 +87,18 @@ try {
       const blob = await new Promise(resolve => output.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("Could not encode synthetic test card");
       const file = new File([blob], "synthetic-" + scenario.name + ".png", { type: "image/png" });
+      if (scenario.name === "straight") {
+        const { createWorker, OEM } = await import("tesseract.js");
+        const diagnosticWorker = await createWorker("eng", OEM.LSTM_ONLY, {
+          workerPath: "/ocr/worker.min.js", corePath: "/ocr/core", langPath: "/ocr/lang", gzip: true,
+        });
+        const diagnostic = await diagnosticWorker.recognize(output, {}, { blocks: true, text: true });
+        console.log("STRAIGHT RAW TESSERACT DIAGNOSTIC " + JSON.stringify({
+          text: diagnostic.data.text,
+          words: (diagnostic.data.words ?? []).map(word => ({ text: word.text, confidence: word.confidence, bbox: word.bbox })),
+        }));
+        await diagnosticWorker.terminate();
+      }
       try {
         const draft = await createAadhaarMaskDraft(file);
         if (!draft?.image || draft.last4 !== "4327") throw new Error("Accepted scan did not return masked pixels and expected last four digits");
