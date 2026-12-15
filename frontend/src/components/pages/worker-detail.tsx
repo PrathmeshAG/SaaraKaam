@@ -1,6 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  BriefcaseBusiness,
+  IndianRupee,
   X,
   ArrowRight,
   BadgeCheck,
@@ -191,6 +193,7 @@ export function WorkerDetailPage({
               <WorkerAvatar worker={worker} size={84} />
               <div className="wd-head-id">
                 <h2>{worker.name}</h2>
+                <p className="worker-profile-subtitle">{[trade?.label, worker.area, worker.city].filter(Boolean).join(" · ")}</p>
                 <div className="wd-badges">
                   {worker.verified && (
                     <span className="verified-mark">
@@ -208,25 +211,25 @@ export function WorkerDetailPage({
           <section className="detail-section worker-profile-card worker-profile-stats">
             <dl className="wd-stats">
               <div>
-                <dt>Jobs done</dt>
+                <dt><BriefcaseBusiness size={13} /> Jobs done</dt>
                 <dd>{worker.jobsDone}</dd>
               </div>
               <div>
-                <dt>Experience</dt>
+                <dt><CalendarDays size={13} /> Experience</dt>
                 <dd>{worker.experienceYears} yrs</dd>
               </div>
               {from !== null && from > 0 && (
                 <div>
-                  <dt>Starting price</dt>
+                  <dt><IndianRupee size={13} /> Starting price</dt>
                   <dd>{formatINR(from)}</dd>
                 </div>
               )}
               <div>
-                <dt>Replies in</dt>
+                <dt><Clock3 size={13} /> Replies in</dt>
                 <dd>~{worker.responseMins} min</dd>
               </div>
               <div>
-                <dt>Visit</dt>
+                <dt><LocateFixed size={13} /> Visit</dt>
                 <dd>
                   {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
                     ? "Free"
@@ -241,7 +244,7 @@ export function WorkerDetailPage({
             )}
           </section>
 
-          <section className="detail-section">
+          {(worker.bio || worker.headline || worker.skills.length > 0) && <section className="detail-section">
             <h3>About {first}</h3>
             {(worker.bio || worker.headline) && <p>{worker.bio || worker.headline}</p>}
             {worker.skills.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">
@@ -251,9 +254,9 @@ export function WorkerDetailPage({
                 </span>
               ))}
             </div>}
-          </section>
+          </section>}
 
-          <section className="detail-section worker-profile-card worker-profile-info">
+          {(worker.workingDays || worker.hours || now || worker.travel.localRadiusKm > 0 || worker.languages.length > 0) && <section className="detail-section worker-profile-card worker-profile-info">
             <dl className="mt-1 grid gap-3 text-sm sm:grid-cols-3">
               {worker.workingDays && <div><dt className="text-xs text-muted-foreground">Working days</dt><dd className="font-semibold">{worker.workingDays}</dd></div>}
               {worker.hours && <div><dt className="text-xs text-muted-foreground">Hours</dt><dd className="font-semibold">{worker.hours}</dd></div>}
@@ -261,7 +264,7 @@ export function WorkerDetailPage({
               {worker.travel.localRadiusKm > 0 && <div><dt className="text-xs text-muted-foreground">Work radius</dt><dd className="font-semibold">Within {worker.travel.localRadiusKm} km of home</dd></div>}
               {worker.languages.length > 0 && <div><dt className="flex items-center gap-1 text-xs text-muted-foreground"><Languages size={12} /> Languages</dt><dd className="font-semibold">{worker.languages.join(", ")}</dd></div>}
             </dl>
-          </section>
+          </section>}
 
           <section className="detail-section worker-profile-card worker-profile-where">
             <h3>Where {first} works</h3>
@@ -423,7 +426,6 @@ export function WorkerDetailPage({
           )}
         </aside>
         </div>
-      </div>
       <div
         className={`book-cta worker-profile-cta ${panelInView ? "is-hidden" : ""}`}
         role="region"
