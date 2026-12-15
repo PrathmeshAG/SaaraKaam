@@ -150,8 +150,8 @@ jobs:
 
           const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
           const cases = [
-            { name: "permission-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", selector: ".location-permission-dialog:visible", mode: "center" },
-            { name: "change-mobile-360", width: 360, height: 800, state: "denied", title: "Change location", selector: ".area-picker-dialog:visible", mode: "sheet" },
+            { name: "permission-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", mode: "center" },
+            { name: "change-mobile-360", width: 360, height: 800, state: "denied", title: "Change location", mode: "sheet" },
             { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "center" },
           ];
 
@@ -220,7 +220,7 @@ jobs:
                 await page.screenshot({ path: `artifacts/location-${item.name}-failure.png`, fullPage: true, animations: "disabled" });
                 throw error;
               }
-              const geometry = await page.locator(item.selector).evaluate((element) => {
+              const geometry = await dialog.evaluate((element) => {
                 const rect = element.getBoundingClientRect();
                 const style = getComputedStyle(element);
                 const parent = element.parentElement;
@@ -242,7 +242,7 @@ jobs:
                   Object.defineProperty(viewport, "offsetTop", { configurable: true, value: 0 });
                   viewport.dispatchEvent(new Event("resize"));
                 });
-                const keyboardGeometry = await page.locator(item.selector).evaluate((element) => {
+                const keyboardGeometry = await dialog.evaluate((element) => {
                   const rect = element.getBoundingClientRect();
                   return { top: rect.top, bottom: rect.bottom, height: rect.height };
                 });
