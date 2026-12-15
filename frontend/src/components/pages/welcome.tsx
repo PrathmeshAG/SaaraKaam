@@ -1,6 +1,6 @@
 import { Illustration } from "@/components/illustration";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowRight, Lock, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, MapPin, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { NeighbourhoodScene } from "@/components/art";
@@ -101,11 +101,18 @@ export function WelcomePage() {
   };
 
   return (
-    <PageFrame
-      eyebrow="Welcome to SaaraKaam"
-      title="Har Kaam Ke Liye, Sahi Insaan."
-      description={businessFlowAccess ? "Find work, hire people, and book services in one place." : "Book trusted local workmen and everyday services in one place."}
-    >
+    <PageFrame title="Sign in" hideHeading>
+      <section className="login-hero" aria-labelledby="login-hero-title">
+        <span className="login-hero-badge">WELCOME TO SAARAKAAM</span>
+        <h1 id="login-hero-title">
+          Har Kaam Ke Liye, <span>Sahi Insaan</span>.
+        </h1>
+        <p>
+          {businessFlowAccess
+            ? "Find work, hire people, and book trusted local services in one place."
+            : "Book trusted local workmen and everyday services, all in one place."}
+        </p>
+      </section>
       <div className="welcome-layout">
         <div className="welcome-copy">
           <Illustration
@@ -161,17 +168,19 @@ export function WelcomePage() {
               )}
               <ul className="login-perks">
                 <li>
-                  <ShieldCheck size={14} /> No password, no OTP
+                  <CheckCircle2 size={15} /> No password, no OTP required
                 </li>
                 <li>
-                  <MapPin size={14} /> Local workers near you
+                  <CheckCircle2 size={15} /> Verified local workmen near you
                 </li>
                 <li>
-                  <Lock size={14} /> Payments kept safe until the work is done
+                  <CheckCircle2 size={15} /> Payments kept safe until work is done
                 </li>
               </ul>
               <Button variant="ghost" className="w-full" asChild>
-                <Link to="/">Just looking? Browse without signing in</Link>
+                <Link to="/">
+                  Just looking? Browse without signing in <ArrowRight size={15} />
+                </Link>
               </Button>
             </>
           ) : mode === "verify" ? (
