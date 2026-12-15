@@ -242,7 +242,9 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
     const avgB = b[1].confidenceTotal / Math.max(1, b[1].confidenceCount);
     return b[1].passes.size - a[1].passes.size || avgB - avgA;
   });
-  const [selectedDigits, selectedVote] = ranked[0] ?? [];
+  const selected = ranked[0];
+  const selectedDigits = selected?.[0];
+  const selectedVote = selected?.[1];
   const masks = selectedVote?.masks ?? [];
   onDiagnostic?.({
     phase: "scan", detected12DigitCandidates, checksumMatches,
