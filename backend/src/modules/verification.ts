@@ -1,6 +1,6 @@
-// Manual ID check for workers. The worker gives which ID they hold, its full number and a photo of it. Staff look at the
-// photo and the number (and can call the worker), then approve or reject. The number and the photo are sealed (encrypted)
-// before they are stored, are never sent to any screen except staff who open the check, and every opening is logged.
+// Manual ID check for workers. The worker gives an ID type, its number (Aadhaar: last four digits only) and a photo.
+// Numbers and photos are sealed (encrypted) before storage; full Aadhaar numbers are never received or retained.
+// ID images are revealed only to staff through the authenticated review route, and every opening is logged.
 // The "ID verified" badge appears only after staff approve.
 import { z } from "zod";
 import { config } from "../config.js";
@@ -135,7 +135,7 @@ export async function submitWorkerId(core: Core, userId: string, worker: { id: s
     submittedAt: core.clock(), decidedAt: "", decidedBy: "", openedBy: "", openedAt: "",
   };
   await core.store.set("verifications", doc);
-  // Aadhaar images reaching this point are the browser-confirmed masked output, never the source File.
+  // The browser sends its masked output, but this client-side claim is not proof; the image remains Pending until an admin visually confirms it.
   await core.store.set("verificationImages", { id: userId, mime: image.mime, ...(id.idType === "Aadhaar" ? { maskStatus: "Pending" as const, masked: false } : { masked: true }), sealed: seal(imageData, sealSecret()) });
   await core.store.set("verificationSelfies", { id: userId, mime: selfie.mime, sealed: seal(id.liveSelfie, sealSecret()) });
   void core.tellStaff("ID check submitted", `${worker.name} sent an ID for checking.`, "/admin/workers").catch(() => undefined);

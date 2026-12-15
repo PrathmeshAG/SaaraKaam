@@ -239,6 +239,8 @@ describe("worker registration needs a government ID with its photo", () => {
     await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
     const rejected = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "reject", note: "Please retake the selfie." });
     expect(rejected.status).toBe(200);
+    expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
+    expect(await s.store.get("verificationSelfies", w.id)).toBeFalsy();
     const resubmitted = await s.call("PUT", "/me/worker", w.token, {
       ...profile, govId: { ...govId, idNumber: "5678" },
     });
