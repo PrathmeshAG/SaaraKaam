@@ -195,11 +195,13 @@ async function collectOcrPasses(
   source: HTMLCanvasElement,
   worker: OcrWorker,
   onWords: (words: OcrWord[], scaled: HTMLCanvasElement, rotated: HTMLCanvasElement, angle: number, scale: number) => void,
+  scales: readonly number[] = OCR_SCALES,
+  angles: readonly number[] = OCR_ANGLES,
 ) {
-  for (const scale of OCR_SCALES) {
+  for (const scale of scales) {
     const scaled = scale === 1 ? source : scaleCanvas(source, scale);
     for (const sparse of [false, true]) {
-      for (const angle of OCR_ANGLES) {
+      for (const angle of angles) {
         const rotated = rotateCanvas(scaled, angle);
         const words = await inspectWords(rotated, worker, sparse);
         onWords(words, scaled, rotated, angle, scale);
@@ -252,7 +254,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
       const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
       return uniqueMasks.some(mask => overlaps(mapped, mask));
     })) residualDigits = true;
-  });
+  }, [1], [0, -90, 90, 180]);
   if (residualDigits) return null;
   return { canvas: source, last4: [...last4][0]! };
 }
