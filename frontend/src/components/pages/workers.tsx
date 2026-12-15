@@ -268,6 +268,7 @@ export function WorkersPage({
         </div>
       }
     >
+      <div className="wl-redesign">
       <div className="wl-filter-bar">
         <div className="wl-filter-fields">
         <label className="wl-job-size grid gap-1 text-xs font-medium">
@@ -303,7 +304,7 @@ export function WorkersPage({
             />{" "}
             Verified only
           </label>
-          <label className="check-row">
+          <label className="wl-filter-chip">
             <input
               type="checkbox"
               checked={todayOnly}
@@ -311,7 +312,6 @@ export function WorkersPage({
             />{" "}
             Available now
           </label>
-        </div>
         </div>
       </div>
       {!city && <div className="grid gap-2 rounded-xl border border-dashed border-primary/30 bg-card p-4"><strong>Apni location set karo</strong><p className="text-sm text-muted-foreground">Worker listings dekhne ke liye apna area ya city chuno.</p><Button type="button" className="w-fit" onClick={() => window.dispatchEvent(new Event("saarakaam:open-location-picker"))}>Set location</Button></div>}
@@ -362,11 +362,11 @@ export function WorkersPage({
             In {city}{" "}
             <span className="text-sm font-normal text-muted-foreground">({here.length})</span>
           </h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="wl-cards-grid">
             {here
               .filter((w) => !featured.includes(w))
               .map((w) => (
-                <WorkerCard key={w.id} worker={w} ctx={ctx} />
+                <WorkerListingCard key={w.id} worker={w} ctx={ctx} />
               ))}
           </div>
           {sort === "Best match" && (
@@ -386,9 +386,9 @@ export function WorkersPage({
           <p className="mb-2 text-xs text-muted-foreground">
             They come for bigger jobs only. Enter your job size above to see who can take it.
           </p>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="wl-cards-grid">
             {travelling.map((w) => (
-              <WorkerCard key={w.id} worker={w} ctx={ctx} />
+              <WorkerListingCard key={w.id} worker={w} ctx={ctx} />
             ))}
           </div>
         </section>
