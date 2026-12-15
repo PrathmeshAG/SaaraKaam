@@ -22,11 +22,11 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
-import { SectionHeading } from "@/components/sabkaam-shell";
+import { SectionHeading, openHeaderLocationPicker } from "@/components/sabkaam-shell";
 import { WorkerCard } from "@/components/workers/worker-ui";
 import { sortWorkers, tradeOf } from "@/lib/workers";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
-import { getServiceUrl, readBrowseLocation } from "@/lib/browse-location";
+import { getServiceUrl, useBrowseLocation } from "@/lib/browse-location";
 import { matchContext } from "@/lib/match-context";
 import { HOME_IMAGE_PATHS } from "@/lib/home-images";
 import "./home-redesign.css";
@@ -354,7 +354,7 @@ function CategoryGrid({ browseCity, categories }: { browseCity: string; categori
           <h2 id="home-categories-title">What do you need today?</h2>
           <p>Pick a trade, see ID-checked workmen near you</p>
         </div>
-        <Link to="/workers" search={{}} className="home-category-all-link">
+        <Link to="/workers" search={{}} className="home-category-all-link" onClick={(event) => { if (!browseCity) { event.preventDefault(); openHeaderLocationPicker(); } }}>
           All services <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>
@@ -366,6 +366,7 @@ function CategoryGrid({ browseCity, categories }: { browseCity: string; categori
             params={getServiceUrl(trade.slug, browseCity) ? { seoSlug: getServiceUrl(trade.slug, browseCity)!.slice(1) } : undefined}
             search={getServiceUrl(trade.slug, browseCity) ? undefined : { trade: trade.slug }}
             className="home-category-tile"
+            onClick={(event) => { if (!browseCity) { event.preventDefault(); openHeaderLocationPicker(); } }}
             style={{ "--category-index": index } as React.CSSProperties}
           >
             <span className="home-category-media">
@@ -473,7 +474,7 @@ export function HomePage() {
   const navigate = useNavigate();
   const { state, workers, businessFlowAccess } = useDemoState();
   const { categories } = useCategories();
-  const [browse, setBrowse] = useState(() => readBrowseLocation(state.profile.city));
+  const browse = useBrowseLocation();
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -483,12 +484,6 @@ export function HomePage() {
     return () => media.removeEventListener("change", sync);
   }, []);
 
-  useEffect(() => {
-    const sync = () => setBrowse(readBrowseLocation(state.profile.city));
-    window.addEventListener("saarakaam:browse-city-change", sync);
-    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile.city]);
-
   const { applications, bookings } = state;
   const activeApps = businessFlowAccess
     ? applications.filter((application) => !["Withdrawn", "Not selected"].includes(application.status))
@@ -496,15 +491,15 @@ export function HomePage() {
   const nextBooking = bookings.find((booking) =>
     booking.status === "Confirmed" || booking.status === "Requested" || booking.status === "Awaiting payment",
   );
-  const browseCity = browse?.city || state.profile.city.trim() || "Wardha";
-  const ctx = matchContext(state.profile, browse, browseCity);
-  const nearby = sortWorkers(
-    workers.filter((worker) => worker.city === ctx.city && worker.accepting),
+  const browseCity = browse?.city ?? "";
+  const ctx = matchContext(browse);
+  const nearby = browseCity ? sortWorkers(
+    workers.filter((worker) => worker.city === browseCity && worker.accepting),
     "Best match",
     ctx,
-  );
-  const allWorkersHere = workers.some((worker) => worker.city === ctx.city);
-  const picks = recommendWorkers(
+  ) : [];
+  const allWorkersHere = Boolean(browseCity) && workers.some((worker) => worker.city === browseCity);
+  const picks = browseCity ? recommendWorkers(
     workers,
     {
       ...ctx,
@@ -515,7 +510,7 @@ export function HomePage() {
         .filter(Boolean),
     },
     3,
-  );
+  ) : [];
   const freeToday = nearby.filter((worker) => worker.availableToday).slice(0, 3);
   const board = (picks.length ? picks : freeToday.length ? freeToday : nearby.slice(0, 3)).slice(0, 3);
   const myWorker = workers.find((worker) => worker.ownerId === "u-you");
@@ -525,6 +520,7 @@ export function HomePage() {
     event.preventDefault();
     const query = searchText.trim();
     const category = query ? categories.find((item) => [item.name, item.slug, ...item.keywords].some((term) => term.toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes(term.toLowerCase()))) : undefined;
+    if (!browseCity) { openHeaderLocationPicker(); return; }
     if (category) {
       const url = getServiceUrl(category.slug, browseCity);
       if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
@@ -536,10 +532,11 @@ export function HomePage() {
     <div className="hp page-container home-page home-page-redesign">
       <section data-reveal className="home-hero-clean" aria-labelledby="hp-title">
         <div className="home-hero-copy">
-          <span className="home-hero-city">
-            <MapPin size={16} aria-hidden="true" />
-            {browseCity || ctx.city || "Choose your city"}
-          </span>
+          {browseCity ? (
+            <span className="home-hero-city"><MapPin size={16} aria-hidden="true" />{browse?.area ? `${browse.area}, ${browseCity}` : browseCity}</span>
+          ) : (
+            <button type="button" className="home-hero-city" onClick={openHeaderLocationPicker}><MapPin size={16} aria-hidden="true" />Apni location set karo</button>
+          )}
           <h1 id="hp-title"><span className="home-hero-heading-line">Har kaam ke liye,</span><span className="home-hero-heading-accent">sahi insaan.</span></h1>
           <p className="home-hero-sub">
             Apne area ke bharosemand workmen book karo. Request bhejo, aur visit charge tabhi do jab workman haan bole.
@@ -606,7 +603,7 @@ export function HomePage() {
       <CategoryGrid browseCity={browseCity} categories={categories} />
 
       <section className="home-section home-spotlight-section" aria-label="In the spotlight">
-        <SectionHeading title="In the spotlight" action={<Link to="/workers" search={{}} className="text-link">Explore services <ArrowRight size={14} /></Link>} />
+        <SectionHeading title="In the spotlight" action={<Link to="/workers" search={{}} className="text-link" onClick={(event) => { if (!browseCity) { event.preventDefault(); openHeaderLocationPicker(); } }}>Explore services <ArrowRight size={14} /></Link>} />
         <div className="home-spotlight-row">
           <div className="home-spotlight-track">
             {[false, true].map((duplicate) => (
@@ -621,6 +618,7 @@ export function HomePage() {
                       params={serviceUrl ? { seoSlug: serviceUrl.slice(1) } : undefined}
                       search={serviceUrl ? undefined : { trade: trade.slug }}
                       className={`home-spotlight-card spotlight-card-${index + 1}`}
+                      onClick={(event) => { if (!browseCity) { event.preventDefault(); openHeaderLocationPicker(); } }}
                       aria-label={duplicate ? undefined : `Explore ${trade.name} services`}
                       tabIndex={duplicate ? -1 : 0}
                     >
@@ -644,14 +642,18 @@ export function HomePage() {
       <TrustSafetyBanner />
 
       <section data-reveal className="home-section home-top-rated" aria-label="Top workmen near you">
-        <SectionHeading title="Top rated near you" action={<Link to="/workers" search={{}} className="text-link">See all <ArrowRight size={14} /></Link>} />
+        <SectionHeading title="Top rated near you" action={<Link to="/workers" search={{}} className="text-link" onClick={(event) => { if (!browseCity) { event.preventDefault(); openHeaderLocationPicker(); } }}>See all <ArrowRight size={14} /></Link>} />
         <div className="hp-people">
-          {nearby.slice(0, 3).map((worker) => <WorkerCard key={worker.id} worker={worker} ctx={ctx} />)}
-          {nearby.length === 0 && (
-            <p className="hp-empty">
-              {allWorkersHere ? "No workman is free right now." : "No workmen listed in this city yet. Workmen can join from anywhere in India."}
-            </p>
-          )}
+          {!browseCity ? (
+            <div className="hp-empty grid gap-3">
+              <strong>Apni location set karo</strong>
+              <span>Nearby workmen dekhne ke liye apna area ya city chuno.</span>
+              <Button type="button" className="w-fit" onClick={openHeaderLocationPicker}>Set location</Button>
+            </div>
+          ) : <>
+            {nearby.slice(0, 3).map((worker) => <WorkerCard key={worker.id} worker={worker} ctx={ctx} />)}
+            {nearby.length === 0 && <p className="hp-empty">{allWorkersHere ? "No workman is free right now." : "No workmen listed in this city yet. Workmen can join from anywhere in India."}</p>}
+          </>}
         </div>
       </section>
 

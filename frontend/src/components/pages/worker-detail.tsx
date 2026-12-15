@@ -86,7 +86,7 @@ export function WorkerDetailPage({
   const unlocked = state.bookings.some(
     (b) => b.workerId === worker?.id && (b.status === "Confirmed" || b.status === "Completed"),
   );
-  const here = matchContext(state.profile, readBrowseLocation(state.profile.city));
+  const here = matchContext(readBrowseLocation());
   const similar = worker
     ? workers
         .filter(

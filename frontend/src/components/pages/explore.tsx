@@ -3,13 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Search, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Art } from "@/components/art";
-import { PageFrame } from "@/components/sabkaam-shell";
+import { PageFrame, openHeaderLocationPicker } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDemoState } from "@/lib/demo-state";
 import { type ArtKey, matchesQuery } from "@/lib/sabkaam";
 import { useCategories } from "@/lib/use-categories";
-import { getServiceUrl, readBrowseCity } from "@/lib/browse-location";
+import { getServiceUrl, useBrowseLocation } from "@/lib/browse-location";
 import { categoryCounts, enabledCategoryNames } from "@/lib/store";
 import { EmptyState } from "./shared";
 import type { CategoryEntry } from "@/lib/admin-data";
@@ -32,12 +32,8 @@ const ART: Record<string, ArtKey> = {
 export function ExplorePage() {
   const { state, workers, businessFlowAccess } = useDemoState();
   const { categories } = useCategories();
-  const [city, setCity] = useState(() => readBrowseCity(state.profile.city) || "Wardha");
-  useEffect(() => {
-    const sync = () => setCity(readBrowseCity(state.profile.city) || "Wardha");
-    window.addEventListener("saarakaam:browse-city-change", sync);
-    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile.city]);
+  const browse = useBrowseLocation();
+  const city = browse?.city ?? "";
   const [query, setQuery] = useState("");
   const [publicCategories, setPublicCategories] = useState<CategoryEntry[]>([]);
   useEffect(() => {
@@ -70,6 +66,7 @@ export function ExplorePage() {
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
+      {!city && <div className="mb-4 grid gap-2 rounded-xl border border-dashed border-primary/30 bg-card p-4"><strong>Apni location set karo</strong><p className="text-sm text-muted-foreground">Nearby services aur workers dekhne ke liye apna area ya city chuno.</p><Button type="button" className="w-fit" onClick={openHeaderLocationPicker}>Set location</Button></div>}
       {shownTrades.length > 0 && (
         <>
           <div className="explore-heading-row">
@@ -78,9 +75,9 @@ export function ExplorePage() {
           </div>
           <div className="category-grid mb-6">
             {shownTrades.map((t, index) => {
-              const n = workers.filter((w) => w.trade === t.slug).length;
+              const n = city ? workers.filter((w) => w.trade === t.slug && w.city === city).length : 0;
               return (
-                <Link key={t.slug} to={getServiceUrl(t.slug, city) ? "/$seoSlug" : "/workers"} params={getServiceUrl(t.slug, city) ? { seoSlug: getServiceUrl(t.slug, city)!.slice(1) } : undefined} search={getServiceUrl(t.slug, city) ? undefined : { trade: t.slug }} className="category-tile">
+                <Link key={t.slug} to={getServiceUrl(t.slug, city) ? "/$seoSlug" : "/workers"} params={getServiceUrl(t.slug, city) ? { seoSlug: getServiceUrl(t.slug, city)!.slice(1) } : undefined} search={getServiceUrl(t.slug, city) ? undefined : { trade: t.slug }} className="category-tile" onClick={(event) => { if (!city) { event.preventDefault(); openHeaderLocationPicker(); } }}>
                   <span className={`category-art category-tone-${index % 4}`}>
                     <Art name={t.art} />
                   </span>

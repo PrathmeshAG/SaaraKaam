@@ -143,7 +143,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           >
             <BrandLogo size={34} />
           </Link>
-          <HeaderLocationPicker />
+          <HeaderLocationPicker autoPrompt={pathname === "/"} />
           <form
             className="v2-search"
             role="search"
@@ -151,7 +151,8 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
               e.preventDefault();
               const q = cleanText(search, 80);
               const trade = tradeFromText(q);
-              const browseCity = readBrowseCity(state.profile.city);
+              const browseCity = readBrowseCity();
+              if (!browseCity) { openHeaderLocationPicker(); return; }
               const url = trade && browseCity ? getServiceUrl(trade.key, browseCity) : undefined;
               if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
               else navigate({ to: "/workers", search: q ? { q } : {} });

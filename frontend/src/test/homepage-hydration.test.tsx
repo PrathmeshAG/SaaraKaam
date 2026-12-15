@@ -5,7 +5,7 @@ import { HomePage } from "@/components/pages/home";
 import { AboutPage } from "@/components/pages/about";
 import { safePostLoginPath } from "@/lib/entrypoint-access";
 
-const mockAccess = vi.hoisted(() => ({ businessFlowAccess: false }));
+const mockAccess = vi.hoisted(() => ({ businessFlowAccess: false, signedIn: false }));
 
 vi.mock("@/lib/demo-state", () => ({
   useDemoState: () => ({
@@ -13,7 +13,7 @@ vi.mock("@/lib/demo-state", () => ({
       applications: [],
       bookings: [],
       profile: { city: "Nagpur", locality: "", lat: 21.1458, lng: 79.0882, name: "" },
-      signedIn: false,
+      signedIn: mockAccess.signedIn,
     },
     workers: [],
     businessFlowAccess: mockAccess.businessFlowAccess,
@@ -32,6 +32,7 @@ vi.mock("@tanstack/react-router", async () => {
 vi.mock("@/components/sabkaam-shell", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
   return {
+    openHeaderLocationPicker: () => undefined,
     SectionHeading: ({ title, action }: { title: string; action?: ReactNode }) =>
       React.createElement("section", null, React.createElement("h2", null, title), action),
     PageFrame: ({ title, description, children }: { title: string; description?: string; children: ReactNode }) =>
@@ -47,6 +48,7 @@ vi.mock("@/components/workers/worker-ui", () => ({
 describe("homepage and About server rendering", () => {
   beforeEach(() => {
     mockAccess.businessFlowAccess = false;
+    mockAccess.signedIn = false;
   });
 
   it("does not render job or business entry points for a normal user", () => {
@@ -59,6 +61,14 @@ describe("homepage and About server rendering", () => {
     expect(about).not.toContain("For businesses and job seekers");
     expect(about).not.toContain("Find work");
     expect(about).not.toContain("job posts");
+  });
+
+  it("never displays the signed-in account city as customer browse location", () => {
+    mockAccess.signedIn = true;
+    const home = renderToString(<HomePage />);
+    expect(home).toContain("Apni location set karo");
+    expect(home).not.toContain("Nagpur");
+    expect(home).toContain("Top rated near you");
   });
 
   it("renders the same job and business entry points for an allowlisted user", () => {

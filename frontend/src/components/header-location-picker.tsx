@@ -7,15 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { locate } from "@/lib/place";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
-import { clearGpsBrowseLocation, readSavedBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
+import { clearGpsBrowseLocation, readSavedBrowseLocation, useBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
 import { cityForPoint, nearestLiveCity } from "@/lib/service-cities";
 
 type Suggestion = { id: string; primary: string; secondary: string; prediction: google.maps.places.PlacePrediction };
 
-export function HeaderLocationPicker() {
+export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [current, setCurrent] = useState(() => readSavedBrowseLocation());
+  const current = useBrowseLocation();
   const autoStarted = useRef(false);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -25,14 +25,7 @@ export function HeaderLocationPicker() {
   const sequence = useRef(0);
 
   useEffect(() => {
-    const sync = () => setCurrent(readSavedBrowseLocation());
-    window.addEventListener("saarakaam:browse-city-change", sync);
-    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, []);
-
-  useEffect(() => {
     const openPicker = () => {
-      setCurrent(readSavedBrowseLocation());
       setQuery("");
       setNotice("");
       setOpen(true);
@@ -42,11 +35,12 @@ export function HeaderLocationPicker() {
   }, []);
 
   useEffect(() => {
-    if (autoStarted.current) return;
+    if (!autoPrompt || autoStarted.current || window.location.pathname !== "/") return;
     autoStarted.current = true;
     const savedLocation = readSavedBrowseLocation();
     if (savedLocation && savedLocation.source !== "gps") return;
     const showPickerOnce = () => {
+      if (window.location.pathname !== "/") return;
       clearGpsBrowseLocation();
       try {
         if (window.sessionStorage.getItem("saarakaam:location-picker-shown") === "1") return;
@@ -58,13 +52,14 @@ export function HeaderLocationPicker() {
     void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
       const latestSaved = readSavedBrowseLocation();
       if (latestSaved && latestSaved.source !== "gps") return;
+      if (window.location.pathname !== "/") return;
       if (permission.state === "granted") {
         void detectLocation(true);
       }
       else showPickerOnce();
     }).catch(showPickerOnce);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [autoPrompt]);
 
   useEffect(() => {
     if (!open) return;
@@ -128,7 +123,6 @@ export function HeaderLocationPicker() {
   const save = (value: BrowseLocation, quiet = false, source: "manual" | "gps" = "manual") => {
     const savedValue = { ...value, source };
     if (!writeBrowseLocation(savedValue)) { toast.error("Could not save this browse location."); return; }
-    setCurrent(savedValue);
     setQuery("");
     setSuggestions([]);
     setOpen(false);
@@ -177,7 +171,7 @@ export function HeaderLocationPicker() {
       setNotice(/blocked|denied|permission/i.test(raw)
         ? "Browser settings me location allow karo ya upar search se area chuno."
         : raw || "Location unavailable. Search for your area instead.");
-      if (automatic) {
+      if (automatic && window.location.pathname === "/") {
         clearGpsBrowseLocation();
         try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
         setOpen(true);
@@ -193,7 +187,6 @@ export function HeaderLocationPicker() {
   return <Popover open={open} onOpenChange={(next) => {
     setOpen(next);
     if (next) {
-      setCurrent(readSavedBrowseLocation());
       setQuery("");
       setNotice("");
     } else {

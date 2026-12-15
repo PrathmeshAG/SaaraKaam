@@ -17,8 +17,8 @@ import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
-import { getServiceUrl, readBrowseCity, readBrowseLocation } from "@/lib/browse-location";
-import { DEFAULT_AREA, DEFAULT_CITY } from "@/lib/geo";
+import { getServiceUrl, useBrowseLocation, writeBrowseCity } from "@/lib/browse-location";
+import { DEFAULT_AREA } from "@/lib/geo";
 import {
   SORTS,
   type Trade,
@@ -63,8 +63,9 @@ export function WorkersPage({
   const t = useT();
   const lang = state.settings.language;
   const [query, setQuery] = useState(qParam ?? "");
-  const [city, setCity] = useState(() => cityOverride?.trim() || readBrowseCity(state.profile.city) || DEFAULT_CITY);
-  const [initial] = useState(() => matchContext(state.profile, readBrowseLocation(state.profile.city), city));
+  const browse = useBrowseLocation();
+  const [city, setCity] = useState(() => cityOverride?.trim() || browse?.city || "");
+  const [initial] = useState(() => matchContext(browse, cityOverride));
   const [customerPin, setCustomerPin] = useState<Pin | null>(() =>
     initial.lat !== undefined && initial.lng !== undefined ? { lat: initial.lat, lng: initial.lng } : null,
   );
@@ -72,25 +73,23 @@ export function WorkersPage({
   // Location is managed from the shared header city selector on this page.
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
   useEffect(() => {
-    if (cityOverride?.trim()) setCity(cityOverride.trim());
-    const sync = () => {
-      const selectedLocation = readBrowseLocation(state.profile.city);
-      const selectedCity = selectedLocation?.city || readBrowseCity(state.profile.city);
-      const next = matchContext(state.profile, selectedLocation, cityOverride?.trim() || selectedCity);
+    if (cityOverride?.trim() && !browse) { writeBrowseCity(cityOverride.trim()); return; }
+    const selectedCity = cityOverride?.trim() || browse?.city || "";
+    const next = matchContext(browse, cityOverride);
       setCustomerArea(next.area === DEFAULT_AREA ? "" : next.area);
       setCustomerPin(next.lat !== undefined && next.lng !== undefined ? { lat: next.lat, lng: next.lng } : null);
       if (cityOverride?.trim()) {
-        if (selectedCity && selectedCity !== cityOverride.trim() && tradeParam) {
-          const url = getServiceUrl(tradeParam, selectedCity);
+        if (browse?.city && browse.city !== cityOverride.trim() && tradeParam) {
+          const url = getServiceUrl(tradeParam, browse.city);
           if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
         }
         return;
       }
       setCity(selectedCity);
-    };
-    window.addEventListener("saarakaam:browse-city-change", sync);
-    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [state.profile, cityOverride, tradeParam, navigate]);
+  }, [browse, cityOverride, tradeParam, navigate]);
+  useEffect(() => {
+    if (!cityOverride?.trim() && !browse) window.dispatchEvent(new Event("saarakaam:open-location-picker"));
+  }, [cityOverride, browse]);
   const area = customerArea;
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
@@ -163,7 +162,7 @@ export function WorkersPage({
 
   const base = useMemo(
     () =>
-      cityWorkers.filter(
+      (city ? cityWorkers : []).filter(
         (w) =>
           w.accepting &&
           (!activeTrade || w.trade === activeTrade.key) &&
@@ -217,6 +216,7 @@ export function WorkersPage({
       (w.availableToday || Boolean(clock && isReachableNow(w, clock))),
   );
   const startUrgentBooking = () => {
+    if (!city) { window.dispatchEvent(new Event("saarakaam:open-location-picker")); return; }
     // The worker is only the booking form's starting point: the server asks everyone who can take it (Ustaad first, then
     // experienced, then new) and says "no one" itself if nobody can.
     const worker = urgentCandidates[0] ?? here[0] ?? travelling[0];
@@ -245,6 +245,7 @@ export function WorkersPage({
           </Button>
         }
       >
+        {!city && <div className="mb-4 grid gap-2 rounded-xl border border-dashed border-primary/30 bg-card p-4"><strong>Apni location set karo</strong><p className="text-sm text-muted-foreground">Nearby workmen aur services dekhne ke liye apna area ya city chuno.</p><Button type="button" className="w-fit" onClick={() => window.dispatchEvent(new Event("saarakaam:open-location-picker"))}>Set location</Button></div>}
         <ServiceCategoryHub categories={categories} workers={workers} query={query} onQueryChange={setQuery} onChoose={choose} />
         <DemoNotice live={null}>
           Worker profiles and reviews here are sample data. Real people join when you go live.
@@ -313,9 +314,10 @@ export function WorkersPage({
           </label>
         </div>
       </div>
+      {!city && <div className="grid gap-2 rounded-xl border border-dashed border-primary/30 bg-card p-4"><strong>Apni location set karo</strong><p className="text-sm text-muted-foreground">Worker listings dekhne ke liye apna area ya city chuno.</p><Button type="button" className="w-fit" onClick={() => window.dispatchEvent(new Event("saarakaam:open-location-picker"))}>Set location</Button></div>}
       {!budgetOk && <p className="form-error">Enter the job size as a number, like 15000.</p>}
 
-      {total === 0 && (
+      {total === 0 && Boolean(city) && (
         <EmptyState
           title={matchingWorkerCount > 0
             ? `${city} mein ${activeTrade.label.toLowerCase()} workers hain, lekin abhi unavailable hain`
@@ -325,7 +327,7 @@ export function WorkersPage({
             : `Abhi ${city} mein koi ${activeTrade.label.toLowerCase()} worker listed nahi hai. Naye workers judne par yahan dikh jayenge.`}
           action={
             <div className="empty-actions">
-              <Button variant="outline" onClick={() => setLocationPickerOpen(true)}>
+              <Button variant="outline" onClick={() => window.dispatchEvent(new Event("saarakaam:open-location-picker"))}>
                 Change location
               </Button>
               <Button

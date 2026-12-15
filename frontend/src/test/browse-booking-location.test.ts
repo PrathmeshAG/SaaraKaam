@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readBrowseCity, writeBrowseCity, gpsBrowseCity } from "@/lib/browse-location";
+import { readBrowseCity, readSavedBrowseLocation, writeBrowseCity, writeBrowseLocation, gpsBrowseCity } from "@/lib/browse-location";
 import { addressLabelFields, addressLabelProblem } from "@/lib/booking-location";
 import { initialState } from "@/lib/store";
 import { sendToServer } from "@/lib/server-sync";
@@ -7,31 +7,44 @@ import { sendToServer } from "@/lib/server-sync";
 afterEach(() => {
   sessionStorage.clear();
   localStorage.clear();
+  document.cookie = "saarakaam:browse-city=; Max-Age=0; Path=/; SameSite=Lax";
   vi.unstubAllGlobals();
 });
 
 describe("browse city isolation", () => {
-  it("stores any valid browse city in sessionStorage and leaves guest localStorage unchanged", () => {
+  it("stores the full browse location in one sessionStorage record and leaves guest localStorage unchanged", () => {
     const guest = JSON.stringify({ profile: { city: "Wardha", locality: "Civil Lines" } });
     localStorage.setItem("sab-kaam-prototype-v3", guest);
     expect(writeBrowseCity("Pune")).toBe(true);
-    expect(sessionStorage.getItem("saarakaam:browse-city")).toBe("Pune");
-    expect(readBrowseCity("Wardha")).toBe("Pune");
+    expect(JSON.parse(sessionStorage.getItem("saarakaam:browse-location") ?? "{}").city).toBe("Pune");
+    expect(readBrowseCity()).toBe("Pune");
     expect(localStorage.getItem("sab-kaam-prototype-v3")).toBe(guest);
   });
 
   it("accepts unsupported Goa and makes it the active browse city", () => {
     expect(writeBrowseCity("Nagpur")).toBe(true);
     expect(writeBrowseCity("Goa")).toBe(true);
-    expect(sessionStorage.getItem("saarakaam:browse-city")).toBe("Goa");
-    expect(readBrowseCity("Wardha")).toBe("Goa");
+    expect(JSON.parse(sessionStorage.getItem("saarakaam:browse-location") ?? "{}").city).toBe("Goa");
+    expect(readBrowseCity()).toBe("Goa");
   });
 
-  it("keeps an unsupported legacy profile city as fallback and rejects unsupported GPS cities", () => {
-    expect(readBrowseCity("Goa")).toBe("Goa");
+  it("does not use an account city as browse fallback and rejects unsupported GPS cities", () => {
+    expect(readBrowseCity()).toBe("");
     expect(gpsBrowseCity("Goa", false)).toBeNull();
     expect(gpsBrowseCity("Goa", true)).toBeNull();
     expect(gpsBrowseCity("Pune", true)).toBe("Pune");
+  });
+
+  it("restores the full manually selected area from the shared cookie record", () => {
+    expect(writeBrowseLocation({ city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61, source: "manual" })).toBe(true);
+    sessionStorage.clear();
+    expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", area: "Pipri", source: "manual" });
+  });
+
+  it("preserves GPS source metadata when restoring the browse location", () => {
+    expect(writeBrowseLocation({ city: "Wardha", area: "", state: "Maharashtra", lat: 20.73, lng: 78.61, source: "gps" })).toBe(true);
+    sessionStorage.clear();
+    expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" });
   });
 
   it("does not issue a profile request when browse city changes", () => {
