@@ -56,7 +56,8 @@ export function HeaderLocationPicker() {
     };
     if (!navigator.permissions?.query) { showPickerOnce(); return; }
     void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
-      if (readSavedBrowseLocation()) return;
+      const latestSaved = readSavedBrowseLocation();
+      if (latestSaved && latestSaved.source !== "gps") return;
       if (permission.state === "granted") {
         try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
         void detectLocation(true);
@@ -169,8 +170,8 @@ export function HeaderLocationPicker() {
       } catch { /* GPS coordinates still map to the nearest live city */ }
       const match = cityForPoint(point) ?? nearestLiveCity(point);
       if (!match) throw new Error("No serviceable city is available yet.");
-      if (automatic && readSavedBrowseLocation()) return;
-      if (automatic && readSavedBrowseLocation()?.source !== "gps" && readSavedBrowseLocation()) return;
+      const latestSaved = readSavedBrowseLocation();
+      if (automatic && latestSaved && latestSaved.source !== "gps") return;
       save({ city: match.city.name, area, state: match.city.state, lat: point.lat, lng: point.lng }, automatic, "gps");
     } catch (error) {
       const raw = error instanceof Error ? error.message : "";
