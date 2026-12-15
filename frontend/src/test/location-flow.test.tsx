@@ -210,6 +210,7 @@ describe("single location flow", () => {
 
   it.each(["Pipri", "Sawangi", "Salod"])("maps the Wardha locality %s from Places to Wardha", (area) => {
     expect(resolveServiceCityForPlace({ lat: 20.73, lng: 78.61 }, area)?.city.name).toBe("Wardha");
+    expect(resolveServiceCityForPlace({ lat: 20.73, lng: 78.61 }, `${area}, Wardha`)?.city.name).toBe("Wardha");
     expect(resolveSeoLocationSlug(area.toLowerCase())?.canonicalSlug).toBe("wardha");
   });
 
