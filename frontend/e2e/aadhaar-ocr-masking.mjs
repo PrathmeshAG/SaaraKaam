@@ -5,6 +5,11 @@ const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] }
 const report = { masked: 0, rejected: 0, cases: [], unmaskedUploads: 0 };
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.on("request", request => {
+    if (["POST", "PUT", "PATCH"].includes(request.method()) && /worker|verification|upload|id-photo/i.test(request.url())) {
+      report.unmaskedUploads += 1;
+    }
+  });
   await page.goto(base, { waitUntil: "networkidle" });
   const result = await page.evaluate(async () => {
     const { createAadhaarMaskDraft, resetAadhaarScanFailures } = await import("/src/lib/id-photo.ts");
