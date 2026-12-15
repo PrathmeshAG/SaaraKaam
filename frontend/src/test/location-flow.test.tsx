@@ -34,7 +34,7 @@ function LocationProbe() {
 }
 
 describe("single location flow", () => {
-  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
+  beforeEach(() => { window.history.replaceState({}, "", "/"); localStorage.clear(); sessionStorage.clear(); });
   afterEach(() => {
     cleanup();
     localStorage.clear();
