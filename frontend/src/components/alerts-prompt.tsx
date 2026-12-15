@@ -14,7 +14,7 @@ export function AlertsPrompt() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!ready || !state.signedIn || !state.settings.notificationsOn) return;
+    if (!ready || !state.signedIn) return;
     if (pushState() !== "default" || (isIos() && !isStandalone())) return;
     const showPrompt = () => {
       try {
@@ -32,7 +32,7 @@ export function AlertsPrompt() {
       if (sessionStorage.getItem("sk-location-flow-complete") === "1") showPrompt();
     } catch { /* The location picker will dispatch the completion event. */ }
     return () => window.removeEventListener("saarakaam:location-flow-complete", showPrompt);
-  }, [ready, state.signedIn, state.settings.notificationsOn, state.profile.role]);
+  }, [ready, state.signedIn, state.profile.role]);
 
   const allowNotifications = async () => {
     if (!("Notification" in window)) {
