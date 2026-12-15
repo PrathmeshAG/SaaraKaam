@@ -25,7 +25,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { cleanText } from "@/lib/contact";
 import { SocialLinks } from "@/components/social-links";
-import { BrandSymbol } from "@/components/brand";
+import { BrandLogo, BrandSymbol } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
 import { IncomingRequests } from "@/components/incoming-requests";
 import { PrivateGate } from "@/components/private-gate";
