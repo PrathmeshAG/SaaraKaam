@@ -272,10 +272,10 @@ export function WorkerDetailPage({
               <div>
                 <strong>{travelLabel(worker.travel)}</strong>
                 <p className="mt-0.5 text-muted-foreground">
-                  Based in {worker.area}, {worker.city}. Goes up to {worker.travel.localRadiusKm} km
-                  inside {worker.city}.
+                  {(worker.area || worker.city) && <>Based in {[worker.area, worker.city].filter(Boolean).join(", ")}. </>}
+                  {worker.travel.localRadiusKm > 0 && <>Goes up to {worker.travel.localRadiusKm} km inside {worker.city}. </>}
                   {worker.travel.mode !== "local" &&
-                    ` For other cities, takes orders of ${formatINR(worker.travel.minOutstationOrder)} or more${
+                    `For other cities, takes orders of ${formatINR(worker.travel.minOutstationOrder)} or more${
                       worker.travel.mode === "nearby" ? ` within ${worker.travel.maxTripKm} km` : ""
                     }.`}
                   {worker.travel.outstationNote && ` ${worker.travel.outstationNote}`}
