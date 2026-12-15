@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readBrowseCity, writeBrowseCity, gpsBrowseCity } from "@/lib/browse-location";
+import { readBrowseCity, readSavedBrowseLocation, writeBrowseCity, writeBrowseLocation, gpsBrowseCity } from "@/lib/browse-location";
 import { addressLabelFields, addressLabelProblem } from "@/lib/booking-location";
 import { initialState } from "@/lib/store";
 import { sendToServer } from "@/lib/server-sync";
@@ -32,6 +32,18 @@ describe("browse city isolation", () => {
     expect(gpsBrowseCity("Goa", false)).toBeNull();
     expect(gpsBrowseCity("Goa", true)).toBeNull();
     expect(gpsBrowseCity("Pune", true)).toBe("Pune");
+  });
+
+  it("restores the full manually selected area from the shared cookie record", () => {
+    expect(writeBrowseLocation({ city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61, source: "manual" })).toBe(true);
+    sessionStorage.clear();
+    expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", area: "Pipri", source: "manual" });
+  });
+
+  it("preserves GPS source metadata when restoring the browse location", () => {
+    expect(writeBrowseLocation({ city: "Wardha", area: "", state: "Maharashtra", lat: 20.73, lng: 78.61, source: "gps" })).toBe(true);
+    sessionStorage.clear();
+    expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" });
   });
 
   it("does not issue a profile request when browse city changes", () => {
