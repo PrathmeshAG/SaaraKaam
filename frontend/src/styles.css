@@ -9008,13 +9008,13 @@ button[class*="inline-flex"] {
   bottom: 18px;
 }
 
-/* Footer: dark teal/slate-green brand surface */
+/* Footer: deep midnight-teal brand surface */
 .v2-footer {
   margin-top: 40px;
   padding: 56px 24px 130px;
   border-top: 0;
-  background: linear-gradient(145deg, #294b46 0%, #1d3d3a 52%, #142f31 100%);
-  color: #d5e3df;
+  background: #062D2B;
+  color: #F1F7F5;
 }
 .v2-footer-inner {
   display: grid;
