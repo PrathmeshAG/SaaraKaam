@@ -82,9 +82,11 @@ const aadhaarGovIdBody = z.object({
   maskConfirmed: z.literal(true),
   liveSelfie: z.string().max(650_000),
   selfieConsent: z.literal(true),
-}).strict().superRefine((v, ctx) => {
-  if (!readIdImage(v.maskedImage))
-    ctx.addIssue({ code: "custom", path: ["maskedImage"], message: "Confirm a masked Aadhaar front photo before submitting." });
+}).strict().superRefine((_v, ctx) => {
+  // The browser-provided maskConfirmed flag is not proof: stale or modified clients can upload
+  // an original image while setting it to true. Until masking can be verified server-side,
+  // reject Aadhaar at the API boundary, including requests from cached app bundles.
+  ctx.addIssue({ code: "custom", path: ["idType"], message: "Aadhaar verification is temporarily unavailable. Please use another accepted ID type." });
 });
 const otherGovIdBody = z.object({
   idType: z.enum(["PAN", "Voter ID", "Driving licence", "Passport"]),
@@ -293,6 +295,7 @@ export const verificationModule: Module = {
       if (!v!.openedBy) bad("Open the Aadhaar image before reviewing its mask.", 409);
       const label = adm.label ?? "admin";
       if (b.decision === "confirm") {
+        bad("Aadhaar mask confirmation is temporarily disabled. Do not approve this submission.", 409);
         const image = await store.get<{ id: string; mime: string; sealed: string }>("verificationImages", v!.id);
         if (!image) bad("Aadhaar image is missing. Ask the worker to upload it again.", 409);
         await store.update("verificationImages", v!.id, { masked: true, maskStatus: "Confirmed", maskConfirmedBy: label, maskConfirmedAt: core.clock() });
@@ -334,7 +337,7 @@ export const verificationModule: Module = {
       if (!v) bad("ID check not found.", 404);
       if (v!.status === "Submitted" && !v!.openedBy) bad("Open and review the details first.", 409);
       if (v!.status !== "Submitted") bad("This check was already decided.", 409);
-      if (b.decision === "approve" && v!.idType === "Aadhaar" && v!.imageMaskStatus !== "Confirmed") bad("An admin must confirm the Aadhaar mask before approval.", 409);
+      if (b.decision === "approve" && v!.idType === "Aadhaar") bad("Aadhaar verification is temporarily disabled. Do not approve this submission.", 409);
       if (b.decision === "reject" && cleanText(b.note, 200).length < 3) bad("Write the reason so the worker knows what to fix.");
       const status = b.decision === "approve" ? "Approved" : "Rejected";
       await store.update("verifications", v!.id, { status, note: cleanText(b.note, 200), decidedAt: core.clock(), decidedBy: adm.label ?? "admin" });
