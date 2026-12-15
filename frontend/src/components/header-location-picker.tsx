@@ -106,7 +106,11 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         if (request !== sequence.current) return;
         const items = (response.suggestions ?? []).flatMap((item) => {
           const prediction = item.placePrediction;
-          return prediction ? [{ id: prediction.placeId, primary: prediction.structuredFormat?.mainText?.text ?? prediction.text.text, secondary: prediction.structuredFormat?.secondaryText?.text ?? "", prediction }] : [];
+          if (!prediction) return [];
+          const formatted = prediction as google.maps.places.PlacePrediction & {
+            structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } };
+          };
+          return [{ id: prediction.placeId, primary: formatted.structuredFormat?.mainText?.text ?? prediction.text.text, secondary: formatted.structuredFormat?.secondaryText?.text ?? "", prediction }];
         });
         setSuggestions(items.slice(0, 6));
         setNotice(items.length ? "" : "No areas found. Try a different search.");
