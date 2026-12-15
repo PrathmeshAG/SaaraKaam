@@ -185,7 +185,7 @@ export function HeaderLocationPicker() {
   return <Popover open={open} onOpenChange={(next) => {
     setOpen(next);
     if (next) {
-      setCurrent(readBrowseLocation(profileCity));
+      setCurrent(readSavedBrowseLocation());
       setQuery("");
       setNotice("");
     } else {
