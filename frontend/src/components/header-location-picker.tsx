@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { locate } from "@/lib/place";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
-import { clearGpsBrowseLocation, readSavedBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
+import { clearGpsBrowseLocation, readSavedBrowseLocation, useBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
 import { cityForPoint, nearestLiveCity } from "@/lib/service-cities";
 
 type Suggestion = { id: string; primary: string; secondary: string; prediction: google.maps.places.PlacePrediction };
@@ -15,7 +15,7 @@ type Suggestion = { id: string; primary: string; secondary: string; prediction: 
 export function HeaderLocationPicker() {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [current, setCurrent] = useState(() => readSavedBrowseLocation());
+  const current = useBrowseLocation();
   const autoStarted = useRef(false);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -25,14 +25,7 @@ export function HeaderLocationPicker() {
   const sequence = useRef(0);
 
   useEffect(() => {
-    const sync = () => setCurrent(readSavedBrowseLocation());
-    window.addEventListener("saarakaam:browse-city-change", sync);
-    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, []);
-
-  useEffect(() => {
     const openPicker = () => {
-      setCurrent(readSavedBrowseLocation());
       setQuery("");
       setNotice("");
       setOpen(true);
@@ -128,7 +121,6 @@ export function HeaderLocationPicker() {
   const save = (value: BrowseLocation, quiet = false, source: "manual" | "gps" = "manual") => {
     const savedValue = { ...value, source };
     if (!writeBrowseLocation(savedValue)) { toast.error("Could not save this browse location."); return; }
-    setCurrent(savedValue);
     setQuery("");
     setSuggestions([]);
     setOpen(false);
@@ -193,7 +185,6 @@ export function HeaderLocationPicker() {
   return <Popover open={open} onOpenChange={(next) => {
     setOpen(next);
     if (next) {
-      setCurrent(readSavedBrowseLocation());
       setQuery("");
       setNotice("");
     } else {
