@@ -23,7 +23,8 @@ export function AlertsPrompt() {
       } catch { /* Continue for this mount if session storage is unavailable. */ }
       setOpen(true);
     };
-    if (state.profile.role === "Service provider") {
+    const locationSkippedRoute = /^\\/(?:admin|business|worker)(?:\\/|$)/.test(window.location.pathname);
+    if (state.profile.role === "Service provider" || locationSkippedRoute) {
       showPrompt();
       return;
     }
