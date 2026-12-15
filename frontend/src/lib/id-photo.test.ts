@@ -112,9 +112,9 @@ describe("Aadhaar word-box masking output pixels", () => {
 
   it("masks both the large horizontal number and the small vertical duplicate, leaving only last-four boxes unmasked", async () => {
     const large = [
-      { x: 12, y: 12, width: 32, height: 12 },
-      { x: 49, y: 12, width: 32, height: 12 },
-      { x: 86, y: 12, width: 32, height: 12 },
+      { x: 12, y: 75, width: 32, height: 12 },
+      { x: 49, y: 75, width: 32, height: 12 },
+      { x: 86, y: 75, width: 32, height: 12 },
     ];
     const smallVertical = [
       { x: 170, y: 12, width: 10, height: 10 },
