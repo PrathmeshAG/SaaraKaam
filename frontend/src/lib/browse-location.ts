@@ -35,7 +35,7 @@ export function readBrowseLocation(): BrowseLocation | null { return readSavedBr
 
 /** Shared reactive view of the single customer browse-location store. */
 export function useBrowseLocation(): BrowseLocation | null {
-  const [location, setLocation] = useState<BrowseLocation | null>(() => readSavedBrowseLocation());
+  const [location, setLocation] = useState<BrowseLocation | null>(null);
   useEffect(() => {
     const sync = () => setLocation(readSavedBrowseLocation());
     sync();
