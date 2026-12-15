@@ -135,7 +135,7 @@ describe("Aadhaar word-box masking output pixels", () => {
     ["straight", 0],
     ["slightly tilted", 1],
     ["upside down", 5],
-  ])("keeps the masked number black on a %s synthetic card", async (_label, ocrCall) => {
+  ] as const)("keeps the masked number black on a %s synthetic card", async (_label, ocrCall) => {
     const boxes = [
       { x: 30, y: 35, width: 28, height: 12 },
       { x: 62, y: 35, width: 28, height: 12 },
