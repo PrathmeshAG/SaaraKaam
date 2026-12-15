@@ -197,8 +197,8 @@ describe("worker registration needs a government ID with its photo", () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    // Simulate a legacy sealed full Aadhaar value; the admin API must still reveal only last four.
-    await s.store.update("verifications", w.id, { idNumberSealed: seal(aadhaar(), config.idKey || config.jwtSecret) });
+    // Simulate the sealed PAN value; the admin API must still reveal only last four.
+    await s.store.update("verifications", w.id, { idNumberSealed: seal(govId.idNumber, config.idKey || config.jwtSecret) });
     const denied = await s.call("POST", `/admin/verifications/${w.id}/open`, w.token, {});
     expect(denied.status).toBe(401);
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
@@ -230,7 +230,7 @@ describe("worker registration needs a government ID with its photo", () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    const other = { ...govId, idNumber: "5678" };
+    const other = { ...govId, idNumber: "FGHIJ5678K" };
     const again = await s.call("POST", "/me/verification", w.token, other);
     expect(again.status).toBe(409);
     expect(again.body["error"]).toMatch(/contact support/i);
