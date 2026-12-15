@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
 import { findServiceCity } from "@/lib/service-cities";
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
@@ -9,7 +10,7 @@ export function readSavedBrowseLocation(): BrowseLocation | null {
     const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
     if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
     const cookieCity = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
-    if (cookieCity) { const city = decodeURIComponent(cookieCity); if (isValidCityName(city)) return { city: normalizeCityName(city), area: "", state: findCity(city)?.state ?? "", lat: null, lng: null }; }
+    if (cookieCity) { const city = decodeURIComponent(cookieCity); if (isValidCityName(city)) return { city: normalizeCityName(city), area: "", state: findCity(city)?.state ?? "", lat: null, lng: null, source: "manual" }; }
   } catch { /* no saved browse location */ }
   return null;
 }
@@ -23,7 +24,7 @@ export function clearGpsBrowseLocation(): void {
   } catch { /* leave storage as-is if unavailable */ }
   window.dispatchEvent(new Event("saarakaam:browse-city-change"));
 }
-export function readBrowseCity(_profileCity = ""): string {
+export function readBrowseCity(): string {
   if (typeof window !== "undefined") {
     try {
       const saved = window.sessionStorage.getItem(BROWSE_CITY_KEY);
@@ -34,7 +35,19 @@ export function readBrowseCity(_profileCity = ""): string {
   }
   return "";
 }
-export function readBrowseLocation(_profileCity = ""): BrowseLocation | null { return readSavedBrowseLocation(); }
+export function readBrowseLocation(): BrowseLocation | null { return readSavedBrowseLocation(); }
+
+/** Shared reactive view of the single customer browse-location store. */
+export function useBrowseLocation(): BrowseLocation | null {
+  const [location, setLocation] = useState<BrowseLocation | null>(() => readSavedBrowseLocation());
+  useEffect(() => {
+    const sync = () => setLocation(readSavedBrowseLocation());
+    sync();
+    window.addEventListener("saarakaam:browse-city-change", sync);
+    return () => window.removeEventListener("saarakaam:browse-city-change", sync);
+  }, []);
+  return location;
+}
 export function gpsBrowseCity(cityName: string, known: boolean): string | null { return known ? findCity(cityName)?.name ?? null : null; }
 export function writeBrowseLocation(value: BrowseLocation): boolean {
   const city = normalizeCityName(value.city);
