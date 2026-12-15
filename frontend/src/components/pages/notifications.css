@@ -91,9 +91,24 @@
 .notifications-page .nt-card.unread::before { content: ""; position: absolute; inset: 13px auto 13px 0; width: 3px; border-radius: 0 4px 4px 0; background: var(--nt-accent); }
 .notifications-page .nt-badge { display: grid; place-items: center; flex: none; width: 2.8rem; height: 2.8rem; border-radius: 14px; }
 .notifications-page .nt-badge.tone-teal { color: #0f6e5e; background: #e1f4ed; }
+.notifications-page .nt-badge.tone-amber { color: #986300; background: #fff0c7; }
+.notifications-page .nt-badge.tone-coral { color: #c34f4b; background: #ffebe8; }
+.notifications-page .nt-badge.tone-emerald { color: #08785b; background: #def6eb; }
+.notifications-page .nt-badge.tone-green { color: #16804a; background: #e1f6e8; }
+.notifications-page .nt-badge.tone-slate { color: #536b7b; background: #eaf0f4; }
 .notifications-page .nt-badge.tone-gold { color: #926400; background: #fff3d9; }
 .notifications-page .nt-badge.tone-blue { color: #2866a3; background: #e8f1fc; }
 .notifications-page .nt-badge.tone-navy { color: #435b70; background: #eaf0f4; }
+.notifications-page .nt-card.semantic-amber { border-color: #f0dfb6; }
+.notifications-page .nt-card.semantic-coral { border-color: #f2d0cc; }
+.notifications-page .nt-card.semantic-emerald,
+.notifications-page .nt-card.semantic-green { border-color: #cce9da; }
+.notifications-page .nt-card.semantic-slate { border-color: #dce5eb; }
+.notifications-page .nt-card.semantic-amber.unread::before { background: #c28a19; }
+.notifications-page .nt-card.semantic-coral.unread::before { background: #d86b64; }
+.notifications-page .nt-card.semantic-emerald.unread::before,
+.notifications-page .nt-card.semantic-green.unread::before { background: #169568; }
+.notifications-page .nt-card.semantic-slate.unread::before { background: #718797; }
 .notifications-page .nt-body { display: grid; flex: 1; min-width: 0; gap: .22rem; }
 .notifications-page .nt-top { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
 .notifications-page .nt-top em { color: var(--nt-accent); font-style: normal; font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
