@@ -16,7 +16,7 @@ describe.each([
 ])("profile %s, header %s", (profileCity, headerCity) => {
   const profile = { city: profileCity, locality: "Home area", lat: 21.1, lng: 79.0 };
   const browse = { city: headerCity, area: "", state: "Maharashtra", lat: null, lng: null };
-  const ctx = matchContext(profile, browse);
+  const ctx = matchContext(browse);
 
   it("uses the header city and drops the profile pin and area", () => {
     expect(ctx).toEqual({ city: headerCity, area: "", lat: undefined, lng: undefined });
@@ -30,7 +30,7 @@ describe.each([
 });
 
 it("does not fall back to the profile when no browse location is picked", () => {
-  expect(matchContext({ city: "Nagpur", locality: "Sadar", lat: 21.1, lng: 79.0 }, null)).toEqual({
+  expect(matchContext(null)).toEqual({
     city: "", area: "", lat: undefined, lng: undefined,
   });
 });
