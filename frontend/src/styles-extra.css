@@ -2693,10 +2693,10 @@
 }
 
 
-/* Footer palette update: dark navy surface with mint section headings. */
+/* Footer palette: deep midnight teal with crisp light text and emerald headings. */
 .v2-footer {
-  background: #0F1A28;
-  color: #f4f7fa;
+  background: #062D2B;
+  color: #F1F7F5;
 }
 .v2-footer .brand-mark,
 .v2-footer h2,
@@ -2704,6 +2704,14 @@
 .v2-footer-inner nav h3 {
   color: #2DD49A;
 }
+.v2-footer-inner,
+.v2-footer-inner nav a {
+  color: #F1F7F5;
+}
+.v2-footer-brand small,
 .v2-footer-base {
-  border-top-color: rgb(255 255 255 / 16%);
+  color: #B8CBC6;
+}
+.v2-footer-base {
+  border-top-color: rgb(255 255 255 / 18%);
 }
