@@ -34,15 +34,43 @@ try {
       ctx.fillStyle = "#f3edda"; ctx.fillRect(70, 70, 1060, 580);
       ctx.strokeStyle = "#8b7854"; ctx.lineWidth = 8; ctx.strokeRect(70, 70, 1060, 580);
       ctx.fillStyle = "#8b7854"; ctx.font = "bold 26px Arial"; ctx.fillText("SYNTHETIC TEST CARD", 125, 160);
+      const largeZones = [];
       ctx.fillStyle = "#b00020"; ctx.font = "bold 104px Arial";
-      ctx.fillText("2369 8765 4327", 125, 490);
+      let largeX = 125;
+      for (const group of ["2369", "8765", "4327"]) {
+        const width = ctx.measureText(group).width;
+        ctx.fillText(group, largeX, 490);
+        largeZones.push({ x: largeX, y: 370, width, height: 125 });
+        largeX += width + 24;
+      }
+      const verticalZones = [];
       ctx.save();
       ctx.translate(1010, 185);
       ctx.rotate(Math.PI / 2);
       ctx.fillStyle = "#174e9b"; ctx.font = "bold 34px Arial";
-      ctx.fillText("2369 8765 4327", 0, 0);
+      let verticalX = 0;
+      for (const group of ["2369", "8765", "4327"]) {
+        const width = ctx.measureText(group).width;
+        ctx.fillText(group, verticalX, 0);
+        verticalZones.push({ x: 970, y: 185 + verticalX, width: 50, height: width });
+        verticalX += width + 10;
+      }
       ctx.restore();
       ctx.restore();
+      const rotateZone = zone => {
+        const radians = scenario.tilt * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+        const corners = [
+          [zone.x, zone.y], [zone.x + zone.width, zone.y],
+          [zone.x, zone.y + zone.height], [zone.x + zone.width, zone.y + zone.height],
+        ].map(([x, y]) => {
+          const dx = x - 600, dy = y - 360;
+          return { x: cos * dx - sin * dy + 600, y: sin * dx + cos * dy + 360 };
+        });
+        const xs = corners.map(point => point.x), ys = corners.map(point => point.y);
+        const left = Math.floor(Math.min(...xs)), top = Math.floor(Math.min(...ys));
+        return { x: left, y: top, width: Math.ceil(Math.max(...xs)) - left, height: Math.ceil(Math.max(...ys)) - top };
+      };
+      const expectedZones = { large: largeZones.map(rotateZone), vertical: verticalZones.map(rotateZone) };
 
       const output = document.createElement("canvas");
       output.width = card.width; output.height = card.height;
@@ -71,24 +99,24 @@ try {
         if (!pixelContext) throw new Error("Masked output pixel context unavailable");
         pixelContext.drawImage(maskedImage, 0, 0);
         const data = pixelContext.getImageData(0, 0, pixels.width, pixels.height).data;
-        const blackIn = (left, top, right, bottom) => {
+        const countColor = (zone, color) => {
           let count = 0;
-          for (let y = Math.max(0, top); y < Math.min(pixels.height, bottom); y += 1) {
-            for (let x = Math.max(0, left); x < Math.min(pixels.width, right); x += 1) {
-              const i = (y * pixels.width + x) * 4;
-              if (data[i] < 24 && data[i + 1] < 24 && data[i + 2] < 24) count += 1;
+          for (let y = Math.max(0, Math.floor(zone.y)); y < Math.min(pixels.height, Math.ceil(zone.y + zone.height)); y += 1) {
+            for (let x = Math.max(0, Math.floor(zone.x)); x < Math.min(pixels.width, Math.ceil(zone.x + zone.width)); x += 1) {
+              const i = (y * pixels.width + x) * 4, red = data[i], green = data[i + 1], blue = data[i + 2];
+              if (color === "red" ? red > 55 && red > green * 1.6 && red > blue * 1.3 : blue > 55 && blue > red * 1.4 && blue > green * 1.15) count += 1;
             }
           }
           return count;
         };
-        // The lower horizontal and upper-right vertical duplicate must both have
-        // sizeable black word-box masks in the actual encoded output image.
-        const largeMaskPixels = blackIn(80, 320, 920, 590);
-        const verticalMaskPixels = blackIn(820, 70, 1160, 640);
-        if (largeMaskPixels < 1200 || verticalMaskPixels < 500) {
-          throw new Error("Pixel audit failed: large=" + largeMaskPixels + ", vertical=" + verticalMaskPixels);
+        const largeMasked = expectedZones.large.slice(0, 2).map(zone => countColor(zone, "red"));
+        const largeLast4 = countColor(expectedZones.large[2], "red");
+        const verticalMasked = expectedZones.vertical.slice(0, 2).map(zone => countColor(zone, "blue"));
+        const verticalLast4 = countColor(expectedZones.vertical[2], "blue");
+        if (largeMasked.some(count => count > 0) || verticalMasked.some(count => count > 0) || largeLast4 < 20 || verticalLast4 < 10) {
+          throw new Error("Pixel audit failed: largeFirst8=" + largeMasked.join(",") + ", largeLast4=" + largeLast4 + ", verticalFirst8=" + verticalMasked.join(",") + ", verticalLast4=" + verticalLast4);
         }
-        outcomes.push({ name: scenario.name, status: "masked", largeMaskPixels, verticalMaskPixels });
+        outcomes.push({ name: scenario.name, status: "masked", largeFirst8ResidualColor: largeMasked, largeLast4ColorPixels: largeLast4, verticalFirst8ResidualColor: verticalMasked, verticalLast4ColorPixels: verticalLast4 });
       } catch (error) {
         if (scenario.name === "straight" || scenario.name === "tilted") {
           throw new Error(scenario.name + " clear synthetic card should be maskable: " + error.message);
