@@ -151,7 +151,7 @@ export const setExtraCities = (list: readonly City[]) => {
 };
 export const findCity = (name: string): City | undefined => {
   const key = name.trim().toLowerCase();
-  return CITIES.find((c) => c.name.toLowerCase() === key) ?? extraCities.find((c) => c.name.toLowerCase() === key);
+  return extraCities.find((c) => c.name.toLowerCase() === key) ?? CITIES.find((c) => c.name.toLowerCase() === key);
 };
 export const areasOf = (city: string): readonly string[] =>
   findCity(city)?.areas ?? [];
