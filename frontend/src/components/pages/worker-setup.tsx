@@ -177,7 +177,7 @@ export function WorkerSetupPage() {
   const optionalIsOpen = (key: string, value?: string | number | boolean) => Boolean(optionalOpen[key] || value);
   const [dob, setDob] = useState(me?.dateOfBirth ?? "");
   // A new worker gives a government ID here. Once it is on file it is locked (support can change it).
-  const [idType, setIdType] = useState<IdType>(state.verification?.idType ?? "Aadhaar");
+  const [idType, setIdType] = useState<IdType>(state.verification?.idType && state.verification.idType !== "Aadhaar" ? state.verification.idType : "PAN");
   const [idNumber, setIdNumber] = useState("");
   const [idImage, setIdImage] = useState("");
   const [liveSelfie, setLiveSelfie] = useState("");
