@@ -79,6 +79,19 @@ function isCovered(canvas: HTMLCanvasElement, box: TestBox) {
   const data = canvas.getContext("2d")!.getImageData(box.x, box.y, box.width, box.height).data;
   return data.some((value, index) => index % 4 === 0 && value === 0);
 }
+function rotateBox(box: TestBox, degrees: number, width: number, height: number): TestBox {
+  const radians = degrees * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+  const points = [
+    [box.x, box.y], [box.x + box.width, box.y],
+    [box.x, box.y + box.height], [box.x + box.width, box.y + box.height],
+  ].map(([x, y]) => {
+    const dx = x! - width / 2, dy = y! - height / 2;
+    return { x: cos * dx - sin * dy + width / 2, y: sin * dx + cos * dy + height / 2 };
+  });
+  const xs = points.map(point => point.x), ys = points.map(point => point.y);
+  const left = Math.floor(Math.min(...xs)), top = Math.floor(Math.min(...ys));
+  return { x: left, y: top, width: Math.ceil(Math.max(...xs)) - left, height: Math.ceil(Math.max(...ys)) - top };
+}
 
 describe("Aadhaar OCR checksum gate", () => {
   it("accepts a synthetic checksum-valid number (not a real person's Aadhaar)", () => {
@@ -129,7 +142,9 @@ describe("Aadhaar word-box masking output pixels", () => {
       { x: 94, y: 35, width: 28, height: 12 },
     ];
     const canvas = makeCard(boxes);
-    const worker = workerWith(new Map([[ocrCall, ocrWords(boxes)]]));
+    const degrees = ocrCall === 1 ? -8 : ocrCall === 5 ? 180 : 0;
+    const ocrBoxes = degrees ? boxes.map(box => rotateBox(box, degrees, canvas.width, canvas.height)) : boxes;
+    const worker = workerWith(new Map([[ocrCall, ocrWords(ocrBoxes)]]));
     const result = await maskAadhaarCanvas(canvas, worker);
     expect(result?.last4).toBe("4327");
     expect(boxes.slice(0, 2).every(box => isBlack(canvas, box))).toBe(true);
