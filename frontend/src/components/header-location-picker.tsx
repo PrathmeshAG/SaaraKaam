@@ -390,7 +390,8 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     {open && typeof document !== "undefined" && createPortal(
       <div className="area-picker-root">
         <button type="button" aria-label="Close location picker" className="area-picker-overlay" onClick={closePicker} />
-        <section ref={dialogRef} className="area-picker-dialog" style={{ top: dialogPosition.top + "px", left: dialogPosition.left + "px", maxHeight: dialogPosition.maxHeight + "px" }} role="dialog" aria-modal="true" aria-labelledby="area-picker-title" tabIndex={-1}>
+        <section ref={dialogRef} className="area-picker-dialog" style={typeof window !== "undefined" && window.innerWidth >= 768 ? { top: dialogPosition.top + "px", left: dialogPosition.left + "px", maxHeight: dialogPosition.maxHeight + "px" } : undefined} role="dialog" aria-modal="true" aria-labelledby="area-picker-title" tabIndex={-1}>
+          <div className="area-picker-handle" aria-hidden="true" />
           <div className="area-picker-top">
             <div className="area-picker-heading"><strong id="area-picker-title">Change location</strong></div>
             <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={closePicker}><X size={18} /></Button>
