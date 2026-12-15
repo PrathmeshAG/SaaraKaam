@@ -11084,7 +11084,7 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 @media (max-width: 767px) {
   .location-chip { flex: 0 1 180px; width: 180px; min-width: 130px; max-width: 50vw; }
   .area-picker-root { display: block; padding: 0; }
-  .area-picker-dialog { position: fixed; top: auto; right: 0; bottom: var(--area-picker-viewport-bottom, 0px); left: 0; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 9px; width: 100%; height: auto; min-height: min(320px, calc(var(--area-picker-viewport-height, 100dvh) - 24px)); max-height: min(65dvh, calc(var(--area-picker-viewport-height, 100dvh) - 24px)); border: 0; border-radius: 22px 22px 0 0; padding: 8px 16px max(14px, env(safe-area-inset-bottom)); }
+  .area-picker-dialog { position: fixed; top: auto; right: 0; bottom: var(--area-picker-viewport-bottom, 0px); left: 0; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 9px; width: 100%; height: auto; min-height: min(320px, calc(var(--area-picker-viewport-height, 100dvh) - 24px)); max-height: min(400px, 65dvh, calc(var(--area-picker-viewport-height, 100dvh) - 24px)); border: 0; border-radius: 22px 22px 0 0; padding: 8px 16px max(14px, env(safe-area-inset-bottom)); }
   .area-picker-handle { display: block; justify-self: center; width: 36px; height: 4px; margin: 0 0 3px; border-radius: 99px; background: #c7d2d9; }
   .area-picker-top { min-height: 34px; }
   .area-picker-actions { grid-template-columns: minmax(0, 1fr); gap: 7px; }
