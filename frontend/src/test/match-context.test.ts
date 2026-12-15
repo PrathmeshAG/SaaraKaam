@@ -29,8 +29,8 @@ describe.each([
   });
 });
 
-it("falls back to the profile when nothing is picked in the header", () => {
+it("does not fall back to the profile when no browse location is picked", () => {
   expect(matchContext({ city: "Nagpur", locality: "Sadar", lat: 21.1, lng: 79.0 }, null)).toEqual({
-    city: "Nagpur", area: "Sadar", lat: 21.1, lng: 79.0,
+    city: "", area: "", lat: undefined, lng: undefined,
   });
 });
