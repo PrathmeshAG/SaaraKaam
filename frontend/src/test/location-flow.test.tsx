@@ -171,7 +171,7 @@ describe("single location flow", () => {
     });
     render(<HeaderLocationPicker />);
     expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
-    expect(await screen.findByText(/Abhi aapke area me service nahi hai\\. Nearest:/)).toBeTruthy();
+    expect(await screen.findByText(/Abhi aapke area me service nahi hai\. Nearest:/)).toBeTruthy();
     expect(readBrowseCity()).toBe("");
     expect(readSavedBrowseLocation()).toBeNull();
     expect(screen.getByRole("button", { name: "Change locality. Currently Choose location" })).toBeTruthy();
