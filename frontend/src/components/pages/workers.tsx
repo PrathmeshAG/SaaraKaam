@@ -17,7 +17,7 @@ import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
-import { getServiceUrl, useBrowseLocation } from "@/lib/browse-location";
+import { getServiceUrl, useBrowseLocation, writeBrowseCity } from "@/lib/browse-location";
 import { DEFAULT_AREA } from "@/lib/geo";
 import {
   SORTS,
@@ -73,6 +73,7 @@ export function WorkersPage({
   // Location is managed from the shared header city selector on this page.
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
   useEffect(() => {
+    if (cityOverride?.trim() && !browse) { writeBrowseCity(cityOverride.trim()); return; }
     const selectedCity = cityOverride?.trim() || browse?.city || "";
     const next = matchContext(browse, cityOverride);
       setCustomerArea(next.area === DEFAULT_AREA ? "" : next.area);
