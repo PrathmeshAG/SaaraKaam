@@ -25,7 +25,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { cleanText } from "@/lib/contact";
 import { SocialLinks } from "@/components/social-links";
-import { BrandLogo } from "@/components/brand";
+import { BrandSymbol } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
 import { IncomingRequests } from "@/components/incoming-requests";
 import { PrivateGate } from "@/components/private-gate";
@@ -318,7 +318,10 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       <footer className="v2-footer">
         <div className="v2-footer-inner">
           <div className="v2-footer-brand">
-            <span className="v2-footer-logo-badge"><BrandLogo size={30} /></span>
+            <div className="v2-footer-brand-lockup">
+              <span className="v2-footer-logo-badge"><BrandSymbol size={30} /></span>
+              <span className="brand-word">Saara<span>Kaam</span></span>
+            </div>
             <p>{businessFlowAccess ? "Local people, good work. Book trusted workmen and find jobs near you." : "Local people, good work. Book trusted workmen for everyday services near you."}</p>
             <SocialLinks />
             {!apiEnabled && <small>Demo mode: sample data.</small>}

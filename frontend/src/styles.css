@@ -11363,3 +11363,59 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     border-radius: 12px;
   }
 }
+
+
+/* Footer-only refinement: isolate the white badge to the symbol and use the reference midnight-charcoal teal. */
+.v2-footer {
+  background:
+    radial-gradient(ellipse at 16% 0%, rgb(34 75 79 / 32%), transparent 54%),
+    linear-gradient(135deg, #0F1A28 0%, #10232D 58%, #0B2026 100%) !important;
+}
+.v2-footer .v2-footer-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+}
+.v2-footer .v2-footer-logo-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  padding: 8px;
+  border: 1px solid rgb(255 255 255 / 82%);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 18%);
+}
+.v2-footer .v2-footer-logo-badge .brand-svg {
+  display: block;
+  box-sizing: content-box;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.v2-footer .v2-footer-brand-lockup > .brand-word {
+  display: inline-block;
+  color: #fff !important;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.v2-footer .v2-footer-brand-lockup > .brand-word > span {
+  color: #2DD49A !important;
+}
+@media (max-width: 760px) {
+  .v2-footer .v2-footer-logo-badge {
+    padding: 7px;
+    border-radius: 11px;
+  }
+  .v2-footer .v2-footer-brand-lockup {
+    gap: 10px;
+  }
+}
