@@ -52,6 +52,10 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   }, []);
 
   useEffect(() => {
+    if (!autoPrompt) window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
+  }, [autoPrompt]);
+
+  useEffect(() => {
     const path = window.location.pathname;
     const nonCustomerRoute = /^\/(?:worker(?:\/|$)|admin(?:\/|$)|business(?:\/|$)|login(?:\/|$)|register(?:\/|$))/.test(path);
     if (!autoPrompt || autoStarted.current || nonCustomerRoute) return;
