@@ -125,7 +125,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
           setBusy(false);
           setPermissionPrompt(true);
         }
-      }, 3000);
+      }, 12000);
       navigator.geolocation.getCurrentPosition(
         (position) => {
           settled = true;
