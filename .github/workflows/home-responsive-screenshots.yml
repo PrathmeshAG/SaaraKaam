@@ -160,6 +160,13 @@ jobs:
               const context = await browser.newContext({ viewport: { width: item.width, height: item.height }, deviceScaleFactor: 1 });
               if (item.state === "granted") await context.grantPermissions(["geolocation"], { origin: "http://127.0.0.1:8080" });
               await context.addInitScript((state) => {
+                const storageKey = "sab-kaam-prototype-v3";
+                const stored = JSON.parse(localStorage.getItem(storageKey) || "{}");
+                localStorage.setItem(storageKey, JSON.stringify({
+                  ...stored,
+                  signedIn: false,
+                  profile: { ...(stored.profile || {}), role: "Looking for work" },
+                }));
                 Object.defineProperty(navigator, "permissions", {
                   configurable: true,
                   value: { query: async () => ({ state, addEventListener() {}, removeEventListener() {} }) },
