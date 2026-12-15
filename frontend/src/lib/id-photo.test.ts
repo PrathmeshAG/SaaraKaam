@@ -67,6 +67,7 @@ function ocrWords(boxes: TestBox[], confidence = 96) {
 function workerWith(wordsByCall: Map<number, ReturnType<typeof ocrWords>>) {
   let calls = 0;
   return {
+    setParameters: async () => undefined,
     recognize: async () => ({ data: { words: wordsByCall.get(calls++) ?? [] } }),
   };
 }
@@ -162,7 +163,7 @@ describe("Aadhaar word-box masking output pixels", () => {
     ];
     const canvas = makeCard(boxes);
     const words = ocrWords(boxes, 20);
-    const worker = { recognize: async () => ({ data: { words } }) };
+    const worker = { setParameters: async () => undefined, recognize: async () => ({ data: { words } }) };
     expect(await maskAadhaarCanvas(canvas, worker)).toBeNull();
     expect(boxes.every(box => !isCovered(canvas, box))).toBe(true);
   });
