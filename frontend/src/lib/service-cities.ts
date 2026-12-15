@@ -103,7 +103,8 @@ export function resolveServiceCityForPlace(point: Point, areaName = ""): { city:
   if (areaCity) return { city: areaCity, km: Math.round(haversineKm(point, areaCity)) };
   return cityForPoint(point);
 }
-\n/** The closest live city, however far. For a helpful "nearest live city is ..." message. */
+
+/** The closest live city, however far. For a helpful "nearest live city is ..." message. */
 export function nearestLiveCity(point: Point): { city: ServiceCity; km: number } | null {
   let best: { city: ServiceCity; km: number } | null = null;
   for (const c of registry) {
