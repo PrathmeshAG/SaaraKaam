@@ -52,7 +52,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   }, []);
 
   useEffect(() => {
-    if (!autoPrompt) window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
+    if (!autoPrompt) finishLocationStep();
   }, [autoPrompt]);
 
   useEffect(() => {
