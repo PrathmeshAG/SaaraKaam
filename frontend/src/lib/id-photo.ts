@@ -155,6 +155,26 @@ function findNumberHits(words: OcrWord[], width: number, height: number): Number
   }
   return hits;
 }
+function hasReadableEightDigitRun(words: OcrWord[], width: number, height: number, selectedFirstEight: string) {
+  for (const axis of ["horizontal", "vertical"] as const) {
+    for (const track of alignedTracks(words, axis, width, height)) {
+      let run = "";
+      let previous: Box | undefined;
+      for (const entry of track) {
+        if (previous) {
+          const gap = axis === "horizontal" ? entry.box.x - (previous.x + previous.width) : entry.box.y - (previous.y + previous.height);
+          const limit = (axis === "horizontal" ? Math.max(entry.box.height, previous.height) : Math.max(entry.box.width, previous.width)) * 3;
+          if (gap > limit || gap < -limit) run = "";
+        }
+        run += (entry.word.text ?? "").replace(/\D/g, "");
+        if (run.includes(selectedFirstEight) || /\d{8,}/.test(run)) return true;
+        if (run.length > 24) run = run.slice(-24);
+        previous = entry.box;
+      }
+    }
+  }
+  return false;
+}
 function mapBoxToSource(box: Box, source: HTMLCanvasElement, rotated: HTMLCanvasElement, degrees: number, scale: number): Box {
   const radians = degrees * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
   const points = [
@@ -261,7 +281,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   if (!verifyBlackPixels(source, uniqueMasks)) return null;
   let residualDigits = false;
   await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
-    if (words.some(word => /\d{8,}/.test((word.text ?? "").replace(/\D/g, "")))) residualDigits = true;
+    if (hasReadableEightDigitRun(words, rotated.width, rotated.height, selectedDigits.slice(0, 8))) residualDigits = true;
     if (findNumberHits(words, rotated.width, rotated.height).some(hit => hit.digits === selectedDigits)) residualDigits = true;
     if (words.some(word => {
       if (!/\d/.test(word.text ?? "")) return false;
