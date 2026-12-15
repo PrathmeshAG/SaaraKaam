@@ -23,6 +23,22 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const [notice, setNotice] = useState("");
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const sequence = useRef(0);
+  const chipRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const [dialogPosition, setDialogPosition] = useState({ top: 72, left: 24, maxHeight: 620 });
+
+  const finishLocationStep = () => {
+    try {
+      sessionStorage.setItem("sk-location-flow-complete", "1");
+      sessionStorage.removeItem("sk-location-flow-attempted");
+    } catch { /* Session storage can be unavailable in private browsing. */ }
+    window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
+  };
+  const closePicker = () => {
+    setOpen(false);
+    setPermissionPrompt(false);
+    finishLocationStep();
+  };
 
   useEffect(() => {
     const openPicker = () => {
@@ -37,43 +53,89 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
 
   useEffect(() => {
     const path = window.location.pathname;
-    const nonCustomerRoute = /^\/(?:worker(?:\/|$)|admin(?:\/|$)|business(?:\/|$)|jobs(?:\/|$)|login(?:\/|$)|register(?:\/|$))/.test(path);
-    if (!autoPrompt || autoStarted.current || nonCustomerRoute || path.includes("-in-")) return;
+    const nonCustomerRoute = /^\/(?:worker(?:\/|$)|admin(?:\/|$)|business(?:\/|$)|login(?:\/|$)|register(?:\/|$))/.test(path);
+    if (!autoPrompt || autoStarted.current || nonCustomerRoute) return;
     autoStarted.current = true;
-    if (readSavedBrowseLocation()?.source === "manual") return;
+    try {
+      if (sessionStorage.getItem("sk-location-flow-complete") === "1") {
+        window.dispatchEvent(new Event("saarakaam:location-flow-complete"));
+        return;
+      }
+      if (sessionStorage.getItem("sk-location-flow-attempted") === "1") {
+        setNotice(LOCATION_GUIDANCE);
+        setOpen(true);
+        return;
+      }
+    } catch { /* Continue without session storage. */ }
+    if (readSavedBrowseLocation()?.source === "manual") {
+      finishLocationStep();
+      return;
+    }
     const showChangeDialog = (message = LOCATION_GUIDANCE) => {
       clearGpsBrowseLocation();
+      setPermissionPrompt(false);
       setNotice(message);
       setOpen(true);
     };
-    if (!navigator.geolocation || !navigator.permissions?.query) {
+    const requestNativeLocation = () => {
+      if (!navigator.geolocation) {
+        showChangeDialog();
+        return;
+      }
+      try { sessionStorage.setItem("sk-location-flow-attempted", "1"); } catch { /* no-op */ }
+      let settled = false;
+      const fallback = window.setTimeout(() => {
+        if (!settled) {
+          setBusy(false);
+          setPermissionPrompt(true);
+        }
+      }, 3000);
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          settled = true;
+          window.clearTimeout(fallback);
+          setPermissionPrompt(false);
+          void applyGpsPoint({ lat: position.coords.latitude, lng: position.coords.longitude }, true);
+        },
+        (error) => {
+          settled = true;
+          window.clearTimeout(fallback);
+          setBusy(false);
+          const message = error.code === 1 ? LOCATION_GUIDANCE : "Location unavailable. Search for your area instead.";
+          showChangeDialog(message);
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+      );
+    };
+    if (!navigator.geolocation) {
       showChangeDialog();
       return;
     }
+    if (!navigator.permissions?.query) {
+      requestNativeLocation();
+      return;
+    }
     void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
-      if (readSavedBrowseLocation()?.source === "manual") return;
-      if (permission.state === "granted") {
-        void detectLocation(true);
-      } else if (permission.state === "prompt") {
-        clearGpsBrowseLocation();
-        setOpen(false);
-        setPermissionPrompt(true);
+      if (readSavedBrowseLocation()?.source === "manual") {
+        finishLocationStep();
+      } else if (permission.state === "granted" || permission.state === "prompt") {
+        requestNativeLocation();
       } else {
-        showChangeDialog();
+        showChangeDialog(LOCATION_GUIDANCE);
       }
-    }).catch(() => showChangeDialog());
+    }).catch(() => requestNativeLocation());
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPrompt]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !permissionPrompt) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const viewport = window.visualViewport;
     const syncViewport = () => {
       if (!viewport) return;
-      document.documentElement.style.setProperty("--area-picker-viewport-height", `${viewport.height}px`);
-      document.documentElement.style.setProperty("--area-picker-viewport-bottom", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+      document.documentElement.style.setProperty("--area-picker-viewport-height", viewport.height + "px");
+      document.documentElement.style.setProperty("--area-picker-viewport-bottom", Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + "px");
     };
     syncViewport();
     viewport?.addEventListener("resize", syncViewport);
@@ -85,6 +147,72 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       document.documentElement.style.removeProperty("--area-picker-viewport-height");
       document.documentElement.style.removeProperty("--area-picker-viewport-bottom");
     };
+  }, [open, permissionPrompt]);
+
+  useEffect(() => {
+    if (!open) return;
+    const updatePosition = () => {
+      const chip = chipRef.current;
+      if (!chip) {
+        setDialogPosition({ top: 72, left: 24, maxHeight: Math.min(620, window.innerHeight - 88) });
+        return;
+      }
+      let rect = chip.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > window.innerHeight) {
+        window.scrollTo({ top: 0, behavior: "auto" });
+        window.requestAnimationFrame(() => {
+          rect = chip.getBoundingClientRect();
+          const width = Math.min(560, window.innerWidth - 40);
+          const left = Math.max(20, Math.min(rect.left, window.innerWidth - width - 20));
+          const top = Math.max(16, Math.min(rect.bottom + 8, window.innerHeight - 180));
+          setDialogPosition({ top, left, maxHeight: Math.max(180, Math.min(620, window.innerHeight - top - 16)) });
+        });
+        return;
+      }
+      const width = Math.min(560, window.innerWidth - 40);
+      const left = Math.max(20, Math.min(rect.left, window.innerWidth - width - 20));
+      const top = Math.max(16, Math.min(rect.bottom + 8, window.innerHeight - 180));
+      setDialogPosition({ top, left, maxHeight: Math.max(180, Math.min(620, window.innerHeight - top - 16)) });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    const observer = typeof ResizeObserver !== "undefined" && chipRef.current ? new ResizeObserver(updatePosition) : null;
+    if (chipRef.current) observer?.observe(chipRef.current);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+      observer?.disconnect();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusable = () => [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')];
+    focusable()[0]?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closePicker();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) { event.preventDefault(); return; }
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
   useEffect(() => {
@@ -134,6 +262,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     setQuery("");
     setSuggestions([]);
     setOpen(false);
+    finishLocationStep();
     if (!quiet) toast.success(`Showing workers near ${value.area ? value.area + ", " : ""}${value.city}`);
   };
 
@@ -253,18 +382,18 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       </div>,
       document.body,
     )}
-    <button type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`} aria-expanded={open} onClick={() => openChangeLocation()}>
+    <button ref={chipRef} type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`} aria-expanded={open} onClick={() => openChangeLocation()}>
       <span className="location-dot" />
       <span className="location-text"><strong title={label}>{label}</strong><small>Find workers</small></span>
       <span aria-hidden="true">⌄</span>
     </button>
     {open && typeof document !== "undefined" && createPortal(
       <div className="area-picker-root">
-        <button type="button" aria-label="Close location picker" className="area-picker-overlay" onClick={() => setOpen(false)} />
-        <section className="area-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="area-picker-title">
+        <button type="button" aria-label="Close location picker" className="area-picker-overlay" onClick={closePicker} />
+        <section ref={dialogRef} className="area-picker-dialog" style={{ top: dialogPosition.top + "px", left: dialogPosition.left + "px", maxHeight: dialogPosition.maxHeight + "px" }} role="dialog" aria-modal="true" aria-labelledby="area-picker-title" tabIndex={-1}>
           <div className="area-picker-top">
             <div className="area-picker-heading"><strong id="area-picker-title">Change location</strong></div>
-            <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
+            <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={closePicker}><X size={18} /></Button>
           </div>
           <div className="area-picker-actions">
             <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={() => void detectLocation(false)}>
