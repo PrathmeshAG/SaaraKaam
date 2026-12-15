@@ -33,7 +33,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     const chip = chipRef.current;
     if (!chip) return;
     const rect = chip.getBoundingClientRect();
-    if (rect.bottom < 0 || rect.top > window.innerHeight) window.scrollTo({ top: 0, behavior: "auto" });
+    if (rect.top < 0 || rect.bottom > window.innerHeight) window.scrollTo({ top: 0, behavior: "auto" });
   };
 
   const finishLocationStep = () => {
@@ -194,7 +194,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         return;
       }
       let rect = chip.getBoundingClientRect();
-      if (rect.bottom < 0 || rect.top > window.innerHeight) {
+      if (rect.top < 0 || rect.bottom > window.innerHeight) {
         window.scrollTo({ top: 0, behavior: "auto" });
         window.requestAnimationFrame(() => {
           rect = chip.getBoundingClientRect();
