@@ -50,8 +50,9 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   };
 
   useEffect(() => {
+    if (!autoPrompt) return;
     const openPicker = () => {
-      if (autoPrompt && (startupPending.current || !autoStarted.current)) {
+      if (startupPending.current || !autoStarted.current) {
         pendingPickerOpen.current = true;
         return;
       }
@@ -394,6 +395,8 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
 
   const sameAreaAndCity = Boolean(current?.area && current.area.trim().toLocaleLowerCase() === current.city.trim().toLocaleLowerCase());
   const label = current?.area && !sameAreaAndCity ? `${current.area.trim()}, ${current.city.trim()}` : current?.city?.trim() || "Choose location";
+
+  if (!autoPrompt) return null;
 
   return <>
     {permissionPrompt && typeof document !== "undefined" && createPortal(
