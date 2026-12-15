@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { locate } from "@/lib/place";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
 import { clearGpsBrowseLocation, readSavedBrowseLocation, useBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
-import { cityForPoint, nearestLiveCity, resolveServiceCityForPlace } from "@/lib/service-cities";
+import { nearestLiveCity, resolveServiceCityForPlace } from "@/lib/service-cities";
 
 type Suggestion = { id: string; primary: string; secondary: string; prediction: google.maps.places.PlacePrediction };
 const LOCATION_GUIDANCE = "Location band hai. Address bar ke pin icon se Allow karo, ya neeche area search karo.";
