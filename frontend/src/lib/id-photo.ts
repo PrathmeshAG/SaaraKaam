@@ -175,13 +175,12 @@ async function inspectWords(canvas: HTMLCanvasElement, worker: OcrWorker) {
   return wordsFrom(data);
 }
 export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker) {
-  const masks: Box[] = [], last4 = new Set<string>(), allLast4 = new Set<string>();
+  const masks: Box[] = [], last4 = new Set<string>();
   let confidentValidMatch = false;
   for (const angle of [0, -8, 8, -90, 90, 180, -4, 4]) {
     const rotated = rotateCanvas(source, angle), words = await inspectWords(rotated, worker);
     const hits = findNumberHits(words, rotated.width, rotated.height);
     for (const hit of hits) {
-      allLast4.add(hit.digits.slice(-4));
       if (hit.valid && hit.confident) { last4.add(hit.digits.slice(-4)); confidentValidMatch = true; }
       for (const box of hit.boxes) {
         const mapped = mapBoxToSource(box, source, rotated, angle);
@@ -196,7 +195,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
       }
     }
   }
-  if (!masks.length || !confidentValidMatch || last4.size !== 1 || allLast4.size !== 1) return null;
+  if (!masks.length || !confidentValidMatch || last4.size !== 1) return null;
   const uniqueMasks = [...new Map(masks.map(box => [
     [box.x, box.y, box.width, box.height].join(":"), box,
   ])).values()];
