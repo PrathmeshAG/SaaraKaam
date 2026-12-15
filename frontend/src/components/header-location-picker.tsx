@@ -171,7 +171,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       setNotice(/blocked|denied|permission/i.test(raw)
         ? "Browser settings me location allow karo ya upar search se area chuno."
         : raw || "Location unavailable. Search for your area instead.");
-      if (automatic) {
+      if (automatic && window.location.pathname === "/") {
         clearGpsBrowseLocation();
         try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
         setOpen(true);
