@@ -125,7 +125,8 @@ describe("single location flow", () => {
     expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 
-  it("does not save GPS coordinates outside every live service radius", async () => {
+  it("clears a stale GPS city when the current point is outside every live service radius", async () => {
+    writeBrowseLocation({ city: "Nagpur", area: "", state: "Maharashtra", lat: 21.1458, lng: 79.0882, source: "gps" });
     vi.stubGlobal("navigator", {
       permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) },
       geolocation: { getCurrentPosition: vi.fn((success: PositionCallback) => success({
