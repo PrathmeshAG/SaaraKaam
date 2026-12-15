@@ -145,6 +145,26 @@ describe("single location flow", () => {
     expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 
+  it("locks background scrolling, traps dialog focus, and closes on Escape", async () => {
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) },
+      geolocation: { getCurrentPosition: vi.fn() },
+    });
+    render(<HeaderLocationPicker />);
+    const dialog = await screen.findByRole("dialog", { name: "Change location" });
+    expect(document.body.style.overflow).toBe("hidden");
+    const first = dialog.querySelector<HTMLButtonElement>(".area-picker-close");
+    const last = dialog.querySelector<HTMLInputElement>("#header-area-search");
+    expect(first).toBeTruthy();
+    expect(last).toBeTruthy();
+    last!.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Change location" })).toBeNull();
+    expect(document.body.style.overflow).not.toBe("hidden");
+  });
+
   it("shows the Change location dialog when the browser blocks a granted geolocation request", async () => {
     vi.stubGlobal("navigator", {
       permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) },
