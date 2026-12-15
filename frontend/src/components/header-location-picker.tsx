@@ -120,6 +120,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const save = (value: BrowseLocation, quiet = false, source: "manual" | "gps" = "manual") => {
     const savedValue = { ...value, source };
     if (!writeBrowseLocation(savedValue)) { toast.error("Could not save this browse location."); return; }
+    setPermissionPrompt(false);
     setQuery("");
     setSuggestions([]);
     setOpen(false);
