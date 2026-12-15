@@ -11277,3 +11277,54 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .worker-finished-charge > div { display: inline-flex; align-items: baseline; gap: .35rem; }
 .worker-finished-charge dt { color: hsl(var(--muted-foreground)); }
 @media (max-width: 767px) { .worker-finished-grid { grid-template-columns: minmax(0, 1fr); } }
+
+
+/* Customer location permission prompt and restored modal layout. */
+.location-permission-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 52%);
+}
+.location-permission-dialog {
+  display: grid;
+  width: min(360px, calc(100vw - 40px));
+  gap: 12px;
+  border: 1px solid rgb(1 52 94 / 12%);
+  border-radius: 16px;
+  padding: 22px;
+  background: #fff;
+  color: #01345e;
+  box-shadow: 0 22px 70px rgb(1 35 62 / 24%);
+  text-align: center;
+}
+.location-permission-dialog h2 {
+  margin: 0 0 4px;
+  color: #01345e;
+  font-size: 18px;
+  font-weight: 800;
+}
+.location-permission-dialog > button { width: 100%; min-height: 44px; }
+@media (min-width: 768px) {
+  .area-location-popover {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(560px, calc(100vw - 40px)) !important;
+    max-height: min(620px, calc(100dvh - 48px)) !important;
+  }
+}
+@media (max-width: 767px) {
+  .area-picker-mobile-sheet {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    height: min(680px, 88dvh);
+    max-height: 88dvh;
+  }
+  .area-picker-mobile-sheet .area-picker-or { justify-self: center; line-height: 1; }
+}
