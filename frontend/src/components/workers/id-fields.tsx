@@ -39,8 +39,8 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
     if (!file) return;
     processing(true); setProblem(""); setProgress(0); onImage("");
     try {
-      if (idType === "Aadhaar") { const result = await createAadhaarMaskDraft(file, setProgress); onImage(result.image); onIdNumber(result.last4); setScanAttempts(0); }
-      else onImage(await compressIdPhoto(file));
+      if (idType === "Aadhaar") throw new Error("Aadhaar verification is temporarily unavailable. Please choose another accepted ID.");
+      onImage(await compressIdPhoto(file));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not process this photo.";
       setProblem(message); if (message === "Card seedha rakho, achhi roshni mein dobara photo lo." || message === "Support se contact karo") setScanAttempts(value => value + 1);
