@@ -528,7 +528,6 @@ function ServiceCategoryHub({ categories, workers, query, onQueryChange, onChoos
   const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" || event.button !== 0 || !railRef.current) return;
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, scrollLeft: railRef.current.scrollLeft, active: true, moved: false };
-    event.currentTarget.setPointerCapture(event.pointerId);
   };
   const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!dragRef.current.active || dragRef.current.pointerId !== event.pointerId || !railRef.current) return;
@@ -628,7 +627,7 @@ function ServiceCategoryHub({ categories, workers, query, onQueryChange, onChoos
                 onPointerCancel={stopDrag}
                 onClickCapture={stopClickAfterDrag}
               >
-                {popular.map((item) => <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-popular-card">
+                {popular.map((item) => <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-popular-card" style={{ cursor: "pointer" }}>
                   <CategoryArtwork category={item} variant="popular" /><span className="workers-popular-shade" aria-hidden="true" />
                   <span className="workers-popular-copy"><strong>{item.name}</strong>{item.subtitle?.trim() && <small>{item.subtitle}</small>}</span>
                 </button>)}
