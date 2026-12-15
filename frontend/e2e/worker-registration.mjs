@@ -5,9 +5,7 @@ const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 try {
 
-const viewports = process.env.DESKTOP_DIAGNOSTICS_ONLY === "1"
-  ? [{ width: 1440, height: 900 }]
-  : [{ width: 390, height: 844 }, { width: 1440, height: 900 }];
+const viewports = [{ width: 390, height: 844 }, { width: 1440, height: 900 }];
 
 for (const viewport of viewports) {
   const context = await browser.newContext({ viewport });
@@ -106,9 +104,10 @@ for (const viewport of viewports) {
   // Step 2: empty location is blocked; then pin the worker's home location.
   await page.getByRole("button", { name: /^Next/ }).click();
   await page.getByText("Choose or confirm your location pin.").waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "Use my current location" }).click();
-  // GPS supplies only the pin; city and area are explicit user-entered profile text.
+  // Select the city first; changing it resets pin confirmation.
   await page.getByLabel("Your city").selectOption("Nagpur");
+  await page.getByRole("button", { name: "Use my current location" }).click();
+  // GPS supplies the pin; city and area are explicit user-entered profile text.
   await page.getByRole("button", { name: "10 km" }).click();
   await page.getByRole("radio", { name: /Only in my city/ }).check();
   await page.getByRole("button", { name: /^Next/ }).click();
