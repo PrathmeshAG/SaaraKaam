@@ -233,6 +233,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       setBusy(false);
       const raw = error instanceof Error ? error.message : "";
       const message = /blocked|denied|permission/i.test(raw) ? LOCATION_GUIDANCE : raw || "Location unavailable. Search for your area instead.";
+      if (automatic) clearGpsBrowseLocation();
       setNotice(message);
       if (automatic) openChangeLocation(message);
     }
