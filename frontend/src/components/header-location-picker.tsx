@@ -223,7 +223,7 @@ export function HeaderLocationPicker() {
         <section className="area-picker-mobile-sheet" role="dialog" aria-modal="true" aria-labelledby="area-picker-mobile-title">
           <div className="area-picker-top">
             <div className="area-picker-heading"><strong id="area-picker-mobile-title">Select your location</strong></div>
-            <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
+            <div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Not now</Button><Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button></div>
           </div>
           <div className="area-picker-search"><Search size={17} /><Input id="header-area-search-mobile" value={query} maxLength={100} autoComplete="off" placeholder="Search area, city or PIN code" onChange={(event) => setQuery(event.target.value)} /></div>
           <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={() => void detectLocation(false)}>
@@ -255,7 +255,7 @@ export function HeaderLocationPicker() {
     >
       <div className="area-picker-top">
         <div className="area-picker-heading"><strong>Change location</strong></div>
-        <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
+        <div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Not now</Button><Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button></div>
       </div>
       <div className="area-picker-actions">
         <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={() => void detectLocation(false)}>

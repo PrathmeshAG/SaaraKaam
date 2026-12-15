@@ -18,6 +18,14 @@ describe("single WorkersPage service-city destinations", () => {
     expect(nagpur?.isSupported).toBe(true);
     expect(nagpur?.location.city).toBe("Nagpur");
   });
+  it("redirects known Wardha localities to the Wardha service-city URL", () => {
+    for (const locality of ["pipri", "sawangi", "salod"]) {
+      const page = resolveSeoLandingPage(`cook-in-${locality}`);
+      expect(page?.slug).toBe("cook-in-wardha");
+      expect(page?.location.city).toBe("Wardha");
+      expect(page?.isSupported).toBe(true);
+    }
+  });
   it("accepts every configured trade and rejects unknown trades or invalid city slugs", () => {
     expect(resolveSeoLandingPage("cook-in-wardha")?.service.key).toBe("cook");
     expect(resolveSeoLandingPage("gardener-in-wardha")?.service.key).toBe("gardener");
