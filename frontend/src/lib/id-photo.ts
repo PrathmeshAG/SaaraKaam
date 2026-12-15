@@ -225,14 +225,14 @@ export async function createAadhaarMaskDraft(file: File, onProgress?: (progress:
   try {
     const image = await loadImage(file), source = await makeSourceCanvas(image), worker = await getWorker(onProgress);
     const result = await maskAadhaarCanvas(source, worker);
-    if (!result) {
-      failures += 1;
-      throw new Error(failures >= 3 ? SUPPORT : FAILURE);
-    }
+    if (!result) throw new Error(FAILURE);
     const previewUrl = encode(result.canvas);
     if (!previewUrl) throw new Error(FAILURE);
     failures = 0;
     return { image: previewUrl, last4: result.last4 };
+  } catch {
+    failures += 1;
+    throw new Error(failures >= 3 ? SUPPORT : FAILURE);
   } finally { progressHandler = undefined; }
 }
 export async function compressIdPhoto(file: File) {
