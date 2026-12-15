@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { useDemoState } from "@/lib/demo-state";
 import { SectionHeading, openHeaderLocationPicker } from "@/components/sabkaam-shell";
 import { WorkerCard } from "@/components/workers/worker-ui";
-import { sortWorkers } from "@/lib/workers";
+import { sortWorkers, tradeOf } from "@/lib/workers";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, useBrowseLocation } from "@/lib/browse-location";
 import { matchContext } from "@/lib/match-context";
@@ -361,6 +361,7 @@ function CategoryGrid({ browseCity, categories }: { browseCity: string; categori
       <div className={`home-category-grid ${hasEntered ? "is-visible" : ""}`}>
         {visibleCategories.map((trade, index) => {
           const serviceUrl = getServiceUrl(trade.slug, browseCity);
+          const pricing = tradeOf(trade.pricingLike ?? trade.slug) as { from?: number } | undefined;
           return (
           <Link
             key={trade.slug}
@@ -382,6 +383,7 @@ function CategoryGrid({ browseCity, categories }: { browseCity: string; categori
               {(trade.imageUrl) && <img src={trade.imageUrl} alt="" loading="lazy" className="home-category-image" />}
             </span>
             <span className="home-category-name">{trade.name}</span>
+            {typeof pricing?.from === "number" && <span className="home-category-price">From Rs {pricing.from.toLocaleString("en-IN")}</span>}
           </Link>
           );
         })}
