@@ -184,6 +184,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       const match = resolveServiceCityForPlace(point, area);
       if (!match) {
         const message = serviceMessage(point);
+        if (automatic) clearGpsBrowseLocation();
         setNotice(message);
         if (automatic) openChangeLocation(message);
         return;
@@ -193,6 +194,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     } catch (error) {
       const raw = error instanceof Error ? error.message : "";
       const message = /blocked|denied|permission/i.test(raw) ? LOCATION_GUIDANCE : raw || "Location unavailable. Search for your area instead.";
+      if (automatic) clearGpsBrowseLocation();
       setNotice(message);
       if (automatic) openChangeLocation(message);
     } finally {
