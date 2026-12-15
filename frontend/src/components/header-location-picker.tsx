@@ -15,7 +15,6 @@ const LOCATION_GUIDANCE = "Location band hai. Address bar ke pin icon se Allow k
 
 export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boolean } = {}) {
   const [open, setOpen] = useState(false);
-  const [permissionPrompt, setPermissionPrompt] = useState(false);
   const current = useBrowseLocation();
   const autoStarted = useRef(false);
   const startupPending = useRef(false);
@@ -42,7 +41,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   };
   const closePicker = () => {
     setOpen(false);
-    setPermissionPrompt(false);
     finishLocationStep();
   };
 
@@ -53,7 +51,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       // Ignore page-level open requests during that window so they cannot replace the Allow fallback.
       if (startupPending.current || !autoStarted.current) return;
       ensureChipVisible();
-      setPermissionPrompt(false);
       setQuery("");
       setNotice("");
       setOpen(true);
@@ -79,7 +76,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     const showChangeDialog = (message = LOCATION_GUIDANCE) => {
       startupPending.current = false;
       clearGpsBrowseLocation();
-      setPermissionPrompt(false);
       setNotice(message);
       ensureChipVisible();
       setOpen(true);
@@ -91,17 +87,19 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       }
       setBusy(true);
       let settled = false;
+      // The browser (Chrome / the phone system) shows its own permission prompt. We never draw one.
+      // If the user ignores it for a long time, just release the startup guard so the header chip
+      // and page-level "set location" buttons work again.
       const fallback = window.setTimeout(() => {
         if (!settled) {
           setBusy(false);
-          setPermissionPrompt(true);
+          startupPending.current = false;
         }
-      }, Math.max(0, Number((window as Window & { __SAARAKAAM_LOCATION_FALLBACK_MS__?: number }).__SAARAKAAM_LOCATION_FALLBACK_MS__ ?? 12000)));
+      }, 20000);
       navigator.geolocation.getCurrentPosition(
         (position) => {
           settled = true;
           window.clearTimeout(fallback);
-          setPermissionPrompt(false);
           void applyGpsPoint({ lat: position.coords.latitude, lng: position.coords.longitude }, true);
         },
         (error) => {
@@ -135,7 +133,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   }, [autoPrompt]);
 
   useEffect(() => {
-    if (!open && !permissionPrompt) return;
+    if (!open) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const viewport = window.visualViewport;
@@ -154,7 +152,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       document.documentElement.style.removeProperty("--area-picker-viewport-height");
       document.documentElement.style.removeProperty("--area-picker-viewport-bottom");
     };
-  }, [open, permissionPrompt]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -265,7 +263,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
 
   const save = (value: BrowseLocation, quiet = false, source: "manual" | "gps" = "manual") => {
     if (!writeBrowseLocation({ ...value, source })) { toast.error("Could not save this browse location."); return; }
-    setPermissionPrompt(false);
     setQuery("");
     setSuggestions([]);
     setOpen(false);
@@ -300,7 +297,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   };
 
   const openChangeLocation = (message = "") => {
-    setPermissionPrompt(false);
     setNotice(message);
     ensureChipVisible();
     setOpen(true);
@@ -339,26 +335,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     }
   };
 
-  // Called only from the Allow button or the explicit Detect action.
-  const requestLocationPermission = () => {
-    setBusy(true);
-    setNotice("");
-    if (!navigator.geolocation) {
-      setBusy(false);
-      openChangeLocation(LOCATION_GUIDANCE);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => { void applyGpsPoint({ lat: position.coords.latitude, lng: position.coords.longitude }); },
-      () => {
-        setBusy(false);
-        clearGpsBrowseLocation();
-        openChangeLocation(LOCATION_GUIDANCE);
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    );
-  };
-
   const detectLocation = async (automatic = false) => {
     setBusy(true);
     setNotice("");
@@ -382,16 +358,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   if (!autoPrompt) return null;
 
   return <>
-    {permissionPrompt && typeof document !== "undefined" && createPortal(
-      <div className="location-permission-root">
-        <section className="location-permission-dialog" role="dialog" aria-modal="true" aria-labelledby="location-permission-title">
-          <h2 id="location-permission-title">Apni location allow karein</h2>
-          <p>Nearby workers dikhane ke liye location permission allow karein.</p>
-          <Button type="button" disabled={busy} onClick={requestLocationPermission}>{busy ? "Finding location…" : "Allow location"}</Button>
-        </section>
-      </div>,
-      document.body,
-    )}
     <button ref={chipRef} type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`} aria-expanded={open} onClick={() => { startupPending.current = false; openChangeLocation(); }}>
       <span className="location-dot" />
       <span className="location-text"><strong title={label}>{label}</strong><small>Find workers</small></span>
