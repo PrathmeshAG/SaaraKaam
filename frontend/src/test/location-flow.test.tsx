@@ -8,6 +8,7 @@ import { CITIES } from "@/lib/geo";
 import { getSeoLandingPage } from "@/data/seoLocations";
 import { nearestCity } from "@/lib/ranking";
 import { readBrowseCity, readSavedBrowseLocation, writeBrowseLocation } from "@/lib/browse-location";
+import { matchContext } from "@/lib/match-context";
 import { HeaderLocationPicker } from "@/components/header-location-picker";
 import { DemoStateProvider, useDemoState } from "@/lib/demo-state";
 
@@ -101,14 +102,23 @@ describe("single location flow", () => {
   });
 
   it("does not silently fall back to an account city when no browse location is saved", () => {
-    expect(readBrowseCity("Pipri")).toBe("");
+    expect(readBrowseCity()).toBe("");
     expect(readSavedBrowseLocation()).toBeNull();
+  });
+
+  it("never treats the signed-in account city, locality or pin as customer browse location", () => {
+    expect(matchContext({ city: "Nagpur", locality: "Dharampeth", lat: 21.1458, lng: 79.0882 }, null)).toEqual({ city: "", area: "", lat: undefined, lng: undefined });
+  });
+
+  it("uses only the selected browse location for customer matching", () => {
+    const browse = { city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61, source: "manual" as const };
+    expect(matchContext({ city: "Nagpur", locality: "Dharampeth", lat: 21.1458, lng: 79.0882 }, browse)).toEqual({ city: "Wardha", area: "Pipri", lat: 20.73, lng: 78.61 });
   });
 
   it("stores a manually selected locality against its serviceable city", () => {
     expect(writeBrowseLocation({ city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61 })).toBe(true);
     expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", area: "Pipri", source: "manual" });
-    expect(readBrowseCity("Nagpur")).toBe("Wardha");
+    expect(readBrowseCity()).toBe("Wardha");
   });
 
   it("uses the nearest known city for a pin and ignores legacy worker-link city queries", () => {
