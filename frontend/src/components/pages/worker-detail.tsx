@@ -1,6 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  BriefcaseBusiness,
+  IndianRupee,
+  X,
   ArrowRight,
   BadgeCheck,
   CalendarDays,
@@ -13,12 +16,10 @@ import {
   LocateFixed,
   MessageCircle,
   Plane,
-  ShieldCheck,
   Star,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Art } from "@/components/art";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -74,6 +75,7 @@ export function WorkerDetailPage({
   useEffect(() => setNow(new Date()), []);
   // The sticky Book bar is only needed while the booking form is out of sight.
   const [panelInView, setPanelInView] = useState(false);
+  const [bookingSheetOpen, setBookingSheetOpen] = useState(false);
   useEffect(() => {
     const el = document.getElementById("book-panel");
     if (!el || !("IntersectionObserver" in window)) return;
@@ -169,13 +171,6 @@ export function WorkerDetailPage({
       eyebrow={trade?.label ?? "Worker"}
       title={worker.name}
       description={[worker.area, worker.city].filter(Boolean).join(", ") || "Location not specified"}
-      action={
-        <Button asChild variant="outline">
-          <Link to="/workers" search={{ trade: worker.trade }}>
-            <ArrowLeft size={15} /> All {trade?.label.toLowerCase()}s
-          </Link>
-        </Button>
-      }
     >
       {worker.status !== "Live" && (
         <div className="inline-alert" role="status">
@@ -183,13 +178,20 @@ export function WorkerDetailPage({
           {worker.reason && ` ${worker.reason}`}
         </div>
       )}
-      <div className="detail-grid">
-        <div className="detail-main">
+      <div className="worker-profile-layout">
+        <div className="worker-profile-back">
+          <Link to="/workers" search={{ trade: worker.trade }}>
+            <ArrowLeft size={16} /> Back to All {trade?.label.toLowerCase()}
+          </Link>
+        </div>
+        <div className="detail-grid worker-profile-grid">
+        <div className="detail-main worker-profile-main">
           <section className="detail-section wd-head">
             <div className="wd-head-top">
               <WorkerAvatar worker={worker} size={84} />
               <div className="wd-head-id">
                 <h2>{worker.name}</h2>
+                <p className="worker-profile-subtitle">{[trade?.label, worker.area, worker.city].filter(Boolean).join(" · ")}</p>
                 <div className="wd-badges">
                   {worker.verified && (
                     <span className="verified-mark">
@@ -202,27 +204,35 @@ export function WorkerDetailPage({
                 <RatingBadge worker={worker} />
               </div>
             </div>
+            {!mine && (
+              <Button variant="outline" size="sm" onClick={message} className="wd-msg">
+                <MessageCircle size={14} /> Message {first}
+              </Button>
+            )}
+            </section>
+
+          <section className="detail-section worker-profile-card worker-profile-stats">
             <dl className="wd-stats">
               <div>
-                <dt>Jobs done</dt>
+                <dt><BriefcaseBusiness size={13} /> Jobs done</dt>
                 <dd>{worker.jobsDone}</dd>
               </div>
               <div>
-                <dt>Experience</dt>
+                <dt><CalendarDays size={13} /> Experience</dt>
                 <dd>{worker.experienceYears} yrs</dd>
               </div>
               {from !== null && from > 0 && (
                 <div>
-                  <dt>Starting price</dt>
+                  <dt><IndianRupee size={13} /> Starting price</dt>
                   <dd>{formatINR(from)}</dd>
                 </div>
               )}
               <div>
-                <dt>Replies in</dt>
+                <dt><Clock3 size={13} /> Replies in</dt>
                 <dd>~{worker.responseMins} min</dd>
               </div>
               <div>
-                <dt>Visit</dt>
+                <dt><LocateFixed size={13} /> Visit</dt>
                 <dd>
                   {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
                     ? "Free"
@@ -230,60 +240,41 @@ export function WorkerDetailPage({
                 </dd>
               </div>
             </dl>
-            {!mine && (
-              <Button variant="outline" size="sm" onClick={message} className="wd-msg">
-                <MessageCircle size={14} /> Message {first}
-              </Button>
-            )}
           </section>
 
-          <section className="detail-section">
+          {(worker.bio || worker.headline || worker.skills.length > 0) && <section className="detail-section">
             <h3>About {first}</h3>
-            <p>{worker.bio || worker.headline}</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
+            {(worker.bio || worker.headline) && <p>{worker.bio || worker.headline}</p>}
+            {worker.skills.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">
               {worker.skills.map((s) => (
                 <span key={s} className="skill-chip">
                   {s}
                 </span>
               ))}
-            </div>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-              <div>
-                <dt className="text-xs text-muted-foreground">Working days</dt>
-                <dd className="font-medium">{worker.workingDays}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Hours</dt>
-                <dd className="font-medium">{worker.hours}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Availability</dt>
-                <dd className="font-medium">{now ? availabilityText(worker, now) : "…"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Work radius</dt>
-                <dd className="font-medium">Within {worker.travel.localRadiusKm} km of home</dd>
-              </div>
-              <div>
-                <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Languages size={12} /> Languages
-                </dt>
-                <dd className="font-medium">{worker.languages.join(", ")}</dd>
-              </div>
-            </dl>
-          </section>
+            </div>}
+          </section>}
 
-          <section className="detail-section">
+          {(worker.workingDays || worker.hours || now || worker.travel.localRadiusKm > 0 || worker.languages.length > 0) && <section className="detail-section worker-profile-card worker-profile-info">
+            <dl className="mt-1 grid gap-3 text-sm sm:grid-cols-3">
+              {worker.workingDays && <div><dt className="text-xs text-muted-foreground">Working days</dt><dd className="font-semibold">{worker.workingDays}</dd></div>}
+              {worker.hours && <div><dt className="text-xs text-muted-foreground">Hours</dt><dd className="font-semibold">{worker.hours}</dd></div>}
+              {now && <div><dt className="text-xs text-muted-foreground">Availability</dt><dd className="font-semibold">{availabilityText(worker, now)}</dd></div>}
+              {worker.travel.localRadiusKm > 0 && <div><dt className="text-xs text-muted-foreground">Work radius</dt><dd className="font-semibold">Within {worker.travel.localRadiusKm} km of home</dd></div>}
+              {worker.languages.length > 0 && <div><dt className="flex items-center gap-1 text-xs text-muted-foreground"><Languages size={12} /> Languages</dt><dd className="font-semibold">{worker.languages.join(", ")}</dd></div>}
+            </dl>
+          </section>}
+
+          <section className="detail-section worker-profile-card worker-profile-where">
             <h3>Where {first} works</h3>
             <div className="flex items-start gap-3 rounded-lg bg-muted/50 p-3 text-sm">
               <Plane size={18} className="mt-0.5 shrink-0 text-sky-700" />
               <div>
                 <strong>{travelLabel(worker.travel)}</strong>
                 <p className="mt-0.5 text-muted-foreground">
-                  Based in {worker.area}, {worker.city}. Goes up to {worker.travel.localRadiusKm} km
-                  inside {worker.city}.
+                  {(worker.area || worker.city) && <>Based in {[worker.area, worker.city].filter(Boolean).join(", ")}. </>}
+                  {worker.travel.localRadiusKm > 0 && <>Goes up to {worker.travel.localRadiusKm} km inside {worker.city}. </>}
                   {worker.travel.mode !== "local" &&
-                    ` For other cities, takes orders of ${formatINR(worker.travel.minOutstationOrder)} or more${
+                    `For other cities, takes orders of ${formatINR(worker.travel.minOutstationOrder)} or more${
                       worker.travel.mode === "nearby" ? ` within ${worker.travel.maxTripKm} km` : ""
                     }.`}
                   {worker.travel.outstationNote && ` ${worker.travel.outstationNote}`}
@@ -292,9 +283,9 @@ export function WorkerDetailPage({
             </div>
           </section>
 
-          <section className="detail-section">
+          {(worker.portfolio.length > 0 || (isPro(worker) && (worker.contact.instagram || worker.contact.facebook))) && <section className="detail-section worker-profile-card">
             <h3>Work and portfolio</h3>
-            {worker.portfolio.length ? (
+            {worker.portfolio.length > 0 && (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {worker.portfolio.slice(0, workPhotoLimit(worker)).map((src, i) => (
                   <button
@@ -316,10 +307,6 @@ export function WorkerDetailPage({
                   </button>
                 ))}
               </div>
-            ) : (
-              <div className={`service-card-art ${trade?.tone ?? "mint"} !h-28 rounded-lg`}>
-                <Art name={trade?.art ?? "store"} />
-              </div>
             )}
             {isPro(worker) && (
               <div className="mt-3">
@@ -329,7 +316,7 @@ export function WorkerDetailPage({
                 <SocialLinks worker={worker} />
               </div>
             )}
-          </section>
+          </section>}
 
           <Dialog open={lightboxIndex !== null} onOpenChange={(open) => !open && setLightboxIndex(null)}>
             <DialogContent className="w-[calc(100%-24px)] max-w-4xl overflow-hidden rounded-2xl border-white/15 bg-[#0b1725] p-3 text-white shadow-[0_30px_90px_rgba(0,0,0,.55)] sm:p-5">
@@ -352,7 +339,7 @@ export function WorkerDetailPage({
             </DialogContent>
           </Dialog>
 
-          <WorkerReviews worker={worker} />
+          <div className="worker-profile-card"><WorkerReviews worker={worker} /></div>
 
           <div className="detail-tools">
             <Button
@@ -395,7 +382,9 @@ export function WorkerDetailPage({
           )}
         </div>
 
-        <aside className="booking-panel" id="book-panel">
+        {bookingSheetOpen && <button type="button" className="worker-profile-backdrop" aria-label="Close booking" onClick={() => setBookingSheetOpen(false)} />}
+        <aside className={`booking-panel worker-profile-booking ${bookingSheetOpen ? "is-open" : ""}`} id="book-panel">
+          <button type="button" className="worker-profile-mobile-close" aria-label="Close booking" onClick={() => setBookingSheetOpen(false)}><X size={19} /></button>
           <span className="panel-kicker">Book {first}</span>
           {from !== null && from > 0 && <div className="service-price-large"><small className="block text-xs font-normal text-muted-foreground">Starting price</small>{formatINR(from)}</div>}
           <p className="text-xs text-muted-foreground">{from !== null && from > 0 ? "Indicative starting price. The worker will confirm the final amount; payment goes directly to the worker." : "Final price worker confirm karega."}</p>
@@ -430,30 +419,22 @@ export function WorkerDetailPage({
             </p>
           )}
         </aside>
-      </div>
+        </div>
       <div
-        className={`book-cta ${panelInView ? "is-hidden" : ""}`}
+        className={`book-cta worker-profile-cta ${panelInView ? "is-hidden" : ""}`}
         role="region"
         aria-label="Book this workman"
       >
         <div className="book-cta-text">
-          <strong>{first}</strong>
-          <span>
-            {isFreeVisit(worker, state.adminSettings.newWorkerVisits)
-              ? "Free"
-              : formatINR(visitCharge(worker))}
-          </span>
+          {from !== null && from > 0 ? <><strong>{formatINR(from)}</strong><span>Indicative starting price</span></> : <><strong>Book {first}</strong><span>Price confirmed before booking</span></>}
         </div>
         <Button
           size="lg"
-          onClick={() =>
-            document
-              .getElementById("book-panel")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" })
-          }
+          onClick={() => setBookingSheetOpen(true)}
         >
-          Book {first}
+          Book Now <ArrowRight size={15} />
         </Button>
+      </div>
       </div>
     </PageFrame>
   );
