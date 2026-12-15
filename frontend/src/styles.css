@@ -11306,3 +11306,60 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .notification-permission-root { align-items: center; padding: 20px; }
   .notification-permission-dialog { padding: 20px; }
 }
+
+
+/* Active footer theme overrides — kept in styles.css because it is the app's loaded stylesheet. */
+.v2-footer {
+  background: #062D2B !important;
+  color: #F1F7F5 !important;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+}
+.v2-footer .v2-footer-inner,
+.v2-footer .v2-footer-inner nav,
+.v2-footer .v2-footer-brand,
+.v2-footer .v2-footer-inner nav a,
+.v2-footer .social-links a {
+  color: #F1F7F5 !important;
+}
+.v2-footer .v2-footer-inner nav h3 {
+  color: #2DD49A !important;
+}
+.v2-footer .v2-footer-brand > p {
+  color: #DCEAE6 !important;
+}
+.v2-footer .v2-footer-brand small,
+.v2-footer .v2-footer-base {
+  color: #B8CBC6 !important;
+}
+.v2-footer .v2-footer-base {
+  border-top-color: rgb(255 255 255 / 18%) !important;
+}
+.v2-footer .social-links a {
+  border-color: rgb(255 255 255 / 24%);
+  background: rgb(255 255 255 / 7%);
+}
+.v2-footer .social-links a:hover {
+  border-color: #2DD49A;
+  background: rgb(45 212 154 / 12%);
+}
+.v2-footer-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  padding: 10px 14px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 14%);
+}
+.v2-footer-logo-badge .brand-lockup,
+.v2-footer-logo-badge .brand-word {
+  color: #102C4E !important;
+}
+@media (max-width: 760px) {
+  .v2-footer-logo-badge {
+    padding: 9px 12px;
+    border-radius: 12px;
+  }
+}
