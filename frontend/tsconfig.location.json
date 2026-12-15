@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/components/header-location-picker.tsx",
+    "src/lib/browse-location.ts",
+    "src/lib/service-cities.ts",
+    "src/lib/geo.ts",
+    "src/lib/place.ts",
+    "src/lib/match-context.ts",
+    "src/data/seoLocations.ts"
+  ]
+}
