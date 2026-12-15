@@ -11232,6 +11232,17 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .worker-earn-pagination > span { text-align: center; }
 }
 
+/* Desktop location picker is a centered modal dialog; mobile uses the bottom sheet below. */
+@media (min-width: 768px) {
+  .area-location-popover {
+    position: fixed !important;
+    inset: 50% auto auto 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(560px, calc(100vw - 40px));
+    max-height: min(620px, calc(100dvh - 48px));
+  }
+}
+
 /* Mobile location picker: render outside Radix's positioned popper wrapper. */
 @media (max-width: 767px) {
   .area-picker-overlay, .area-location-popover { display: none !important; }
