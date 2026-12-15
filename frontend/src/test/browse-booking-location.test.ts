@@ -4,6 +4,7 @@ import { addressLabelFields, addressLabelProblem } from "@/lib/booking-location"
 import { initialState } from "@/lib/store";
 import { sendToServer } from "@/lib/server-sync";
 import { cityForArea } from "@/lib/service-cities";
+import { areasOf } from "@/lib/geo";
 
 afterEach(() => {
   sessionStorage.clear();
@@ -50,6 +51,7 @@ describe("browse city isolation", () => {
 
   it.each(["Pipri", "Sawangi", "Salod"])("resolves %s to Wardha using the service-city area registry", (area) => {
     expect(cityForArea(area)?.name).toBe("Wardha");
+    expect(areasOf("Wardha")).toContain(area);
   });
 
   it("does not issue a profile request when browse city changes", () => {
