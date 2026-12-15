@@ -53,7 +53,7 @@ vi.mock("@/lib/browse-location", async () => {
   return { ...actual, useBrowseLocation: () => null };
 });
 vi.mock("@/lib/use-categories", () => ({ useCategories: () => ({ categories: [], loading: false }) }));
-vi.mock("@/lib/i18n", () => ({ useT: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/lib/use-now", () => ({ useNow: () => 0 }));
 
 describe("homepage and About server rendering", () => {
