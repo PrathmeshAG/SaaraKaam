@@ -214,10 +214,14 @@ describe("single location flow", () => {
     expect(screen.getByRole("button", { name: "Change locality. Currently Choose location" })).toBeTruthy();
   });
 
-  it("does not offer a Not now or skip action in the permission dialog", async () => {
+  it("does not offer a Not now or skip action in the delayed location fallback", async () => {
+    vi.useFakeTimers();
     vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) }, geolocation: { getCurrentPosition: vi.fn() } });
     render(<HeaderLocationPicker />);
-    expect(await screen.findByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(screen.getByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow location" })).toBeTruthy();
     expect(screen.queryByText(/Baad me|Not now/i)).toBeNull();
   });
