@@ -52,7 +52,7 @@ try {
       for (const group of ["2369", "8765", "4327"]) {
         const width = ctx.measureText(group).width;
         ctx.fillText(group, verticalX, 0);
-        verticalZones.push({ x: 970, y: 185 + verticalX, width: 50, height: width });
+        verticalZones.push({ x: 1000, y: 185 + verticalX, width: 50, height: width });
         verticalX += width + 10;
       }
       ctx.restore();
