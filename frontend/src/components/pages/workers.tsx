@@ -215,6 +215,7 @@ export function WorkersPage({
       (w.availableToday || Boolean(clock && isReachableNow(w, clock))),
   );
   const startUrgentBooking = () => {
+    if (!city) { window.dispatchEvent(new Event("saarakaam:open-location-picker")); return; }
     // The worker is only the booking form's starting point: the server asks everyone who can take it (Ustaad first, then
     // experienced, then new) and says "no one" itself if nobody can.
     const worker = urgentCandidates[0] ?? here[0] ?? travelling[0];
@@ -315,7 +316,7 @@ export function WorkersPage({
       {!city && <div className="grid gap-2 rounded-xl border border-dashed border-primary/30 bg-card p-4"><strong>Apni location set karo</strong><p className="text-sm text-muted-foreground">Worker listings dekhne ke liye apna area ya city chuno.</p><Button type="button" className="w-fit" onClick={() => window.dispatchEvent(new Event("saarakaam:open-location-picker"))}>Set location</Button></div>}
       {!budgetOk && <p className="form-error">Enter the job size as a number, like 15000.</p>}
 
-      {total === 0 && (
+      {total === 0 && Boolean(city) && (
         <EmptyState
           title={matchingWorkerCount > 0
             ? `${city} mein ${activeTrade.label.toLowerCase()} workers hain, lekin abhi unavailable hain`
