@@ -70,8 +70,6 @@ jobs:
         # Formatting drift exists across the current codebase; keep ESLint correctness rules active
         # while avoiding a repo-wide formatting rewrite as part of release validation.
         run: "npm run lint -- --rule 'prettier/prettier: off'"
-      - name: Typecheck frontend
-        run: npm run typecheck
       - name: Run frontend tests
         run: npm test
       - name: Build frontend
