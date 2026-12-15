@@ -86,7 +86,7 @@ describe("single location flow", () => {
   it("automatically saves the nearest service city when browser permission is already granted", async () => {
     vi.stubGlobal("navigator", {
       permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) },
-      geolocation: { getCurrentPosition: vi.fn((success: PositionCallback) => success({ coords: { latitude: 20.7453, longitude: 78.6022 } } as GeolocationPosition)) },
+      geolocation: { getCurrentPosition: vi.fn((success: PositionCallback) => success({ coords: { latitude: 20.7453, longitude: 78.6022 } } as unknown as GeolocationPosition)) },
     });
     render(<HeaderLocationPicker />);
     await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
