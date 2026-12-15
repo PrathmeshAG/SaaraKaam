@@ -83,6 +83,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         return;
       }
       try { sessionStorage.setItem("sk-location-flow-attempted", "1"); } catch { /* no-op */ }
+      setBusy(true);
       let settled = false;
       const fallback = window.setTimeout(() => {
         if (!settled) {
