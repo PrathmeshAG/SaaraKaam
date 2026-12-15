@@ -59,7 +59,6 @@ export function HeaderLocationPicker() {
       const latestSaved = readSavedBrowseLocation();
       if (latestSaved && latestSaved.source !== "gps") return;
       if (permission.state === "granted") {
-        try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
         void detectLocation(true);
       }
       else showPickerOnce();
@@ -178,7 +177,11 @@ export function HeaderLocationPicker() {
       setNotice(/blocked|denied|permission/i.test(raw)
         ? "Browser settings me location allow karo ya upar search se area chuno."
         : raw || "Location unavailable. Search for your area instead.");
-      if (automatic) { clearGpsBrowseLocation(); setOpen(true); }
+      if (automatic) {
+        clearGpsBrowseLocation();
+        try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
+        setOpen(true);
+      }
     } finally { setBusy(false); }
   };
 
