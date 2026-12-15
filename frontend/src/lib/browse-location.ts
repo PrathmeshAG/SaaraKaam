@@ -6,7 +6,7 @@ export type BrowseLocation = { city: string; area: string; state: string; lat: n
 export function readSavedBrowseLocation(): BrowseLocation | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
+    const raw = window.localStorage.getItem(BROWSE_LOCATION_KEY);
     if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
     const cookieCity = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
     if (cookieCity) { const city = decodeURIComponent(cookieCity); if (isValidCityName(city)) return { city: normalizeCityName(city), area: "", state: findCity(city)?.state ?? "", lat: null, lng: null }; }
@@ -16,7 +16,7 @@ export function readSavedBrowseLocation(): BrowseLocation | null {
 export function readBrowseCity(_profileCity = ""): string {
   if (typeof window !== "undefined") {
     try {
-      const saved = window.sessionStorage.getItem(BROWSE_CITY_KEY);
+      const saved = window.localStorage.getItem(BROWSE_CITY_KEY);
       const cookieCity = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
       const selected = saved || (cookieCity ? decodeURIComponent(cookieCity) : "");
       if (selected && isValidCityName(selected)) return normalizeCityName(selected);
@@ -33,8 +33,8 @@ export function writeBrowseLocation(value: BrowseLocation): boolean {
   if (value.lat !== null && (!Number.isFinite(value.lat) || !Number.isFinite(value.lng) || value.lat < 6 || value.lat > 38 || value.lng! < 68 || value.lng! > 98)) return false;
   if (typeof window === "undefined") return false;
   try {
-    window.sessionStorage.setItem(BROWSE_LOCATION_KEY, JSON.stringify({ ...value, city }));
-    window.sessionStorage.setItem(BROWSE_CITY_KEY, city);
+    window.localStorage.setItem(BROWSE_LOCATION_KEY, JSON.stringify({ ...value, city }));
+    window.localStorage.setItem(BROWSE_CITY_KEY, city);
     document.cookie = `saarakaam:browse-city=${encodeURIComponent(city)}; Path=/; SameSite=Lax`;
   } catch { return false; }
   window.dispatchEvent(new Event("saarakaam:browse-city-change"));
