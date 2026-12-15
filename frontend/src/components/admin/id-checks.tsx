@@ -139,7 +139,7 @@ function Row({ row }: { row: VerificationRow }) {
           <div className="grid gap-3 sm:grid-cols-3">
             {open.worker?.photo && <figure><img src={open.worker.photo} alt="Worker profile photo" className="max-h-64 w-full rounded-md border border-border object-contain"/><figcaption className="mt-1 text-xs text-muted-foreground">Profile photo</figcaption></figure>}
             {open.selfie && <figure><img src={open.selfie} alt="Private live selfie for identity review" className="max-h-64 w-full rounded-md border border-border object-contain"/><figcaption className="mt-1 text-xs text-muted-foreground">Live selfie · admin only</figcaption></figure>}
-            {open.image && <figure><a href={open.image} target="_blank" rel="noreferrer" title="Open the ID photo full size"><img src={open.image} alt={`ID photo of ${row.workerName}`} className="max-h-64 w-full rounded-md border border-border object-contain"/></a><figcaption className="mt-1 text-xs text-muted-foreground">{open.idType === "Aadhaar" ? "Masked Aadhaar front" : "ID photo"}</figcaption></figure>}
+            {open.image && <figure><img src={open.image} alt={`Private ID photo of ${row.workerName}`} className="max-h-64 w-full rounded-md border border-border object-contain"/><figcaption className="mt-1 text-xs text-muted-foreground">{open.idType === "Aadhaar" ? "Masked Aadhaar front · admin-only private response" : "ID photo · admin-only private response"}</figcaption></figure>}
           </div>
           <p>
             Call: <strong>{open.phone || "no number on profile"}</strong>. Compare the live selfie with the profile photo and ID photo. Confirm the name and last 4 digits; the Aadhaar number's first 8 digits are not available.
@@ -147,10 +147,14 @@ function Row({ row }: { row: VerificationRow }) {
         </>
       )}
       {open?.idType === "Aadhaar" && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+          <strong className="text-sm text-amber-950">Agar poora Aadhaar number ya bina chhupa photo dikhe to turant Reject karo.</strong>
+          <p className="text-sm text-amber-900">Browser auto-mask is not proof. Approve only after you have visually checked the image and confirmed the mask.</p>
+          <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Image mask review: {maskStatus ?? open.imageMaskStatus ?? "Pending"}</span>
           <Button size="sm" variant="outline" disabled={busy || maskStatus === "Confirmed"} onClick={() => void reviewMask("confirm")}>Confirm masked</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void reviewMask("reupload")}>Unmasked — delete & request re-upload</Button>
+          </div>
         </div>
       )}
       <div className="moderation-actions">

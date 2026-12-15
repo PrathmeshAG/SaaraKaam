@@ -114,6 +114,16 @@ export async function pruneMedia(userId: string, keepUrls: string[], now = Date.
   }
 }
 
+/** Delete private verification media strictly so callers can log and retry failed deletions. */
+export async function deleteMediaStrict(urls: string[], userId: string): Promise<void> {
+  for (const url of urls) {
+    if (!isOwnMedia(url, userId)) throw new Error("Refusing to delete media outside the user folder.");
+    if (!mediaEnabled()) throw new Error("R2 media storage is not configured.");
+    const res = await client().fetch(objectUrl(keyOf(url)), { method: "DELETE" });
+    if (!res.ok && res.status !== 404) throw new Error(`R2 delete failed (${res.status})`);
+  }
+}
+
 /** Best effort: remove files a worker replaced or deleted, so storage does not fill up. Never throws. */
 export async function deleteMedia(urls: string[], userId: string): Promise<void> {
   if (!mediaEnabled()) return;

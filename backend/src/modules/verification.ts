@@ -12,6 +12,8 @@ import type { BusinessDoc } from "../domain/jobs.js";
 import { HttpError } from "../core.js";
 import { bad } from "../errors.js";
 import { cleanText } from "../shared/contact.js";
+import { RateLimit } from "../domain/social.js";
+import { deleteMediaStrict } from "../media.js";
 import type { Module } from "./index.js";
 
 export type VerificationDoc = {
@@ -55,6 +57,7 @@ export type BusinessVerificationDoc = {
 const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 export const sameName = (a: string, b: string) => norm(a) === norm(b);
 const MAX_TRIES = 5;
+const aadhaarDailyLimit = new RateLimit(3, 86_400_000);
 let coreRef: Core;
 
 /** A photo of the ID as sent by the app: a small JPEG, PNG or WebP picture, as text. */
@@ -79,6 +82,8 @@ const aadhaarGovIdBody = z.object({
   idNumber: z.string().regex(/^\d{4}$/, "Enter only the last 4 Aadhaar digits."),
   nameOnId: z.string().min(2).max(80),
   maskedImage: z.string().max(650_000),
+  // This browser flag is only a UX signal, never proof that the uploaded image is masked.
+  // The admin visual confirmation recorded as imageMaskStatus === "Confirmed" is the final approval gate.
   maskConfirmed: z.literal(true),
   liveSelfie: z.string().max(650_000),
   selfieConsent: z.literal(true),
@@ -114,6 +119,8 @@ export async function submitWorkerId(core: Core, userId: string, worker: { id: s
   if (!image) throw new HttpError(400, "Add a clear ID photo.");
   const selfie = readIdImage(id.liveSelfie);
   if (!selfie || id.selfieConsent !== true) throw new HttpError(400, "Capture a live selfie and confirm consent.");
+  if (id.idType === "Aadhaar" && !aadhaarDailyLimit.allow(userId, Date.parse(core.clock()) || Date.now()))
+    throw new HttpError(429, "Aadhaar submission limit reached. You can try up to 3 times per day.");
   const doc: VerificationDoc = {
     id: userId, workerId: worker.id, workerName: worker.name, idType: id.idType, idLast4: idLast4(number),
     ...(id.idType === "Aadhaar" ? {} : { idNumberSealed: seal(number, sealSecret()) }),
@@ -302,6 +309,7 @@ export const verificationModule: Module = {
         return { ok: true, imageMaskStatus: "Confirmed" };
       }
       const note = cleanText(b.note, 200) || "The Aadhaar number is not fully masked. Please upload a corrected front-side photo.";
+      await removeAadhaarMedia(v!.id);
       await store.delete("verificationImages", v!.id);
       await store.delete("verificationSelfies", v!.id);
       await store.update("verifications", v!.id, { status: "Rejected", imageMaskStatus: "Pending", note, decidedAt: core.clock(), decidedBy: label, openedBy: "", openedAt: "" });
@@ -336,8 +344,13 @@ export const verificationModule: Module = {
       if (v!.status !== "Submitted") bad("This check was already decided.", 409);
       if (b.decision === "approve" && v!.idType === "Aadhaar" && v!.imageMaskStatus !== "Confirmed") bad("An admin must confirm the Aadhaar mask before approval.", 409);
       if (b.decision === "reject" && cleanText(b.note, 200).length < 3) bad("Write the reason so the worker knows what to fix.");
+      if (b.decision === "reject" && v!.idType === "Aadhaar") await removeAadhaarMedia(v!.id);
       const status = b.decision === "approve" ? "Approved" : "Rejected";
       await store.update("verifications", v!.id, { status, note: cleanText(b.note, 200), decidedAt: core.clock(), decidedBy: adm.label ?? "admin" });
+      if (status === "Rejected" && v!.idType === "Aadhaar") {
+        await store.delete("verificationImages", v!.id);
+        await store.delete("verificationSelfies", v!.id);
+      }
       if (status === "Approved") await core.setWorkerVerified(v!.workerId, true, adm.label ?? "admin");
       else await core.audit(adm.label ?? "admin", `ID check for ${v!.workerName} rejected`);
       await core.notify(v!.id, { userId: v!.id, kind: "worker", title: status === "Approved" ? "You are ID verified" : "ID check not approved", text: status === "Approved" ? "The verified badge now shows on your profile." : cleanText(b.note, 120), to: "/worker" });
@@ -377,6 +390,18 @@ export const verificationModule: Module = {
     };
   },
 };
+
+/** Delete any legacy R2 media reference before removing the encrypted Firestore image record. */
+async function removeAadhaarMedia(userId: string): Promise<void> {
+  const image = await coreRef.store.get<{ id: string; url?: string }>("verificationImages", userId);
+  if (!image?.url) return; // Current Aadhaar uploads are encrypted inline records, not public R2 URLs.
+  try {
+    await deleteMediaStrict([image.url], userId);
+  } catch (error) {
+    console.error("Failed to delete rejected Aadhaar media from R2", error);
+    throw new HttpError(502, "Could not securely delete the Aadhaar image. Please retry the rejection.");
+  }
+}
 
 const pub = (v: VerificationDoc) => ({
   idType: v.idType, idLast4: v.idLast4, nameOnId: v.nameOnId, status: v.status, note: v.note, imageMaskStatus: v.imageMaskStatus, submittedAt: v.submittedAt, decidedAt: v.decidedAt, decidedBy: v.decidedBy,

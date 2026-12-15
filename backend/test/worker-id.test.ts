@@ -151,7 +151,8 @@ describe("worker registration needs a government ID with its photo", () => {
     expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
     expect((await s.store.get<{ id: string; masked?: boolean; maskStatus?: string }>("verificationImages", w.id))?.masked).toBe(false);
     expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBe("Pending");
-    expect((await s.store.get<{ id: string; imageMaskStatus?: string }>("verifications", w.id))?.imageMaskStatus).toBe("Pending");
+    expect((await s.store.get<{ id: string; imageMaskStatus?: string; idNumberSealed?: string }>("verifications", w.id))?.imageMaskStatus).toBe("Pending");
+    expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
     expect(stored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
     const selfieStored = JSON.stringify(await s.store.get("verificationSelfies", w.id));
     expect(selfieStored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
@@ -199,8 +200,8 @@ describe("worker registration needs a government ID with its photo", () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
-    // Simulate a legacy sealed full Aadhaar value; the admin API must still reveal only last four.
-    await s.store.update("verifications", w.id, { idNumberSealed: seal(aadhaar(), config.idKey || config.jwtSecret) });
+    // Aadhaar full numbers are never sealed or retained, even for admin review.
+    expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
     const denied = await s.call("POST", `/admin/verifications/${w.id}/open`, w.token, {});
     expect(denied.status).toBe(401);
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
@@ -208,6 +209,7 @@ describe("worker registration needs a government ID with its photo", () => {
     expect(opened.status).toBe(200);
     expect(opened.body["details"].selfie).toBe(TEST_ID_IMAGE);
     expect(opened.body["details"].idNumber).toBe("");
+    expect(JSON.stringify(opened.body)).not.toContain(aadhaar());
     expect(opened.body["details"].idLast4).toBe("1234");
     expect(opened.body["worker"]).toHaveProperty("photo");
   });
