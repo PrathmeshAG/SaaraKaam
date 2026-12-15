@@ -2613,3 +2613,81 @@
   .ms-side { font-size: 0.65rem; }
   .ms-safe { font-size: 0.7rem; }
 }
+
+
+/* ---------- Messages mobile flat-list layout ---------- */
+@media (max-width: 760px) {
+  .v2-main:has(.ms-shell) {
+    padding-bottom: max(132px, calc(112px + env(safe-area-inset-bottom, 0px)));
+  }
+  .page-container:has(.ms-shell) {
+    padding-top: 30px;
+    padding-bottom: 18px;
+  }
+  .ms-shell {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .ms-shell .ms-list {
+    display: flex;
+    min-height: 0;
+    border: 0;
+    background: transparent;
+  }
+  .ms-shell .ms-search {
+    width: auto;
+    min-height: 46px;
+    margin: 0 16px 12px;
+    padding: 0.7rem 0.9rem;
+    border-radius: 12px;
+  }
+  .ms-shell .ms-items {
+    flex: initial;
+    min-height: 0;
+    overflow: visible;
+  }
+  .ms-shell .ms-item {
+    width: 100%;
+    min-height: 76px;
+    padding: 0.85rem 18px;
+    border: 0;
+    border-bottom: 1px solid #e8eeee;
+    border-radius: 0;
+    background: transparent;
+  }
+  .ms-shell .ms-item.active {
+    border-left: 0;
+    background: #f3faf8;
+  }
+  .ms-shell .ms-new {
+    width: auto;
+    min-height: 48px;
+    margin: 8px 16px 0;
+    padding: 0.8rem 1rem;
+    border: 1px solid #dcebe7;
+    border-radius: 12px;
+    background: #fff;
+  }
+  .ms-shell:not(.show-thread) .ms-thread {
+    display: none;
+  }
+  .ms-shell.show-thread .ms-list {
+    display: none;
+  }
+  .ms-shell.show-thread .ms-thread {
+    display: flex;
+    min-height: min(68dvh, 680px);
+    overflow: hidden;
+    border: 1px solid #e5eded;
+    border-radius: 14px;
+  }
+  .ms-shell.show-thread .ms-history {
+    min-height: 180px;
+  }
+}
