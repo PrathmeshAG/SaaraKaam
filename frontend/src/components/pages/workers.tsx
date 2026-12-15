@@ -86,9 +86,6 @@ export function WorkersPage({
       }
       setCity(selectedCity);
   }, [browse, cityOverride, tradeParam, navigate]);
-  useEffect(() => {
-    if (!cityOverride?.trim() && !browse) window.dispatchEvent(new Event("saarakaam:open-location-picker"));
-  }, [cityOverride, browse]);
   const area = customerArea;
   const [budgetText, setBudgetText] = useState("");
   const [sort, setSort] = useState<WorkerSort>("Best match");
