@@ -4,7 +4,7 @@ import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routeTree } from "@/routeTree.gen";
 import { validateWorkerProfileSearch } from "@/routes/workers.$workerId_";
-import { CITIES } from "@/lib/geo";
+import { CITIES } from "@/lib/geo";\nimport { cityForPoint, nearestLiveCity, resolveServiceCityForPlace } from "@/lib/service-cities";\nimport { resolveSeoLandingPage, resolveSeoLocationSlug } from "@/data/seoLocations";
 import { getSeoLandingPage } from "@/data/seoLocations";
 import { nearestCity } from "@/lib/ranking";
 import { readBrowseCity, readSavedBrowseLocation, writeBrowseLocation } from "@/lib/browse-location";
@@ -109,31 +109,34 @@ describe("single location flow", () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the restored Change location dialog after the user denies permission", async () => {
-    const getCurrentPosition = vi.fn((_success: PositionCallback, error: PositionErrorCallback) => error({
-      code: 1, message: "User denied Geolocation",
-    } as GeolocationPositionError));
+  it("shows the restored Change location dialog directly when permission is denied", async () => {
+    const getCurrentPosition = vi.fn();
     vi.stubGlobal("navigator", {
       permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) },
       geolocation: { getCurrentPosition },
     });
     render(<HeaderLocationPicker />);
-    expect(await screen.findByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Allow location" }));
-    expect((await screen.findAllByText("Change location")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Detect my location").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("OR").length).toBeGreaterThan(0);
-    expect(screen.getAllByPlaceholderText("Search area, city or PIN code").length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Address bar ke pin icon se Allow karo/).length).toBeGreaterThan(0);
+    expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Detect my location" })).toBeTruthy();
+    expect(screen.getByPlaceholderText("Search area, city or PIN code")).toBeTruthy();
+    expect(screen.getByText(/Location band hai/)).toBeTruthy();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 
-  it("opens the restored Change location dialog when the user chooses search instead", async () => {
+  it("does not offer a Not now or skip action in the permission dialog", async () => {
     vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) } });
     render(<HeaderLocationPicker />);
-    fireEvent.click(await screen.findByRole("button", { name: "Baad me / search se chuno" }));
-    expect(screen.getAllByText("Change location").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Detect my location").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("OR").length).toBeGreaterThan(0);
+    expect(await screen.findByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Allow location" })).toBeTruthy();
+    expect(screen.queryByText(/Baad me|Not now/i)).toBeNull();
+  });
+
+  it("opens the old Change location dialog when geolocation is unsupported", async () => {
+    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) } });
+    render(<HeaderLocationPicker />);
+    expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Detect my location" })).toBeTruthy();
   });
 
   it("does not let automatic GPS overwrite a manually selected area", async () => {
@@ -183,6 +186,21 @@ describe("single location flow", () => {
     expect(writeBrowseLocation({ city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61 })).toBe(true);
     expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", area: "Pipri", source: "manual" });
     expect(readBrowseCity()).toBe("Wardha");
+  });
+
+  it("does not assign an unsupported GPS point to the nearest service city", () => {
+    const mumbai = { lat: 19.076, lng: 72.8777 };
+    expect(cityForPoint(mumbai)).toBeNull();
+    expect(nearestLiveCity(mumbai)?.city.name).toBe("Pune");
+  });
+
+  it.each(["Pipri", "Sawangi", "Salod"])("maps the Wardha locality %s from Places to Wardha", (area) => {
+    expect(resolveServiceCityForPlace({ lat: 20.73, lng: 78.61 }, area)?.city.name).toBe("Wardha");
+    expect(resolveSeoLocationSlug(area.toLowerCase())?.canonicalSlug).toBe("wardha");
+  });
+
+  it.each(["cook-in-pipri", "cook-in-sawangi", "cook-in-salod"])("canonicalizes SEO locality route %s to Wardha", (slug) => {
+    expect(resolveSeoLandingPage(slug)?.slug).toBe("cook-in-wardha");
   });
 
   it("uses the nearest known city for a pin and ignores legacy worker-link city queries", () => {
