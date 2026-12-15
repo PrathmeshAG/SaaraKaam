@@ -642,7 +642,7 @@ export function HomePage() {
       <TrustSafetyBanner />
 
       <section data-reveal className="home-section home-top-rated" aria-label="Top workmen near you">
-        <SectionHeading title="Top rated near you" action={<Link to="/workers" search={{}} className="text-link">See all <ArrowRight size={14} /></Link>} />
+        <SectionHeading title="Top rated near you" action={<Link to="/workers" search={{}} className="text-link" onClick={(event) => { if (!browseCity) { event.preventDefault(); openHeaderLocationPicker(); } }}>See all <ArrowRight size={14} /></Link>} />
         <div className="hp-people">
           {!browseCity ? (
             <div className="hp-empty grid gap-3">
