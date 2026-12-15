@@ -73,7 +73,6 @@ export function WorkersPage({
   // Location is managed from the shared header city selector on this page.
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
   useEffect(() => {
-    if (cityOverride?.trim() && !browse) { writeBrowseCity(cityOverride.trim()); return; }
     const selectedCity = cityOverride?.trim() || browse?.city || "";
     const next = matchContext(browse, cityOverride);
       setCustomerArea(next.area === DEFAULT_AREA ? "" : next.area);
