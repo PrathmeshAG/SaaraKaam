@@ -14,7 +14,6 @@ describe.each([
   ["Nagpur", "Wardha"],
   ["Wardha", "Nagpur"],
 ])("profile %s, header %s", (profileCity, headerCity) => {
-  const profile = { city: profileCity, locality: "Home area", lat: 21.1, lng: 79.0 };
   const browse = { city: headerCity, area: "", state: "Maharashtra", lat: null, lng: null };
   const ctx = matchContext(browse);
 
