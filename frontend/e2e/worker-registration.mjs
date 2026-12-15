@@ -1,10 +1,15 @@
 import { chromium } from "playwright";
+import { writeFile } from "node:fs/promises";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 try {
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+const viewports = process.env.DESKTOP_DIAGNOSTICS_ONLY === "1"
+  ? [{ width: 1440, height: 900 }]
+  : [{ width: 390, height: 844 }, { width: 1440, height: 900 }];
+
+for (const viewport of viewports) {
   const context = await browser.newContext({ viewport });
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 21.1458, longitude: 79.0882 });
@@ -69,7 +74,34 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   await phoneInputs.first().fill("9876543210");
   await phoneInputs.nth(1).fill("9876543210");
   await page.getByRole("button", { name: /^Next/ }).click();
-  await page.getByRole("heading", { name: "Your location" }).waitFor({ state: "visible" });
+  try {
+    await page.getByRole("heading", { name: "Your location" }).waitFor({ state: "visible" });
+  } catch (error) {
+    if (viewport.width >= 1024) {
+      const nextButtons = await page.getByRole("button", { name: /^Next/ }).evaluateAll(buttons =>
+        buttons.map(button => ({ text: button.textContent?.trim() ?? "", disabled: button.disabled, ariaDisabled: button.getAttribute("aria-disabled") }))
+      );
+      const validationMessages = await page.locator('[role="alert"], [aria-live="assertive"], [data-sonner-toast]').allTextContents();
+      const diagnostics = {
+        viewport,
+        url: page.url(),
+        headingVisible: await page.getByRole("heading", { name: "Your location" }).isVisible().catch(() => false),
+        validationMessages,
+        nextButtons,
+        consoleAndPageErrors: errors,
+        bodyText: (await page.locator("body").innerText().catch(() => "")).slice(0, 12000),
+        timeout: error.message
+      };
+      try {
+        await page.screenshot({ path: "/tmp/worker-registration-desktop-location-timeout.png", fullPage: true });
+      } catch (screenshotError) {
+        diagnostics.screenshotError = screenshotError.message;
+      }
+      await writeFile("/tmp/worker-registration-desktop-location-diagnostics.json", JSON.stringify(diagnostics, null, 2));
+      console.error("DESKTOP LOCATION FAILURE DIAGNOSTICS " + JSON.stringify(diagnostics));
+    }
+    throw error;
+  }
 
   // Step 2: empty location is blocked; then pin the worker's home location.
   await page.getByRole("button", { name: /^Next/ }).click();
