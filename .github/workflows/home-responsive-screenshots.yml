@@ -165,7 +165,16 @@ jobs:
                 localStorage.setItem(storageKey, JSON.stringify({
                   ...stored,
                   signedIn: false,
-                  profile: { ...(stored.profile || {}), role: "Looking for work" },
+                  profile: {
+                    name: "Ananya Rao",
+                    email: "",
+                    phone: "",
+                    city: "Nagpur",
+                    locality: "Nagpur",
+                    role: "Looking for work",
+                    about: "",
+                    skills: [],
+                  },
                 }));
                 Object.defineProperty(navigator, "permissions", {
                   configurable: true,
