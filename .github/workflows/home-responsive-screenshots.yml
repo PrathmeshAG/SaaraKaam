@@ -144,6 +144,59 @@ jobs:
             await browser.close();
           }
           NODE
+      - name: Capture location dialogs at mobile and desktop sizes
+        working-directory: frontend
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from "playwright";
+
+          const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+          const cases = [
+            { name: "permission-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", selector: ".location-permission-dialog", mode: "center" },
+            { name: "permission-desktop-1366", width: 1366, height: 900, state: "prompt", title: "Apni location allow karein", selector: ".location-permission-dialog", mode: "center" },
+            { name: "change-mobile-360", width: 360, height: 800, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "sheet" },
+            { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "center" },
+          ];
+
+          try {
+            for (const item of cases) {
+              const context = await browser.newContext({ viewport: { width: item.width, height: item.height }, deviceScaleFactor: 1 });
+              await context.addInitScript((state) => {
+                Object.defineProperty(navigator, "permissions", {
+                  configurable: true,
+                  value: { query: async () => ({ state, addEventListener() {}, removeEventListener() {} }) },
+                });
+              }, item.state);
+              const page = await context.newPage();
+              await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 120000 });
+              const dialog = page.getByRole("dialog", { name: item.title });
+              await dialog.waitFor({ state: "visible", timeout: 30000 });
+              const geometry = await page.locator(item.selector).evaluate((element) => {
+                const rect = element.getBoundingClientRect();
+                return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+              });
+              if (item.mode === "center") {
+                const cx = (geometry.left + geometry.right) / 2;
+                const cy = (geometry.top + geometry.bottom) / 2;
+                if (Math.abs(cx - item.width / 2) > 3 || Math.abs(cy - item.height / 2) > 3) throw new Error(item.name + ": modal is not centered " + JSON.stringify(geometry));
+              } else {
+                if (Math.abs(geometry.left) > 1 || Math.abs(geometry.right - item.width) > 1 || Math.abs(geometry.bottom - item.height) > 3) throw new Error(item.name + ": sheet is not viewport-aligned " + JSON.stringify(geometry));
+                await page.locator("#header-area-search").focus();
+                await page.setViewportSize({ width: item.width, height: 500 });
+                const keyboardGeometry = await page.locator(item.selector).evaluate((element) => {
+                  const rect = element.getBoundingClientRect();
+                  return { top: rect.top, bottom: rect.bottom, height: rect.height };
+                });
+                if (Math.abs(keyboardGeometry.bottom - 500) > 3 || keyboardGeometry.height > 488) throw new Error(item.name + ": sheet did not adapt to reduced visual viewport " + JSON.stringify(keyboardGeometry));
+              }
+              await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
+              console.log(item.name + ": PASS " + JSON.stringify(geometry));
+              await context.close();
+            }
+          } finally {
+            await browser.close();
+          }
+          NODE
       - name: Upload homepage screenshots
         if: always()
         uses: actions/upload-artifact@v4
