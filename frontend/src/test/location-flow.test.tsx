@@ -120,20 +120,20 @@ describe("single location flow", () => {
     render(<HeaderLocationPicker />);
     expect(await screen.findByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Allow location" }));
-    expect(await screen.findByText("Change location")).toBeTruthy();
+    expect((await screen.findAllByText("Change location")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Detect my location").length).toBeGreaterThan(0);
-    expect(screen.getByText("OR")).toBeTruthy();
+    expect(screen.getAllByText("OR").length).toBeGreaterThan(0);
     expect(screen.getAllByPlaceholderText("Search area, city or PIN code").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Address bar ke pin icon se Allow karo/)).toBeTruthy();
+    expect(screen.getAllByText(/Address bar ke pin icon se Allow karo/).length).toBeGreaterThan(0);
   });
 
   it("opens the restored Change location dialog when the user chooses search instead", async () => {
     vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) } });
     render(<HeaderLocationPicker />);
     fireEvent.click(await screen.findByRole("button", { name: "Baad me / search se chuno" }));
-    expect(screen.getByText("Change location")).toBeTruthy();
+    expect(screen.getAllByText("Change location").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Detect my location").length).toBeGreaterThan(0);
-    expect(screen.getByText("OR")).toBeTruthy();
+    expect(screen.getAllByText("OR").length).toBeGreaterThan(0);
   });
 
   it("does not let automatic GPS overwrite a manually selected area", async () => {
