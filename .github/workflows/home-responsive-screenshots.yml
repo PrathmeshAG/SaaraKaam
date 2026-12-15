@@ -197,7 +197,6 @@ jobs:
               });
               page.on("pageerror", (error) => consoleErrors.push(error.stack || error.message));
               await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 120000 });
-              if (item.state !== "denied") await page.waitForTimeout(3200);
               const dialog = page.getByRole("dialog", { name: item.title });
               const diagnostics = async () => page.evaluate((errors) => {
                 const describe = (element) => {
@@ -240,7 +239,7 @@ jobs:
               console.log(item.name + " diagnostics before dialog.waitFor: " + JSON.stringify(await diagnostics()));
               await page.screenshot({ path: `artifacts/location-${item.name}-diagnostic.png`, fullPage: true, animations: "disabled" });
               try {
-                await dialog.waitFor({ state: "visible", timeout: 30000 });
+                await dialog.waitFor({ state: "visible", timeout: 10000 });
                 if (item.mode === "anchored") {
                   await page.waitForFunction(() => {
                     const chip = document.querySelector(".location-chip");
