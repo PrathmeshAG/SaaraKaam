@@ -160,7 +160,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     const updatePosition = () => {
       const chip = chipRef.current;
       if (!chip) {
-        setDialogPosition({ top: 72, left: 24, maxHeight: Math.min(620, window.innerHeight - 88) });
+        setDialogPosition({ top: 72, left: 24, maxHeight: Math.max(0, Math.min(620, window.innerHeight - 88)) });
         return;
       }
       let rect = chip.getBoundingClientRect();
@@ -178,7 +178,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
       const width = Math.min(560, window.innerWidth - 40);
       const left = Math.max(20, Math.min(rect.left, window.innerWidth - width - 20));
       const top = Math.max(16, Math.min(rect.bottom + 8, window.innerHeight - 180));
-      setDialogPosition({ top, left, maxHeight: Math.max(180, Math.min(620, window.innerHeight - top - 16)) });
+      setDialogPosition({ top, left, maxHeight: Math.max(0, Math.min(620, window.innerHeight - top - 16)) });
     };
     updatePosition();
     window.addEventListener("resize", updatePosition);
