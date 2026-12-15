@@ -221,6 +221,14 @@ jobs:
               await page.screenshot({ path: `artifacts/location-${item.name}-diagnostic.png`, fullPage: true, animations: "disabled" });
               try {
                 await dialog.waitFor({ state: "visible", timeout: 30000 });
+                if (item.mode === "anchored") {
+                  await page.waitForFunction(() => {
+                    const chip = document.querySelector(".location-chip");
+                    const modal = document.querySelector(".area-picker-dialog");
+                    if (!chip || !modal) return false;
+                    return Math.abs(modal.getBoundingClientRect().left - chip.getBoundingClientRect().left) <= 4;
+                  }, { timeout: 10000 });
+                }
               } catch (error) {
                 console.error(item.name + " dialog.waitFor failed: " + (error?.stack || error));
                 console.error(item.name + " diagnostics on failure: " + JSON.stringify(await diagnostics()));
