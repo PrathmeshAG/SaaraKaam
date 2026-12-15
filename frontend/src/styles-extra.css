@@ -2752,12 +2752,33 @@
   letter-spacing: -.055em;
   line-height: 1.08;
 }
-.login-hero h1 span {
-  text-decoration-line: underline;
-  text-decoration-color: #25b77e;
-  text-decoration-thickness: .15em;
-  text-underline-offset: .13em;
-  text-decoration-skip-ink: none;
+.login-hero h1 .login-hero-highlight {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  padding-bottom: .22em;
+  text-decoration: none;
+}
+.login-hero-swoosh {
+  position: absolute;
+  right: -1%;
+  bottom: -.02em;
+  left: -1%;
+  width: 102%;
+  height: .22em;
+  min-height: 7px;
+  overflow: visible;
+  pointer-events: none;
+}
+.login-hero-swoosh path {
+  fill: none;
+  stroke: #25b77e;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+.login-hero-swoosh .login-hero-swoosh-detail {
+  stroke-width: 1.25;
+  opacity: .48;
 }
 .login-hero > p {
   max-width: 580px;
