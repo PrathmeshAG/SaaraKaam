@@ -36,6 +36,7 @@ vi.mock("@/components/sabkaam-shell", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
   return {
     openHeaderLocationPicker: () => undefined,
+    DemoNotice: () => null,
     SectionHeading: ({ title, action }: { title: string; action?: ReactNode }) =>
       React.createElement("section", null, React.createElement("h2", null, title), action),
     PageFrame: ({ title, description, children }: { title: string; description?: string; children: ReactNode }) =>
