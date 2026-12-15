@@ -7,6 +7,7 @@ import { sendToServer } from "@/lib/server-sync";
 afterEach(() => {
   sessionStorage.clear();
   localStorage.clear();
+  document.cookie = "saarakaam:browse-city=; Max-Age=0; Path=/; SameSite=Lax";
   vi.unstubAllGlobals();
 });
 
