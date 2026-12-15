@@ -106,7 +106,8 @@ function findNumberHits(words: OcrWord[], width: number, height: number, length 
   for (const axis of ["horizontal", "vertical"] as const) {
     for (const track of alignedTracks(words, axis, width, height)) {
       for (let start = 0; start < track.length; start++) {
-        let digits = "", digitWords: { digit: string; box: Box; confidence: number }[] = [];
+        let digits = "";
+        const digitWords: { digit: string; box: Box; confidence: number }[] = [];
         for (let end = start; end < Math.min(track.length, start + 8); end++) {
           const entry = track[end]!;
           const box = entry.box;
