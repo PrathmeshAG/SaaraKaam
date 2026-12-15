@@ -75,7 +75,7 @@ export function ExplorePage() {
           </div>
           <div className="category-grid mb-6">
             {shownTrades.map((t, index) => {
-              const n = workers.filter((w) => w.trade === t.slug).length;
+              const n = city ? workers.filter((w) => w.trade === t.slug && w.city === city).length : 0;
               return (
                 <Link key={t.slug} to={getServiceUrl(t.slug, city) ? "/$seoSlug" : "/workers"} params={getServiceUrl(t.slug, city) ? { seoSlug: getServiceUrl(t.slug, city)!.slice(1) } : undefined} search={getServiceUrl(t.slug, city) ? undefined : { trade: t.slug }} className="category-tile" onClick={(event) => { if (!city) { event.preventDefault(); openHeaderLocationPicker(); } }}>
                   <span className={`category-art category-tone-${index % 4}`}>
