@@ -105,7 +105,19 @@ export function WelcomePage() {
       <section className="login-hero" aria-labelledby="login-hero-title">
         <span className="login-hero-badge">WELCOME TO SAARAKAAM</span>
         <h1 id="login-hero-title">
-          Har Kaam Ke Liye, <span>Sahi Insaan</span>.
+          Har Kaam Ke Liye, <span className="login-hero-highlight">
+            Sahi Insaan
+            <svg
+              className="login-hero-swoosh"
+              viewBox="0 0 160 18"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 11 C 35 16, 88 1, 157 7" />
+              <path className="login-hero-swoosh-detail" d="M18 14 C 58 17, 111 5, 145 8" />
+            </svg>
+          </span>.
         </h1>
         <p>
           {businessFlowAccess
