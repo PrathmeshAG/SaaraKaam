@@ -6,17 +6,19 @@ export type BrowseLocation = { city: string; area: string; state: string; lat: n
 export function readSavedBrowseLocation(): BrowseLocation | null {
   if (typeof window === "undefined") return null;
   try {
+    const isTrusted = (value: BrowseLocation | null | undefined): value is BrowseLocation =>
+      Boolean(value && isValidCityName(value.city) && (value.source === "manual" || value.source === "gps"));
     const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
-    if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
+    if (raw) {
+      const value = JSON.parse(raw) as BrowseLocation;
+      if (isTrusted(value)) return { ...value, city: normalizeCityName(value.city) };
+    }
     const cookieValue = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
     if (cookieValue) {
-      const decoded = decodeURIComponent(cookieValue);
       try {
-        const saved = JSON.parse(decoded) as BrowseLocation;
-        if (saved && isValidCityName(saved.city)) return { ...saved, city: normalizeCityName(saved.city) };
-      } catch {
-        if (isValidCityName(decoded)) return { city: normalizeCityName(decoded), area: "", state: findCity(decoded)?.state ?? "", lat: null, lng: null, source: "gps" };
-      }
+        const saved = JSON.parse(decodeURIComponent(cookieValue)) as BrowseLocation;
+        if (isTrusted(saved)) return { ...saved, city: normalizeCityName(saved.city) };
+      } catch { /* Legacy city-only cookies are untrusted and must not become a customer location. */ }
     }
   } catch { /* no saved browse location */ }
   return null;
