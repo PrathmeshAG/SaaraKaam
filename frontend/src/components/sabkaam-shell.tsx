@@ -318,7 +318,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       <footer className="v2-footer">
         <div className="v2-footer-inner">
           <div className="v2-footer-brand">
-            <div className="v2-footer-logo"><BrandLogo size={30} /></div>
+            <BrandLogo size={30} />
             <p>{businessFlowAccess ? "Local people, good work. Book trusted workmen and find jobs near you." : "Local people, good work. Book trusted workmen for everyday services near you."}</p>
             <SocialLinks />
             {!apiEnabled && <small>Demo mode: sample data.</small>}
