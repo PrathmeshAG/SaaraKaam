@@ -8,8 +8,16 @@ export function readSavedBrowseLocation(): BrowseLocation | null {
   try {
     const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
     if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
-    const cookieCity = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
-    if (cookieCity) { const city = decodeURIComponent(cookieCity); if (isValidCityName(city)) return { city: normalizeCityName(city), area: "", state: findCity(city)?.state ?? "", lat: null, lng: null, source: "manual" }; }
+    const cookieValue = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
+    if (cookieValue) {
+      const decoded = decodeURIComponent(cookieValue);
+      try {
+        const saved = JSON.parse(decoded) as BrowseLocation;
+        if (saved && isValidCityName(saved.city)) return { ...saved, city: normalizeCityName(saved.city) };
+      } catch {
+        if (isValidCityName(decoded)) return { city: normalizeCityName(decoded), area: "", state: findCity(decoded)?.state ?? "", lat: null, lng: null, source: "gps" };
+      }
+    }
   } catch { /* no saved browse location */ }
   return null;
 }
@@ -45,7 +53,7 @@ export function writeBrowseLocation(value: BrowseLocation): boolean {
   if (typeof window === "undefined") return false;
   try {
     window.sessionStorage.setItem(BROWSE_LOCATION_KEY, JSON.stringify({ ...value, city, source: value.source ?? "manual" }));
-    document.cookie = `saarakaam:browse-city=${encodeURIComponent(city)}; Path=/; SameSite=Lax`;
+    document.cookie = `saarakaam:browse-city=${encodeURIComponent(JSON.stringify({ ...value, city, source: value.source ?? "manual" }))}; Path=/; SameSite=Lax`;
   } catch { return false; }
   window.dispatchEvent(new Event("saarakaam:browse-city-change"));
   return true;
