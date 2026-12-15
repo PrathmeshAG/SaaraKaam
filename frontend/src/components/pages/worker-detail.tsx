@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Art } from "@/components/art";
 import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -284,9 +283,9 @@ export function WorkerDetailPage({
             </div>
           </section>
 
-          {(worker.portfolio.length > 0 || isPro(worker)) && <section className="detail-section worker-profile-card">
+          {(worker.portfolio.length > 0 || (isPro(worker) && (worker.contact.instagram || worker.contact.facebook))) && <section className="detail-section worker-profile-card">
             <h3>Work and portfolio</h3>
-            {worker.portfolio.length ? (
+            {worker.portfolio.length > 0 && (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {worker.portfolio.slice(0, workPhotoLimit(worker)).map((src, i) => (
                   <button
@@ -307,10 +306,6 @@ export function WorkerDetailPage({
                     </span>
                   </button>
                 ))}
-              </div>
-            ) : (
-              <div className={`service-card-art ${trade?.tone ?? "mint"} !h-28 rounded-lg`}>
-                <Art name={trade?.art ?? "store"} />
               </div>
             )}
             {isPro(worker) && (
