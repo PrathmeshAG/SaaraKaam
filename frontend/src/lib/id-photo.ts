@@ -100,7 +100,7 @@ function alignedTracks(words: OcrWord[], axis: "horizontal" | "vertical", width:
   return tracks.map(track => track.sort((a, b) =>
     axis === "horizontal" ? a.box.x - b.box.x : a.box.y - b.box.y));
 }
-type NumberHit = { digits: string; boxes: Box[] };
+type NumberHit = { digits: string; boxes: Box[]; valid: boolean; confident: boolean };
 function findNumberHits(words: OcrWord[], width: number, height: number, length = 12): NumberHit[] {
   const hits: NumberHit[] = [];
   for (const axis of ["horizontal", "vertical"] as const) {
@@ -123,14 +123,13 @@ function findNumberHits(words: OcrWord[], width: number, height: number, length 
           if (digits.length < length) continue;
           for (let offset = 0; offset <= digits.length - length; offset++) {
             const candidate = digits.slice(offset, offset + length);
-            if (length === 12 && !verhoeffValid(candidate)) continue;
             const selected = digitWords.slice(offset, offset + (length === 12 ? 8 : length));
-            if (selected.length !== (length === 12 ? 8 : length) || selected.some(item => item.confidence < 45)) continue;
+            if (selected.length !== (length === 12 ? 8 : length)) continue;
             const boxes = [...new Map(selected.map(item => [
               [item.box.x, item.box.y, item.box.width, item.box.height].join(":"),
               item.box,
             ])).values()];
-            hits.push({ digits: candidate, boxes });
+            hits.push({ digits: candidate, boxes, valid: length !== 12 || verhoeffValid(candidate), confident: selected.every(item => item.confidence >= 45) });
           }
         }
       }
@@ -176,12 +175,14 @@ async function inspectWords(canvas: HTMLCanvasElement, worker: OcrWorker) {
   return wordsFrom(data);
 }
 export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker) {
-  const masks: Box[] = [], last4 = new Set<string>();
+  const masks: Box[] = [], last4 = new Set<string>(), allLast4 = new Set<string>();
+  let confidentValidMatch = false;
   for (const angle of [0, -8, 8, -90, 90, 180, -4, 4]) {
     const rotated = rotateCanvas(source, angle), words = await inspectWords(rotated, worker);
     const hits = findNumberHits(words, rotated.width, rotated.height);
     for (const hit of hits) {
-      last4.add(hit.digits.slice(-4));
+      allLast4.add(hit.digits.slice(-4));
+      if (hit.valid && hit.confident) { last4.add(hit.digits.slice(-4)); confidentValidMatch = true; }
       for (const box of hit.boxes) {
         const mapped = mapBoxToSource(box, source, rotated, angle);
         if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
@@ -195,7 +196,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
       }
     }
   }
-  if (!masks.length || last4.size !== 1) return null;
+  if (!masks.length || !confidentValidMatch || last4.size !== 1 || allLast4.size !== 1) return null;
   const uniqueMasks = [...new Map(masks.map(box => [
     [box.x, box.y, box.width, box.height].join(":"), box,
   ])).values()];
