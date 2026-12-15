@@ -14,6 +14,7 @@ type Suggestion = { id: string; primary: string; secondary: string; prediction: 
 
 export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boolean } = {}) {
   const [open, setOpen] = useState(false);
+  const [permissionPrompt, setPermissionPrompt] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const current = useBrowseLocation();
   const autoStarted = useRef(false);
@@ -38,26 +39,22 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     if (!autoPrompt || autoStarted.current || window.location.pathname !== "/") return;
     autoStarted.current = true;
     const savedLocation = readSavedBrowseLocation();
-    if (savedLocation && savedLocation.source !== "gps") return;
-    const showPickerOnce = () => {
+    if (savedLocation?.source === "manual") return;
+    const showPermissionPrompt = () => {
       if (window.location.pathname !== "/") return;
       clearGpsBrowseLocation();
       try {
-        if (window.sessionStorage.getItem("saarakaam:location-picker-shown") === "1") return;
-        window.sessionStorage.setItem("saarakaam:location-picker-shown", "1");
-      } catch { /* open the picker even when storage is unavailable */ }
-      setOpen(true);
+        if (window.sessionStorage.getItem("saarakaam:permission-prompt-shown") === "1") return;
+        window.sessionStorage.setItem("saarakaam:permission-prompt-shown", "1");
+      } catch { /* keep the prompt available when storage is blocked */ }
+      setPermissionPrompt(true);
     };
-    if (!navigator.permissions?.query) { showPickerOnce(); return; }
+    if (!navigator.permissions?.query) { showPermissionPrompt(); return; }
     void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
-      const latestSaved = readSavedBrowseLocation();
-      if (latestSaved && latestSaved.source !== "gps") return;
-      if (window.location.pathname !== "/") return;
-      if (permission.state === "granted") {
-        void detectLocation(true);
-      }
-      else showPickerOnce();
-    }).catch(showPickerOnce);
+      if (readSavedBrowseLocation()?.source === "manual" || window.location.pathname !== "/") return;
+      if (permission.state === "granted") void detectLocation(true);
+      else showPermissionPrompt();
+    }).catch(showPermissionPrompt);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPrompt]);
 
@@ -147,12 +144,14 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     } finally { setBusy(false); }
   };
 
-  const detectLocation = async (automatic = false) => {
-    setBusy(true);
-    setNotice("");
+  const openChangeLocation = (message = "") => {
+    setPermissionPrompt(false);
+    setNotice(message);
+    setOpen(true);
+  };
+
+  const applyGpsPoint = async (point: { lat: number; lng: number }, automatic = false) => {
     try {
-      const point = await locate();
-      if (automatic && readSavedBrowseLocation()?.source !== "gps" && readSavedBrowseLocation()) return;
       let area = "";
       try {
         const maps = await loadGoogleMaps();
@@ -161,22 +160,55 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         const find = (...types: string[]) => parts.find((part) => types.some((type) => part.types.includes(type)))?.long_name ?? "";
         area = find("sublocality_level_1", "sublocality", "neighborhood");
       } catch { /* GPS coordinates still map to the nearest live city */ }
+      const latestSaved = readSavedBrowseLocation();
+      if (automatic && latestSaved?.source === "manual") return;
       const match = cityForPoint(point) ?? nearestLiveCity(point);
       if (!match) throw new Error("No serviceable city is available yet.");
-      const latestSaved = readSavedBrowseLocation();
-      if (automatic && latestSaved && latestSaved.source !== "gps") return;
       save({ city: match.city.name, area, state: match.city.state, lat: point.lat, lng: point.lng }, automatic, "gps");
     } catch (error) {
       const raw = error instanceof Error ? error.message : "";
-      setNotice(/blocked|denied|permission/i.test(raw)
-        ? "Browser settings me location allow karo ya upar search se area chuno."
-        : raw || "Location unavailable. Search for your area instead.");
-      if (automatic && window.location.pathname === "/") {
-        clearGpsBrowseLocation();
-        try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
-        setOpen(true);
-      }
-    } finally { setBusy(false); }
+      const guidance = "Location band hai. Address bar ke pin icon se Allow karo, ya neeche area search karo.";
+      setNotice(/blocked|denied|permission/i.test(raw) ? guidance : raw || "Location unavailable. Search for your area instead.");
+      if (automatic) openChangeLocation(/blocked|denied|permission/i.test(raw) ? guidance : raw || guidance);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // This handler calls getCurrentPosition directly from the user's click so Chrome can show
+  // its native permission prompt within the user-activation window.
+  const requestLocationPermission = () => {
+    setBusy(true);
+    setNotice("");
+    if (!navigator.geolocation) {
+      setBusy(false);
+      openChangeLocation("Location band hai. Address bar ke pin icon se Allow karo, ya neeche area search karo.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => { void applyGpsPoint({ lat: position.coords.latitude, lng: position.coords.longitude }); },
+      () => {
+        setBusy(false);
+        openChangeLocation("Location band hai. Address bar ke pin icon se Allow karo, ya neeche area search karo.");
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  };
+
+  const detectLocation = async (automatic = false) => {
+    setBusy(true);
+    setNotice("");
+    try {
+      const point = await locate();
+      if (automatic && readSavedBrowseLocation()?.source === "manual") return;
+      await applyGpsPoint(point, automatic);
+    } catch (error) {
+      setBusy(false);
+      const raw = error instanceof Error ? error.message : "";
+      const guidance = "Location band hai. Address bar ke pin icon se Allow karo, ya neeche area search karo.";
+      setNotice(/blocked|denied|permission/i.test(raw) ? guidance : raw || "Location unavailable. Search for your area instead.");
+      if (automatic) openChangeLocation(/blocked|denied|permission/i.test(raw) ? guidance : raw || guidance);
+    }
   };
 
   const sameAreaAndCity = Boolean(current?.area && current.area.trim().toLocaleLowerCase() === current.city.trim().toLocaleLowerCase());
@@ -184,7 +216,18 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     ? `${current.area.trim()}, ${current.city.trim()}`
     : current?.city?.trim() || "Choose location";
 
-  return <Popover open={open} onOpenChange={(next) => {
+  return <>
+    {permissionPrompt && typeof document !== "undefined" && createPortal(
+      <div className="location-permission-root">
+        <section className="location-permission-dialog" role="dialog" aria-modal="true" aria-labelledby="location-permission-title">
+          <h2 id="location-permission-title">Apni location allow karein</h2>
+          <Button type="button" disabled={busy} onClick={requestLocationPermission}>{busy ? "Finding location…" : "Allow location"}</Button>
+          <Button type="button" variant="ghost" onClick={() => openChangeLocation()}>Baad me / search se chuno</Button>
+        </section>
+      </div>,
+      document.body,
+    )}
+    <Popover open={open} onOpenChange={(next) => {
     setOpen(next);
     if (next) {
       setQuery("");
@@ -215,13 +258,14 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         <button type="button" aria-label="Close location picker" className="area-picker-mobile-overlay" onClick={() => setOpen(false)} />
         <section className="area-picker-mobile-sheet" role="dialog" aria-modal="true" aria-labelledby="area-picker-mobile-title">
           <div className="area-picker-top">
-            <div className="area-picker-heading"><strong id="area-picker-mobile-title">Select your location</strong></div>
-            <div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Not now</Button><Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button></div>
+            <div className="area-picker-heading"><strong id="area-picker-mobile-title">Change location</strong></div>
+            <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
           </div>
-          <div className="area-picker-search"><Search size={17} /><Input id="header-area-search-mobile" value={query} maxLength={100} autoComplete="off" placeholder="Search area, city or PIN code" onChange={(event) => setQuery(event.target.value)} /></div>
           <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={() => void detectLocation(false)}>
             <LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}
           </Button>
+          <span className="area-picker-or">OR</span>
+          <div className="area-picker-search"><Search size={17} /><Input id="header-area-search-mobile" value={query} maxLength={100} autoComplete="off" placeholder="Search area, city or PIN code" onChange={(event) => setQuery(event.target.value)} /></div>
           <div className="area-picker-results area-picker-mobile-results" role="listbox" aria-label="Area suggestions" aria-busy={busy}>
             {suggestions.map((item) => <button type="button" role="option" aria-selected="false" key={item.id} disabled={busy} onClick={() => void choose(item)}>
               <MapPin size={18} aria-hidden="true" />
@@ -248,7 +292,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     >
       <div className="area-picker-top">
         <div className="area-picker-heading"><strong>Change location</strong></div>
-        <div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Not now</Button><Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button></div>
+        <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
       </div>
       <div className="area-picker-actions">
         <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={() => void detectLocation(false)}>
@@ -266,5 +310,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         {!busy && notice && <p className="area-picker-message" role="status">{notice}</p>}
       </div>
     </PopoverContent>
-  </Popover>;
+  </Popover>
+  </>;
 }
