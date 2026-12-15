@@ -155,7 +155,7 @@ function findNumberHits(words: OcrWord[], width: number, height: number): Number
   }
   return hits;
 }
-function hasReadableEightDigitRun(words: OcrWord[], selectedFirstEight: string) {
+function hasReadableEightDigitRun(words: OcrWord[], selectedFirstEight: string, width: number, height: number) {
   for (const axis of ["horizontal", "vertical"] as const) {
     for (const track of alignedTracks(words, axis, width, height)) {
       let run = "";
@@ -167,7 +167,7 @@ function hasReadableEightDigitRun(words: OcrWord[], selectedFirstEight: string) 
           if (gap > limit || gap < -limit) run = "";
         }
         run += (entry.word.text ?? "").replace(/\D/g, "");
-        if (run.includes(selectedFirstEight) || /\d{8,}/.test(run)) return true;
+        if (run.includes(selectedFirstEight)) return true;
         if (run.length > 24) run = run.slice(-24);
         previous = entry.box;
       }
@@ -281,7 +281,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   if (!verifyBlackPixels(source, uniqueMasks)) return null;
   let residualDigits = false;
   await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
-    if (hasReadableEightDigitRun(words, selectedDigits.slice(0, 8))) residualDigits = true;
+    if (hasReadableEightDigitRun(words, selectedDigits.slice(0, 8), rotated.width, rotated.height)) residualDigits = true;
     if (findNumberHits(words, rotated.width, rotated.height).some(hit => hit.digits === selectedDigits)) residualDigits = true;
     if (words.some(word => {
       if (!/\d/.test(word.text ?? "")) return false;
