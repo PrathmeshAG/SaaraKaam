@@ -40,6 +40,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     const savedLocation = readSavedBrowseLocation();
     if (savedLocation && savedLocation.source !== "gps") return;
     const showPickerOnce = () => {
+      if (window.location.pathname !== "/") return;
       clearGpsBrowseLocation();
       try {
         if (window.sessionStorage.getItem("saarakaam:location-picker-shown") === "1") return;
@@ -51,6 +52,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
       const latestSaved = readSavedBrowseLocation();
       if (latestSaved && latestSaved.source !== "gps") return;
+      if (window.location.pathname !== "/") return;
       if (permission.state === "granted") {
         void detectLocation(true);
       }
