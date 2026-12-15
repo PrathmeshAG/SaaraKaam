@@ -67,6 +67,14 @@ describe("location then notification onboarding", () => {
     expect(screen.getByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeTruthy();
   });
 
+  it("shows only notifications and no location picker for a worker account", () => {
+    mocks.state.value = { signedIn: true, settings: { notificationsOn: true }, profile: { role: "Service provider" } };
+    render(<><HeaderLocationPicker autoPrompt={false} /><AlertsPrompt /></>);
+    expect(screen.queryByRole("button", { name: /Change locality/ })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeTruthy();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
   it("does not show a notification dialog to a signed-out visitor", () => {
     mocks.state.value = { signedIn: false, settings: { notificationsOn: true }, profile: { role: "Looking for work" } };
     render(<AlertsPrompt />);
