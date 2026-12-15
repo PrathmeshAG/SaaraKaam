@@ -178,6 +178,22 @@ describe("worker registration needs a government ID with its photo", () => {
     expect((await s.store.get<{ id: string; status: string }>("verifications", w.id))?.status).toBe("Approved");
   });
 
+  it("limits Aadhaar submissions to three per user per day across retries", async () => {
+    const s = await setup("memory");
+    const w = await s.login("9811111199");
+    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const submitted = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: profile.name } });
+      expect(submitted.status).toBe(200);
+      await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
+      const rejected = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "reject", note: "Please correct the image." });
+      expect(rejected.status).toBe(200);
+    }
+    const fourth = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: profile.name } });
+    expect(fourth.status).toBe(429);
+    expect(fourth.body["error"]).toMatch(/3 times per day/i);
+  });
+
   it("deletes an unmasked Aadhaar image and asks the worker to upload a replacement", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");

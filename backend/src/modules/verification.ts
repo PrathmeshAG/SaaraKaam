@@ -12,7 +12,6 @@ import type { BusinessDoc } from "../domain/jobs.js";
 import { HttpError } from "../core.js";
 import { bad } from "../errors.js";
 import { cleanText } from "../shared/contact.js";
-import { RateLimit } from "../domain/social.js";
 import { deleteMediaStrict } from "../media.js";
 import type { Module } from "./index.js";
 
@@ -57,7 +56,6 @@ export type BusinessVerificationDoc = {
 const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 export const sameName = (a: string, b: string) => norm(a) === norm(b);
 const MAX_TRIES = 5;
-const aadhaarDailyLimit = new RateLimit(3, 86_400_000);
 let coreRef: Core;
 
 /** A photo of the ID as sent by the app: a small JPEG, PNG or WebP picture, as text. */
@@ -119,8 +117,16 @@ export async function submitWorkerId(core: Core, userId: string, worker: { id: s
   if (!image) throw new HttpError(400, "Add a clear ID photo.");
   const selfie = readIdImage(id.liveSelfie);
   if (!selfie || id.selfieConsent !== true) throw new HttpError(400, "Capture a live selfie and confirm consent.");
-  if (id.idType === "Aadhaar" && !aadhaarDailyLimit.allow(userId, Date.parse(core.clock()) || Date.now()))
-    throw new HttpError(429, "Aadhaar submission limit reached. You can try up to 3 times per day.");
+  if (id.idType === "Aadhaar") {
+    const day = core.clock().slice(0, 10);
+    await core.store.tx(async (tx) => {
+      const key = `aadhaar-attempts-${userId}`;
+      const attempts = await tx.get<{ id: string; day: string; count: number }>("meta", key);
+      const count = attempts?.day === day ? attempts.count : 0;
+      if (count >= 3) throw new HttpError(429, "Aadhaar submission limit reached. You can try up to 3 times per day.");
+      await tx.set("meta", { id: key, day, count: count + 1 });
+    });
+  }
   const doc: VerificationDoc = {
     id: userId, workerId: worker.id, workerName: worker.name, idType: id.idType, idLast4: idLast4(number),
     ...(id.idType === "Aadhaar" ? {} : { idNumberSealed: seal(number, sealSecret()) }),
