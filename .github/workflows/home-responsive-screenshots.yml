@@ -150,7 +150,7 @@ jobs:
 
           const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
           const cases = [
-            { name: "fallback-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", mode: "center" },
+            // "prompt" state shows Chrome's own native popup (not drawn by the app), so there is nothing to screenshot.
             { name: "change-mobile-360", width: 360, height: 800, state: "denied", title: "Change location", mode: "sheet" },
             { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "anchored" },
           ];
@@ -159,7 +159,6 @@ jobs:
             for (const item of cases) {
               const context = await browser.newContext({ viewport: { width: item.width, height: item.height }, deviceScaleFactor: 1 });
               await context.addInitScript(`(() => {
-                Object.defineProperty(window, "__SAARAKAAM_LOCATION_FALLBACK_MS__", { configurable: true, value: 250 });
                 const state = ${JSON.stringify(item.state)};
                 const storageKey = "sab-kaam-prototype-v3";
                 const stored = JSON.parse(localStorage.getItem(storageKey) || "{}");

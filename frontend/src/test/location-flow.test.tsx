@@ -113,7 +113,7 @@ describe("single location flow", () => {
     await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
   });
 
-  it("shows the app Allow location fallback only when the native request has no callback after twelve seconds", async () => {
+  it("never draws its own Allow dialog while Chrome's native prompt is unanswered, and the header chip still works", async () => {
     vi.useFakeTimers();
     const getCurrentPosition = vi.fn();
     vi.stubGlobal("navigator", {
@@ -123,11 +123,11 @@ describe("single location flow", () => {
     render(<HeaderLocationPicker />);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
-    await act(async () => { vi.advanceTimersByTime(12000); });
-    expect(screen.getByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Change location" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Allow location" })).toBeTruthy();
+    await act(async () => { vi.advanceTimersByTime(30000); });
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+    expect(screen.queryByText(/Allow location|Not now|Baad me/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Change locality. Currently Choose location" }));
+    expect(screen.getByRole("dialog", { name: "Change location" })).toBeTruthy();
   });
 
   it("shows the restored Change location dialog directly when permission is denied", async () => {
@@ -213,18 +213,6 @@ describe("single location flow", () => {
     expect(readBrowseCity()).toBe("");
     expect(readSavedBrowseLocation()).toBeNull();
     expect(screen.getByRole("button", { name: "Change locality. Currently Choose location" })).toBeTruthy();
-  });
-
-  it("does not offer a Not now or skip action in the delayed location fallback", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) }, geolocation: { getCurrentPosition: vi.fn() } });
-    render(<HeaderLocationPicker />);
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
-    await act(async () => { vi.advanceTimersByTime(12000); });
-    expect(screen.getByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Allow location" })).toBeTruthy();
-    expect(screen.queryByText(/Baad me|Not now/i)).toBeNull();
   });
 
   it("opens the old Change location dialog when geolocation is unsupported", async () => {
