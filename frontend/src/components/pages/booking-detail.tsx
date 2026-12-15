@@ -640,6 +640,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           )}
 
           {worker && (
+            <>
             <section className="detail-section assigned-professional-card">
               <h3>Your Assigned Professional</h3>
               <div className="flex items-center gap-3">
@@ -695,6 +696,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 </p>
               )}
             </section>
+            </>
           )}
 
           <section className="detail-section booking-location-card">
@@ -1073,6 +1075,13 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 </div>
               </details>
             )}
+          </section>
+          {booking.events.length > 0 && (
+            <section className="detail-section booking-history-card">
+              <h3>Booking History</h3>
+              <Timeline events={booking.events} />
+            </section>
+          )}
         </aside>
       </div>
       <ConfirmDialog
