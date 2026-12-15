@@ -17,7 +17,7 @@ import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
-import { getServiceUrl, useBrowseLocation, writeBrowseCity } from "@/lib/browse-location";
+import { getServiceUrl, useBrowseLocation } from "@/lib/browse-location";
 import { DEFAULT_AREA } from "@/lib/geo";
 import {
   SORTS,
