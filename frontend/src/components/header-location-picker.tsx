@@ -12,7 +12,7 @@ import { cityForPoint, nearestLiveCity } from "@/lib/service-cities";
 
 type Suggestion = { id: string; primary: string; secondary: string; prediction: google.maps.places.PlacePrediction };
 
-export function HeaderLocationPicker() {
+export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const current = useBrowseLocation();
@@ -35,7 +35,7 @@ export function HeaderLocationPicker() {
   }, []);
 
   useEffect(() => {
-    if (autoStarted.current) return;
+    if (!autoPrompt || autoStarted.current || window.location.pathname !== "/") return;
     autoStarted.current = true;
     const savedLocation = readSavedBrowseLocation();
     if (savedLocation && savedLocation.source !== "gps") return;
@@ -57,7 +57,7 @@ export function HeaderLocationPicker() {
       else showPickerOnce();
     }).catch(showPickerOnce);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [autoPrompt]);
 
   useEffect(() => {
     if (!open) return;
