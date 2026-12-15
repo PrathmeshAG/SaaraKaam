@@ -266,7 +266,7 @@ jobs:
                   const style = getComputedStyle(element);
                   return { display: style.display, background: style.backgroundColor };
                 });
-                const alpha = Number(overlay.background.match(/rgba?\\([^,]+,[^,]+,[^,]+,\\s*([0-9.]+)\\)/)?.[1] ?? 1);
+                const alpha = Number(overlay.background.match(/rgba?\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/)?.[1] ?? 1);
                 if (overlay.display === "none" || alpha < 0.45) throw new Error(item.name + ": dim overlay is missing " + JSON.stringify(overlay));
                 await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
               } else {
