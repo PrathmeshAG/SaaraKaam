@@ -190,7 +190,7 @@ describe("worker registration needs a government ID with its photo", () => {
       const rejected = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "reject", note: "Please correct the image." });
       expect(rejected.status).toBe(200);
     }
-    const fourth = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: profile.name } });
+    const fourth = await s.call("PUT", "/me/worker", w.token, { ...rateProfile, govId: { ...govId, nameOnId: rateProfile.name } });
     expect(fourth.status).toBe(429);
     expect(fourth.body["error"]).toMatch(/3 times per day/i);
   });
