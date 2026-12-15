@@ -205,6 +205,11 @@ export function WorkerDetailPage({
                 <RatingBadge worker={worker} />
               </div>
             </div>
+            {!mine && (
+              <Button variant="outline" size="sm" onClick={message} className="wd-msg">
+                <MessageCircle size={14} /> Message {first}
+              </Button>
+            )}
             </section>
 
           <section className="detail-section worker-profile-card worker-profile-stats">
@@ -236,11 +241,6 @@ export function WorkerDetailPage({
                 </dd>
               </div>
             </dl>
-            {!mine && (
-              <Button variant="outline" size="sm" onClick={message} className="wd-msg">
-                <MessageCircle size={14} /> Message {first}
-              </Button>
-            )}
           </section>
 
           {(worker.bio || worker.headline || worker.skills.length > 0) && <section className="detail-section">
