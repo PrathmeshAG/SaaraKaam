@@ -6,8 +6,13 @@ import {
   BriefcaseBusiness,
   Check,
   CheckCheck,
+  CheckCircle2,
+  CalendarDays,
+  CalendarX,
   HardHat,
+  IdCard,
   MessageCircle,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Wallet,
@@ -31,6 +36,31 @@ const KINDS: Record<Kind, { icon: typeof Sparkles; label: string; tone: string }
   admin: { icon: ShieldCheck, label: "SaaraKaam team", tone: "navy" },
   system: { icon: Sparkles, label: "Update", tone: "navy" },
 };
+function notificationVisual(n: AppNotification): { icon: typeof Sparkles; tone: string } {
+  const content = `${n.title} ${n.text}`.toLowerCase();
+  if (/cancel|could not take|unavailable|not available|declined|rejected/.test(content)) {
+    return { icon: CalendarX, tone: "coral" };
+  }
+  if (/refund|money returned|payment credit|credited back|amount returned/.test(content)) {
+    return { icon: RotateCcw, tone: "emerald" };
+  }
+  if (/completed|complete|done|resolved|successfully finished/.test(content)) {
+    return { icon: CheckCircle2, tone: "green" };
+  }
+  if (/urgent booking|urgent request/.test(content)) {
+    return { icon: BriefcaseBusiness, tone: "amber" };
+  }
+  if (/\b(booked|booking|booking request|new booking)\b/.test(content) || n.kind === "booking") {
+    return { icon: CalendarDays, tone: "amber" };
+  }
+  if (/\b(id|aadhaar|verification|account|profile|work|worker)\b/.test(content) || n.kind === "worker" || n.kind === "admin" || n.kind === "system") {
+    return { icon: IdCard, tone: "slate" };
+  }
+  if (n.kind === "payment") return { icon: Wallet, tone: "emerald" };
+  if (n.kind === "message") return { icon: MessageCircle, tone: "blue" };
+  if (n.kind === "job") return { icon: BriefcaseBusiness, tone: "slate" };
+  return { icon: ShieldCheck, tone: "slate" };
+}
 const FILTERS: { id: string; label: string; match: (n: AppNotification) => boolean }[] = [
   { id: "all", label: "All", match: () => true },
   { id: "unread", label: "Unread", match: (n) => !n.read },
@@ -132,15 +162,15 @@ export function NotificationsPage() {
               <ul>
                 {g.items.map((n) => {
                   const k = KINDS[n.kind];
-                  const Icon = k.icon;
+                  const visual = notificationVisual(n);\n                  const Icon = visual.icon;
                   return (
                     <li key={n.id}>
                       <button
                         type="button"
-                        className={`nt-card ${n.read ? "" : "unread"}`}
+                        className={`nt-card semantic-${visual.tone} ${n.read ? "" : "unread"}`}
                         onClick={() => open(n)}
                       >
-                        <span className={`nt-badge tone-${k.tone}`}><Icon size={18} /></span>
+                        <span className={`nt-badge tone-${visual.tone}`}><Icon size={18} /></span>
                         <span className="nt-body">
                           <span className="nt-top">
                             <em>{k.label}</em>
