@@ -9008,28 +9008,42 @@ button[class*="inline-flex"] {
   bottom: 18px;
 }
 
-/* Footer: navy, with every policy page linked */
+/* Footer: dark teal/slate-green brand surface */
 .v2-footer {
   margin-top: 40px;
   padding: 56px 24px 130px;
   border-top: 0;
-  background: linear-gradient(180deg, #01345e, #01233f);
-  color: #c4d6e8;
+  background: linear-gradient(145deg, #294b46 0%, #1d3d3a 52%, #142f31 100%);
+  color: #d5e3df;
 }
 .v2-footer-inner {
   display: grid;
   gap: 32px;
   max-width: 1200px;
   margin: 0 auto;
-  color: #c4d6e8;
+  color: #d5e3df;
+}
+.v2-footer-brand .brand-svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgb(0 0 0 / 0.14);
+}
+.v2-footer-brand .brand-word {
+  color: #fff;
+}
+.v2-footer-brand .brand-word > span {
+  color: #01a98f;
 }
 .v2-footer-brand p {
   max-width: 300px;
   margin: 12px 0 10px;
   line-height: 1.5;
+  color: #d5e3df;
 }
 .v2-footer-brand small {
-  color: #8eaac4;
+  color: #a9c2b9;
 }
 .v2-footer-inner nav {
   display: grid;
@@ -9046,10 +9060,10 @@ button[class*="inline-flex"] {
   color: #fff;
 }
 .v2-footer-inner nav a {
-  color: #c4d6e8;
+  color: #d5e3df;
 }
 .v2-footer-inner nav a:hover {
-  color: var(--hp-mint, #01c5a5);
+  color: #55d5b6;
 }
 .v2-footer-base {
   display: flex;
@@ -9059,9 +9073,9 @@ button[class*="inline-flex"] {
   max-width: 1200px;
   margin: 40px auto 0;
   padding-top: 22px;
-  border-top: 1px solid rgb(255 255 255 / 0.14);
+  border-top: 1px solid rgb(255 255 255 / 0.16);
   font-size: 0.84rem;
-  color: #8eaac4;
+  color: #a9c2b9;
 }
 @media (min-width: 640px) {
   .v2-footer-inner {
