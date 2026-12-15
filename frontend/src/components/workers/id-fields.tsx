@@ -40,7 +40,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
     processing(true); setProblem(""); setProgress(0); onImage("");
     try {
       setManualMaskOpen(false); setManualMaskConfirmed(false);
-      if (idType === "Aadhaar") { const result = await createAadhaarMaskDraft(file, setProgress); onImage(result.image); onIdNumber(result.last4); }
+      if (idType === "Aadhaar") { const result = await createAadhaarMaskDraft(file, setProgress, event => console.warn("[Aadhaar OCR diagnostic]", event)); onImage(result.image); onIdNumber(result.last4); }
       else onImage(await compressIdPhoto(file));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not process this photo.";
