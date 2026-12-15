@@ -4,9 +4,18 @@ const MAX_PICKED_BYTES = 20_000_000;
 const FAILURE = "Card seedha rakho, achhi roshni mein dobara photo lo.";
 const SUPPORT = "Support se contact karo";
 type Box = { x: number; y: number; width: number; height: number };
-type OcrLine = { text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } };
+type OcrWord = {
+  text?: string; confidence?: number;
+  bbox?: { x0: number; y0: number; x1: number; y1: number };
+  block?: number; paragraph?: number; line?: number;
+  block_num?: number; par_num?: number; line_num?: number;
+};
+type OcrLine = { words?: OcrWord[] };
 type OcrBlock = { paragraphs?: { lines?: OcrLine[] }[] };
-type OcrWorker = { recognize(image: HTMLCanvasElement, options?: Record<string, unknown>, output?: Record<string, unknown>): Promise<{ data: { blocks?: OcrBlock[] | null; lines?: OcrLine[] } }> };
+type OcrWorker = {
+  recognize(image: HTMLCanvasElement, options?: Record<string, unknown>, output?: Record<string, unknown>):
+    Promise<{ data: { words?: OcrWord[]; blocks?: OcrBlock[] | null } }>;
+};
 let workerPromise: Promise<OcrWorker> | null = null;
 let progressHandler: ((progress: number) => void) | undefined;
 let failures = 0;
@@ -18,7 +27,10 @@ const loadImage = (file: File) => new Promise<HTMLImageElement>((resolve, reject
 });
 const byteSize = (url: string) => Math.floor(((url.length - url.indexOf(",") - 1) * 3) / 4);
 function encode(canvas: HTMLCanvasElement) {
-  for (const quality of [.84, .76, .68, .58, .48]) { const url = canvas.toDataURL("image/jpeg", quality); if (byteSize(url) <= MAX_ID_PHOTO_BYTES) return url; }
+  for (const quality of [.84, .76, .68, .58, .48]) {
+    const url = canvas.toDataURL("image/jpeg", quality);
+    if (byteSize(url) <= MAX_ID_PHOTO_BYTES) return url;
+  }
   return "";
 }
 function makeCanvas(width: number, height: number) {
@@ -35,80 +47,192 @@ async function getWorker(onProgress?: (progress: number) => void): Promise<OcrWo
     return await createWorker("eng", OEM.LSTM_ONLY, {
       workerPath: "/ocr/worker.min.js", corePath: "/ocr/core", langPath: "/ocr/lang",
       gzip: true, cacheMethod: "write",
-      logger: (m: { status?: string; progress?: number }) => { if (m.status === "recognizing text") progressHandler?.(Math.round((m.progress ?? 0) * 100)); },
+      logger: (m: { status?: string; progress?: number }) => {
+        if (m.status === "recognizing text") progressHandler?.(Math.round((m.progress ?? 0) * 100));
+      },
     }) as unknown as OcrWorker;
   })().catch(error => { workerPromise = null; throw error; });
   return workerPromise;
 }
-function makeRotated(image: HTMLImageElement, degrees: number) {
-  const radians = degrees * Math.PI / 180, scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
-  const w = Math.max(1, Math.round(image.naturalWidth * scale)), h = Math.max(1, Math.round(image.naturalHeight * scale));
-  const swap = Math.abs(degrees) === 90 || Math.abs(degrees) === 270;
-  const { canvas, ctx } = makeCanvas(swap ? h : w, swap ? w : h);
+function rotateCanvas(source: HTMLCanvasElement, degrees: number) {
+  const radians = degrees * Math.PI / 180, swap = Math.abs(degrees) === 90;
+  const { canvas, ctx } = makeCanvas(swap ? source.height : source.width, swap ? source.width : source.height);
   ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate(radians);
-  ctx.drawImage(image, -w / 2, -h / 2, w, h);
+  ctx.drawImage(source, -source.width / 2, -source.height / 2, source.width, source.height);
   return canvas;
 }
-function bounds(line: OcrLine, width: number, height: number): Box | null {
-  if (!line.bbox) return null;
-  const x = Math.max(0, line.bbox.x0), y = Math.max(0, line.bbox.y0);
-  const right = Math.min(width, line.bbox.x1), bottom = Math.min(height, line.bbox.y1);
+function wordsFrom(data: { words?: OcrWord[]; blocks?: OcrBlock[] | null }): OcrWord[] {
+  const nested = data.blocks?.flatMap(block =>
+    block.paragraphs?.flatMap(paragraph => paragraph.lines?.flatMap(line => line.words ?? []) ?? []) ?? []) ?? [];
+  const words = data.words?.length ? data.words : nested;
+  return words.filter(word => Boolean(word.text?.replace(/\D/g, "")) && Boolean(word.bbox));
+}
+function wordBox(word: OcrWord, width: number, height: number): Box | null {
+  if (!word.bbox) return null;
+  const x = Math.max(0, word.bbox.x0), y = Math.max(0, word.bbox.y0);
+  const right = Math.min(width, word.bbox.x1), bottom = Math.min(height, word.bbox.y1);
   return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null;
 }
 function black(ctx: CanvasRenderingContext2D, box: Box) {
-  ctx.fillStyle = "#000"; ctx.fillRect(Math.floor(box.x), Math.floor(box.y), Math.ceil(box.width), Math.ceil(box.height));
+  const left = Math.max(0, Math.floor(box.x)), top = Math.max(0, Math.floor(box.y));
+  const right = Math.ceil(box.x + box.width), bottom = Math.ceil(box.y + box.height);
+  ctx.fillStyle = "#000";
+  ctx.fillRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
 }
-function findValid(lines: OcrLine[]) {
-  const hits: { line: OcrLine; digits: string }[] = [];
-  for (const line of lines) {
-    const digits = (line.text ?? "").replace(/\D/g, "");
-    for (const match of digits.match(/[2-9]\d{11}/g) ?? []) if (verhoeffValid(match)) hits.push({ line, digits: match });
+function alignedTracks(words: OcrWord[], axis: "horizontal" | "vertical", width: number, height: number) {
+  const entries = words.map(word => {
+    const box = wordBox(word, width, height);
+    if (!box) return null;
+    return { word, box, center: axis === "horizontal" ? box.y + box.height / 2 : box.x + box.width / 2 };
+  }).filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+    .sort((a, b) => a.center - b.center);
+  const tracks: typeof entries[] = [];
+  for (const entry of entries) {
+    const tolerance = (axis === "horizontal" ? entry.box.height : entry.box.width) * 1.25;
+    let track = tracks.find(candidate => {
+      const center = candidate.reduce((sum, item) => sum + item.center, 0) / candidate.length;
+      return Math.abs(center - entry.center) <= Math.max(tolerance, ...candidate.map(item =>
+        (axis === "horizontal" ? item.box.height : item.box.width) * 1.25));
+    });
+    if (!track) { track = []; tracks.push(track); }
+    track.push(entry);
+  }
+  return tracks.map(track => track.sort((a, b) =>
+    axis === "horizontal" ? a.box.x - b.box.x : a.box.y - b.box.y));
+}
+type NumberHit = { digits: string; boxes: Box[] };
+function findNumberHits(words: OcrWord[], width: number, height: number, length = 12): NumberHit[] {
+  const hits: NumberHit[] = [];
+  for (const axis of ["horizontal", "vertical"] as const) {
+    for (const track of alignedTracks(words, axis, width, height)) {
+      for (let start = 0; start < track.length; start++) {
+        let digits = "", digitWords: { digit: string; box: Box; confidence: number }[] = [];
+        for (let end = start; end < Math.min(track.length, start + 8); end++) {
+          const entry = track[end]!;
+          const box = entry.box;
+          if (end > start) {
+            const previous = track[end - 1]!.box;
+            const gap = axis === "horizontal" ? box.x - (previous.x + previous.width) : box.y - (previous.y + previous.height);
+            const limit = (axis === "horizontal" ? Math.max(box.height, previous.height) : Math.max(box.width, previous.width)) * 3;
+            if (gap > limit || gap < -limit) break;
+          }
+          const chars = (entry.word.text ?? "").replace(/\D/g, "");
+          if (!chars) continue;
+          for (const digit of chars) digitWords.push({ digit, box, confidence: entry.word.confidence ?? 0 });
+          digits += chars;
+          if (digits.length < length) continue;
+          for (let offset = 0; offset <= digits.length - length; offset++) {
+            const candidate = digits.slice(offset, offset + length);
+            if (length === 12 && !verhoeffValid(candidate)) continue;
+            const selected = digitWords.slice(offset, offset + (length === 12 ? 8 : length));
+            if (selected.length !== (length === 12 ? 8 : length) || selected.some(item => item.confidence < 45)) continue;
+            const boxes = [...new Map(selected.map(item => [
+              [item.box.x, item.box.y, item.box.width, item.box.height].join(":"),
+              item.box,
+            ])).values()];
+            hits.push({ digits: candidate, boxes });
+          }
+        }
+      }
+    }
   }
   return hits;
 }
-async function inspect(canvas: HTMLCanvasElement, worker: OcrWorker) {
-  const { data } = await worker.recognize(canvas, {}, { blocks: true });
-  const lines = data.blocks?.flatMap(block => block.paragraphs?.flatMap(paragraph => paragraph.lines ?? []) ?? []) ?? data.lines ?? [], hits = findValid(lines);
-  if (hits.length !== 1) return null;
-  const hit = hits[0]!, box = bounds(hit.line, canvas.width, canvas.height);
-  if (!box || (hit.line.confidence ?? 0) < 55) return null;
+function mapBoxToSource(box: Box, source: HTMLCanvasElement, rotated: HTMLCanvasElement, degrees: number): Box {
+  const radians = degrees * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+  const points = [
+    [box.x, box.y], [box.x + box.width, box.y],
+    [box.x, box.y + box.height], [box.x + box.width, box.y + box.height],
+  ].map(([x, y]) => {
+    const dx = x! - rotated.width / 2, dy = y! - rotated.height / 2;
+    return {
+      x: cos * dx - sin * dy + source.width / 2,
+      y: sin * dx + cos * dy + source.height / 2,
+    };
+  });
+  const xs = points.map(point => point.x), ys = points.map(point => point.y);
+  const left = Math.max(0, Math.floor(Math.min(...xs))), top = Math.max(0, Math.floor(Math.min(...ys)));
+  const right = Math.min(source.width, Math.ceil(Math.max(...xs))), bottom = Math.min(source.height, Math.ceil(Math.max(...ys)));
+  return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+function overlaps(a: Box, b: Box) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+function verifyBlackPixels(canvas: HTMLCanvasElement, boxes: Box[]) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
-  const text = hit.line.text ?? "", positions = [...text].map((char, index) => /\d/.test(char) ? index : -1).filter(index => index >= 0);
-  if (positions.length < 12) return null;
-  const charWidth = box.width / Math.max(1, text.length), maskStart = positions[0]!, maskEnd = positions[7]! + 1;
-  black(ctx, { x: Math.max(0, box.x + maskStart * charWidth - 3), y: Math.max(0, box.y - box.height * .18), width: Math.min(canvas.width - box.x, (maskEnd - maskStart) * charWidth + 7), height: box.height * 1.36 });
-  // VID is not partially revealed: cover the complete OCR line containing a 16-digit sequence.
-  for (const line of lines) {
-    if (/\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d[\s-]*\d/.test(line.text ?? "")) {
-      const vid = bounds(line, canvas.width, canvas.height);
-      if (vid) black(ctx, { x: Math.max(0, vid.x - 5), y: Math.max(0, vid.y - 5), width: Math.min(canvas.width - vid.x, vid.width + 10), height: Math.min(canvas.height - vid.y, vid.height + 10) });
+  if (!ctx) return false;
+  for (const box of boxes) {
+    const x = Math.max(0, Math.floor(box.x)), y = Math.max(0, Math.floor(box.y));
+    const width = Math.min(canvas.width - x, Math.ceil(box.x + box.width) - x);
+    const height = Math.min(canvas.height - y, Math.ceil(box.y + box.height) - y);
+    if (width <= 0 || height <= 0) return false;
+    const pixels = ctx.getImageData(x, y, width, height).data;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! > 20 || pixels[i + 1]! > 20 || pixels[i + 2]! > 20) return false;
+  }
+  return true;
+}
+async function inspectWords(canvas: HTMLCanvasElement, worker: OcrWorker) {
+  const { data } = await worker.recognize(canvas, {}, { blocks: true, text: true });
+  return wordsFrom(data);
+}
+async function maskAndVerify(source: HTMLCanvasElement, worker: OcrWorker) {
+  const masks: Box[] = [], last4 = new Set<string>();
+  for (const angle of [0, -8, 8, -90, 90, 180, -4, 4]) {
+    const rotated = rotateCanvas(source, angle), words = await inspectWords(rotated, worker);
+    const hits = findNumberHits(words, rotated.width, rotated.height);
+    for (const hit of hits) {
+      last4.add(hit.digits.slice(-4));
+      for (const box of hit.boxes) {
+        const mapped = mapBoxToSource(box, source, rotated, angle);
+        if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
+      }
+    }
+    // A 16-digit VID is not an Aadhaar; preserve the existing conservative protection by masking its word boxes.
+    for (const hit of findNumberHits(words, rotated.width, rotated.height, 16)) {
+      for (const box of hit.boxes) {
+        const mapped = mapBoxToSource(box, source, rotated, angle);
+        if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
+      }
     }
   }
-  // Decode QR locally and flatten its entire detected quadrilateral to black.
-  const jsQR = (await import("jsqr")).default, pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const qr = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: "attemptBoth" });
-  if (qr?.location) {
-    const points = [qr.location.topLeftCorner, qr.location.topRightCorner, qr.location.bottomLeftCorner, qr.location.bottomRightCorner];
-    const xs = points.map(p => p.x), ys = points.map(p => p.y), left = Math.max(0, Math.min(...xs) - 8), top = Math.max(0, Math.min(...ys) - 8);
-    black(ctx, { x: left, y: top, width: Math.min(canvas.width - left, Math.max(...xs) - left + 8), height: Math.min(canvas.height - top, Math.max(...ys) - top + 8) });
-  }
-  return { canvas, last4: hit.digits.slice(-4) };
+  if (!masks.length || last4.size !== 1) return null;
+  const uniqueMasks = [...new Map(masks.map(box => [
+    [box.x, box.y, box.width, box.height].join(":"), box,
+  ])).values()];
+  const ctx = source.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  uniqueMasks.forEach(box => black(ctx, box));
+  if (!verifyBlackPixels(source, uniqueMasks)) return null;
+  // Re-run OCR on the actual masked canvas. Any digits still detected in a masked word box fail closed.
+  const afterWords = await inspectWords(source, worker);
+  if (afterWords.some(word => {
+    const box = wordBox(word, source.width, source.height);
+    return Boolean(box && /\d/.test(word.text ?? "") && uniqueMasks.some(mask => overlaps(box, mask)));
+  })) return null;
+  if (findNumberHits(afterWords, source.width, source.height, 12).length) return null;
+  return { canvas: source, last4: [...last4][0]! };
+}
+async function makeSourceCanvas(image: HTMLImageElement) {
+  const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const { canvas, ctx } = makeCanvas(width, height);
+  ctx.drawImage(image, 0, 0, width, height);
+  return canvas;
 }
 export async function createAadhaarMaskDraft(file: File, onProgress?: (progress: number) => void) {
   if (!file.type.startsWith("image/") || file.size > MAX_PICKED_BYTES) throw new Error(FAILURE);
-  const image = await loadImage(file), worker = await getWorker(onProgress);
   try {
-    for (const angle of [0, -8, 8, -90, 90, 180, -4, 4]) {
-      const result = await inspect(makeRotated(image, angle), worker);
-      if (!result) continue;
-      const previewUrl = encode(result.canvas);
-      if (!previewUrl) throw new Error(FAILURE);
-      failures = 0;
-      return { image: previewUrl, last4: result.last4 };
+    const image = await loadImage(file), source = await makeSourceCanvas(image), worker = await getWorker(onProgress);
+    const result = await maskAndVerify(source, worker);
+    if (!result) {
+      failures += 1;
+      throw new Error(failures >= 3 ? SUPPORT : FAILURE);
     }
-    failures += 1;
-    throw new Error(failures >= 3 ? SUPPORT : FAILURE);
+    const previewUrl = encode(result.canvas);
+    if (!previewUrl) throw new Error(FAILURE);
+    failures = 0;
+    return { image: previewUrl, last4: result.last4 };
   } finally { progressHandler = undefined; }
 }
 export async function compressIdPhoto(file: File) {
