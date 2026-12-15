@@ -33,9 +33,7 @@ jobs:
           done
           cat /tmp/worker-vite.log
           exit 1
-      - name: Diagnose desktop registration location-step timeout
-        env:
-          DESKTOP_DIAGNOSTICS_ONLY: "1"
+      - name: Verify worker registration on mobile and desktop
         run: node e2e/worker-registration.mjs
       - name: Upload desktop registration diagnostics
         if: always()
