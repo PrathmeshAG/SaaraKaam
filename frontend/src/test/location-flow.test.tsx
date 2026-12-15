@@ -93,6 +93,7 @@ describe("single location flow", () => {
     render(<HeaderLocationPicker />);
     await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
     expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change locality. Currently Wardha" })).toBeTruthy();
   });
 
   it("shows the permission popup first and requests GPS from the Allow click", async () => {
@@ -108,6 +109,7 @@ describe("single location flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Allow location" }));
     await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Change locality. Currently Wardha" })).toBeTruthy();
   });
 
   it("shows the restored Change location dialog directly when permission is denied", async () => {
@@ -122,6 +124,7 @@ describe("single location flow", () => {
     expect(screen.getByRole("button", { name: "Detect my location" })).toBeTruthy();
     expect(screen.getByPlaceholderText("Search area, city or PIN code")).toBeTruthy();
     expect(screen.getByText(/Location band hai/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change locality. Currently Choose location" })).toBeTruthy();
     expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 
@@ -137,6 +140,21 @@ describe("single location flow", () => {
     expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
     expect(await screen.findByText(/Abhi aapke area me service nahi hai\. Nearest: Pune/)).toBeTruthy();
     expect(readSavedBrowseLocation()).toBeNull();
+  });
+
+  it("keeps Mumbai coordinates unsupported, shows the nearest-service message, and leaves the header unset", async () => {
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) },
+      geolocation: { getCurrentPosition: vi.fn((success: PositionCallback) => success({
+        coords: { latitude: 19.07, longitude: 72.87 },
+      } as unknown as GeolocationPosition)) },
+    });
+    render(<HeaderLocationPicker />);
+    expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
+    expect(await screen.findByText(/Abhi aapke area me service nahi hai\\. Nearest:/)).toBeTruthy();
+    expect(readBrowseCity()).toBe("");
+    expect(readSavedBrowseLocation()).toBeNull();
+    expect(screen.getByRole("button", { name: "Change locality. Currently Choose location" })).toBeTruthy();
   });
 
   it("does not offer a Not now or skip action in the permission dialog", async () => {
