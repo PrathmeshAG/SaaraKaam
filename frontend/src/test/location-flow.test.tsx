@@ -125,6 +125,19 @@ describe("single location flow", () => {
     expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 
+  it("does not save GPS coordinates outside every live service radius", async () => {
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) },
+      geolocation: { getCurrentPosition: vi.fn((success: PositionCallback) => success({
+        coords: { latitude: 19.076, longitude: 72.8777 },
+      } as unknown as GeolocationPosition)) },
+    });
+    render(<HeaderLocationPicker />);
+    expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
+    expect(await screen.findByText(/Abhi aapke area me service nahi hai\. Nearest: Pune/)).toBeTruthy();
+    expect(readSavedBrowseLocation()).toBeNull();
+  });
+
   it("does not offer a Not now or skip action in the permission dialog", async () => {
     vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) } });
     render(<HeaderLocationPicker />);
