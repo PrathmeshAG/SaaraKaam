@@ -9023,19 +9023,17 @@ button[class*="inline-flex"] {
   margin: 0 auto;
   color: #d5e3df;
 }
-.v2-footer-logo {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  padding: 10px 14px;
-  border-radius: 14px;
+.v2-footer-brand .brand-svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 12px;
   background: #fff;
   box-shadow: 0 5px 18px rgb(0 0 0 / 0.14);
 }
-.v2-footer-logo .brand-word {
+.v2-footer-brand .brand-word {
   color: #fff;
 }
-.v2-footer-logo .brand-word > span {
+.v2-footer-brand .brand-word > span {
   color: #01a98f;
 }
 .v2-footer-brand p {
