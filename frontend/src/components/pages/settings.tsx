@@ -49,6 +49,7 @@ export function SettingsPage() {
   const [dialog, setDialog] = useState<"signout" | "reset" | null>(null);
   const { language, notificationsOn, profileVisible } = state.settings;
   const { failed: gtranslateFailed } = useGTranslateStatus();
+  const notificationsDenied = typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied";
 
   const exportData = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -123,6 +124,7 @@ export function SettingsPage() {
           <span>
             <strong>Notifications</strong>
             <small>Helpful updates about local work and bookings</small>
+            {notificationsDenied && <small className="settings-notification-hint">Notifications are blocked by your browser. Allow them in this site's browser settings.</small>}
           </span>
           <Toggle
             on={notificationsOn}

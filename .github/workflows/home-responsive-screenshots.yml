@@ -150,20 +150,47 @@ jobs:
 
           const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
           const cases = [
-            { name: "permission-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", mode: "center" },
+            { name: "fallback-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", mode: "center" },
             { name: "change-mobile-360", width: 360, height: 800, state: "denied", title: "Change location", mode: "sheet" },
-            { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "center" },
+            { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "anchored" },
           ];
 
           try {
             for (const item of cases) {
               const context = await browser.newContext({ viewport: { width: item.width, height: item.height }, deviceScaleFactor: 1 });
-              await context.addInitScript((state) => {
-                Object.defineProperty(navigator, "permissions", {
-                  configurable: true,
-                  value: { query: async () => ({ state, addEventListener() {}, removeEventListener() {} }) },
-                });
-              }, item.state);
+              await context.addInitScript(`(() => {
+                Object.defineProperty(window, "__SAARAKAAM_LOCATION_FALLBACK_MS__", { configurable: true, value: 250 });
+                const state = ${JSON.stringify(item.state)};
+                const storageKey = "sab-kaam-prototype-v3";
+                const stored = JSON.parse(localStorage.getItem(storageKey) || "{}");
+                localStorage.setItem(storageKey, JSON.stringify({
+                  ...stored,
+                  signedIn: false,
+                  profile: {
+                    name: "Ananya Rao",
+                    email: "",
+                    phone: "",
+                    city: "Nagpur",
+                    locality: "Nagpur",
+                    role: "Looking for work",
+                    about: "",
+                    skills: [],
+                  },
+                }));
+                const permissionStatus = { state, addEventListener() {}, removeEventListener() {} };
+                const permissions = navigator.permissions;
+                if (permissions) {
+                  Object.defineProperty(permissions, "query", { configurable: true, value: async () => permissionStatus });
+                } else {
+                  Object.defineProperty(navigator, "permissions", { configurable: true, value: { query: async () => permissionStatus } });
+                }
+                if (state !== "denied") {
+                  Object.defineProperty(navigator, "geolocation", {
+                    configurable: true,
+                    value: { getCurrentPosition() {} },
+                  });
+                }
+              })();`);
               const page = await context.newPage();
               const consoleErrors = [];
               page.on("console", (message) => {
@@ -213,7 +240,15 @@ jobs:
               console.log(item.name + " diagnostics before dialog.waitFor: " + JSON.stringify(await diagnostics()));
               await page.screenshot({ path: `artifacts/location-${item.name}-diagnostic.png`, fullPage: true, animations: "disabled" });
               try {
-                await dialog.waitFor({ state: "visible", timeout: 30000 });
+                await dialog.waitFor({ state: "visible", timeout: 10000 });
+                if (item.mode === "anchored") {
+                  await page.waitForFunction(() => {
+                    const chip = document.querySelector(".location-chip");
+                    const modal = document.querySelector(".area-picker-dialog");
+                    if (!chip || !modal) return false;
+                    return Math.abs(modal.getBoundingClientRect().left - chip.getBoundingClientRect().left) <= 4;
+                  }, { timeout: 10000 });
+                }
               } catch (error) {
                 console.error(item.name + " dialog.waitFor failed: " + (error?.stack || error));
                 console.error(item.name + " diagnostics on failure: " + JSON.stringify(await diagnostics()));
@@ -227,9 +262,10 @@ jobs:
               if (item.mode === "center") {
                 const cx = (geometry.left + geometry.right) / 2;
                 const cy = (geometry.top + geometry.bottom) / 2;
-                if (Math.abs(cx - item.width / 2) > 3 || Math.abs(cy - item.height / 2) > 3) throw new Error(item.name + ": modal is not centered " + JSON.stringify(geometry));
+                if (Math.abs(cx - item.width / 2) > 3 || Math.abs(cy - item.height / 2) > 3) throw new Error(item.name + ": permission dialog is not centered " + JSON.stringify(geometry));
               } else if (item.mode === "sheet") {
                 if (Math.abs(geometry.left) > 1 || Math.abs(geometry.right - item.width) > 1 || Math.abs(geometry.bottom - item.height) > 3) throw new Error(item.name + ": sheet is not viewport-aligned " + JSON.stringify(geometry));
+                if (geometry.height > 400 || geometry.top < item.height * 0.25) throw new Error(item.name + ": idle sheet is too tall or covers too much of the page " + JSON.stringify(geometry));
                 await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
                 await page.locator("#header-area-search").focus();
                 await page.evaluate(() => {
@@ -243,8 +279,24 @@ jobs:
                   const rect = element.getBoundingClientRect();
                   return { top: rect.top, bottom: rect.bottom, height: rect.height };
                 });
-                if (Math.abs(keyboardGeometry.bottom - 500) > 3 || keyboardGeometry.height > 488) throw new Error(item.name + ": sheet did not adapt to reduced visual viewport " + JSON.stringify(keyboardGeometry));
+                if (Math.abs(keyboardGeometry.bottom - 500) > 3 || keyboardGeometry.height > 476) throw new Error(item.name + ": sheet did not adapt to reduced visual viewport " + JSON.stringify(keyboardGeometry));
                 await page.screenshot({ path: "artifacts/location-change-mobile-360-keyboard.png", animations: "disabled" });
+              } else if (item.mode === "anchored") {
+                const anchor = await page.locator(".location-chip").evaluate((element) => {
+                  const rect = element.getBoundingClientRect();
+                  return { left: rect.left, bottom: rect.bottom };
+                });
+                const gap = geometry.top - anchor.bottom;
+                if (Math.abs(geometry.left - anchor.left) > 4 || gap < 0 || gap > 24 || geometry.right > item.width || geometry.bottom > item.height) {
+                  throw new Error(item.name + ": desktop dialog is not chip-anchored or is clipped " + JSON.stringify({ geometry, anchor, gap }));
+                }
+                const overlay = await page.locator(".area-picker-overlay").evaluate((element) => {
+                  const style = getComputedStyle(element);
+                  return { display: style.display, background: style.backgroundColor };
+                });
+                const alpha = Number(overlay.background.match(/rgba?\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/)?.[1] ?? 1);
+                if (overlay.display === "none" || alpha < 0.45) throw new Error(item.name + ": dim overlay is missing " + JSON.stringify(overlay));
+                await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
               } else {
                 await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
               }

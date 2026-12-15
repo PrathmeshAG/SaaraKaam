@@ -79,12 +79,14 @@ export function openHeaderLocationPicker() {
 
 export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const shouldAutoPromptLocation = pathname === "/" || pathname === "/workers" || pathname.startsWith("/workers/") || pathname === "/explore" || pathname === "/services" || pathname.startsWith("/bookings/");
   useEffect(() => { warmUpApi(); }, []);
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const { state, blocked, unreadNotifications, unreadMessages, businessFlowAccess, me } = useDemoState();
+  const shouldAutoPromptLocation =
+    state.profile.role !== "Service provider" &&
+    !/^\/(?:worker(?:\/|$)|admin(?:\/|$)|staff(?:\/|$)|business(?:\/|$)|login(?:\/|$)|register(?:\/|$))/.test(pathname);
   const t = useT();
   useEffect(() => startReveal(), [pathname]);
   const firstName = state.profile.name.split(" ")[0] || "You";
