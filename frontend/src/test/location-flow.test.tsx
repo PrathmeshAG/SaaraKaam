@@ -91,23 +91,49 @@ describe("single location flow", () => {
     });
     render(<HeaderLocationPicker />);
     await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
+    expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
   });
 
-  it("opens on denied permission and Not now leaves the browse location unset", async () => {
-    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) } });
+  it("shows the permission popup first and requests GPS from the Allow click", async () => {
+    const getCurrentPosition = vi.fn((success: PositionCallback) => success({
+      coords: { latitude: 20.7453, longitude: 78.6022 },
+    } as unknown as GeolocationPosition));
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) },
+      geolocation: { getCurrentPosition },
+    });
     render(<HeaderLocationPicker />);
-    const dismissButtons = await screen.findAllByRole("button", { name: "Not now" });
-    fireEvent.click(dismissButtons[0]!);
-    expect(readSavedBrowseLocation()).toBeNull();
+    expect(await screen.findByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Allow location" }));
+    await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
-  it("lets the header chip reopen the picker after Not now", async () => {
-    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) } });
+  it("opens the restored Change location dialog after the user denies permission", async () => {
+    const getCurrentPosition = vi.fn((_success: PositionCallback, error: PositionErrorCallback) => error({
+      code: 1, message: "User denied Geolocation",
+    } as GeolocationPositionError));
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) },
+      geolocation: { getCurrentPosition },
+    });
     render(<HeaderLocationPicker />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Not now" }))[0]!);
-    expect(readSavedBrowseLocation()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Change locality/ }));
-    expect(await screen.findAllByRole("button", { name: "Not now" })).toHaveLength(2);
+    expect(await screen.findByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Allow location" }));
+    expect(await screen.findByText("Change location")).toBeTruthy();
+    expect(screen.getAllByText("Detect my location").length).toBeGreaterThan(0);
+    expect(screen.getByText("OR")).toBeTruthy();
+    expect(screen.getAllByPlaceholderText("Search area, city or PIN code").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Address bar ke pin icon se Allow karo/)).toBeTruthy();
+  });
+
+  it("opens the restored Change location dialog when the user chooses search instead", async () => {
+    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) } });
+    render(<HeaderLocationPicker />);
+    fireEvent.click(await screen.findByRole("button", { name: "Baad me / search se chuno" }));
+    expect(screen.getByText("Change location")).toBeTruthy();
+    expect(screen.getAllByText("Detect my location").length).toBeGreaterThan(0);
+    expect(screen.getByText("OR")).toBeTruthy();
   });
 
   it("does not let automatic GPS overwrite a manually selected area", async () => {
