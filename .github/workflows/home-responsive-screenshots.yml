@@ -184,12 +184,10 @@ jobs:
                   Object.defineProperty(navigator, "permissions", { configurable: true, value: { query: async () => permissionStatus } });
                 }
                 if (state !== "denied") {
-                  const geolocation = navigator.geolocation;
-                  if (geolocation) {
-                    Object.defineProperty(geolocation, "getCurrentPosition", { configurable: true, value() {} });
-                  } else {
-                    Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition() {} } });
-                  }
+                  Object.defineProperty(navigator, "geolocation", {
+                    configurable: true,
+                    value: { getCurrentPosition() {} },
+                  });
                 }
               }, item.state);
               const page = await context.newPage();
