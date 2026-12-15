@@ -1145,6 +1145,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           toast("Price declined");
         }}
       />
+      </div>
     </PageFrame>
     </div>
   );
