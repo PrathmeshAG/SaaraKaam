@@ -11419,3 +11419,61 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     gap: 10px;
   }
 }
+
+/* Footer-only micro-interactions: restrained motion with accessible reduced-motion support. */
+.v2-footer .v2-footer-inner nav a {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  transition:
+    color 180ms ease-out,
+    transform 180ms ease-out;
+  transform-origin: left center;
+}
+.v2-footer .v2-footer-inner nav a:hover {
+  color: #55d5b6;
+  transform: translateX(3px);
+}
+.v2-footer .v2-footer-inner nav a:active {
+  transform: translateX(3px) scale(0.98);
+}
+.v2-footer .social-links a {
+  transition:
+    color 180ms ease-out,
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    box-shadow 180ms ease-out,
+    transform 180ms ease-out;
+}
+.v2-footer .social-links a:hover {
+  border-color: #2DD49A;
+  background: rgb(45 212 154 / 16%);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 14%);
+  transform: translateY(-2px);
+}
+.v2-footer .social-links a:active {
+  transform: translateY(0) scale(0.97);
+}
+.v2-footer .v2-footer-logo-badge {
+  transition:
+    transform 200ms ease-out,
+    box-shadow 200ms ease-out;
+}
+.v2-footer .v2-footer-logo-badge:hover {
+  transform: scale(1.025);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 22%), 0 0 0 3px rgb(45 212 154 / 12%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2-footer .v2-footer-inner nav a,
+  .v2-footer .social-links a,
+  .v2-footer .v2-footer-logo-badge {
+    transition: none;
+  }
+  .v2-footer .v2-footer-inner nav a:hover,
+  .v2-footer .v2-footer-inner nav a:active,
+  .v2-footer .social-links a:hover,
+  .v2-footer .social-links a:active,
+  .v2-footer .v2-footer-logo-badge:hover {
+    transform: none;
+  }
+}
