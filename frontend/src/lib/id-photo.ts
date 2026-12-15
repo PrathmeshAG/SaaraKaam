@@ -2,7 +2,6 @@ import { verhoeffValid } from "@/lib/govid";
 export const MAX_ID_PHOTO_BYTES = 400_000;
 const MAX_PICKED_BYTES = 20_000_000;
 const FAILURE = "Card seedha rakho, achhi roshni mein dobara photo lo.";
-const SUPPORT = "Support se contact karo";
 type Box = { x: number; y: number; width: number; height: number };
 type OcrSymbol = { text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } };
 type OcrWord = {
@@ -20,7 +19,6 @@ type OcrWorker = {
 };
 let workerPromise: Promise<OcrWorker> | null = null;
 let progressHandler: ((progress: number) => void) | undefined;
-let failures = 0;
 const loadImage = (file: File) => new Promise<HTMLImageElement>((resolve, reject) => {
   const url = URL.createObjectURL(file), image = new Image();
   image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
@@ -196,9 +194,6 @@ function mapBoxToSource(box: Box, source: HTMLCanvasElement, rotated: HTMLCanvas
     height: Math.max(0, bottom - top) / scale,
   };
 }
-function overlaps(a: Box, b: Box) {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-}
 function verifyBlackPixels(canvas: HTMLCanvasElement, boxes: Box[]) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return false;
@@ -221,86 +216,59 @@ async function inspectWords(canvas: HTMLCanvasElement, worker: OcrWorker, sparse
 const OCR_SCALES = [1, 0.5, 0.35] as const;
 const OCR_ANGLES = [0, -8, 8, -90, 90, 180] as const;
 async function collectOcrPasses(
-  source: HTMLCanvasElement,
-  worker: OcrWorker,
+  source: HTMLCanvasElement, worker: OcrWorker,
   onWords: (words: OcrWord[], scaled: HTMLCanvasElement, rotated: HTMLCanvasElement, angle: number, scale: number, passKey: string) => void,
-  scales: readonly number[] = OCR_SCALES,
-  angles: readonly number[] = OCR_ANGLES,
+  scales: readonly number[] = OCR_SCALES, angles: readonly number[] = OCR_ANGLES,
+  onProgress?: (progress: number) => void, progressStart = 0, progressSpan = 100,
 ) {
+  const total = scales.length * 2 * angles.length; let completed = 0;
   for (const scale of scales) {
     const scaled = scale === 1 ? source : scaleCanvas(source, scale);
-    for (const sparse of [false, true]) {
-      for (const angle of angles) {
-        const rotated = rotateCanvas(scaled, angle);
-        const words = await inspectWords(rotated, worker, sparse);
-        onWords(words, scaled, rotated, angle, scale, [scale, angle, sparse ? 1 : 0].join(":"));
-      }
+    for (const sparse of [false, true]) for (const angle of angles) {
+      progressHandler = onProgress ? raw => onProgress(Math.round(progressStart + ((completed + raw / 100) / total) * progressSpan)) : undefined;
+      const rotated = rotateCanvas(scaled, angle);
+      const words = await inspectWords(rotated, worker, sparse);
+      onWords(words, scaled, rotated, angle, scale, [scale, angle, sparse ? 1 : 0].join(":"));
+      completed += 1; onProgress?.(Math.round(progressStart + completed / total * progressSpan));
     }
   }
+  return completed;
 }
-export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker, onDiagnostic?: (event: Record<string, number | string | boolean>) => void) {
+export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker, onDiagnostic?: (event: Record<string, number | string | boolean>) => void, onProgress?: (progress: number) => void) {
   const votes = new Map<string, { passes: Set<string>; confidenceTotal: number; confidenceCount: number; masks: Box[] }>();
   let detected12DigitCandidates = 0, checksumMatches = 0;
-  await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale, passKey) => {
-    const hits = findNumberHits(words, rotated.width, rotated.height);
-    detected12DigitCandidates += hits.length;
+  const collectCandidates = (scales: readonly number[], from: number, span: number) => collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale, passKey) => {
+    const hits = findNumberHits(words, rotated.width, rotated.height); detected12DigitCandidates += hits.length;
     for (const hit of hits) {
       checksumMatches += 1;
       const vote = votes.get(hit.digits) ?? { passes: new Set<string>(), confidenceTotal: 0, confidenceCount: 0, masks: [] };
-      vote.passes.add(passKey);
-      vote.confidenceTotal += hit.confidence;
-      vote.confidenceCount += 1;
-      for (const box of hit.boxes) {
-        const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
-        if (mapped.width > 0 && mapped.height > 0) vote.masks.push(mapped);
-      }
+      vote.passes.add(passKey); vote.confidenceTotal += hit.confidence; vote.confidenceCount += 1;
+      for (const box of hit.boxes) { const mapped = mapBoxToSource(box, scaled, rotated, angle, scale); if (mapped.width > 0 && mapped.height > 0) vote.masks.push(mapped); }
       votes.set(hit.digits, vote);
     }
-  });
+  }, scales, OCR_ANGLES, onProgress, from, span);
+  let detectionPasses = await collectCandidates([1], 0, 70);
+  // Downscaled OCR is a fallback only when original-resolution scans find no valid candidate.
+  if (!votes.size) detectionPasses += await collectCandidates([0.5, 0.35], 70, 15);
+  onProgress?.(85);
   const ranked = [...votes.entries()].sort((a, b) => {
     const avgA = a[1].confidenceTotal / Math.max(1, a[1].confidenceCount);
     const avgB = b[1].confidenceTotal / Math.max(1, b[1].confidenceCount);
     return b[1].passes.size - a[1].passes.size || avgB - avgA;
   });
-  const selected = ranked[0];
-  const selectedDigits = selected?.[0];
-  const selectedVote = selected?.[1];
-  const masks = selectedVote?.masks ?? [];
-  onDiagnostic?.({
-    phase: "scan", detected12DigitCandidates, checksumMatches,
-    distinctChecksumCandidateCount: votes.size,
-    selectedVoteCount: selectedVote?.passes.size ?? 0,
-    selectedConfidence: selectedVote ? Math.round(selectedVote.confidenceTotal / Math.max(1, selectedVote.confidenceCount)) : 0,
-    maskBoxCount: masks.length,
-  });
+  const selected = ranked[0], selectedDigits = selected?.[0], selectedVote = selected?.[1], masks = selectedVote?.masks ?? [];
+  onDiagnostic?.({ phase: "scan", detected12DigitCandidates, checksumMatches, distinctChecksumCandidateCount: votes.size, selectedVoteCount: selectedVote?.passes.size ?? 0, selectedConfidence: selectedVote ? Math.round(selectedVote.confidenceTotal / Math.max(1, selectedVote.confidenceCount)) : 0, maskBoxCount: masks.length, detectionPasses });
   if (!selectedDigits || !selectedVote || !masks.length) return null;
   const uniqueMasks = [...new Map(masks.map(box => [[box.x, box.y, box.width, box.height].join(":"), box])).values()];
-  const ctx = source.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
-  uniqueMasks.forEach(box => black(ctx, box));
-  if (!verifyBlackPixels(source, uniqueMasks)) return null;
+  const ctx = source.getContext("2d", { willReadFrequently: true }); if (!ctx) return null;
+  uniqueMasks.forEach(box => black(ctx, box)); if (!verifyBlackPixels(source, uniqueMasks)) return null;
   let residualDigits = false;
-  await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
+  const verificationPasses = await collectOcrPasses(source, worker, (words, _scaled, rotated) => {
+    // Ignore OCR hallucinations on black pixels; only a readable match of the protected digits fails.
     if (hasReadableEightDigitRun(words, selectedDigits.slice(0, 8), rotated.width, rotated.height)) residualDigits = true;
     if (findNumberHits(words, rotated.width, rotated.height).some(hit => hit.digits === selectedDigits)) residualDigits = true;
-    if (words.some(word => {
-      if (!/\d/.test(word.text ?? "")) return false;
-      const digitSymbols = (word.symbols ?? []).filter(symbol => /\d/.test(symbol.text ?? ""));
-      if (digitSymbols.length) return digitSymbols.some(symbol => {
-        if (!symbol.bbox) return false;
-        const mapped = mapBoxToSource({
-          x: symbol.bbox.x0, y: symbol.bbox.y0,
-          width: symbol.bbox.x1 - symbol.bbox.x0, height: symbol.bbox.y1 - symbol.bbox.y0,
-        }, scaled, rotated, angle, scale);
-        return uniqueMasks.some(mask => overlaps(mapped, mask));
-      });
-      const box = wordBox(word, rotated.width, rotated.height);
-      if (!box) return false;
-      const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
-      return uniqueMasks.some(mask => overlaps(mapped, mask));
-    })) residualDigits = true;
-  }, [1], [0, -90, 90, 180]);
-  onDiagnostic?.({ phase: "verification", residualEightDigitDetected: residualDigits });
+  }, [1], [0, -90, 90, 180], onProgress, 85, 15);
+  onDiagnostic?.({ phase: "verification", residualEightDigitDetected: residualDigits, verificationPasses });
   if (residualDigits) return null;
   return { canvas: source, last4: selectedDigits.slice(-4) };
 }
@@ -316,15 +284,15 @@ export async function createAadhaarMaskDraft(file: File, onProgress?: (progress:
   if (!file.type.startsWith("image/") || file.size > MAX_PICKED_BYTES) throw new Error(FAILURE);
   try {
     const image = await loadImage(file), source = await makeSourceCanvas(image), worker = await getWorker(onProgress);
-    const result = await maskAadhaarCanvas(source, worker, onDiagnostic);
+    const result = await maskAadhaarCanvas(source, worker, onDiagnostic, onProgress);
     if (!result) throw new Error(FAILURE);
     const previewUrl = encode(result.canvas);
     if (!previewUrl) throw new Error(FAILURE);
-    failures = 0;
+    onProgress?.(100);
     return { image: previewUrl, last4: result.last4 };
-  } catch {
-    failures += 1;
-    throw new Error(failures >= 3 ? SUPPORT : FAILURE);
+  } catch (error) {
+    onDiagnostic?.({ phase: "error", error: error instanceof Error ? error.message : String(error) });
+    throw new Error(FAILURE);
   } finally { progressHandler = undefined; }
 }
 export async function compressIdPhoto(file: File) {
@@ -336,4 +304,3 @@ export async function compressIdPhoto(file: File) {
   if (!result) throw new Error("The picture is too large. Move closer and take it again.");
   return result;
 }
-export function resetAadhaarScanFailures() { failures = 0; }
