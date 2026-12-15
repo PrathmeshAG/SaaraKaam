@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AlertsPrompt } from "@/components/alerts-prompt";
+import { HeaderLocationPicker } from "@/components/header-location-picker";
 
 const mocks = vi.hoisted(() => ({
   state: { value: { signedIn: true, settings: { notificationsOn: true }, profile: { role: "Looking for work" } } },
@@ -45,6 +46,19 @@ describe("location then notification onboarding", () => {
     showAfterLocation();
     expect(screen.getByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow notifications" })).toBeTruthy();
+  });
+
+  it("never shows the location and notification dialogs at the same time", async () => {
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) },
+      geolocation: { getCurrentPosition: vi.fn() },
+    });
+    render(<><HeaderLocationPicker /><AlertsPrompt /></>);
+    expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close location picker" }));
+    expect(screen.getByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeTruthy();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
   it("shows only the notification dialog for a signed-in worker account", () => {
