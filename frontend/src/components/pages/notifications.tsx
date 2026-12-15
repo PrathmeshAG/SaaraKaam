@@ -162,7 +162,8 @@ export function NotificationsPage() {
               <ul>
                 {g.items.map((n) => {
                   const k = KINDS[n.kind];
-                  const visual = notificationVisual(n);\n                  const Icon = visual.icon;
+                  const visual = notificationVisual(n);
+                  const Icon = visual.icon;
                   return (
                     <li key={n.id}>
                       <button
