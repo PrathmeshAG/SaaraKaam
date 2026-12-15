@@ -403,3 +403,31 @@
     border-radius: 16px;
   }
 }
+
+
+/* Win over the pre-existing page-container CTA rules without touching global CSS. */
+.page-container:has(.wp-redesign) .worker-profile-cta {
+  position: fixed;
+  z-index: 39;
+  right: 12px;
+  bottom: calc(61px + max(10px, env(safe-area-inset-bottom, 0px)) + 8px);
+  left: 12px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 12px rgba(16, 24, 40, .05);
+}
+.wp-redesign :is(button, .button, a.button) {
+  min-height: 44px;
+  border-radius: 12px;
+}
+@media (min-width: 1024px) {
+  .page-container:has(.wp-redesign) .worker-profile-cta { display: none !important; }
+}
+@media (max-width: 767px) {
+  .page-container:has(.wp-redesign) .worker-profile-cta {
+    right: 12px;
+    bottom: calc(61px + max(10px, env(safe-area-inset-bottom, 0px)) + 8px);
+    left: 12px;
+    display: flex;
+  }
+}
