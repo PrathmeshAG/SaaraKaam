@@ -144,11 +144,14 @@ describe("Aadhaar word-box masking output pixels", () => {
     const canvas = makeCard(boxes);
     const degrees = ocrCall === 1 ? -8 : ocrCall === 5 ? 180 : 0;
     const ocrBoxes = degrees ? boxes.map(box => rotateBox(box, degrees, canvas.width, canvas.height)) : boxes;
-    const worker = workerWith(new Map([[ocrCall, ocrWords(ocrBoxes)]]));
+    const workerWords = ocrCall === 5 ? ocrWords([...ocrBoxes].reverse()) : ocrWords(ocrBoxes);
+    const worker = workerWith(new Map([[ocrCall, workerWords]]));
     const result = await maskAadhaarCanvas(canvas, worker);
     expect(result?.last4).toBe("4327");
-    expect(boxes.slice(0, 2).every(box => isBlack(canvas, box))).toBe(true);
-    expect(isCovered(canvas, boxes[2]!)).toBe(false);
+    const firstEight = ocrCall === 5 ? boxes.slice(1) : boxes.slice(0, 2);
+    const lastFour = ocrCall === 5 ? boxes[0]! : boxes[2]!;
+    expect(firstEight.every(box => isBlack(canvas, box))).toBe(true);
+    expect(isCovered(canvas, lastFour)).toBe(false);
   });
 
   it("fails closed when a blurry synthetic number has low OCR confidence", async () => {
