@@ -262,8 +262,18 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
     if (words.some(word => /\d{8,}/.test((word.text ?? "").replace(/\D/g, "")))) residualDigits = true;
     if (findNumberHits(words, rotated.width, rotated.height).some(hit => hit.digits === selectedDigits)) residualDigits = true;
     if (words.some(word => {
+      if (!/\d/.test(word.text ?? "")) return false;
+      const digitSymbols = (word.symbols ?? []).filter(symbol => /\d/.test(symbol.text ?? ""));
+      if (digitSymbols.length) return digitSymbols.some(symbol => {
+        if (!symbol.bbox) return false;
+        const mapped = mapBoxToSource({
+          x: symbol.bbox.x0, y: symbol.bbox.y0,
+          width: symbol.bbox.x1 - symbol.bbox.x0, height: symbol.bbox.y1 - symbol.bbox.y0,
+        }, scaled, rotated, angle, scale);
+        return uniqueMasks.some(mask => overlaps(mapped, mask));
+      });
       const box = wordBox(word, rotated.width, rotated.height);
-      if (!box || !/\d/.test(word.text ?? "")) return false;
+      if (!box) return false;
       const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
       return uniqueMasks.some(mask => overlaps(mapped, mask));
     })) residualDigits = true;
