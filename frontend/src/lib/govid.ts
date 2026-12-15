@@ -1,8 +1,8 @@
 // Government ID rules shared by the screen and the server: which IDs we take, what each number looks like, and a typo check.
 // The checks catch a wrongly typed number early. They do not prove an ID is real: our team looks at the original and the photo.
 
-export const ID_TYPES = ["Aadhaar", "PAN", "Voter ID", "Driving licence", "Passport"] as const;
-export type GovIdType = (typeof ID_TYPES)[number];
+export const ID_TYPES = ["PAN", "Voter ID", "Driving licence", "Passport"] as const;
+export type GovIdType = "Aadhaar" | (typeof ID_TYPES)[number];
 
 // Verhoeff checksum: the last digit of an Aadhaar number is a check digit.
 const D = [
