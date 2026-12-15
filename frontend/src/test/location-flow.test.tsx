@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import { CITIES } from "@/lib/geo";
 import { getSeoLandingPage } from "@/data/seoLocations";
 import { nearestCity } from "@/lib/ranking";
 import { readBrowseCity, readSavedBrowseLocation, writeBrowseLocation } from "@/lib/browse-location";
+import { HeaderLocationPicker } from "@/components/header-location-picker";
 import { DemoStateProvider, useDemoState } from "@/lib/demo-state";
 
 const STORAGE_KEY = "sab-kaam-prototype-v3";
@@ -80,6 +81,23 @@ describe("single location flow", () => {
     expect(String(request?.[0]).endsWith("/me")).toBe(true);
     expect(request?.[1]?.method).toBe("PATCH");
     expect(request?.[1]?.body).toBe(JSON.stringify({ city: "Wardha", locality: "Civil Lines" }));
+  });
+
+  it("automatically saves the nearest service city when browser permission is already granted", async () => {
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) },
+      geolocation: { getCurrentPosition: vi.fn((success: PositionCallback) => success({ coords: { latitude: 20.7453, longitude: 78.6022 } } as GeolocationPosition)) },
+    });
+    render(<HeaderLocationPicker />);
+    await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
+  });
+
+  it("opens on denied permission and Not now leaves the browse location unset", async () => {
+    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) } });
+    render(<HeaderLocationPicker />);
+    const dismissButtons = await screen.findAllByRole("button", { name: "Not now" });
+    fireEvent.click(dismissButtons[0]!);
+    expect(readSavedBrowseLocation()).toBeNull();
   });
 
   it("does not silently fall back to an account city when no browse location is saved", () => {
