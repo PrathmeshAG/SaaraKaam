@@ -11279,3 +11279,16 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 }
 .location-permission-dialog > button { width: 100%; min-height: 44px; }
 .location-permission-dialog p { margin: 0; color: #527084; font-size: 13px; line-height: 1.5; }
+
+
+/* Notification permission is requested only from the explicit Allow button. */
+.notification-permission-root { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / 54%); }
+.notification-permission-dialog { display: grid; gap: 14px; width: min(420px, 100%); border: 1px solid rgb(1 52 94 / 12%); border-radius: 18px; padding: 24px; background: #fff; color: #01345e; box-shadow: 0 22px 70px rgb(1 35 62 / 24%); }
+.notification-permission-dialog h2 { margin: 0; color: #01345e; font-size: 18px; font-weight: 800; line-height: 1.35; }
+.notification-permission-dialog p { margin: 0; color: #647d8d; font-size: 13px; line-height: 1.55; }
+.notification-permission-dialog button { min-height: 44px; }
+.settings-notification-hint { grid-column: 2 / -1; margin-top: 3px; color: #9a5a20; font-size: 11px; line-height: 1.4; }
+@media (max-width: 767px) {
+  .notification-permission-root { align-items: center; padding: 20px; }
+  .notification-permission-dialog { padding: 20px; }
+}
