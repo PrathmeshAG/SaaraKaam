@@ -128,6 +128,26 @@ describe("single location flow", () => {
     expect(getCurrentPosition).not.toHaveBeenCalled();
   });
 
+  it("shows the Change location dialog when the browser blocks a granted geolocation request", async () => {
+    vi.stubGlobal("navigator", {
+      permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) },
+      geolocation: {
+        getCurrentPosition: vi.fn((_success: PositionCallback, failure: PositionErrorCallback) => failure({
+          code: 1,
+          message: "Permission denied",
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        } as GeolocationPositionError)),
+      },
+    });
+    render(<HeaderLocationPicker />);
+    expect(await screen.findByRole("dialog", { name: "Change location" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Detect my location" })).toBeTruthy();
+    expect(screen.getByPlaceholderText("Search area, city or PIN code")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change locality. Currently Choose location" })).toBeTruthy();
+  });
+
   it("clears a stale GPS city when the current point is outside every live service radius", async () => {
     writeBrowseLocation({ city: "Nagpur", area: "", state: "Maharashtra", lat: 21.1458, lng: 79.0882, source: "gps" });
     vi.stubGlobal("navigator", {
