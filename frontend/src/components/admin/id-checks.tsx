@@ -147,10 +147,10 @@ function Row({ row }: { row: VerificationRow }) {
         </>
       )}
       {open?.idType === "Aadhaar" && (
-        <div className="grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <strong className="text-sm text-amber-950">Aadhaar verification is temporarily disabled.</strong>
-          <p className="text-sm text-amber-900">Do not confirm or approve this image. Masking cannot currently be verified reliably. Reject this legacy submission and ask the worker to use another accepted ID type.</p>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void reviewMask("reupload")}>Delete image & request re-upload</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">Image mask review: {maskStatus ?? open.imageMaskStatus ?? "Pending"}</span>
+          <Button size="sm" variant="outline" disabled={busy || maskStatus === "Confirmed"} onClick={() => void reviewMask("confirm")}>Confirm masked</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void reviewMask("reupload")}>Unmasked — delete & request re-upload</Button>
         </div>
       )}
       <div className="moderation-actions">
@@ -160,7 +160,7 @@ function Row({ row }: { row: VerificationRow }) {
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        <Button size="sm" disabled={!open || busy || open.idType === "Aadhaar"} onClick={() => void decide("approve")}>
+        <Button size="sm" disabled={!open || busy || (open.idType === "Aadhaar" && maskStatus !== "Confirmed" && open.imageMaskStatus !== "Confirmed")} onClick={() => void decide("approve")}>
           Approve
         </Button>
         <Button size="sm" variant="outline" disabled={!open || busy} onClick={() => void decide("reject")}>

@@ -2,7 +2,7 @@ import { Camera, RefreshCw, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
-import { compressIdPhoto } from "@/lib/id-photo";
+import { compressIdPhoto, createAadhaarMaskDraft, resetAadhaarScanFailures } from "@/lib/id-photo";
 import "./id-fields.css";
 export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError, selfie, onSelfie, selfieConsent, onSelfieConsent, selfieError, consentError, onProcessingChange }: {
   idType: GovIdType; onIdType: (t: GovIdType) => void; idNumber: string; onIdNumber: (n: string) => void;
@@ -12,7 +12,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
 }) {
   const pick = useRef<HTMLInputElement>(null), videoRef = useRef<HTMLVideoElement>(null), streamRef = useRef<MediaStream | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
-
+  const [progress, setProgress] = useState(0), [scanAttempts, setScanAttempts] = useState(0);
   useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); }, []);
   useEffect(() => { if (cameraOpen && videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current; }, [cameraOpen]);
   const processing = (value: boolean) => { setBusy(value); onProcessingChange?.(value); };
@@ -37,18 +37,18 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
   };
   const choose = async (file?: File) => {
     if (!file) return;
-    processing(true); setProblem(""); onImage("");
+    processing(true); setProblem(""); setProgress(0); onImage("");
     try {
-      if (idType === "Aadhaar") throw new Error("Aadhaar verification is temporarily unavailable. Please choose another accepted ID.");
-      onImage(await compressIdPhoto(file));
+      if (idType === "Aadhaar") { const result = await createAadhaarMaskDraft(file, setProgress); onImage(result.image); onIdNumber(result.last4); setScanAttempts(0); }
+      else onImage(await compressIdPhoto(file));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not process this photo.";
-      setProblem(message);
+      setProblem(message); if (message === "Card seedha rakho, achhi roshni mein dobara photo lo." || message === "Support se contact karo") setScanAttempts(value => value + 1);
     } finally { processing(false); if (pick.current) pick.current.value = ""; }
   };
   return <>
     <label className="grid gap-1 text-sm font-medium">ID type <span className="text-destructive">*</span>
-      <select aria-label="ID type" className="settings-select w-full" value={idType} onChange={e => { const value = e.target.value as GovIdType; onImage(""); onIdNumber(""); setProblem(""); onIdType(value); }}>
+      <select aria-label="ID type" className="settings-select w-full" value={idType} onChange={e => { const value = e.target.value as GovIdType; onImage(""); onIdNumber(""); setProblem(""); setScanAttempts(0); resetAadhaarScanFailures(); onIdType(value); }}>
         {ID_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
       </select>
     </label>
@@ -60,13 +60,13 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
     <div className="grid gap-2 text-sm font-medium">{idType === "Aadhaar" ? "Masked front-side Aadhaar photo" : "Photo of the ID"} <span className="text-destructive">*</span>
       <input ref={pick} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" id="id-photo" onChange={e => void choose(e.target.files?.[0])} />
       <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="id-photo" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium"><Camera size={15} />{busy ? "Preparing photo..." : image ? "Change photo" : "Take or choose a photo"}</label>
+        <label htmlFor="id-photo" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium"><Camera size={15} />{busy ? "Aadhaar chhupa rahe hain..." : image ? "Change photo" : "Take or choose a photo"}</label>
         {image && <img src={image} alt="Masked ID photo preview" className="h-24 w-auto rounded-md border border-border object-contain" />}
       </div>
-      {busy && <p className="text-xs text-muted-foreground" role="status" aria-live="polite">Preparing photo securely…</p>}
-      {problem && <div className="grid gap-2"><em className="form-error" role="alert">{problem}</em><button type="button" className="worker-id-secondary" disabled={busy} onClick={() => pick.current?.click()}>Try again</button></div>}
-      {image && <span className="text-xs font-normal text-muted-foreground">Only the selected ID photo is uploaded securely to the verification team.</span>}
-      <span className="text-xs font-normal text-muted-foreground">Upload a clear front-side photo in good light. Only our verification team can see it.</span>
+      {busy && <div className="grid gap-1" role="status" aria-live="polite"><progress className="w-full" max={100} value={progress} /><span className="text-xs font-normal text-muted-foreground">Aadhaar chhupa rahe hain... {progress}%</span></div>}
+      {problem && <div className="grid gap-2"><em className="form-error" role="alert">{problem}</em><button type="button" className="worker-id-secondary" disabled={busy} onClick={() => pick.current?.click()}>Dobara try karein</button>{scanAttempts >= 3 && <a className="text-sm underline" href="/support">Support se contact karo</a>}</div>}
+      {image && idType === "Aadhaar" && <span className="text-xs font-normal text-muted-foreground">Only the automatically masked photo is uploaded. The original stays on this device.</span>}
+      {idType !== "Aadhaar" && <span className="text-xs font-normal text-muted-foreground">Upload a clear front-side photo in good light. Only our verification team can see it.</span>}
       {imageError && <em className="form-error" role="alert">{imageError}</em>}
       <section className="grid gap-2 rounded-lg border border-border p-3">
         <div className="flex items-center gap-2 text-sm font-semibold"><Video size={16} /> Live selfie <span className="text-destructive">*</span></div>
