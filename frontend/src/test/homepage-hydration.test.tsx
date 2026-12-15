@@ -1,5 +1,5 @@
 import { renderToString } from "react-dom/server";
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "@/components/pages/home";
 import { AboutPage } from "@/components/pages/about";
@@ -42,7 +42,7 @@ vi.mock("@/components/sabkaam-shell", async () => {
 
 vi.mock("@/components/workers/worker-ui", () => ({
   WorkerAvatar: () => null,
-  WorkerCard: ({ worker }: { worker: { name: string } }) => React.createElement("div", null, worker.name),
+  WorkerCard: ({ worker }: { worker: { name: string } }) => createElement("div", null, worker.name),
 }));
 
 describe("homepage and About server rendering", () => {
