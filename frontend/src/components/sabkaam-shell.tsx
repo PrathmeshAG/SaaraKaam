@@ -9,7 +9,6 @@ import {
   Compass,
   Home,
   LifeBuoy,
-  LocateFixed,
   MapPin,
   Menu,
   MessageCircle,
@@ -23,17 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { toast } from "sonner";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cleanText } from "@/lib/contact";
-import { locate } from "@/lib/place";
 import { SocialLinks } from "@/components/social-links";
 import { BrandLogo } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
@@ -83,71 +73,13 @@ const bottomItems = [
 export const isActivePath = (pathname: string, to: string) =>
   to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
 
-/** The only way to set a place: the phone's live location. Shown in the header and in the first-visit prompt. */
-function PlaceActions({ onDone }: { onDone: () => void }) {
-  const { state, dispatch } = useDemoState();
-  const [busy, setBusy] = useState(false);
-  const useLive = async () => {
-    setBusy(true);
-    try {
-      const pos = await locate();
-      // Persist only the device-provided coordinates. Never infer or save city/area text from GPS.
-      dispatch({ type: "updateProfile", patch: { lat: pos.lat, lng: pos.lng } });
-      toast.success("Your device location is set for nearby matching.");
-      onDone();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not get your location.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="grid gap-2 px-1 pb-2">
-      <Button type="button" onClick={useLive} disabled={busy} className="w-full">
-        <LocateFixed size={15} /> {busy ? "Finding you…" : "Use my live location"}
-      </Button>
-      <p className="text-center text-[11px] text-muted-foreground">
-        Your device GPS pin is compared with worker pins and service areas to find nearby workers. City and area text are saved only when you enter or confirm them.
-      </p>
-    </div>
-  );
-}
-
-/** Asked once, on the first visit. "Not now" keeps the default city and does not ask again. */
-function LocationPrompt() {
-  const { state, dispatch, businessFlowAccess } = useDemoState();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-  useEffect(() => { warmUpApi(); }, []);
-  const skip =
-    pathname.startsWith("/admin") || pathname.startsWith("/staff") || pathname === "/welcome";
-  const open = ready && !skip && state.profile.placeSet !== true;
-  const close = () => dispatch({ type: "updateProfile", patch: { placeSet: true } });
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Where do you need help?</DialogTitle>
-          <DialogDescription>
-            {businessFlowAccess ? "Allow your live location to find workmen and jobs nearby. You can also enter any city in India in your profile." : "Allow your live location to find workmen nearby. You can also enter any city in India in your profile."}
-          </DialogDescription>
-        </DialogHeader>
-        <PlaceActions onDone={close} />
-        <Button variant="ghost" size="sm" onClick={close}>
-          Not now, browse without location
-        </Button>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function openHeaderLocationPicker() {
   window.dispatchEvent(new Event("saarakaam:open-location-picker"));
 }
 
 export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  useEffect(() => { warmUpApi(); }, []);
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -211,8 +143,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           >
             <BrandLogo size={34} />
           </Link>
-          <HeaderLocationPicker profileCity={state.profile.city} />
-          <LocationPrompt />
+          <HeaderLocationPicker />
           <form
             className="v2-search"
             role="search"
@@ -220,7 +151,8 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
               e.preventDefault();
               const q = cleanText(search, 80);
               const trade = tradeFromText(q);
-              const url = trade ? getServiceUrl(trade.key, readBrowseCity(state.profile.city) || "Wardha") : undefined;
+              const browseCity = readBrowseCity(state.profile.city);
+              const url = trade && browseCity ? getServiceUrl(trade.key, browseCity) : undefined;
               if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
               else navigate({ to: "/workers", search: q ? { q } : {} });
             }}

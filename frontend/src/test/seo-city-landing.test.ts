@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CITIES } from "@/lib/geo";
+import { getServiceCities } from "@/lib/service-cities";
 import { getServiceUrl } from "@/lib/browse-location";
 import { TRADES } from "@/lib/workers";
 import { resolveSeoLandingPage, SEO_LANDING_PAGES } from "@/data/seoLocations";
 describe("single WorkersPage service-city destinations", () => {
   it("uses every configured trade and supported picker city for sitemap destinations", () => {
-    expect(SEO_LANDING_PAGES).toHaveLength(TRADES.length * CITIES.length);
+    expect(SEO_LANDING_PAGES).toHaveLength(TRADES.length * getServiceCities().filter((city) => city.live).length);
     expect(SEO_LANDING_PAGES.every((page) => page.isSupported)).toBe(true);
     expect(SEO_LANDING_PAGES.some((page) => page.slug === "cook-in-wardha")).toBe(true);
   });
@@ -18,6 +18,14 @@ describe("single WorkersPage service-city destinations", () => {
     expect(nagpur?.isSupported).toBe(true);
     expect(nagpur?.location.city).toBe("Nagpur");
   });
+  it("redirects known Wardha localities to the Wardha service-city URL", () => {
+    for (const locality of ["pipri", "sawangi", "salod"]) {
+      const page = resolveSeoLandingPage(`cook-in-${locality}`);
+      expect(page?.slug).toBe("cook-in-wardha");
+      expect(page?.location.city).toBe("Wardha");
+      expect(page?.isSupported).toBe(true);
+    }
+  });
   it("accepts every configured trade and rejects unknown trades or invalid city slugs", () => {
     expect(resolveSeoLandingPage("cook-in-wardha")?.service.key).toBe("cook");
     expect(resolveSeoLandingPage("gardener-in-wardha")?.service.key).toBe("gardener");
@@ -26,7 +34,7 @@ describe("single WorkersPage service-city destinations", () => {
   });
   it("builds one canonical URL for each configured trade and a valid picker city", () => {
     expect(getServiceUrl("cook", "Wardha")).toBe("/cook-in-wardha");
-    expect(getServiceUrl("plumber", "Goa")).toBe("/plumber-in-goa");
+    expect(getServiceUrl("plumber", "Goa")).toBeUndefined();
     expect(getServiceUrl("plumber", "Nagpur")).toBe("/plumber-in-nagpur");
     expect(getServiceUrl("pet-grooming", "Wardha")).toBe("/pet-grooming-in-wardha");
     expect(getServiceUrl("plumber", "???")).toBeUndefined();

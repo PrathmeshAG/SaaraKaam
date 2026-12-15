@@ -201,7 +201,8 @@ export function WorkersPage({
   const featured = useMemo(() => customerPin ? [] : here.filter((w) => isPremium(w)), [here, customerPin]);
   const choose = (key: string | null) => {
     if (key) {
-      const url = getServiceUrl(key, city || "Wardha");
+      if (!city) { window.dispatchEvent(new Event("saarakaam:open-location-picker")); return; }
+      const url = getServiceUrl(key, city);
       if (url) navigate({ to: "/$seoSlug", params: { seoSlug: url.slice(1) } });
       else navigate({ to: "/workers", search: { trade: key } });
       return;

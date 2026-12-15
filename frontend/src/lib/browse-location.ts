@@ -1,28 +1,40 @@
 import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
+import { findServiceCity } from "@/lib/service-cities";
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
 const BROWSE_LOCATION_KEY = "saarakaam:browse-location";
-export type BrowseLocation = { city: string; area: string; state: string; lat: number | null; lng: number | null };
-export function readBrowseCity(profileCity: string): string {
+export type BrowseLocation = { city: string; area: string; state: string; lat: number | null; lng: number | null; source?: "manual" | "gps" };
+export function readSavedBrowseLocation(): BrowseLocation | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
+    if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
+    const cookieCity = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
+    if (cookieCity) { const city = decodeURIComponent(cookieCity); if (isValidCityName(city)) return { city: normalizeCityName(city), area: "", state: findCity(city)?.state ?? "", lat: null, lng: null }; }
+  } catch { /* no saved browse location */ }
+  return null;
+}
+export function clearGpsBrowseLocation(): void {
+  const saved = readSavedBrowseLocation();
+  if (saved?.source !== "gps" || typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(BROWSE_LOCATION_KEY);
+    window.sessionStorage.removeItem(BROWSE_CITY_KEY);
+    document.cookie = "saarakaam:browse-city=; Max-Age=0; Path=/; SameSite=Lax";
+  } catch { /* leave storage as-is if unavailable */ }
+  window.dispatchEvent(new Event("saarakaam:browse-city-change"));
+}
+export function readBrowseCity(_profileCity = ""): string {
   if (typeof window !== "undefined") {
     try {
       const saved = window.sessionStorage.getItem(BROWSE_CITY_KEY);
       const cookieCity = document.cookie.split("; ").find((part) => part.startsWith("saarakaam:browse-city="))?.split("=").slice(1).join("=");
       const selected = saved || (cookieCity ? decodeURIComponent(cookieCity) : "");
       if (selected && isValidCityName(selected)) return normalizeCityName(selected);
-    } catch { /* use profile fallback */ }
+    } catch { /* no saved browse city */ }
   }
-  return profileCity.trim();
+  return "";
 }
-export function readBrowseLocation(profileCity: string): BrowseLocation | null {
-  if (typeof window !== "undefined") {
-    try {
-      const raw = window.sessionStorage.getItem(BROWSE_LOCATION_KEY);
-      if (raw) { const value = JSON.parse(raw) as BrowseLocation; if (value && isValidCityName(value.city)) return value; }
-    } catch { /* use legacy city */ }
-  }
-  const city = readBrowseCity(profileCity);
-  return city ? { city, area: "", state: findCity(city)?.state ?? "", lat: null, lng: null } : null;
-}
+export function readBrowseLocation(_profileCity = ""): BrowseLocation | null { return readSavedBrowseLocation(); }
 export function gpsBrowseCity(cityName: string, known: boolean): string | null { return known ? findCity(cityName)?.name ?? null : null; }
 export function writeBrowseLocation(value: BrowseLocation): boolean {
   const city = normalizeCityName(value.city);
@@ -31,7 +43,7 @@ export function writeBrowseLocation(value: BrowseLocation): boolean {
   if (value.lat !== null && (!Number.isFinite(value.lat) || !Number.isFinite(value.lng) || value.lat < 6 || value.lat > 38 || value.lng! < 68 || value.lng! > 98)) return false;
   if (typeof window === "undefined") return false;
   try {
-    window.sessionStorage.setItem(BROWSE_LOCATION_KEY, JSON.stringify({ ...value, city }));
+    window.sessionStorage.setItem(BROWSE_LOCATION_KEY, JSON.stringify({ ...value, city, source: value.source ?? "manual" }));
     window.sessionStorage.setItem(BROWSE_CITY_KEY, city);
     document.cookie = `saarakaam:browse-city=${encodeURIComponent(city)}; Path=/; SameSite=Lax`;
   } catch { return false; }
@@ -44,7 +56,7 @@ export function writeBrowseCity(value: string): boolean {
 }
 export function getServiceUrl(trade: string, city: string): string | undefined {
   const normalizedTrade = trade.trim().toLowerCase(), normalizedCity = normalizeCityName(city);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedTrade) || !isValidCityName(normalizedCity)) return undefined;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedTrade) || !isValidCityName(normalizedCity) || !findServiceCity(normalizedCity)?.live) return undefined;
   const citySlug = normalizedCity.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return citySlug ? `/${normalizedTrade}-in-${citySlug}` : undefined;
 }

@@ -7,14 +7,16 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { locate } from "@/lib/place";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
-import { readBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
+import { clearGpsBrowseLocation, readSavedBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
+import { cityForPoint, nearestLiveCity } from "@/lib/service-cities";
 
 type Suggestion = { id: string; primary: string; secondary: string; prediction: google.maps.places.PlacePrediction };
 
-export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
+export function HeaderLocationPicker() {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [current, setCurrent] = useState(() => readBrowseLocation(profileCity));
+  const [current, setCurrent] = useState(() => readSavedBrowseLocation());
+  const autoStarted = useRef(false);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [busy, setBusy] = useState(false);
@@ -23,21 +25,46 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
   const sequence = useRef(0);
 
   useEffect(() => {
-    const sync = () => setCurrent(readBrowseLocation(profileCity));
+    const sync = () => setCurrent(readSavedBrowseLocation());
     window.addEventListener("saarakaam:browse-city-change", sync);
     return () => window.removeEventListener("saarakaam:browse-city-change", sync);
-  }, [profileCity]);
+  }, []);
 
   useEffect(() => {
     const openPicker = () => {
-      setCurrent(readBrowseLocation(profileCity));
+      setCurrent(readSavedBrowseLocation());
       setQuery("");
       setNotice("");
       setOpen(true);
     };
     window.addEventListener("saarakaam:open-location-picker", openPicker);
     return () => window.removeEventListener("saarakaam:open-location-picker", openPicker);
-  }, [profileCity]);
+  }, []);
+
+  useEffect(() => {
+    if (autoStarted.current) return;
+    autoStarted.current = true;
+    const savedLocation = readSavedBrowseLocation();
+    if (savedLocation && savedLocation.source !== "gps") return;
+    const showPickerOnce = () => {
+      clearGpsBrowseLocation();
+      try {
+        if (window.sessionStorage.getItem("saarakaam:location-picker-shown") === "1") return;
+        window.sessionStorage.setItem("saarakaam:location-picker-shown", "1");
+      } catch { /* open the picker even when storage is unavailable */ }
+      setOpen(true);
+    };
+    if (!navigator.permissions?.query) { showPickerOnce(); return; }
+    void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
+      const latestSaved = readSavedBrowseLocation();
+      if (latestSaved && latestSaved.source !== "gps") return;
+      if (permission.state === "granted") {
+        void detectLocation(true);
+      }
+      else showPickerOnce();
+    }).catch(showPickerOnce);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -98,13 +125,14 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
     return () => window.clearTimeout(timer);
   }, [query, open]);
 
-  const save = (value: BrowseLocation) => {
-    if (!writeBrowseLocation(value)) { toast.error("Could not save this browse location."); return; }
-    setCurrent(value);
+  const save = (value: BrowseLocation, quiet = false, source: "manual" | "gps" = "manual") => {
+    const savedValue = { ...value, source };
+    if (!writeBrowseLocation(savedValue)) { toast.error("Could not save this browse location."); return; }
+    setCurrent(savedValue);
     setQuery("");
     setSuggestions([]);
     setOpen(false);
-    toast.success(`Showing workers near ${value.area ? value.area + ", " : ""}${value.city}`);
+    if (!quiet) toast.success(`Showing workers near ${value.area ? value.area + ", " : ""}${value.city}`);
   };
 
   const choose = async (item: Suggestion) => {
@@ -112,48 +140,60 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
     try {
       const place = item.prediction.toPlace();
       await place.fetchFields({ fields: ["location", "addressComponents"] });
-      const point = place.location, parts = place.addressComponents ?? [];
-      const find = (...types: string[]) => parts.find((part) => types.some((type) => part.types.includes(type)))?.longText ?? "";
-      const city = find("locality", "administrative_area_level_3", "postal_town") || find("administrative_area_level_2");
-      const state = find("administrative_area_level_1");
-      if (!point || !city) throw new Error("Missing area details");
-      const area = item.primary.toLowerCase() !== city.toLowerCase() ? item.primary : "";
-      save({ city, area, state, lat: point.lat(), lng: point.lng() });
+      const point = place.location;
+      if (!point) throw new Error("Missing area details");
+      const coords = { lat: point.lat(), lng: point.lng() };
+      const match = cityForPoint(coords) ?? nearestLiveCity(coords);
+      if (!match) throw new Error("No serviceable city is available yet.");
+      const area = item.primary.toLowerCase() !== match.city.name.toLowerCase() ? item.primary : "";
+      save({ city: match.city.name, area, state: match.city.state, lat: coords.lat, lng: coords.lng });
       token.current = null;
     } catch {
       toast.error("Could not load this place. Please choose another suggestion.");
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
-  const useGps = async () => {
+  const detectLocation = async (automatic = false) => {
     setBusy(true);
     setNotice("");
     try {
-      const point = await locate(), maps = await loadGoogleMaps();
-      const result = await new maps.Geocoder().geocode({ location: point, region: "IN" });
-      const parts = result.results[0]?.address_components ?? [];
-      const find = (...types: string[]) => parts.find((part) => types.some((type) => part.types.includes(type)))?.long_name ?? "";
-      const city = find("locality", "administrative_area_level_3") || find("administrative_area_level_2");
-      if (!city) throw new Error("Could not identify your area. Search for it instead.");
-      save({ city, area: find("sublocality_level_1", "neighborhood"), state: find("administrative_area_level_1"), lat: point.lat, lng: point.lng });
+      const point = await locate();
+      if (automatic && readSavedBrowseLocation()?.source !== "gps" && readSavedBrowseLocation()) return;
+      let area = "";
+      try {
+        const maps = await loadGoogleMaps();
+        const result = await new maps.Geocoder().geocode({ location: point, region: "IN" });
+        const parts = result.results[0]?.address_components ?? [];
+        const find = (...types: string[]) => parts.find((part) => types.some((type) => part.types.includes(type)))?.long_name ?? "";
+        area = find("sublocality_level_1", "sublocality", "neighborhood");
+      } catch { /* GPS coordinates still map to the nearest live city */ }
+      const match = cityForPoint(point) ?? nearestLiveCity(point);
+      if (!match) throw new Error("No serviceable city is available yet.");
+      const latestSaved = readSavedBrowseLocation();
+      if (automatic && latestSaved && latestSaved.source !== "gps") return;
+      save({ city: match.city.name, area, state: match.city.state, lat: point.lat, lng: point.lng }, automatic, "gps");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Location unavailable. Search for your area instead.");
-    } finally {
-      setBusy(false);
-    }
+      const raw = error instanceof Error ? error.message : "";
+      setNotice(/blocked|denied|permission/i.test(raw)
+        ? "Browser settings me location allow karo ya upar search se area chuno."
+        : raw || "Location unavailable. Search for your area instead.");
+      if (automatic) {
+        clearGpsBrowseLocation();
+        try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
+        setOpen(true);
+      }
+    } finally { setBusy(false); }
   };
 
   const sameAreaAndCity = Boolean(current?.area && current.area.trim().toLocaleLowerCase() === current.city.trim().toLocaleLowerCase());
   const label = current?.area && !sameAreaAndCity
     ? `${current.area.trim()}, ${current.city.trim()}`
-    : current?.city?.trim() || profileCity || "Choose location";
+    : current?.city?.trim() || "Choose location";
 
   return <Popover open={open} onOpenChange={(next) => {
     setOpen(next);
     if (next) {
-      setCurrent(readBrowseLocation(profileCity));
+      setCurrent(readSavedBrowseLocation());
       setQuery("");
       setNotice("");
     } else {
@@ -183,11 +223,11 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
         <section className="area-picker-mobile-sheet" role="dialog" aria-modal="true" aria-labelledby="area-picker-mobile-title">
           <div className="area-picker-top">
             <div className="area-picker-heading"><strong id="area-picker-mobile-title">Select your location</strong></div>
-            <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
+            <div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Not now</Button><Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button></div>
           </div>
           <div className="area-picker-search"><Search size={17} /><Input id="header-area-search-mobile" value={query} maxLength={100} autoComplete="off" placeholder="Search area, city or PIN code" onChange={(event) => setQuery(event.target.value)} /></div>
-          <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={useGps}>
-            <LocateFixed size={16} /> {busy ? "Finding location…" : "Use current location"}
+          <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={() => void detectLocation(false)}>
+            <LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}
           </Button>
           <div className="area-picker-results area-picker-mobile-results" role="listbox" aria-label="Area suggestions" aria-busy={busy}>
             {suggestions.map((item) => <button type="button" role="option" aria-selected="false" key={item.id} disabled={busy} onClick={() => void choose(item)}>
@@ -215,10 +255,10 @@ export function HeaderLocationPicker({ profileCity }: { profileCity: string }) {
     >
       <div className="area-picker-top">
         <div className="area-picker-heading"><strong>Change location</strong></div>
-        <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
+        <div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Not now</Button><Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button></div>
       </div>
       <div className="area-picker-actions">
-        <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={useGps}>
+        <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={() => void detectLocation(false)}>
           <LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}
         </Button>
         <span className="area-picker-or">OR</span>
