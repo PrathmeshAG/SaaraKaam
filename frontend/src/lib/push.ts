@@ -73,10 +73,11 @@ const b64ToBytes = (b64: string) => {
 export async function enablePush(
   publicKey: string,
   send: (subscription: unknown) => Promise<unknown>,
+  permissionAlreadyGranted = false,
 ): Promise<{ ok: boolean; message: string }> {
   if (!publicKey)
     return { ok: false, message: "Phone alerts are not switched on by the SaaraKaam team yet." };
-  const state = await askForPush();
+  const state = permissionAlreadyGranted ? pushState() : await askForPush();
   if (state === "unsupported")
     return { ok: false, message: "This browser cannot show phone alerts." };
   if (state !== "granted")
