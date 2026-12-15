@@ -26,7 +26,7 @@ describe("single WorkersPage service-city destinations", () => {
   });
   it("builds one canonical URL for each configured trade and a valid picker city", () => {
     expect(getServiceUrl("cook", "Wardha")).toBe("/cook-in-wardha");
-    expect(getServiceUrl("plumber", "Goa")).toBe("/plumber-in-goa");
+    expect(getServiceUrl("plumber", "Goa")).toBeUndefined();
     expect(getServiceUrl("plumber", "Nagpur")).toBe("/plumber-in-nagpur");
     expect(getServiceUrl("pet-grooming", "Wardha")).toBe("/pet-grooming-in-wardha");
     expect(getServiceUrl("plumber", "???")).toBeUndefined();

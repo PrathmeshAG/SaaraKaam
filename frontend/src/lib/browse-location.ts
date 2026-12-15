@@ -1,4 +1,5 @@
 import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
+import { findServiceCity } from "@/lib/service-cities";
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
 const BROWSE_LOCATION_KEY = "saarakaam:browse-location";
 export type BrowseLocation = { city: string; area: string; state: string; lat: number | null; lng: number | null };
@@ -45,7 +46,7 @@ export function writeBrowseCity(value: string): boolean {
 }
 export function getServiceUrl(trade: string, city: string): string | undefined {
   const normalizedTrade = trade.trim().toLowerCase(), normalizedCity = normalizeCityName(city);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedTrade) || !isValidCityName(normalizedCity)) return undefined;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedTrade) || !isValidCityName(normalizedCity) || !findServiceCity(normalizedCity)?.live) return undefined;
   const citySlug = normalizedCity.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return citySlug ? `/${normalizedTrade}-in-${citySlug}` : undefined;
 }
