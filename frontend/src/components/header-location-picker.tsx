@@ -36,7 +36,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   }, []);
 
   useEffect(() => {
-    if (!autoPrompt || autoStarted.current) return;
+    if (!autoPrompt || autoStarted.current || window.location.pathname.includes("-in-")) return;
     autoStarted.current = true;
     if (readSavedBrowseLocation()?.source === "manual") return;
     const showChangeDialog = (message = LOCATION_GUIDANCE) => {
