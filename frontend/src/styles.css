@@ -11274,23 +11274,4 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   font-weight: 800;
 }
 .location-permission-dialog > button { width: 100%; min-height: 44px; }
-@media (min-width: 768px) {
-  .area-location-popover {
-    position: fixed !important;
-    top: 50% !important;
-    left: 50% !important;
-    right: auto !important;
-    bottom: auto !important;
-    transform: translate(-50%, -50%) !important;
-    width: min(560px, calc(100vw - 40px)) !important;
-    max-height: min(620px, calc(100dvh - 48px)) !important;
-  }
-}
-@media (max-width: 767px) {
-  .area-picker-mobile-sheet {
-    grid-template-rows: auto auto auto auto minmax(0, 1fr);
-    height: min(680px, 88dvh);
-    max-height: 88dvh;
-  }
-  .area-picker-mobile-sheet .area-picker-or { justify-self: center; line-height: 1; }
-}
+.location-permission-dialog p { margin: 0; color: #527084; font-size: 13px; line-height: 1.5; }
