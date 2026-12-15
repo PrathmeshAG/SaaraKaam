@@ -12,6 +12,7 @@ import {
   BellRing,
   Check,
   Circle,
+  Copy,
   Loader2,
   MessageCircle,
   Repeat,
@@ -197,11 +198,23 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
       action={
         <Button asChild variant="outline">
           <Link to="/history">
-            <ArrowLeft size={15} /> Booking history
+            <ArrowLeft size={15} /> Back to Booking History
           </Link>
         </Button>
       }
     >
+      <div className="booking-details-ui">
+      <nav className="booking-breadcrumb" aria-label="Breadcrumb">
+        <Link to="/history">Bookings</Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Booking Details</span>
+      </nav>
+      {booking.status === "Cancelled" && (
+        <div className="booking-cancelled-alert" role="status">
+          <AlertTriangle size={18} />
+          <div><strong>This booking has been cancelled</strong><p>Review the booking status and payment summary below for the latest details.</p></div>
+        </div>
+      )}
       {booking.status === "Disputed" && booking.issueStatus !== "Resolved" && (
         <div
           className="mb-4 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-amber-950"
@@ -364,7 +377,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         <div className="detail-main">
           <section className="detail-section">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="!m-0">Status</h3>
+              <h3 className="!m-0">Booking Status</h3>
               <StatusChip status={booking.status} />
             </div>
             {booking.urgent && (
@@ -627,7 +640,9 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
           )}
 
           {worker && (
-            <section className="detail-section">
+            <>
+            <section className="detail-section assigned-professional-card">
+              <h3>Your Assigned Professional</h3>
               <div className="flex items-center gap-3">
                 <WorkerAvatar worker={worker} size={64} />
                 <div className="min-w-0 flex-1">
@@ -641,6 +656,11 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                   <p className="text-xs text-muted-foreground">
                     {worker.area}, {worker.city}
                   </p>
+                  {worker.reviews > 0 && (
+                    <p className="booking-professional-rating">
+                      <Star size={13} fill="currentColor" /> {worker.rating.toFixed(1)} <span>({worker.reviews} reviews)</span>
+                    </p>
+                  )}
                 </div>
                 {!closed && !completed && (
                   <Button variant="outline" size="sm" onClick={chat}>
@@ -664,25 +684,27 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                   </div>
                 </div>
               )}
+            </section>
+            <section className="detail-section booking-contact-card">
+              <h3>Communication &amp; Contact</h3>
               {!completed ? (
                 <>
-                  <div className="mt-4">
-                    <ContactActions worker={worker} unlocked={unlocked} message={message} />
-                  </div>
+                  <ContactActions worker={worker} unlocked={unlocked} message={message} />
                   <div className="mt-3">
                     <SocialLinks worker={worker} />
                   </div>
                 </>
               ) : (
-                <p className="mt-3 text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   This booking is complete. Worker call, WhatsApp and chat are no longer available
                   from booking history.
                 </p>
               )}
             </section>
+            </>
           )}
 
-          <section className="detail-section">
+          <section className="detail-section booking-location-card">
             <h3>Where the workman comes</h3>
             {booking.sizeLabel && (
               <p className="text-sm text-muted-foreground">{booking.sizeLabel}</p>
@@ -820,16 +842,11 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             </section>
           )}
 
-          {booking.events.length > 0 && (
-            <section className="detail-section">
-              <h3>History</h3>
-              <Timeline events={booking.events} />
-            </section>
-          )}
         </div>
 
-        <aside className="booking-panel self-start rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <span className="panel-kicker">Booking payment</span>
+        <aside className="booking-details-sidebar">
+          <section className="booking-panel self-start rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <span className="panel-kicker">Booking Payment</span>
           {finding ? (
             <p className="mt-2 text-sm text-muted-foreground">
               The visit charge depends on the worker who accepts. You will see it, and pay it, only after someone accepts.
@@ -858,9 +875,17 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
               </div>
             </div>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">
-            Booking ID <strong>{refCode("BK", booking.id)}</strong>
-          </p>
+          <div className="booking-id-row mt-3">
+            <span>Booking ID <strong>{refCode("BK", booking.id)}</strong></span>
+            <button type="button" className="booking-copy-id" aria-label="Copy booking ID" title="Copy booking ID"
+              onClick={() => {
+                void navigator.clipboard.writeText(refCode("BK", booking.id))
+                  .then(() => toast.success("Booking ID copied"))
+                  .catch(() => toast.error("Could not copy booking ID"));
+              }}>
+              <Copy size={14} />
+            </button>
+          </div>
           {booking.txn && (
             <p className="mt-2 break-all text-xs text-muted-foreground">
               Payment ID {refCode("PY", booking.txn)} · {booking.method} · {booking.txn}
@@ -1055,6 +1080,13 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 </div>
               </details>
             )}
+          </section>
+          {booking.events.length > 0 && (
+            <section className="detail-section booking-history-card">
+              <h3>Booking History</h3>
+              <Timeline events={booking.events} />
+            </section>
+          )}
         </aside>
       </div>
       <ConfirmDialog
