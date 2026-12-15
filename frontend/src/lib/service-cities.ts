@@ -87,6 +87,23 @@ export function cityForPoint(point: Point): { city: ServiceCity; km: number } | 
   }
   return best ? { city: best.city, km: Math.round(best.km) } : null;
 }
+/** Match a Google Places locality against the canonical live-city area registry. */
+export function cityForArea(areaName: string): ServiceCity | null {
+  const keys = areaName.split(",").map((part) => part.trim().toLocaleLowerCase()).filter(Boolean);
+  if (!keys.length) return null;
+  const match = registry.find((candidate) =>
+    candidate.live && (candidate.areas ?? []).some((area) => keys.includes(area.trim().toLocaleLowerCase())),
+  );
+  return match ?? null;
+}
+
+/** Prefer an explicitly recognized locality; otherwise require the point to be inside a live city radius. */
+export function resolveServiceCityForPlace(point: Point, areaName = ""): { city: ServiceCity; km: number } | null {
+  const areaCity = cityForArea(areaName);
+  if (areaCity) return { city: areaCity, km: Math.round(haversineKm(point, areaCity)) };
+  return cityForPoint(point);
+}
+
 /** The closest live city, however far. For a helpful "nearest live city is ..." message. */
 export function nearestLiveCity(point: Point): { city: ServiceCity; km: number } | null {
   let best: { city: ServiceCity; km: number } | null = null;

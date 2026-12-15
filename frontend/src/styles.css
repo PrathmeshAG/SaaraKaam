@@ -11048,16 +11048,15 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   white-space: nowrap;
 }
 
-/* Header location picker — modal overlay, compact header label and responsive search panel. */
-.location-chip { flex: 0 0 clamp(170px, 15vw, 200px); width: clamp(170px, 15vw, 200px); min-width: 170px; max-width: 200px; min-height: 44px; }
-.location-chip .location-text { display: grid; min-width: 0; max-width: 100%; gap: 2px; text-align: left; line-height: 1.12; }
-.location-chip .location-text strong,
-.location-chip .location-text small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Header location picker — portal modal on desktop and keyboard-aware bottom sheet on mobile. */
+.location-chip { flex: 0 0 180px; width: 180px; min-width: 160px; max-width: 200px; min-height: 44px; }
+.location-chip .location-text { display: grid; flex: 1 1 auto; min-width: 0; max-width: 100%; gap: 2px; text-align: left; line-height: 1.12; }
+.location-chip .location-text strong, .location-chip .location-text small { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .location-chip .location-text strong { font-size: 13px; font-weight: 750; }
 .location-chip .location-text small { margin: 0; color: var(--color-muted-foreground); font-size: 11px; }
-.location-chip > svg:last-child { flex: 0 0 auto; }
-.area-picker-overlay { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; border: 0; padding: 0; background: rgb(0 0 0 / 50%); cursor: default; }
-.area-location-popover { z-index: 1001 !important; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 14px; width: min(560px, calc(100vw - 24px)); max-height: min( min(620px, 78dvh), calc(100vh - 96px) ); overflow: hidden; border: 1px solid rgb(1 52 94 / 12%); border-radius: 16px; padding: 18px; background: #fff; color: #01345e; box-shadow: 0 22px 70px rgb(1 35 62 / 24%); font-family: inherit; }
+.area-picker-root { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 24px; }
+.area-picker-overlay { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; border: 0; padding: 0; background: rgb(0 0 0 / 58%); cursor: default; }
+.area-picker-dialog { position: relative; z-index: 1; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 14px; width: min(560px, calc(100vw - 40px)); max-height: min(620px, calc(100dvh - 48px)); overflow: hidden; border: 1px solid rgb(1 52 94 / 12%); border-radius: 16px; padding: 18px; background: #fff; color: #01345e; box-shadow: 0 22px 70px rgb(1 35 62 / 24%); font-family: inherit; }
 .area-picker-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .area-picker-heading { min-width: 0; }
 .area-picker-heading strong { color: #01345e; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
@@ -11073,9 +11072,8 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .area-picker-search input:focus-visible { outline: none; box-shadow: none; }
 .area-picker-search input::placeholder { color: #8296a3; }
 .area-picker-results { display: grid; min-height: 0; max-height: 390px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.area-picker-results > button { display: flex; width: 100%; min-height: 62px; align-items: center; gap: 13px; border: 0; border-bottom: 1px solid rgb(1 52 94 / 9%); border-radius: 0; padding: 10px 9px; background: transparent; color: #01345e; text-align: left; transition: background .14s ease; }
-.area-picker-results > button:hover,
-.area-picker-results > button:focus-visible { outline: none; background: rgb(1 197 165 / 10%); }
+.area-picker-results > button { display: flex; width: 100%; min-height: 62px; align-items: center; gap: 13px; border: 0; border-bottom: 1px solid rgb(1 52 94 / 9%); border-radius: 0; padding: 10px 9px; background: transparent; color: #01345e; text-align: left; }
+.area-picker-results > button:hover, .area-picker-results > button:focus-visible { outline: none; background: rgb(1 197 165 / 10%); }
 .area-picker-results > button:disabled { opacity: .58; }
 .area-picker-results > button > svg { flex: 0 0 auto; color: #079b88; }
 .area-picker-results > button > span { display: grid; min-width: 0; gap: 3px; }
@@ -11083,12 +11081,12 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .area-picker-results > button small { overflow: hidden; color: #718694; font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .area-picker-message { align-self: start; margin: 0; padding: 12px 8px; color: #718694; font-size: 12px; line-height: 1.5; }
 @media (max-width: 767px) {
-  .location-chip { flex: 0 0 auto; width: auto; min-width: 0; max-width: min(48vw, 220px); }
-  .area-location-popover { position: fixed !important; inset: auto 0 var(--area-picker-viewport-bottom, 0px) !important; transform: none !important; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 14px; width: 100vw; max-width: none; height: min( min(680px, 88dvh), calc(var(--area-picker-viewport-height, 100dvh) - 12px) ); max-height: calc(var(--area-picker-viewport-height, 100dvh) - 12px); border: 0; border-radius: 20px 20px 0 0; padding: 17px 16px max(16px, env(safe-area-inset-bottom)); box-shadow: 0 -12px 42px rgb(1 35 62 / 20%); }
+  .location-chip { flex: 0 1 180px; width: 180px; min-width: 130px; max-width: 50vw; }
+  .area-picker-root { display: block; padding: 0; }
+  .area-picker-dialog { position: absolute; right: 0; bottom: var(--area-picker-viewport-bottom, 0px); left: 0; grid-template-rows: auto auto minmax(0, 1fr); gap: 12px; width: 100%; height: min(680px, calc(var(--area-picker-viewport-height, 100dvh) - 12px)); max-height: calc(var(--area-picker-viewport-height, 100dvh) - 12px); border: 0; border-radius: 22px 22px 0 0; padding: 18px 16px max(16px, env(safe-area-inset-bottom)); }
   .area-picker-actions { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-  .area-picker-detect { width: 100%; }
+  .area-picker-detect, .area-picker-search { width: 100%; }
   .area-picker-or { justify-self: center; line-height: 1; }
-  .area-picker-search { width: 100%; }
   .area-picker-results { max-height: none; min-height: 0; }
   .area-picker-results > button { min-height: 60px; }
 }
@@ -11097,7 +11095,6 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .location-chip .location-text strong { font-size: 12px; }
   .location-chip .location-text small { font-size: 10px; }
 }
-
 
 /* Earnings tab: full-width wallet flow and compact responsive payout form. */
 .worker-earn-wallet-grid {
@@ -11232,37 +11229,6 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .worker-earn-pagination > span { text-align: center; }
 }
 
-/* Desktop location picker is a centered modal dialog; mobile uses the bottom sheet below. */
-@media (min-width: 768px) {
-  .area-location-popover {
-    position: fixed !important;
-    inset: 50% auto auto 50% !important;
-    transform: translate(-50%, -50%) !important;
-    width: min(560px, calc(100vw - 40px));
-    max-height: min(620px, calc(100dvh - 48px));
-  }
-}
-
-/* Mobile location picker: render outside Radix's positioned popper wrapper. */
-@media (max-width: 767px) {
-  .area-picker-overlay, .area-location-popover { display: none !important; }
-  .area-picker-mobile-root { position: fixed; inset: 0; z-index: 1200; display: block; }
-  .area-picker-mobile-overlay { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: rgb(0 0 0 / 58%); }
-  .area-picker-mobile-sheet {
-    position: absolute; right: 0; bottom: 0; left: 0; display: grid;
-    grid-template-rows: auto auto auto minmax(0, 1fr); gap: 12px;
-    width: 100%; height: min(680px, 88vh); max-height: 88vh; overflow: hidden;
-    border: 0; border-radius: 22px 22px 0 0;
-    padding: 18px 16px max(16px, env(safe-area-inset-bottom));
-    background: #fff; color: #01345e; box-shadow: 0 -12px 42px rgb(1 35 62 / 20%);
-  }
-  .area-picker-mobile-sheet .area-picker-search { width: 100%; }
-  .area-picker-mobile-detect { width: 100%; min-height: 44px; justify-content: center; gap: 8px; border-color: rgb(1 52 94 / 18%); background: #fff; color: #01345e; font-weight: 700; }
-  .area-picker-mobile-results { min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
-  .area-picker-mobile-results > button { min-height: 60px; }
-}
-@media (min-width: 768px) { .area-picker-mobile-root { display: none !important; } }
-
 /* Compact finished booking cards; active booking cards keep their existing layout. */
 .worker-finished-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .worker-finished-card { display: grid; min-width: 0; gap: .5rem; padding: .8rem; }
@@ -11308,23 +11274,4 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   font-weight: 800;
 }
 .location-permission-dialog > button { width: 100%; min-height: 44px; }
-@media (min-width: 768px) {
-  .area-location-popover {
-    position: fixed !important;
-    top: 50% !important;
-    left: 50% !important;
-    right: auto !important;
-    bottom: auto !important;
-    transform: translate(-50%, -50%) !important;
-    width: min(560px, calc(100vw - 40px)) !important;
-    max-height: min(620px, calc(100dvh - 48px)) !important;
-  }
-}
-@media (max-width: 767px) {
-  .area-picker-mobile-sheet {
-    grid-template-rows: auto auto auto auto minmax(0, 1fr);
-    height: min(680px, 88dvh);
-    max-height: 88dvh;
-  }
-  .area-picker-mobile-sheet .area-picker-or { justify-self: center; line-height: 1; }
-}
+.location-permission-dialog p { margin: 0; color: #527084; font-size: 13px; line-height: 1.5; }

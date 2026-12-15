@@ -3,6 +3,8 @@ import { readBrowseCity, readSavedBrowseLocation, writeBrowseCity, writeBrowseLo
 import { addressLabelFields, addressLabelProblem } from "@/lib/booking-location";
 import { initialState } from "@/lib/store";
 import { sendToServer } from "@/lib/server-sync";
+import { cityForArea } from "@/lib/service-cities";
+import { areasOf } from "@/lib/geo";
 
 afterEach(() => {
   sessionStorage.clear();
@@ -45,6 +47,11 @@ describe("browse city isolation", () => {
     expect(writeBrowseLocation({ city: "Wardha", area: "", state: "Maharashtra", lat: 20.73, lng: 78.61, source: "gps" })).toBe(true);
     sessionStorage.clear();
     expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" });
+  });
+
+  it.each(["Pipri", "Sawangi", "Salod"])("resolves %s to Wardha using the service-city area registry", (area) => {
+    expect(cityForArea(area)?.name).toBe("Wardha");
+    expect(areasOf("Wardha")).toContain(area);
   });
 
   it("does not issue a profile request when browse city changes", () => {

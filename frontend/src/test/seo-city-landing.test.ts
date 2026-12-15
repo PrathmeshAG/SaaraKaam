@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getServiceCities } from "@/lib/service-cities";
 import { getServiceUrl } from "@/lib/browse-location";
 import { TRADES } from "@/lib/workers";
-import { resolveSeoLandingPage, SEO_LANDING_PAGES } from "@/data/seoLocations";
+import { resolveSeoLandingPage, resolveSeoLocationSlug, SEO_LANDING_PAGES } from "@/data/seoLocations";
 describe("single WorkersPage service-city destinations", () => {
   it("uses every configured trade and supported picker city for sitemap destinations", () => {
     expect(SEO_LANDING_PAGES).toHaveLength(TRADES.length * getServiceCities().filter((city) => city.live).length);
@@ -26,6 +26,14 @@ describe("single WorkersPage service-city destinations", () => {
       expect(page?.isSupported).toBe(true);
     }
   });
+  it.each(["pipri", "sawangi", "salod"])("canonicalizes %s in both API-enabled and API-disabled SEO resolution", (locality) => {
+    // API disabled: the local SEO page resolver supplies the canonical route.
+    expect(resolveSeoLandingPage(`cook-in-${locality}`)?.slug).toBe("cook-in-wardha");
+    // API enabled: the API category slug is combined with the shared live-city resolver.
+    expect(resolveSeoLocationSlug(locality)?.canonicalSlug).toBe("wardha");
+    expect(resolveSeoLocationSlug(locality)?.city.name).toBe("Wardha");
+  });
+
   it("accepts every configured trade and rejects unknown trades or invalid city slugs", () => {
     expect(resolveSeoLandingPage("cook-in-wardha")?.service.key).toBe("cook");
     expect(resolveSeoLandingPage("gardener-in-wardha")?.service.key).toBe("gardener");

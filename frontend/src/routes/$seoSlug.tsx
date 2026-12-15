@@ -26,7 +26,7 @@ export const Route = createFileRoute("/$seoSlug")({
     if (canonicalSlug !== slug) throw redirect({ to: "/$seoSlug", params: { seoSlug: canonicalSlug }, replace: true });
     const service: Trade = {
       key: category.slug, label: category.name, hi: category.name, mr: category.name,
-      art: "plumber", tone: "mint", unit: "per visit", from: 0,
+      art: "plumber", tone: "mint", unit: "per visit",
       blurb: category.subtitle ?? "", keywords: new RegExp(category.keywords.join("|") || category.name, "i"),
       problems: category.jobTypes ?? [],
     };

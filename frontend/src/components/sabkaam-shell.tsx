@@ -79,6 +79,7 @@ export function openHeaderLocationPicker() {
 
 export function SaaraKaamShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const shouldAutoPromptLocation = pathname === "/" || pathname === "/workers" || pathname.startsWith("/workers/") || pathname === "/explore" || pathname === "/services" || pathname.startsWith("/bookings/");
   useEffect(() => { warmUpApi(); }, []);
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -143,7 +144,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
           >
             <BrandLogo size={34} />
           </Link>
-          <HeaderLocationPicker autoPrompt={pathname === "/"} />
+          <HeaderLocationPicker autoPrompt={shouldAutoPromptLocation} />
           <form
             className="v2-search"
             role="search"
