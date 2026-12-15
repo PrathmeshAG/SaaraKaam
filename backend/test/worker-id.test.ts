@@ -10,7 +10,7 @@ const profile = {
   experienceYears: 5, languages: ["Hindi"], skills: ["Leak repair"], price: 300, dayRate: 0, responseMins: 10, accepting: true, travel: { mode: "local", localRadiusKm: 10 }, contact: { phone: "9811111111", whatsapp: "9811111111", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
   availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
 };
-const govId = { idType: "Aadhaar", idNumber: "1234", nameOnId: "Person 9811111111", maskedImage: TEST_ID_IMAGE, maskConfirmed: true, liveSelfie: TEST_ID_IMAGE, selfieConsent: true };
+const govId = { idType: "PAN", idNumber: "ABCDE1234F", nameOnId: "Person 9811111111", image: TEST_ID_IMAGE, liveSelfie: TEST_ID_IMAGE, selfieConsent: true };
 const flag = config as { requireWorkerId: boolean; adminPasscode: string };
 
 describe("ID number rules", () => {
@@ -53,9 +53,9 @@ describe("worker registration needs a government ID with its photo", () => {
     expect(badNumber.status).toBe(400);
     const extraFullNumber = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "123456789012" } });
     expect(extraFullNumber.status).toBe(400);
-    const noPhoto = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, maskedImage: "" } });
+    const noPhoto = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, image: "" } });
     expect(noPhoto.status).toBe(400);
-    const notPicture = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, maskedImage: `data:image/jpeg;base64,${Buffer.alloc(4000, 65).toString("base64")}` } });
+    const notPicture = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, image: `data:image/jpeg;base64,${Buffer.alloc(4000, 65).toString("base64")}` } });
     expect(notPicture.status).toBe(400); // right label, but the bytes are not a JPEG
     const wrong = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, nameOnId: "Someone Else" } });
     expect(wrong.status).toBe(400);
@@ -142,16 +142,16 @@ describe("worker registration needs a government ID with its photo", () => {
     expect(ok.body["worker"].verified).toBe(false);
     const snapJson = JSON.stringify((await s.call("GET", "/sync?since=0", w.token)).body);
     expect(snapJson).toContain('"status":"Submitted"');
-    expect(snapJson).toContain('"idLast4":"1234"');
+    expect(snapJson).toContain('"idLast4":"234F"');
     expect(snapJson).not.toContain(aadhaar());
     expect(snapJson).not.toContain("base64");
     // what is stored is sealed
     const stored = JSON.stringify(await s.store.get("verifications", w.id)) + JSON.stringify(await s.store.get("verificationImages", w.id));
     expect(stored).not.toContain(aadhaar());
-    expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeUndefined();
-    expect((await s.store.get<{ id: string; masked?: boolean; maskStatus?: string }>("verificationImages", w.id))?.masked).toBe(false);
-    expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBe("Pending");
-    expect((await s.store.get<{ id: string; imageMaskStatus?: string }>("verifications", w.id))?.imageMaskStatus).toBe("Pending");
+    expect((await s.store.get<{ id: string; idNumberSealed?: string }>("verifications", w.id))?.idNumberSealed).toBeTruthy();
+    expect((await s.store.get<{ id: string; masked?: boolean; maskStatus?: string }>("verificationImages", w.id))?.masked).toBe(true);
+    expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBeUndefined();
+    expect((await s.store.get<{ id: string; imageMaskStatus?: string }>("verifications", w.id))?.imageMaskStatus).toBeUndefined();
     expect(stored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
     const selfieStored = JSON.stringify(await s.store.get("verificationSelfies", w.id));
     expect(selfieStored).not.toContain(TEST_ID_IMAGE.slice(30, 80));
@@ -159,40 +159,38 @@ describe("worker registration needs a government ID with its photo", () => {
 
 
 
-  it("keeps Aadhaar images pending until an admin confirms the mask, and blocks approval before that", async () => {
+  it("rejects synthetic Aadhaar images at both worker APIs, even when a client claims they are masked", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
+    const fakeAadhaar = {
+      idType: "Aadhaar", idNumber: "1234", nameOnId: "Person 9811111111",
+      maskedImage: TEST_ID_IMAGE, maskConfirmed: true, liveSelfie: TEST_ID_IMAGE, selfieConsent: true,
+    };
+    const registration = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: fakeAadhaar });
+    expect(registration.status).toBe(400);
+    expect(registration.body["error"]).toMatch(/Aadhaar verification is temporarily unavailable/i);
+
     const created = await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
     expect(created.status).toBe(200);
-    expect((await s.store.get<{ id: string; imageMaskStatus?: string }>("verifications", w.id))?.imageMaskStatus).toBe("Pending");
-    const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
-    await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
-    const blocked = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
-    expect(blocked.status).toBe(409);
-    const confirmed = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, { decision: "confirm" });
-    expect(confirmed.status).toBe(200);
-    expect((await s.store.get<{ id: string; maskStatus?: string }>("verificationImages", w.id))?.maskStatus).toBe("Confirmed");
-    const approved = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
-    expect(approved.status).toBe(200);
-    expect((await s.store.get<{ id: string; status: string }>("verifications", w.id))?.status).toBe("Approved");
+    const dashboard = await s.call("POST", "/me/verification", w.token, fakeAadhaar);
+    expect(dashboard.status).toBe(400);
+    expect(dashboard.body["error"]).toMatch(/Aadhaar verification is temporarily unavailable/i);
   });
 
-  it("deletes an unmasked Aadhaar image and asks the worker to upload a replacement", async () => {
+  it("blocks mask confirmation and approval of legacy Aadhaar submissions", async () => {
     const s = await setup("memory");
     const w = await s.login("9811111111");
     await s.call("PUT", "/me/worker", w.token, { ...profile, govId });
+    await s.store.update("verifications", w.id, { idType: "Aadhaar", imageMaskStatus: "Confirmed" });
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: PASS })).body["token"] as string;
     await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
-    const review = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, {
-      decision: "reupload", note: "The Aadhaar number is still visible. Please cover the first 8 digits and upload again.",
-    });
-    expect(review.status).toBe(200);
+    const confirm = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, { decision: "confirm" });
+    expect(confirm.status).toBe(409);
+    const approve = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "approve", note: "" });
+    expect(approve.status).toBe(409);
+    const reupload = await s.call("POST", `/admin/verifications/${w.id}/mask-review`, adm, { decision: "reupload", note: "Use another ID type." });
+    expect(reupload.status).toBe(200);
     expect(await s.store.get("verificationImages", w.id)).toBeFalsy();
-    expect(await s.store.get("verificationSelfies", w.id)).toBeFalsy();
-    expect(await s.store.get<{ id: string; status: string; imageMaskStatus?: string }>("verifications", w.id)).toMatchObject({ status: "Rejected", imageMaskStatus: "Pending" });
-    const resubmitted = await s.call("PUT", "/me/worker", w.token, { ...profile, govId: { ...govId, idNumber: "5678" } });
-    expect(resubmitted.status).toBe(200);
-    expect(await s.store.get<{ id: string; status: string; tries: number; idLast4: string; imageMaskStatus?: string }>("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "5678", imageMaskStatus: "Pending" });
   });
 
   it("exposes the live selfie only through the admin review endpoint", async () => {
@@ -207,8 +205,8 @@ describe("worker registration needs a government ID with its photo", () => {
     const opened = await s.call("POST", `/admin/verifications/${w.id}/open`, adm, {});
     expect(opened.status).toBe(200);
     expect(opened.body["details"].selfie).toBe(TEST_ID_IMAGE);
-    expect(opened.body["details"].idNumber).toBe("");
-    expect(opened.body["details"].idLast4).toBe("1234");
+    expect(opened.body["details"].idNumber).toBe("ABCDE1234F");
+    expect(opened.body["details"].idLast4).toBe("234F");
     expect(opened.body["worker"]).toHaveProperty("photo");
   });
 
@@ -221,10 +219,10 @@ describe("worker registration needs a government ID with its photo", () => {
     const rejected = await s.call("POST", `/admin/verifications/${w.id}/decide`, adm, { decision: "reject", note: "Please retake the selfie." });
     expect(rejected.status).toBe(200);
     const resubmitted = await s.call("PUT", "/me/worker", w.token, {
-      ...profile, govId: { ...govId, idNumber: "5678" },
+      ...profile, govId: { ...govId, idNumber: "FGHIJ5678K" },
     });
     expect(resubmitted.status).toBe(200);
-    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "5678" });
+    expect(await s.store.get("verifications", w.id)).toMatchObject({ status: "Submitted", tries: 2, idLast4: "678K" });
     expect(await s.store.get("verificationSelfies", w.id)).toBeTruthy();
   });
 
