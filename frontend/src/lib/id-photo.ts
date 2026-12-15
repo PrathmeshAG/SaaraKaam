@@ -146,8 +146,8 @@ function mapBoxToSource(box: Box, source: HTMLCanvasElement, rotated: HTMLCanvas
   ].map(([x, y]) => {
     const dx = x! - rotated.width / 2, dy = y! - rotated.height / 2;
     return {
-      x: cos * dx - sin * dy + source.width / 2,
-      y: sin * dx + cos * dy + source.height / 2,
+      x: cos * dx + sin * dy + source.width / 2,
+      y: -sin * dx + cos * dy + source.height / 2,
     };
   });
   const xs = points.map(point => point.x), ys = points.map(point => point.y);
@@ -175,7 +175,7 @@ async function inspectWords(canvas: HTMLCanvasElement, worker: OcrWorker) {
   const { data } = await worker.recognize(canvas, {}, { blocks: true, text: true });
   return wordsFrom(data);
 }
-async function maskAndVerify(source: HTMLCanvasElement, worker: OcrWorker) {
+export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker) {
   const masks: Box[] = [], last4 = new Set<string>();
   for (const angle of [0, -8, 8, -90, 90, 180, -4, 4]) {
     const rotated = rotateCanvas(source, angle), words = await inspectWords(rotated, worker);
@@ -224,7 +224,7 @@ export async function createAadhaarMaskDraft(file: File, onProgress?: (progress:
   if (!file.type.startsWith("image/") || file.size > MAX_PICKED_BYTES) throw new Error(FAILURE);
   try {
     const image = await loadImage(file), source = await makeSourceCanvas(image), worker = await getWorker(onProgress);
-    const result = await maskAndVerify(source, worker);
+    const result = await maskAadhaarCanvas(source, worker);
     if (!result) {
       failures += 1;
       throw new Error(failures >= 3 ? SUPPORT : FAILURE);
