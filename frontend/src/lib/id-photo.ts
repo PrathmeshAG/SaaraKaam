@@ -4,8 +4,9 @@ const MAX_PICKED_BYTES = 20_000_000;
 const FAILURE = "Card seedha rakho, achhi roshni mein dobara photo lo.";
 const SUPPORT = "Support se contact karo";
 type Box = { x: number; y: number; width: number; height: number };
+type OcrSymbol = { text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } };
 type OcrWord = {
-  text?: string; confidence?: number;
+  text?: string; confidence?: number; symbols?: OcrSymbol[];
   bbox?: { x0: number; y0: number; x1: number; y1: number };
   block?: number; paragraph?: number; line?: number;
   block_num?: number; par_num?: number; line_num?: number;
@@ -108,39 +109,47 @@ function alignedTracks(words: OcrWord[], axis: "horizontal" | "vertical", width:
   return tracks.map(track => track.sort((a, b) =>
     axis === "horizontal" ? a.box.x - b.box.x : a.box.y - b.box.y));
 }
-type NumberHit = { digits: string; boxes: Box[]; valid: boolean; confident: boolean };
-function findNumberHits(words: OcrWord[], width: number, height: number, length = 12): NumberHit[] {
+type NumberHit = { digits: string; boxes: Box[]; confidence: number };
+function findNumberHits(words: OcrWord[], width: number, height: number): NumberHit[] {
   const hits: NumberHit[] = [];
   for (const axis of ["horizontal", "vertical"] as const) {
     for (const track of alignedTracks(words, axis, width, height)) {
       for (let start = 0; start < track.length; start++) {
+        const first = track[start]!;
+        const firstDigits = (first.word.text ?? "").replace(/\D/g, "");
+        let selected: typeof track = [];
         let digits = "";
-        const digitWords: { digit: string; box: Box; confidence: number }[] = [];
-        for (let end = start; end < Math.min(track.length, start + 8); end++) {
-          const entry = track[end]!;
-          const box = entry.box;
-          if (end > start) {
-            const previous = track[end - 1]!.box;
-            const gap = axis === "horizontal" ? box.x - (previous.x + previous.width) : box.y - (previous.y + previous.height);
-            const limit = (axis === "horizontal" ? Math.max(box.height, previous.height) : Math.max(box.width, previous.width)) * 3;
-            if (gap > limit || gap < -limit) break;
-          }
-          const chars = (entry.word.text ?? "").replace(/\D/g, "");
-          if (!chars) continue;
-          for (const digit of chars) digitWords.push({ digit, box, confidence: entry.word.confidence ?? 0 });
-          digits += chars;
-          if (digits.length < length) continue;
-          for (let offset = 0; offset <= digits.length - length; offset++) {
-            const candidate = digits.slice(offset, offset + length);
-            const selected = digitWords.slice(offset, offset + (length === 12 ? 8 : length));
-            if (selected.length !== (length === 12 ? 8 : length)) continue;
-            const boxes = [...new Map(selected.map(item => [
-              [item.box.x, item.box.y, item.box.width, item.box.height].join(":"),
-              item.box,
-            ])).values()];
-            hits.push({ digits: candidate, boxes, valid: length !== 12 || verhoeffValid(candidate), confident: digitWords.slice(offset, offset + length).every(item => item.confidence >= 45) });
+        if (firstDigits.length === 12) {
+          selected = [first]; digits = firstDigits;
+        } else if (firstDigits.length === 4 && start + 2 < track.length) {
+          const groups = [first, track[start + 1]!, track[start + 2]!];
+          const groupDigits = groups.map(item => (item.word.text ?? "").replace(/\D/g, ""));
+          const adjacent = groups.slice(1).every((item, index) => {
+            const previous = groups[index]!.box;
+            const gap = axis === "horizontal" ? item.box.x - (previous.x + previous.width) : item.box.y - (previous.y + previous.height);
+            const limit = (axis === "horizontal" ? Math.max(item.box.height, previous.height) : Math.max(item.box.width, previous.width)) * 3;
+            return gap <= limit && gap >= -limit;
+          });
+          if (groupDigits.every(group => group.length === 4) && adjacent) {
+            selected = groups; digits = groupDigits.join("");
           }
         }
+        if (digits.length !== 12 || !verhoeffValid(digits)) continue;
+        const confidences = selected.map(item => item.word.confidence ?? 0);
+        if (confidences.some(confidence => confidence < 45)) continue;
+        let boxes: Box[];
+        if (selected.length === 3) {
+          boxes = selected.slice(0, 2).map(item => item.box);
+        } else {
+          const symbols = (first.word.symbols ?? []).filter(symbol => (symbol.text ?? "").replace(/\D/g, "").length === 1);
+          if (symbols.length !== 12 || symbols.some(symbol => (symbol.confidence ?? 0) < 45)) continue;
+          boxes = symbols.slice(0, 8).map(symbol => {
+            const box = symbol.bbox;
+            return box ? { x: box.x0, y: box.y0, width: box.x1 - box.x0, height: box.y1 - box.y0 } : null;
+          }).filter((box): box is Box => Boolean(box && box.width > 0 && box.height > 0));
+          if (boxes.length !== 8) continue;
+        }
+        hits.push({ digits, boxes, confidence: confidences.reduce((sum, value) => sum + value, 0) / confidences.length });
       }
     }
   }
@@ -194,7 +203,7 @@ const OCR_ANGLES = [0, -8, 8, -90, 90, 180] as const;
 async function collectOcrPasses(
   source: HTMLCanvasElement,
   worker: OcrWorker,
-  onWords: (words: OcrWord[], scaled: HTMLCanvasElement, rotated: HTMLCanvasElement, angle: number, scale: number) => void,
+  onWords: (words: OcrWord[], scaled: HTMLCanvasElement, rotated: HTMLCanvasElement, angle: number, scale: number, passKey: string) => void,
   scales: readonly number[] = OCR_SCALES,
   angles: readonly number[] = OCR_ANGLES,
 ) {
@@ -204,60 +213,54 @@ async function collectOcrPasses(
       for (const angle of angles) {
         const rotated = rotateCanvas(scaled, angle);
         const words = await inspectWords(rotated, worker, sparse);
-        onWords(words, scaled, rotated, angle, scale);
+        onWords(words, scaled, rotated, angle, scale, [scale, angle, sparse ? 1 : 0].join(":"));
       }
     }
   }
 }
 export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker, onDiagnostic?: (event: Record<string, number | string | boolean>) => void) {
-  const masks: Box[] = [], last4 = new Set<string>();
-  let confidentValidMatch = false, detected12DigitCandidates = 0, checksumMatches = 0;
-  // Keep every OCR pass independent and map its word boxes back to source pixels.
-  await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
+  const votes = new Map<string, { passes: Set<string>; confidenceTotal: number; confidenceCount: number; masks: Box[] }>();
+  let detected12DigitCandidates = 0, checksumMatches = 0;
+  await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale, passKey) => {
     const hits = findNumberHits(words, rotated.width, rotated.height);
     detected12DigitCandidates += hits.length;
     for (const hit of hits) {
-      if (hit.valid && hit.confident) {
-        checksumMatches += 1;
-        last4.add(hit.digits.slice(-4));
-        confidentValidMatch = true;
-      }
+      checksumMatches += 1;
+      const vote = votes.get(hit.digits) ?? { passes: new Set<string>(), confidenceTotal: 0, confidenceCount: 0, masks: [] };
+      vote.passes.add(passKey);
+      vote.confidenceTotal += hit.confidence;
+      vote.confidenceCount += 1;
       for (const box of hit.boxes) {
         const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
-        if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
+        if (mapped.width > 0 && mapped.height > 0) vote.masks.push(mapped);
       }
-    }
-    // A 16-digit VID is not an Aadhaar; retain the existing conservative masking.
-    for (const hit of findNumberHits(words, rotated.width, rotated.height, 16)) {
-      for (const box of hit.boxes) {
-        const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
-        if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
-      }
+      votes.set(hit.digits, vote);
     }
   });
+  const ranked = [...votes.entries()].sort((a, b) => {
+    const avgA = a[1].confidenceTotal / Math.max(1, a[1].confidenceCount);
+    const avgB = b[1].confidenceTotal / Math.max(1, b[1].confidenceCount);
+    return b[1].passes.size - a[1].passes.size || avgB - avgA;
+  });
+  const [selectedDigits, selectedVote] = ranked[0] ?? [];
+  const masks = selectedVote?.masks ?? [];
   onDiagnostic?.({
-    phase: "scan",
-    detected12DigitCandidates,
-    checksumMatches,
-    distinctLast4Count: last4.size,
+    phase: "scan", detected12DigitCandidates, checksumMatches,
+    distinctChecksumCandidateCount: votes.size,
+    selectedVoteCount: selectedVote?.passes.size ?? 0,
+    selectedConfidence: selectedVote ? Math.round(selectedVote.confidenceTotal / Math.max(1, selectedVote.confidenceCount)) : 0,
     maskBoxCount: masks.length,
   });
-  if (!masks.length || !confidentValidMatch || last4.size !== 1) return null;
-  const uniqueMasks = [...new Map(masks.map(box => [
-    [box.x, box.y, box.width, box.height].join(":"),
-    box,
-  ])).values()];
+  if (!selectedDigits || !selectedVote || !masks.length) return null;
+  const uniqueMasks = [...new Map(masks.map(box => [[box.x, box.y, box.width, box.height].join(":"), box])).values()];
   const ctx = source.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
   uniqueMasks.forEach(box => black(ctx, box));
   if (!verifyBlackPixels(source, uniqueMasks)) return null;
-
-  // Re-OCR the masked pixels at full resolution in both segmentation modes and orientations. Any surviving
-  // eight-digit run is a hard rejection, even if it no longer has a valid checksum.
   let residualDigits = false;
   await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
     if (words.some(word => /\d{8,}/.test((word.text ?? "").replace(/\D/g, "")))) residualDigits = true;
-    if (findNumberHits(words, rotated.width, rotated.height, 8).length) residualDigits = true;
+    if (findNumberHits(words, rotated.width, rotated.height).some(hit => hit.digits === selectedDigits)) residualDigits = true;
     if (words.some(word => {
       const box = wordBox(word, rotated.width, rotated.height);
       if (!box || !/\d/.test(word.text ?? "")) return false;
@@ -267,7 +270,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   }, [1], [0, -90, 90, 180]);
   onDiagnostic?.({ phase: "verification", residualEightDigitDetected: residualDigits });
   if (residualDigits) return null;
-  return { canvas: source, last4: [...last4][0]! };
+  return { canvas: source, last4: selectedDigits.slice(-4) };
 }
 async function makeSourceCanvas(image: HTMLImageElement) {
   const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
