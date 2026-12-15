@@ -6,7 +6,7 @@ import { useCategories } from "@/lib/use-categories";
 import { availabilityText } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { formatINR } from "@/lib/sabkaam";
-import { isFreeVisit, isPremium, startFrom, tradeOf, visitCharge, type RankContext, type Worker } from "@/lib/workers";
+import { highlights, isFreeVisit, isPremium, startFrom, tradeOf, visitCharge, type RankContext, type Worker } from "@/lib/workers";
 
 export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankContext }) {
   const { categories } = useCategories();
@@ -15,6 +15,7 @@ export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankCo
   const { state } = useDemoState();
   const nowMs = useNow(60000);
   const availability = nowMs > 0 ? availabilityText(worker, new Date(nowMs)) : "";
+  const chips = highlights(worker, ctx);
   const freeVisit = isFreeVisit(worker, state.adminSettings.newWorkerVisits);
   const from = startFrom(worker) ?? worker.price;
 
@@ -55,15 +56,20 @@ export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankCo
           area={ctx.area}
           {...(ctx.budget ? { budget: ctx.budget } : {})}
         />
-        {typeof worker.responseMins === "number" && (
-          <span><Clock3 size={12} /> Replies in ~{worker.responseMins} min</span>
-        )}
         {availability && (
           <span className={availability === "Free today" ? "is-free" : ""}>
             <Clock3 size={12} /> {availability}
           </span>
         )}
       </div>
+
+      {chips.length > 0 && (
+        <div className="wl-card-chips">
+          {chips.slice(0, 3).map((chip) => (
+            <span key={chip}>{chip}</span>
+          ))}
+        </div>
+      )}
 
       <div className="wl-card-footer">
         {from > 0 && (
