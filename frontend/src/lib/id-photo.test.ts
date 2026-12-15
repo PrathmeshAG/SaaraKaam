@@ -22,11 +22,11 @@ function installPixelCanvas() {
   Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
     configurable: true,
     value(this: HTMLCanvasElement) {
-      const canvas = this;
       const context = {
+        canvas: this,
         fillStyle: "#fff",
         fillRect(x: number, y: number, width: number, height: number) {
-          const state = stateFor(canvas), color = String(this.fillStyle).toLowerCase() === "#000" ? 0 : 180;
+          const state = stateFor(this.canvas), color = String(this.fillStyle).toLowerCase() === "#000" ? 0 : 180;
           const left = Math.max(0, Math.floor(x)), top = Math.max(0, Math.floor(y));
           const right = Math.min(state.width, Math.ceil(x + width)), bottom = Math.min(state.height, Math.ceil(y + height));
           for (let py = top; py < bottom; py++) for (let px = left; px < right; px++) {
