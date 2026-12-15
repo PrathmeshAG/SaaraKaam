@@ -152,7 +152,7 @@ jobs:
           const cases = [
             { name: "permission-mobile-360", width: 360, height: 800, state: "prompt", title: "Apni location allow karein", mode: "center" },
             { name: "change-mobile-360", width: 360, height: 800, state: "denied", title: "Change location", mode: "sheet" },
-            { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "center" },
+            { name: "change-desktop-1366", width: 1366, height: 900, state: "denied", title: "Change location", selector: ".area-picker-dialog", mode: "anchored" },
           ];
 
           try {
@@ -163,6 +163,12 @@ jobs:
                   configurable: true,
                   value: { query: async () => ({ state, addEventListener() {}, removeEventListener() {} }) },
                 });
+                if (state === "prompt") {
+                  Object.defineProperty(navigator, "geolocation", {
+                    configurable: true,
+                    value: { getCurrentPosition() {} },
+                  });
+                }
               }, item.state);
               const page = await context.newPage();
               const consoleErrors = [];
@@ -171,6 +177,7 @@ jobs:
               });
               page.on("pageerror", (error) => consoleErrors.push(error.stack || error.message));
               await page.goto("http://127.0.0.1:8080/", { waitUntil: "domcontentloaded", timeout: 120000 });
+              if (item.state === "prompt") await page.waitForTimeout(3200);
               const dialog = page.getByRole("dialog", { name: item.title });
               const diagnostics = async () => page.evaluate((errors) => {
                 const describe = (element) => {
@@ -227,9 +234,10 @@ jobs:
               if (item.mode === "center") {
                 const cx = (geometry.left + geometry.right) / 2;
                 const cy = (geometry.top + geometry.bottom) / 2;
-                if (Math.abs(cx - item.width / 2) > 3 || Math.abs(cy - item.height / 2) > 3) throw new Error(item.name + ": modal is not centered " + JSON.stringify(geometry));
+                if (Math.abs(cx - item.width / 2) > 3 || Math.abs(cy - item.height / 2) > 3) throw new Error(item.name + ": permission dialog is not centered " + JSON.stringify(geometry));
               } else if (item.mode === "sheet") {
                 if (Math.abs(geometry.left) > 1 || Math.abs(geometry.right - item.width) > 1 || Math.abs(geometry.bottom - item.height) > 3) throw new Error(item.name + ": sheet is not viewport-aligned " + JSON.stringify(geometry));
+                if (geometry.height > 400 || geometry.top < item.height * 0.25) throw new Error(item.name + ": idle sheet is too tall or covers too much of the page " + JSON.stringify(geometry));
                 await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
                 await page.locator("#header-area-search").focus();
                 await page.evaluate(() => {
@@ -243,8 +251,24 @@ jobs:
                   const rect = element.getBoundingClientRect();
                   return { top: rect.top, bottom: rect.bottom, height: rect.height };
                 });
-                if (Math.abs(keyboardGeometry.bottom - 500) > 3 || keyboardGeometry.height > 488) throw new Error(item.name + ": sheet did not adapt to reduced visual viewport " + JSON.stringify(keyboardGeometry));
+                if (Math.abs(keyboardGeometry.bottom - 500) > 3 || keyboardGeometry.height > 476) throw new Error(item.name + ": sheet did not adapt to reduced visual viewport " + JSON.stringify(keyboardGeometry));
                 await page.screenshot({ path: "artifacts/location-change-mobile-360-keyboard.png", animations: "disabled" });
+              } else if (item.mode === "anchored") {
+                const anchor = await page.locator(".location-chip").evaluate((element) => {
+                  const rect = element.getBoundingClientRect();
+                  return { left: rect.left, bottom: rect.bottom };
+                });
+                const gap = geometry.top - anchor.bottom;
+                if (Math.abs(geometry.left - anchor.left) > 4 || gap < 0 || gap > 24 || geometry.right > item.width || geometry.bottom > item.height) {
+                  throw new Error(item.name + ": desktop dialog is not chip-anchored or is clipped " + JSON.stringify({ geometry, anchor, gap }));
+                }
+                const overlay = await page.locator(".area-picker-overlay").evaluate((element) => {
+                  const style = getComputedStyle(element);
+                  return { display: style.display, background: style.backgroundColor };
+                });
+                const alpha = Number(overlay.background.match(/rgba?\\([^,]+,[^,]+,[^,]+,\\s*([0-9.]+)\\)/)?.[1] ?? 1);
+                if (overlay.display === "none" || alpha < 0.45) throw new Error(item.name + ": dim overlay is missing " + JSON.stringify(overlay));
+                await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
               } else {
                 await page.screenshot({ path: `artifacts/location-${item.name}.png`, animations: "disabled" });
               }
