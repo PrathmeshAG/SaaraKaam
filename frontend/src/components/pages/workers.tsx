@@ -647,16 +647,14 @@ function ServiceCategoryHub({ categories, workers, query, onQueryChange, onChoos
               return <section key={group} id={groupId(group)} data-group={group} className="workers-group-section" aria-labelledby={groupId(group) + "-title"}>
                 <div className="workers-group-heading"><h2 id={groupId(group) + "-title"}>{group}</h2><span>{items.length} {items.length === 1 ? "service" : "services"}</span></div>
                 <div className="workers-category-grid">
-                  {shown.map((item) => {
-                    const count = workers.filter((worker) => worker.accepting && worker.trade === item.slug).length;
-                    return <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-category-row">
+                  {shown.map((item) => (
+                    <button key={item.slug} type="button" onClick={() => onChoose(item.slug)} className="workers-category-row">
                       <CategoryArtwork category={item} variant="row" />
                       <span className="workers-category-copy">
                         <strong>{item.name}</strong>
-                        {count > 0 && <em>{count} available</em>}
                       </span>
-                    </button>;
-                  })}
+                    </button>
+                  ))}
                 </div>
                 {items.length > 8 && <button type="button" className="workers-show-all" onClick={() => setExpandedGroups((current) => ({ ...current, [group]: !expanded }))}>{expanded ? "Show less" : "Show all (" + items.length + ")"}</button>}
               </section>;
