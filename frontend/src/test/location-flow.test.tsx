@@ -101,6 +101,24 @@ describe("single location flow", () => {
     expect(readSavedBrowseLocation()).toBeNull();
   });
 
+  it("lets the header chip reopen the picker after Not now", async () => {
+    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) } });
+    render(<HeaderLocationPicker />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Not now" }))[0]!);
+    expect(readSavedBrowseLocation()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Change locality/ }));
+    expect(await screen.findAllByRole("button", { name: "Not now" })).toHaveLength(2);
+  });
+
+  it("does not let automatic GPS overwrite a manually selected area", async () => {
+    writeBrowseLocation({ city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61, source: "manual" });
+    const getCurrentPosition = vi.fn();
+    vi.stubGlobal("navigator", { permissions: { query: vi.fn().mockResolvedValue({ state: "granted" }) }, geolocation: { getCurrentPosition } });
+    render(<HeaderLocationPicker />);
+    await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", area: "Pipri", source: "manual" }));
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+  });
+
   it("does not silently fall back to an account city when no browse location is saved", () => {
     expect(readBrowseCity()).toBe("");
     expect(readSavedBrowseLocation()).toBeNull();
