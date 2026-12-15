@@ -227,7 +227,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
     // A 16-digit VID is not an Aadhaar; retain the existing conservative masking.
     for (const hit of findNumberHits(words, rotated.width, rotated.height, 16)) {
       for (const box of hit.boxes) {
-        const mapped = mapBoxToSource(box, source, rotated, angle, scale);
+        const mapped = mapBoxToSource(box, scaled, rotated, angle, scale);
         if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
       }
     }
@@ -242,7 +242,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   uniqueMasks.forEach(box => black(ctx, box));
   if (!verifyBlackPixels(source, uniqueMasks)) return null;
 
-  // Re-OCR the masked pixels at every scale and segmentation mode. Any surviving
+  // Re-OCR the masked pixels at full resolution in both segmentation modes and orientations. Any surviving
   // eight-digit run is a hard rejection, even if it no longer has a valid checksum.
   let residualDigits = false;
   await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
