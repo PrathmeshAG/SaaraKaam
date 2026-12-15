@@ -35,7 +35,7 @@ function installPixelCanvas() {
           }
         },
         getImageData(x: number, y: number, width: number, height: number) {
-          const state = stateFor(canvas), data = new Uint8ClampedArray(width * height * 4);
+          const state = stateFor(this.canvas), data = new Uint8ClampedArray(width * height * 4);
           for (let py = 0; py < height; py++) for (let px = 0; px < width; px++) {
             const from = ((y + py) * state.width + (x + px)) * 4, to = (py * width + px) * 4;
             data.set(state.pixels.subarray(from, from + 4), to);
