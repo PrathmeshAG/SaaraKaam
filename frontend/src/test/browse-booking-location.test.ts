@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readBrowseCity, readSavedBrowseLocation, writeBrowseCity, writeBrowseLocation, gpsBrowseCity } from "@/lib/browse-location";
 import { addressLabelFields, addressLabelProblem } from "@/lib/booking-location";
 import { initialState } from "@/lib/store";
-import { sendToServer } from "@/lib/server-sync";\nimport { cityForArea } from "@/lib/service-cities";
+import { sendToServer } from "@/lib/server-sync";
+import { cityForArea } from "@/lib/service-cities";
 
 afterEach(() => {
   sessionStorage.clear();
