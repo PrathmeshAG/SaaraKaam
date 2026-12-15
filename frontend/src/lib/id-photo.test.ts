@@ -167,4 +167,33 @@ describe("Aadhaar word-box masking output pixels", () => {
     expect(await maskAadhaarCanvas(canvas, worker)).toBeNull();
     expect(boxes.every(box => !isCovered(canvas, box))).toBe(true);
   });
+
+  it("uses the fast full-resolution path, reports monotonic overall progress, and ignores isolated OCR noise on black masks", async () => {
+    const boxes = [
+      { x: 30, y: 35, width: 28, height: 12 },
+      { x: 62, y: 35, width: 28, height: 12 },
+      { x: 94, y: 35, width: 28, height: 12 },
+    ];
+    const canvas = makeCard(boxes);
+    let calls = 0;
+    const worker = {
+      setParameters: async () => undefined,
+      recognize: async () => {
+        const call = calls++;
+        if (call === 0) return { data: { words: ocrWords(boxes) } };
+        if (call === 12) return { data: { words: [{
+          text: "8", confidence: 91,
+          bbox: { x0: boxes[0]!.x, y0: boxes[0]!.y, x1: boxes[0]!.x + boxes[0]!.width, y1: boxes[0]!.y + boxes[0]!.height },
+        }] } };
+        return { data: { words: [] } };
+      },
+    };
+    const progress: number[] = [];
+    const result = await maskAadhaarCanvas(canvas, worker, undefined, value => progress.push(value));
+    expect(result?.last4).toBe("4327");
+    expect(calls).toBe(20);
+    expect(progress.at(-1)).toBe(100);
+    expect(progress.every((value, index) => index === 0 || value >= progress[index - 1]!)).toBe(true);
+  });
+
 });
