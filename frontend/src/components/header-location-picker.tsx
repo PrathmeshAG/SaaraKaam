@@ -57,7 +57,7 @@ export function HeaderLocationPicker() {
       if (readSavedBrowseLocation()) return;
       if (permission.state === "granted") {
         try { window.sessionStorage.setItem("saarakaam:location-picker-shown", "1"); } catch { /* optional */ }
-        void useGps(true);
+        void detectLocation(true);
       }
       else showPickerOnce();
     }).catch(showPickerOnce);
@@ -150,7 +150,7 @@ export function HeaderLocationPicker() {
     } finally { setBusy(false); }
   };
 
-  const useGps = async (automatic = false) => {
+  const detectLocation = async (automatic = false) => {
     setBusy(true);
     setNotice("");
     try {
@@ -218,7 +218,7 @@ export function HeaderLocationPicker() {
             <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
           </div>
           <div className="area-picker-search"><Search size={17} /><Input id="header-area-search-mobile" value={query} maxLength={100} autoComplete="off" placeholder="Search area, city or PIN code" onChange={(event) => setQuery(event.target.value)} /></div>
-          <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={() => void useGps(false)}>
+          <Button type="button" variant="outline" className="area-picker-mobile-detect" disabled={busy} onClick={() => void detectLocation(false)}>
             <LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}
           </Button>
           <div className="area-picker-results area-picker-mobile-results" role="listbox" aria-label="Area suggestions" aria-busy={busy}>
@@ -250,7 +250,7 @@ export function HeaderLocationPicker() {
         <Button type="button" variant="ghost" size="icon" className="area-picker-close" aria-label="Close location picker" onClick={() => setOpen(false)}><X size={18} /></Button>
       </div>
       <div className="area-picker-actions">
-        <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={() => void useGps(false)}>
+        <Button type="button" variant="outline" className="area-picker-detect" disabled={busy} onClick={() => void detectLocation(false)}>
           <LocateFixed size={16} /> {busy ? "Finding location…" : "Detect my location"}
         </Button>
         <span className="area-picker-or">OR</span>
