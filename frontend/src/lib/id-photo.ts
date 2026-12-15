@@ -209,13 +209,16 @@ async function collectOcrPasses(
     }
   }
 }
-export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker) {
+export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker, onDiagnostic?: (event: Record<string, number | string | boolean>) => void) {
   const masks: Box[] = [], last4 = new Set<string>();
-  let confidentValidMatch = false;
+  let confidentValidMatch = false, detected12DigitCandidates = 0, checksumMatches = 0;
   // Keep every OCR pass independent and map its word boxes back to source pixels.
   await collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale) => {
-    for (const hit of findNumberHits(words, rotated.width, rotated.height)) {
+    const hits = findNumberHits(words, rotated.width, rotated.height);
+    detected12DigitCandidates += hits.length;
+    for (const hit of hits) {
       if (hit.valid && hit.confident) {
+        checksumMatches += 1;
         last4.add(hit.digits.slice(-4));
         confidentValidMatch = true;
       }
@@ -231,6 +234,13 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
         if (mapped.width > 0 && mapped.height > 0) masks.push(mapped);
       }
     }
+  });
+  onDiagnostic?.({
+    phase: "scan",
+    detected12DigitCandidates,
+    checksumMatches,
+    distinctLast4Count: last4.size,
+    maskBoxCount: masks.length,
   });
   if (!masks.length || !confidentValidMatch || last4.size !== 1) return null;
   const uniqueMasks = [...new Map(masks.map(box => [
@@ -255,6 +265,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
       return uniqueMasks.some(mask => overlaps(mapped, mask));
     })) residualDigits = true;
   }, [1], [0, -90, 90, 180]);
+  onDiagnostic?.({ phase: "verification", residualEightDigitDetected: residualDigits });
   if (residualDigits) return null;
   return { canvas: source, last4: [...last4][0]! };
 }
@@ -266,11 +277,11 @@ async function makeSourceCanvas(image: HTMLImageElement) {
   ctx.drawImage(image, 0, 0, width, height);
   return canvas;
 }
-export async function createAadhaarMaskDraft(file: File, onProgress?: (progress: number) => void) {
+export async function createAadhaarMaskDraft(file: File, onProgress?: (progress: number) => void, onDiagnostic?: (event: Record<string, number | string | boolean>) => void) {
   if (!file.type.startsWith("image/") || file.size > MAX_PICKED_BYTES) throw new Error(FAILURE);
   try {
     const image = await loadImage(file), source = await makeSourceCanvas(image), worker = await getWorker(onProgress);
-    const result = await maskAadhaarCanvas(source, worker);
+    const result = await maskAadhaarCanvas(source, worker, onDiagnostic);
     if (!result) throw new Error(FAILURE);
     const previewUrl = encode(result.canvas);
     if (!previewUrl) throw new Error(FAILURE);
