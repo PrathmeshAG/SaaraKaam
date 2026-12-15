@@ -201,7 +201,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
     setNotice("");
     try {
       const point = await locate();
-      if (automatic && readSavedBrowseLocation()?.source === "manual") return;
+      if (automatic && readSavedBrowseLocation()?.source === "manual") { setBusy(false); return; }
       await applyGpsPoint(point, automatic);
     } catch (error) {
       setBusy(false);
