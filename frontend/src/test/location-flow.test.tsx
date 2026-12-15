@@ -112,7 +112,7 @@ describe("single location flow", () => {
     await waitFor(() => expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", source: "gps" }));
   });
 
-  it("shows the app Allow location fallback only when the native request has no callback after three seconds", async () => {
+  it("shows the app Allow location fallback only when the native request has no callback after twelve seconds", async () => {
     vi.useFakeTimers();
     const getCurrentPosition = vi.fn();
     vi.stubGlobal("navigator", {
@@ -123,7 +123,7 @@ describe("single location flow", () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog", { name: "Apni location allow karein" })).toBeNull();
-    await act(async () => { vi.advanceTimersByTime(3000); });
+    await act(async () => { vi.advanceTimersByTime(12000); });
     expect(screen.getByRole("dialog", { name: "Apni location allow karein" })).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Change location" })).toBeNull();
     expect(screen.getByRole("button", { name: "Allow location" })).toBeTruthy();
