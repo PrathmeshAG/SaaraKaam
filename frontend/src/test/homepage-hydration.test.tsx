@@ -16,6 +16,7 @@ vi.mock("@/lib/demo-state", () => ({
       bookings: [],
       profile: { city: "Nagpur", locality: "", lat: 21.1458, lng: 79.0882, name: "" },
       settings: { language: "English" },
+      categories: [],
       signedIn: mockAccess.signedIn,
     },
     workers: [{ id: "profile-city-worker", name: "Profile city fallback worker", city: "Nagpur", accepting: true }],
