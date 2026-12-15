@@ -158,7 +158,8 @@ jobs:
           try {
             for (const item of cases) {
               const context = await browser.newContext({ viewport: { width: item.width, height: item.height }, deviceScaleFactor: 1 });
-              await context.addInitScript((state) => {
+              await context.addInitScript(`(() => {
+                const state = ${JSON.stringify(item.state)};
                 const storageKey = "sab-kaam-prototype-v3";
                 const stored = JSON.parse(localStorage.getItem(storageKey) || "{}");
                 localStorage.setItem(storageKey, JSON.stringify({
@@ -188,7 +189,7 @@ jobs:
                     value: { getCurrentPosition() {} },
                   });
                 }
-              }, item.state);
+              })();`);
               const page = await context.newPage();
               const consoleErrors = [];
               page.on("console", (message) => {
