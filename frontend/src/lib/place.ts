@@ -4,7 +4,7 @@ import { loadGoogleMaps } from "./google-maps";
 export type Located = { lat: number; lng: number };
 
 /** Asks the browser for a position. Rejects with a short sentence a person can act on. */
-export function locate(): Promise<Located> {
+export function locate(options: PositionOptions = {}): Promise<Located> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !("geolocation" in navigator))
       return reject(new Error("This browser cannot share a location. Type your area instead."));
@@ -18,7 +18,7 @@ export function locate(): Promise<Located> {
               : "Could not get your location. Type your area instead.",
           ),
         ),
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
+      { enableHighAccuracy: options.enableHighAccuracy ?? false, timeout: options.timeout ?? 10_000, maximumAge: options.maximumAge ?? 300_000 },
     );
   });
 }
