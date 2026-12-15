@@ -2,7 +2,7 @@ import { findCity, isValidCityName, normalizeCityName } from "@/lib/geo";
 import { findServiceCity } from "@/lib/service-cities";
 const BROWSE_CITY_KEY = "saarakaam:browse-city";
 const BROWSE_LOCATION_KEY = "saarakaam:browse-location";
-export type BrowseLocation = { city: string; area: string; state: string; lat: number | null; lng: number | null };
+export type BrowseLocation = { city: string; area: string; state: string; lat: number | null; lng: number | null; source?: "manual" | "gps" };
 export function readSavedBrowseLocation(): BrowseLocation | null {
   if (typeof window === "undefined") return null;
   try {
@@ -12,6 +12,16 @@ export function readSavedBrowseLocation(): BrowseLocation | null {
     if (cookieCity) { const city = decodeURIComponent(cookieCity); if (isValidCityName(city)) return { city: normalizeCityName(city), area: "", state: findCity(city)?.state ?? "", lat: null, lng: null }; }
   } catch { /* no saved browse location */ }
   return null;
+}
+export function clearGpsBrowseLocation(): void {
+  const saved = readSavedBrowseLocation();
+  if (saved?.source !== "gps" || typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(BROWSE_LOCATION_KEY);
+    window.localStorage.removeItem(BROWSE_CITY_KEY);
+    document.cookie = "saarakaam:browse-city=; Max-Age=0; Path=/; SameSite=Lax";
+  } catch { /* leave storage as-is if unavailable */ }
+  window.dispatchEvent(new Event("saarakaam:browse-city-change"));
 }
 export function readBrowseCity(_profileCity = ""): string {
   if (typeof window !== "undefined") {

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { locate } from "@/lib/place";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
-import { readSavedBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
+import { clearGpsBrowseLocation, readSavedBrowseLocation, writeBrowseLocation, type BrowseLocation } from "@/lib/browse-location";
 import { cityForPoint, nearestLiveCity } from "@/lib/service-cities";
 
 type Suggestion = { id: string; primary: string; secondary: string; prediction: google.maps.places.PlacePrediction };
@@ -44,8 +44,10 @@ export function HeaderLocationPicker() {
   useEffect(() => {
     if (autoStarted.current) return;
     autoStarted.current = true;
-    if (readSavedBrowseLocation()) return;
+    const savedLocation = readSavedBrowseLocation();
+    if (savedLocation && savedLocation.source !== "gps") return;
     const showPickerOnce = () => {
+      clearGpsBrowseLocation();
       try {
         if (window.sessionStorage.getItem("saarakaam:location-picker-shown") === "1") return;
         window.sessionStorage.setItem("saarakaam:location-picker-shown", "1");
@@ -123,9 +125,10 @@ export function HeaderLocationPicker() {
     return () => window.clearTimeout(timer);
   }, [query, open]);
 
-  const save = (value: BrowseLocation, quiet = false) => {
-    if (!writeBrowseLocation(value)) { toast.error("Could not save this browse location."); return; }
-    setCurrent(value);
+  const save = (value: BrowseLocation, quiet = false, source: "manual" | "gps" = "manual") => {
+    const savedValue = { ...value, source };
+    if (!writeBrowseLocation(savedValue)) { toast.error("Could not save this browse location."); return; }
+    setCurrent(savedValue);
     setQuery("");
     setSuggestions([]);
     setOpen(false);
@@ -155,7 +158,7 @@ export function HeaderLocationPicker() {
     setNotice("");
     try {
       const point = await locate();
-      if (automatic && readSavedBrowseLocation()) return;
+      if (automatic && readSavedBrowseLocation()?.source !== "gps" && readSavedBrowseLocation()) return;
       let area = "";
       try {
         const maps = await loadGoogleMaps();
@@ -167,13 +170,14 @@ export function HeaderLocationPicker() {
       const match = cityForPoint(point) ?? nearestLiveCity(point);
       if (!match) throw new Error("No serviceable city is available yet.");
       if (automatic && readSavedBrowseLocation()) return;
-      save({ city: match.city.name, area, state: match.city.state, lat: point.lat, lng: point.lng }, automatic);
+      if (automatic && readSavedBrowseLocation()?.source !== "gps" && readSavedBrowseLocation()) return;
+      save({ city: match.city.name, area, state: match.city.state, lat: point.lat, lng: point.lng }, automatic, "gps");
     } catch (error) {
       const raw = error instanceof Error ? error.message : "";
       setNotice(/blocked|denied|permission/i.test(raw)
         ? "Browser settings me location allow karo ya upar search se area chuno."
         : raw || "Location unavailable. Search for your area instead.");
-      if (automatic) setOpen(true);
+      if (automatic) { clearGpsBrowseLocation(); setOpen(true); }
     } finally { setBusy(false); }
   };
 

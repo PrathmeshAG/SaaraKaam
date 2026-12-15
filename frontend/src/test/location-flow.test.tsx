@@ -89,7 +89,7 @@ describe("single location flow", () => {
 
   it("stores a manually selected locality against its serviceable city", () => {
     expect(writeBrowseLocation({ city: "Wardha", area: "Pipri", state: "Maharashtra", lat: 20.73, lng: 78.61 })).toBe(true);
-    expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", area: "Pipri" });
+    expect(readSavedBrowseLocation()).toMatchObject({ city: "Wardha", area: "Pipri", source: "manual" });
     expect(readBrowseCity("Nagpur")).toBe("Wardha");
   });
 
