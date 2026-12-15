@@ -125,7 +125,7 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
           setBusy(false);
           setPermissionPrompt(true);
         }
-      }, 12000);
+      }, Math.max(0, Number((window as Window & { __SAARAKAAM_LOCATION_FALLBACK_MS__?: number }).__SAARAKAAM_LOCATION_FALLBACK_MS__ ?? 12000)));
       navigator.geolocation.getCurrentPosition(
         (position) => {
           settled = true;
