@@ -3191,40 +3191,27 @@
 }
 
 
-/* Sign-out confirmation: anchor the card to the viewport, not the Radix 50% transform. */
-.signout-confirm-dialog {
-  position: fixed !important;
-  top: 50% !important;
-  left: 16px !important;
-  right: 16px !important;
-  width: calc(100% - 32px) !important;
-  max-width: 420px !important;
-  min-width: 0 !important;
-  margin: 0 auto !important;
-  box-sizing: border-box !important;
-  transform: translateY(-50%) !important;
+/* Confirm popups (sign out, cancel booking and the rest). Desktop centring comes from the dialog component itself. */
+.confirm-dialog {
+  box-sizing: border-box;
+  max-width: 420px;
   padding: 24px;
   overflow-wrap: anywhere;
-  z-index: 1001 !important;
 }
-body:has(.signout-confirm-dialog) [data-radix-dialog-overlay] {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 1000 !important;
-}
-.signout-confirm-dialog [data-radix-dialog-title] {
+.confirm-dialog [data-radix-dialog-title] {
   min-width: 0;
   padding-right: 28px;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.signout-confirm-dialog [data-radix-dialog-description] {
+.confirm-dialog [data-radix-dialog-description] {
   min-width: 0;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
-  div[role="dialog"].signout-confirm-dialog {
+  /* Mobile: a centred card, not the bottom sheet. */
+  div[role="dialog"].confirm-dialog {
     top: 50% !important;
     bottom: auto !important;
     left: 16px !important;
@@ -3233,20 +3220,19 @@ body:has(.signout-confirm-dialog) [data-radix-dialog-overlay] {
     max-width: 420px !important;
     margin: 0 auto !important;
     translate: 0 -50% !important;
-    transform: none !important;
     animation: none !important;
     border-radius: 18px !important;
     padding: 24px 20px 20px;
   }
-  .signout-confirm-dialog [data-radix-dialog-title] { font-size: 19px; }
-  .signout-confirm-dialog > div:last-of-type {
+  .confirm-dialog [data-radix-dialog-title] { font-size: 19px; }
+  .confirm-dialog > div:last-of-type {
     display: flex;
     flex-direction: column-reverse;
     align-items: stretch;
     gap: 10px;
     width: 100%;
   }
-  .signout-confirm-dialog > div:last-of-type button {
+  .confirm-dialog > div:last-of-type button {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
@@ -3254,7 +3240,7 @@ body:has(.signout-confirm-dialog) [data-radix-dialog-overlay] {
     white-space: normal;
   }
 }
-.signout-confirm-dialog > button {
+.confirm-dialog > button {
   position: absolute;
   top: 12px;
   right: 12px;

@@ -210,7 +210,6 @@ export function SettingsPage() {
       <ConfirmDialog
         open={dialog === "signout"}
         onOpenChange={(open) => !open && setDialog(null)}
-        className="signout-confirm-dialog"
         title={apiEnabled ? "Sign out?" : "End this demo session?"}
         description={
           apiEnabled

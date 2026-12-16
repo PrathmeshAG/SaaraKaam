@@ -341,7 +341,7 @@ export function ConfirmDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`notranslate ${className ?? ""}`} translate="no">
+      <DialogContent className={`notranslate confirm-dialog ${className ?? ""}`} translate="no">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
