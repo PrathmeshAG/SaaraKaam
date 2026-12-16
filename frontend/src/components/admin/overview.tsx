@@ -44,7 +44,8 @@ export function AdminOverview() {
   ];
   const openDisputes = (
     state.adminLive ? state.adminDisputes : state.bookings.filter((b) => b.status === "Disputed")
-  ).filter((b) => b.issueStatus === "Open").length;
+  ).filter((b) => b.issueStatus === "Open").length +
+    (state.adminLive ? (state.adminFlagged?.length ?? 0) : 0);
   const queues = [
     {
       to: "/admin/disputes",
@@ -105,6 +106,7 @@ export function AdminOverview() {
       <div className="admin-two-col">
         <section className="admin-card">
           <h2>Needs your attention</h2>
+          <p className="muted-text">Urgent operational tasks</p>
           <div className="queue-list">
             {queues.map((q) => {
               const Icon = q.icon;
@@ -153,15 +155,21 @@ export function AdminOverview() {
             </a>
           )}
         </section>
+        <div className="admin-side-column">
         {state.adminUsage?.counted && (
           <section className="admin-card">
-            <h2>Free database quota today</h2>
+            <h2>Database &amp; Server Quota</h2>
             {(["reads", "writes"] as const).map((kind) => (
               <div key={kind} className="admin-quota-row">
                 <p className="muted-text">
-                  {kind === "reads" ? "Reads" : "Writes"}:{" "}
-                  {state.adminUsage![kind].toLocaleString("en-IN")} of{" "}
-                  {state.adminUsage!.limits[kind].toLocaleString("en-IN")}
+                  <span>
+                    {kind === "reads" ? "Reads" : "Writes"}:{" "}
+                    <strong>{state.adminUsage![kind].toLocaleString("en-IN")}</strong> of{" "}
+                    {state.adminUsage!.limits[kind].toLocaleString("en-IN")} {kind}
+                  </span>
+                  <b>
+                    {+((state.adminUsage![kind] / state.adminUsage!.limits[kind]) * 100).toFixed(1)}% used
+                  </b>
                 </p>
                 <progress
                   max={state.adminUsage!.limits[kind]}
@@ -177,7 +185,7 @@ export function AdminOverview() {
           </section>
         )}
         <section className="admin-card">
-          <h2>Recent activity</h2>
+          <h2>Recent Platform Activity</h2>
           {state.audit.length === 0 ? (
             <p className="muted-text">No admin decisions have been recorded yet.</p>
           ) : <ol className="audit-list">
@@ -193,6 +201,7 @@ export function AdminOverview() {
             ))}
           </ol>}
         </section>
+        </div>
       </div>
       {state.adminGateway && <PaymentsHealth g={state.adminGateway} />}
       {!state.adminLive && (
