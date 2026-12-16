@@ -7,8 +7,8 @@
 .worker-dash-home-view > [role="alert"] {
   margin-block: .5rem .65rem; border-radius: .85rem; padding: .75rem .95rem;
 }
-.worker-dash-home-verification { margin: 0 0 .7rem; }
-.worker-dash-home-verification > * {
+.worker-dash-home-view .worker-dash-home-verification { margin: 0 0 .7rem; }
+.worker-dash-home-view .worker-dash-home-verification > * {
   border: 1px solid #c6e9d5; border-radius: .85rem; background: #effaf3;
 }
 .worker-dash-home-view .worker-dash-home-summary {
@@ -111,8 +111,8 @@
 .worker-dash-home-public-profile { border-color: #b9d7ca !important; color: #075c4b !important; background: #fff !important; }
 .worker-dash-home-edit-profile { border-color: #075c4b !important; background: #075c4b !important; color: #fff !important; }
 .worker-dash-home-edit-profile:hover { background: #064b3e !important; }
-.worker-dash-home-alert { border-color: #f0c8ce !important; background: #fff1f2 !important; color: #8d2735 !important; }
-.worker-dash-home-verification > * { border-color: #c6e9d5 !important; background: #effaf3 !important; color: #175d42 !important; }
+.worker-dash-home-view .worker-dash-home-alert { border-color: #f0c8ce !important; background: #fff1f2 !important; color: #8d2735 !important; }
+.worker-dash-home-view .worker-dash-home-verification > * { border-color: #c6e9d5 !important; background: #effaf3 !important; color: #175d42 !important; }
 
 .worker-dash-home-view .worker-dash-home-plan-progress {
   height: .42rem; margin: .45rem 0 .65rem; overflow: hidden; border-radius: 999px; background: #e8f0eb;
