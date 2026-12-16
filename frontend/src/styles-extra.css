@@ -3220,18 +3220,28 @@
     border-radius: 18px;
   }
   .signout-confirm-dialog [data-radix-dialog-title] { font-size: 19px; }
-  .signout-confirm-dialog [data-radix-dialog-footer] {
+  .signout-confirm-dialog > div:last-of-type {
     display: flex;
     flex-direction: column-reverse;
     align-items: stretch;
     gap: 10px;
     width: 100%;
   }
-  .signout-confirm-dialog [data-radix-dialog-footer] button {
+  .signout-confirm-dialog > div:last-of-type button {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
     min-height: 44px;
     white-space: normal;
   }
+}
+
+.signout-confirm-dialog > button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
 }
