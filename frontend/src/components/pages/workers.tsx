@@ -329,7 +329,7 @@ export function WorkersPage({
       {!city && <div className="grid gap-2 rounded-xl border border-dashed border-primary/30 bg-card p-4"><strong>Apni location set karo</strong><p className="text-sm text-muted-foreground">Worker listings dekhne ke liye apna area ya city chuno.</p><Button type="button" className="w-fit" onClick={() => window.dispatchEvent(new Event("saarakaam:open-location-picker"))}>Set location</Button></div>}
       {!budgetOk && <p className="form-error">Enter the job size as a number, like 15000.</p>}
 
-      {waiting && <BrandLoader label="Loading workers" />}
+      {waiting && <BrandLoader label="Loading workers" variant="inline" />}
 
       {!waiting && failedRequest === requestKey && Boolean(city) && (
         <EmptyState
