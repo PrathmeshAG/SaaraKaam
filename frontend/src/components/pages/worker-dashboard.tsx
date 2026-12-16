@@ -44,6 +44,7 @@ import {
 } from "@/lib/push";
 import { WalletCard } from "@/components/workers/wallet-card";
 import "./worker-earnings.css";
+import "./worker-dashboard-home.css";
 import { formatINR, isDemoPhone } from "@/lib/sabkaam";
 import { leadsLeft, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
@@ -180,16 +181,16 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
       description={`${trade?.label} · ${me.area}, ${me.city}`}
       action={
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link to="/workers/$workerId" params={{ workerId: me.id }}>View public profile</Link>
+          <Button asChild variant="outline" className={tabParam === "home" ? "worker-dash-home-public-profile" : undefined}>
+            <Link to="/workers/$workerId" params={{ workerId: me.id }}>View {tabParam === "home" ? "Public Profile" : "public profile"}</Link>
           </Button>
-          <Button asChild variant="outline">
-            <Link to="/worker/setup">Edit profile</Link>
+          <Button asChild className={tabParam === "home" ? "worker-dash-home-edit-profile" : undefined}>
+            <Link to="/worker/setup">Edit {tabParam === "home" ? "Profile" : "profile"}</Link>
           </Button>
         </div>
       }
     >
-      <div className="worker-dash-page">
+      <div className={`worker-dash-page ${tabParam === "home" ? "worker-dash-home-view" : ""}`}>
         {me.status !== "Live" && (
           <div className="inline-alert" role="status">
             Your profile is <StatusChip status={me.status} />.{" "}
@@ -199,20 +200,20 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           </div>
         )}
         {(me.noShows ?? 0) > 0 && (
-          <div className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 notranslate" role="alert" translate="no">
+          <div className="worker-dash-home-alert mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 notranslate" role="alert" translate="no">
             <strong className="block">You have missed {me.noShows} booked visit{me.noShows === 1 ? "" : "s"}.</strong>
             If you do not reach the customer within one hour of the booked time, the booking is cancelled, the customer gets a full refund, and you lose 1 customer. Three missed bookings pause your profile until Support reviews it. Only an admin can reactivate your profile. Message the customer in chat if you will be late.
           </div>
         )}
-        <div className="mb-4"><IdCheckCard verified={me.verified} name={me.name} /></div>
+        <div className="worker-dash-home-verification mb-4"><IdCheckCard verified={me.verified} name={me.name} /></div>
         {credits < 1 && (
-          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900">
+          <div role="alert" className="worker-dash-home-alert mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900">
             <span><strong className="block">You have 0 customers left. You are hidden from customers.</strong><small>Every day without a plan, new customers book someone else. Get a plan now to be listed again.</small></span>
             <Button size="sm" variant="destructive" onClick={() => setTab("pro")}>Get a plan</Button>
           </div>
         )}
 
-        <section className="worker-dash-header">
+        <section className="worker-dash-header worker-dash-home-summary">
           <div className="worker-dash-identity">
             <WorkerAvatar worker={me} size={68} />
             <div className="worker-dash-person notranslate" translate="no">
@@ -247,18 +248,18 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           </div>
         </section>
 
-        <section className="worker-dash-stats" aria-label="Worker overview">
-          <button type="button" onClick={() => setTab("home")}>
-            <strong>{freshRequests.length}</strong><span>New requests</span>
+        <section className="worker-dash-stats worker-dash-home-kpis" aria-label="Worker overview">
+          <button type="button" onClick={() => setTab("home")} className="worker-dash-kpi">
+            <span className="worker-dash-kpi-icon"><BellRing size={18} /></span><strong>{freshRequests.length}</strong><span>New Requests</span><small>Review new leads <ArrowRight size={12} /></small>
           </button>
-          <button type="button" onClick={() => setTab("jobs")}>
-            <strong>{upcomingJobs.length}</strong><span>Upcoming jobs</span>
+          <button type="button" onClick={() => setTab("jobs")} className="worker-dash-kpi">
+            <span className="worker-dash-kpi-icon"><CalendarDays size={18} /></span><strong>{upcomingJobs.length}</strong><span>Upcoming Jobs</span><small>View your schedule <ArrowRight size={12} /></small>
           </button>
-          <button type="button" onClick={() => setTab("earnings")}>
-            <strong>{formatINR(earnings.total)}</strong><span>Visit charges</span>
+          <button type="button" onClick={() => setTab("earnings")} className="worker-dash-kpi">
+            <span className="worker-dash-kpi-icon"><Wallet size={18} /></span><strong>{formatINR(earnings.total)}</strong><span>Earnings / Visit Charges</span><small>Open earnings <ArrowRight size={12} /></small>
           </button>
-          <button type="button" onClick={() => setTab("profile")}>
-            <strong>{profilePercent(me)}%</strong><span>Profile strength</span>
+          <button type="button" onClick={() => setTab("profile")} className="worker-dash-kpi">
+            <span className="worker-dash-kpi-icon"><Star size={18} /></span><strong>{profilePercent(me)}%</strong><span>Profile Strength</span><small>Improve your profile <ArrowRight size={12} /></small>
           </button>
         </section>
 
@@ -273,8 +274,8 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "home" && (
           <div className="worker-dash-columns worker-dash-home-columns">
             <div className="worker-dash-main-column worker-dash-home-main">
-              <section className="worker-dash-card notranslate" translate="no">
-                <div className="worker-dash-section-heading"><div><h2>Booking requests</h2><p>New requests waiting for your response</p></div><span>{freshRequests.length}</span></div>
+              <section className="worker-dash-card worker-dash-home-panel notranslate" translate="no">
+                <div className="worker-dash-section-heading"><div><h2>Booking Requests</h2><p>New requests waiting for your response</p></div><button type="button" onClick={() => setTab("time")}>Go to availability settings <ArrowRight size={14} /></button><span>{freshRequests.length}</span></div>
                 {freshRequests.length ? <div className="grid gap-3"><PickAnother requests={requests} />{freshRequests.map((r) => <RequestCard key={r.id} r={r} />)}</div> : (
                   <div className="worker-dash-empty">
                     <h3>No new booking requests yet</h3>
@@ -282,31 +283,33 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
                   </div>
                 )}
               </section>
-              <section className="worker-dash-card">
-                <div className="worker-dash-section-heading"><div><h2>Upcoming jobs</h2><p>Your accepted and in-progress bookings</p></div><button type="button" onClick={() => setTab("jobs")}>View all <ArrowRight size={14} /></button></div>
+              <section className="worker-dash-card worker-dash-home-panel">
+                <div className="worker-dash-section-heading"><div><h2>Upcoming Jobs</h2><p>Your accepted and in-progress bookings</p></div><button type="button" onClick={() => setTab("jobs")}>View All <ArrowRight size={14} /></button></div>
                 {upcomingJobs.length ? <div className="grid gap-3">{upcomingJobs.map((r) => <RequestCard key={r.id} r={r} />)}</div> : <p className="worker-dash-muted">Your accepted jobs will appear here.</p>}
               </section>
-              <section className="worker-dash-card">
-                <div className="worker-dash-section-heading"><div><h2>Wallet</h2><p>Visit charges in your wallet</p></div><Wallet size={19} /></div>
+              <section className="worker-dash-card worker-dash-home-panel worker-dash-home-wallet">
+                <div className="worker-dash-section-heading"><div><h2>Wallet &amp; Earnings</h2><p>Visit charges and available balance</p></div><Wallet size={19} /></div>
                 {wallet ? <>
                   <strong className="worker-dash-wallet-balance">{formatINR(wallet.balance)}</strong>
                   <div className="worker-dash-wallet-held"><span>Held visit charges</span><strong>{formatINR(heldVisitCharges)}</strong></div>
                 </> : <p className="worker-dash-muted">Wallet details will appear here when available.</p>}
-                <button type="button" className="worker-dash-text-link" onClick={() => setTab("earnings")}>Go to Earnings <ArrowRight size={14} /></button>
+                <div className="worker-dash-home-wallet-actions"><button type="button" className="worker-dash-text-link" onClick={() => setTab("earnings")}>Go to Earnings <ArrowRight size={14} /></button><button type="button" className="worker-dash-text-link" onClick={() => setTab("earnings")}>Withdraw / History <ArrowRight size={14} /></button></div>
               </section>
             </div>
             <aside className="worker-dash-side-column worker-dash-home-side">
-              <section className="worker-dash-card" id="worker-profile-checklist">
-                <div className="worker-dash-section-heading"><div><h2>Profile strength</h2></div></div>
+              <section className="worker-dash-card worker-dash-home-panel" id="worker-profile-checklist">
+                <div className="worker-dash-section-heading"><div><h2>Profile Strength</h2><p>Build trust and stand out to customers</p></div></div>
                 <ProfileChecklist me={me} pendingOnly />
-                <Button size="sm" variant="outline" onClick={() => navigate({ to: "/worker/setup" })}>Complete profile</Button>
+                <div className="worker-dash-home-profile-actions"><Button size="sm" variant="outline" onClick={() => navigate({ to: "/worker/setup" })}>Add work photos</Button><Button size="sm" onClick={() => navigate({ to: "/worker/setup" })}>Complete profile <ArrowRight size={14} /></Button></div>
               </section>
-              <section className="worker-dash-card">
-                <div className="worker-dash-section-heading worker-dash-plan-heading"><div><h2>Your plan</h2><p>{activePlan ? "Your plan is active" : "You are on the free plan"}</p></div><span className="worker-dash-plan-badge worker-dash-plan-badge-polish notranslate" translate="no">{activePlan?.name ?? "Free"}</span></div>
+              <section className="worker-dash-card worker-dash-home-panel worker-dash-home-plan">
+                <div className="worker-dash-section-heading worker-dash-plan-heading"><div><h2>Your Plan</h2><p>{activePlan ? "Your plan is active" : "You are on the free plan"}</p></div><span className="worker-dash-plan-badge worker-dash-plan-badge-polish notranslate" translate="no">{activePlan?.name ?? "Free"}</span></div>
                 <strong className="worker-dash-credit-count">{credits} customers left</strong>
+                <div className="worker-dash-home-plan-progress" role="progressbar" aria-label="Plan customers remaining" aria-valuemin={0} aria-valuemax={activePlan?.customers ?? 1} aria-valuenow={Math.min(credits, activePlan?.customers ?? 1)}><span style={{ width: `${Math.min(100, (credits / (activePlan?.customers ?? 1)) * 100)}%` }} /></div>
                 <p className="worker-dash-muted">{activePlan ? "Keep your profile updated to get more bookings." : "Your first customer is free. Choose a plan when you need more customers."}</p>
-                <Button size="sm" onClick={() => setTab("pro")}>{activePlan ? "Manage plan" : "Explore plans"} <ArrowRight size={14} /></Button>
+                <div className="worker-dash-home-plan-actions"><Button size="sm" onClick={() => setTab("pro")}>{activePlan ? "Manage Plan" : "Explore Plans"} <ArrowRight size={14} /></Button><button type="button" className="worker-dash-text-link" onClick={() => setTab("pro")}>View Benefits <ArrowRight size={14} /></button></div>
               </section>
+              <section className="worker-dash-card worker-dash-home-panel worker-dash-home-rules"><div className="worker-dash-section-heading"><div><h2>Quick Rules &amp; Support</h2><p>Need a hand with bookings or payments?</p></div></div><p className="worker-dash-muted">Review booking guidelines, visit rules and payment information.</p><button type="button" className="worker-dash-text-link" onClick={() => setTab("rules")}>Open Rules &amp; Support <ArrowRight size={14} /></button></section>
             </aside>
           </div>
         )}
