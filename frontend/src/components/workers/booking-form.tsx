@@ -40,6 +40,7 @@ import {
   startFrom,
   tradeOf,
   visitCharge,
+  isFreeVisit,
 } from "@/lib/workers";
 
 /** The whole "book this worker" form: where, what size, when (today / tomorrow / any date), address. */
@@ -148,9 +149,11 @@ export function BookingForm({
     setTime(!timeProblem(worker, date, "10:00 AM", now) ? "10:00 AM" : to12h(window24.min));
   }, [window24, date, time, worker, now]);
 
+  // Same rule as the server: free for a new worker's first visits, otherwise the automatic visit charge.
+  const visitAmount = isFreeVisit(worker, state.adminSettings.newWorkerVisits) ? 0 : visitCharge(worker);
   const quote = useMemo(
-    () => visitQuote(0, state.adminSettings.platformCharge),
-    [state.adminSettings.platformCharge],
+    () => visitQuote(visitAmount, state.adminSettings.platformCharge),
+    [visitAmount, state.adminSettings.platformCharge],
   );
   const credit = Math.min(state.referral.credit, quote.fee);
   const plan = useMemo(
@@ -532,7 +535,7 @@ export function BookingForm({
           <div>
             <span>Visit charge to {first}</span>
             <strong>
-              {anonymous ? "Shown when a worker accepts" : "Confirmed before payment"}
+              {anonymous ? "Shown when a worker accepts" : visitAmount === 0 ? "Free (new worker)" : formatINR(visitAmount)}
             </strong>
           </div>
           <div>
@@ -547,14 +550,14 @@ export function BookingForm({
           )}
           <div className="price-total">
             <span>You pay after {first} accepts</span>
-            <strong>{anonymous ? "Visit + platform charge" : "Final amount shown before payment"}</strong>
+            <strong>{anonymous ? "Visit + platform charge" : formatINR(quote.advance + quote.fee - credit)}</strong>
           </div>
           {workerPrice !== null && <div><span>Work price</span><strong>Starts from {formatINR(workerPrice)}</strong></div>}
         </div>
         <p className="text-xs text-muted-foreground">
           {anonymous
             ? "The visit charge depends on the worker who accepts and is shown before you pay. It is a separate visit and assessment charge and is not adjusted against the work price. "
-            : "The platform confirms the visit charge after the request is created and shows the exact amount before payment. It is based on the worker's experience, ratings and reliability, not distance. "}
+            : "The exact amount is shown again before you pay. The visit charge is based on the worker's experience, ratings and reliability, not distance. "}
           {hasAnyStartingPrice
             ? `The starting price is indicative. Agree on the final work price with ${first} before work begins. SaaraKaam only connects you; pay the work amount directly to the workman.`
             : "Final price worker confirm karega."}
