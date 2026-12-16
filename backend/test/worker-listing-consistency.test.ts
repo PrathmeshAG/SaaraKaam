@@ -91,14 +91,17 @@ describe("public worker directory consistency", () => {
 
     const wardha = await s.call("PUT", "/me/worker", wardhaOwner.token, {
       ...workerProfile("Wardha"),
+      lat: 20.7453, lng: 78.6022,
       travel: { mode: "local", localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
     });
     const traveller = await s.call("PUT", "/me/worker", travellerOwner.token, {
       ...workerProfile("Nagpur"),
+      lat: 21.1458, lng: 79.0882,
       travel: { mode: "nearby", localRadiusKm: 10, maxTripKm: 100, minOutstationOrder: 500, outstationNote: "" },
     });
     const nagpurLocal = await s.call("PUT", "/me/worker", nagpurLocalOwner.token, {
       ...workerProfile("Nagpur"),
+      lat: 21.1458, lng: 79.0882,
       travel: { mode: "local", localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
     });
     expect(wardha.status).toBe(200);
