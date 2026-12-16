@@ -1,8 +1,19 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, CalendarDays, Lock, MapPin, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  CalendarDays,
+  ConciergeBell,
+  Info,
+  Lock,
+  MapPin,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageFrame } from "@/components/sabkaam-shell";
+import { WorkerAvatar } from "@/components/workers/worker-ui";
 import { Button } from "@/components/ui/button";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { startRazorpay } from "@/lib/razorpay";
@@ -46,6 +57,17 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
     );
 
   const first = booking.provider.split(" ")[0];
+  const worker = state.workers.find((w) => w.id === booking.workerId);
+  // "2026-12-16" + "2:40 PM" -> "Wed, 16 Dec 2026 · 2:40 PM" (older saves with words like "Tomorrow" stay as they are)
+  const day = new Date(`${booking.date}T00:00:00`);
+  const whenText = `${
+    Number.isNaN(day.getTime())
+      ? booking.date
+      : day
+          .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+          .replace(/^(\w+),? /, "$1, ")
+  } · ${booking.time}`;
+  const whereText = [booking.address, booking.area, booking.city].filter(Boolean).join(", ");
   if (booking.status !== "Awaiting payment")
     return (
       <PageFrame eyebrow="Checkout" title="This booking is already paid or closed.">
@@ -105,24 +127,42 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
     >
       <div className="checkout-layout">
         <div className="checkout-card">
-          <div className="checkout-service-row">
-            <span>
-              <strong>{booking.service}</strong>
-              <small>with {booking.provider}</small>
-            </span>
-            <span className="booking-date">
-              <CalendarDays size={14} /> {booking.date}, {booking.time}
+          <div className="checkout-worker">
+            {worker ? (
+              <span className="checkout-worker-photo">
+                <WorkerAvatar worker={worker} size={64} />
+                {worker.verified && <BadgeCheck size={20} className="checkout-worker-tick" aria-label="Verified" />}
+              </span>
+            ) : null}
+            <span className="checkout-worker-text">
+              <strong>{booking.provider}</strong>
+              {worker && worker.reviews > 0 && (
+                <span className="checkout-worker-rating">
+                  <Star size={14} fill="currentColor" /> <b>{worker.rating.toFixed(1)}</b>
+                  <em>({worker.reviews} reviews)</em>
+                </span>
+              )}
+              <small>{booking.service}</small>
             </span>
           </div>
-          <p className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground">
-            <MapPin size={14} className="mt-0.5 shrink-0" /> {booking.address}, {booking.area},{" "}
-            {booking.city}
-          </p>
-          {booking.problem && (
-            <p className="mt-1 text-sm text-muted-foreground">Work: {booking.problem}</p>
-          )}
           <div className="checkout-separator" />
-          <h2>Price breakdown</h2>
+          <ul className="checkout-facts">
+            <li>
+              <CalendarDays size={18} /> <span>{whenText}</span>
+            </li>
+            <li>
+              <MapPin size={18} /> <span>{whereText}</span>
+            </li>
+            {booking.problem && (
+              <li>
+                <ConciergeBell size={18} /> <span>Work: {booking.problem}</span>
+              </li>
+            )}
+          </ul>
+          <div className="checkout-separator" />
+          <h2>
+            Price breakdown <Info size={15} aria-hidden />
+          </h2>
           <div className="price-breakdown large-breakdown">
             <div>
               <span>Visit charge to {first} (adjusted in the final bill)</span>
@@ -144,27 +184,14 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
               <span>Pay now</span>
               <strong>{formatINR(booking.total)}</strong>
             </div>
-            <div>
-              <span>Work price, paid to {first} directly (cash or UPI)</span>
-              <strong>{first} tells you after the visit</strong>
-            </div>
           </div>
-          <div className="pay-methods" aria-label="Ways to pay">
-            <strong>Pay with</strong>
-            {[
-              ["Google Pay", "#4285f4"],
-              ["PhonePe", "#5f259f"],
-              ["Paytm", "#00b9f1"],
-              ["BHIM UPI", "#f58220"],
-              ["Cards", "#344054"],
-              ["Netbanking", "#0e9f6e"],
-            ].map(([name, color]) => (
-              <span key={name} className="pay-chip">
-                <i style={{ background: color }}>{name!.charAt(0)}</i>
-                {name}
-              </span>
-            ))}
-          </div>
+          <p className="checkout-note">
+            <Info size={15} aria-hidden />
+            <span>
+              Work price is paid directly to {first} via cash or UPI. {first} tells you the exact
+              amount after the visit.
+            </span>
+          </p>
           <label className="pay-terms">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span>
@@ -191,7 +218,9 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
             </span>
           </label>
           <div className="checkout-actions">
-            <Button onClick={() => void startPay()} disabled={paying || !agreed}>
+            <Button onClick={() => void startPay()} disabled={paying}
+              aria-disabled={!agreed}
+              className="checkout-pay-btn">
               {paying ? <span className="spinner" aria-hidden /> : <Lock size={15} />}{" "}
               {paying ? "Opening payment…" : `Pay ${formatINR(booking.total)}`}
             </Button>

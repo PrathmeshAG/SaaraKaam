@@ -3249,3 +3249,27 @@
   height: 36px;
   place-items: center;
 }
+
+/* Checkout: worker header, facts, note and green pay button */
+.checkout-worker { display: flex; align-items: center; gap: 14px; }
+.checkout-worker-photo { position: relative; display: inline-flex; flex-shrink: 0; }
+.checkout-worker-tick { position: absolute; right: -2px; bottom: -2px; padding: 1px; border-radius: 50%; background: #fff; color: #fff; fill: #16a34a; stroke: #fff; }
+.checkout-worker-text { display: grid; gap: 3px; min-width: 0; }
+.checkout-worker-text > strong { font-size: 1.15rem; line-height: 1.2; }
+.checkout-worker-text > small { color: var(--color-muted-foreground); font-size: 0.95rem; }
+.checkout-worker-rating { display: inline-flex; align-items: center; gap: 4px; color: #b45309; }
+.checkout-worker-rating b { color: var(--color-foreground); font-weight: 600; }
+.checkout-worker-rating em { color: var(--color-muted-foreground); font-style: normal; font-size: 0.9rem; }
+.checkout-facts { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.checkout-facts li { display: flex; align-items: flex-start; gap: 12px; font-size: 1rem; }
+.checkout-facts li > svg { flex-shrink: 0; margin-top: 2px; color: var(--color-muted-foreground); }
+.checkout-card > h2 { display: flex; align-items: center; gap: 6px; }
+.checkout-card > h2 > svg { color: var(--color-muted-foreground); }
+.checkout-note { display: flex; gap: 8px; margin: 12px 0 0; padding: 12px; border-radius: 10px; background: var(--color-muted); color: var(--color-muted-foreground); font-size: 0.9rem; line-height: 1.4; }
+.checkout-note > svg { flex-shrink: 0; margin-top: 2px; }
+.checkout-actions { flex-direction: column; align-items: stretch; text-align: center; }
+.checkout-pay-btn { width: 100%; height: 52px; border-radius: 14px; background: #14604a; color: #fff; font-size: 1.05rem; font-weight: 600; }
+.checkout-pay-btn:hover { background: #104f3d; }
+.checkout-pay-btn[aria-disabled="true"] { opacity: 1; }
+.checkout-side { border: 1px solid #b7e8d6; background: #eafaf4; }
+.dark .checkout-side { border-color: #1f5a47; background: #0f2a22; }
