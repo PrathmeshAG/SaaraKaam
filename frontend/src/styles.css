@@ -11466,3 +11466,16 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     transform: none;
   }
 }
+
+/* Booking history action: keep the arrow and label within one content-sized control. */
+.page-container:has(.booking-details-ui) .page-heading-action .booking-history-back {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: normal;
+}
+.booking-history-back > svg { flex: 0 0 auto; }
+.booking-history-back > span { min-width: 0; }
