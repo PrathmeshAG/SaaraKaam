@@ -222,8 +222,7 @@ export function WalletCard() {
         </div>
       </div>
     </section>
-      {true && (
-        <section className="worker-dash-card wallet-history worker-earn-withdrawals" aria-label="Recent withdrawals">
+      <section className="worker-dash-card wallet-history worker-earn-withdrawals" aria-label="Recent withdrawals">
           <div className="worker-earn-history-heading"><div><h3 className="wallet-panel-title">Recent withdrawals</h3><p>Your latest UPI payout activity</p></div><span>{payoutsNewestFirst.length}</span></div>
           {visiblePayouts.length > 0 ? <ul className="wallet-payouts">
             {visiblePayouts.map((p) => (
@@ -244,8 +243,7 @@ export function WalletCard() {
             <span aria-live="polite">Page {currentWithdrawalsPage} of {withdrawalsPageCount}</span>
             <Button type="button" variant="outline" size="sm" disabled={currentWithdrawalsPage === withdrawalsPageCount} onClick={() => setWithdrawalsPage(currentWithdrawalsPage + 1)}>Next</Button>
           </div>
-        </section>
-      )}
+      </section>
     </>
   );
 }
