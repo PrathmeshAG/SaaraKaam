@@ -101,10 +101,12 @@ export function BookingForm({
   const estimate = visit ? visitCharge(worker) : (workerPrice ?? 0);
   // Is this worker able to come to the chosen address? Checked again on the server when the request is sent.
   const fit = validPin(pin) ? serveabilityAtPoint(worker, pin, 0, city, "") : null;
-  const needsOutstationConsent = Boolean(fit?.kind === "outstation" && fit.minOrder > 0);
+  const fitKind = fit?.kind;
+  const fitMinimumOrder = fit?.minOrder ?? 0;
+  const needsOutstationConsent = fitKind === "outstation" && fitMinimumOrder > 0;
   useEffect(() => {
     setOutstationMinimumAccepted(false);
-  }, [city, fit?.kind, fit?.minOrder]);
+  }, [city, fitKind, fitMinimumOrder]);
 
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
