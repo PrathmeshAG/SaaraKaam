@@ -3296,3 +3296,6 @@
   .checkout-side { padding: 20px; border-radius: 24px; }
   .checkout-side h3 { font-size: 1.15rem; }
 }
+
+/* Worker dashboard: scroll targets stay clear of the sticky header */
+.worker-dash-tabs, #worker-booking-requests { scroll-margin-top: 76px; }

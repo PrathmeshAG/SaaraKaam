@@ -131,6 +131,11 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
   const [visitPaymentsPage, setVisitPaymentsPage] = useState(1);
   const [finishedJobsPage, setFinishedJobsPage] = useState(1);
   const setTab = (tab: WorkerTab) => navigate({ to: "/worker", search: { tab }, replace: true });
+  // The summary cards sit above the tabs, so after switching the person must be taken down to the content.
+  const openFromCard = (tab: WorkerTab, target = ".worker-dash-tabs") => {
+    setTab(tab);
+    window.setTimeout(() => document.querySelector(target)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
 
   const { categories } = useCategories();
   if (!me)
@@ -249,16 +254,16 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         </section>
 
         <section className="worker-dash-stats worker-dash-home-kpis" aria-label="Worker overview">
-          <button type="button" onClick={() => setTab("home")} className="worker-dash-kpi">
+          <button type="button" onClick={() => openFromCard("home", "#worker-booking-requests")} className="worker-dash-kpi">
             <span className="worker-dash-kpi-icon"><BellRing size={18} /></span><strong>{freshRequests.length}</strong><span>New Requests</span><small>Review new leads <ArrowRight size={12} /></small>
           </button>
-          <button type="button" onClick={() => setTab("jobs")} className="worker-dash-kpi">
+          <button type="button" onClick={() => openFromCard("jobs")} className="worker-dash-kpi">
             <span className="worker-dash-kpi-icon"><CalendarDays size={18} /></span><strong>{upcomingJobs.length}</strong><span>Upcoming Jobs</span><small>View your schedule <ArrowRight size={12} /></small>
           </button>
-          <button type="button" onClick={() => setTab("earnings")} className="worker-dash-kpi">
+          <button type="button" onClick={() => openFromCard("earnings")} className="worker-dash-kpi">
             <span className="worker-dash-kpi-icon"><Wallet size={18} /></span><strong>{formatINR(earnings.total)}</strong><span>Earnings / Visit Charges</span><small>Open earnings <ArrowRight size={12} /></small>
           </button>
-          <button type="button" onClick={() => setTab("profile")} className="worker-dash-kpi">
+          <button type="button" onClick={() => openFromCard("profile")} className="worker-dash-kpi">
             <span className="worker-dash-kpi-icon"><Star size={18} /></span><strong>{profilePercent(me)}%</strong><span>Profile Strength</span><small>Improve your profile <ArrowRight size={12} /></small>
           </button>
         </section>
@@ -274,7 +279,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
         {tabParam === "home" && (
           <div className="worker-dash-columns worker-dash-home-columns">
             <div className="worker-dash-main-column worker-dash-home-main">
-              <section className="worker-dash-card worker-dash-home-panel notranslate" translate="no">
+              <section id="worker-booking-requests" className="worker-dash-card worker-dash-home-panel notranslate" translate="no">
                 <div className="worker-dash-section-heading"><div><h2>Booking Requests</h2><p>New requests waiting for your response</p></div><button type="button" onClick={() => setTab("time")}>Go to availability settings <ArrowRight size={14} /></button><span>{freshRequests.length}</span></div>
                 {freshRequests.length ? <div className="grid gap-3"><PickAnother requests={requests} />{freshRequests.map((r) => <RequestCard key={r.id} r={r} />)}</div> : (
                   <div className="worker-dash-empty">
