@@ -209,6 +209,11 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         <span aria-hidden="true">/</span>
         <span aria-current="page">Booking Details</span>
       </nav>
+      {booking.outstation && booking.outstationMinimumAccepted && (booking.outstationMinimumOrder ?? 0) > 0 && (
+        <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          Outstation booking for {booking.city}. You accepted the minimum order of {formatINR(booking.outstationMinimumOrder!)}.
+        </p>
+      )}
       {booking.status === "Cancelled" && (
         <div className="booking-cancelled-alert" role="status">
           <AlertTriangle size={18} />

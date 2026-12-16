@@ -112,6 +112,11 @@ export function HistoryPage() {
                   <span className="font-semibold text-foreground">Paid {formatINR(b.total)}</span>
                 </div>
               </div>
+              {b.outstation && b.outstationMinimumAccepted && (b.outstationMinimumOrder ?? 0) > 0 && (
+                <p className="mx-4 mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900 sm:mx-5">
+                  Outstation booking. You accepted the minimum order of {formatINR(b.outstationMinimumOrder!)}.
+                </p>
+              )}
               {b.status === "Completed" && b.metOnly && (
                 <p className="mx-4 mb-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground sm:mx-5">
                   {b.issueBy === "worker"

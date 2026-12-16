@@ -462,7 +462,7 @@ export function BookingForm({
         {needsOutstationConsent && (
           <div className="grid gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-950">
             <p>
-              <strong>{anonymous ? "The selected worker" : worker.name}</strong> {city} ke liye {formatINR(fit!.minOrder)} ya usse zyada ke order leti hai.
+              <strong>{anonymous ? "The selected worker" : worker.name}</strong> accepts orders of {formatINR(fit!.minOrder)} or more for {city}.
             </p>
             <label className="flex cursor-pointer items-start gap-2">
               <input
@@ -471,7 +471,7 @@ export function BookingForm({
                 checked={outstationMinimumAccepted}
                 onChange={(event) => setOutstationMinimumAccepted(event.target.checked)}
               />
-              <span>Mujhe ye minimum order manzoor hai</span>
+              <span>I accept this minimum order</span>
             </label>
             {err("outstationMinimumAccepted")}
           </div>

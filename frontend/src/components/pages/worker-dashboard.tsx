@@ -535,7 +535,7 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
       )}
       {r.outstation && r.outstationMinimumAccepted && (r.outstationMinimumOrder ?? 0) > 0 && (
         <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-900" role="status">
-          Outstation order for {r.city}. Customer has accepted your minimum order of {formatINR(r.outstationMinimumOrder!)}.
+          Outstation order for {r.city}. Customer is ready for your minimum order of {formatINR(r.outstationMinimumOrder!)}, which applies instead of a smaller starting price.
         </p>
       )}
       {r.note && <p className="mt-1 rounded-md bg-muted/60 p-2 text-sm">“{r.note}”</p>}
