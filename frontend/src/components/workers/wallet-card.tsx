@@ -126,7 +126,7 @@ export function WalletCard() {
           </div>
         </div>
         <div className="wallet-withdraw">
-          <h3 className="wallet-panel-title">Withdraw to UPI</h3>
+          <div className="worker-earn-withdraw-heading"><h3 className="wallet-panel-title">Withdraw to UPI</h3><p>Instant transfer to your linked UPI account</p></div>
           <div className="wallet-form">
             <div className="worker-earn-fields-row">
               <div className="worker-earn-amount-field">
@@ -206,7 +206,7 @@ export function WalletCard() {
               disabled={!n || !upi.trim() || Boolean(problem)}
               onClick={() => void submit()}
             >
-              {busy ? "Sending request…" : "Withdraw"}
+              {busy ? "Sending request…" : "Withdraw Funds →"}
             </Button>
             <small className="wallet-note">
               {w.auto && (w.autoMax ?? 0) > 0
@@ -217,9 +217,9 @@ export function WalletCard() {
         </div>
       </div>
     </section>
-      {payoutsNewestFirst.length > 0 && (
+      {true && (
         <section className="worker-dash-card wallet-history worker-earn-withdrawals" aria-label="Recent withdrawals">
-          <h3 className="wallet-panel-title">Recent withdrawals</h3>
+          <div className="worker-earn-history-heading"><div><h3 className="wallet-panel-title">Recent withdrawals</h3><p>Your latest UPI payout activity</p></div><span>{payoutsNewestFirst.length}</span></div>
           <ul className="wallet-payouts">
             {visiblePayouts.map((p) => (
               <li key={p.id}>
