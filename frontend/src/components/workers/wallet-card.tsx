@@ -1,7 +1,6 @@
 // The worker's wallet: visit charges released after the visit code, and withdrawals to UPI.
-import { Illustration } from "@/components/illustration";
 import { useEffect, useState } from "react";
-import { Landmark } from "lucide-react";
+import { Landmark, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
@@ -109,7 +108,7 @@ export function WalletCard() {
       <div className="worker-earn-wallet-grid">
         <div className="worker-earn-wallet-summary">
           <div className="worker-earn-wallet-visual">
-            <Illustration name="quick-payout" className="wallet-art" />
+            <Wallet className="wallet-art" size={22} strokeWidth={1.9} aria-hidden="true" />
           </div>
           <div className="wallet-summary">
             <h3>Wallet balance</h3>
