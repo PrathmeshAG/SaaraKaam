@@ -3189,3 +3189,49 @@
   color: #7b8b90;
   font-weight: 550;
 }
+
+
+/* Sign-out confirmation: keep the dialog within the mobile viewport. */
+.signout-confirm-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  min-width: 0;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+.signout-confirm-dialog [data-radix-dialog-title] {
+  min-width: 0;
+  padding-right: 28px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.signout-confirm-dialog [data-radix-dialog-description] {
+  min-width: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .signout-confirm-dialog {
+    width: calc(100vw - 32px);
+    max-width: calc(100vw - 32px);
+    margin: 0;
+    padding: 24px 20px 20px;
+    border-radius: 18px;
+  }
+  .signout-confirm-dialog [data-radix-dialog-title] { font-size: 19px; }
+  .signout-confirm-dialog [data-radix-dialog-footer] {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+  }
+  .signout-confirm-dialog [data-radix-dialog-footer] button {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+  }
+}
