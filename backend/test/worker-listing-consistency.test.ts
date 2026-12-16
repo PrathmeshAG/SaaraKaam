@@ -68,7 +68,7 @@ describe("public worker directory consistency", () => {
     expect(ids(noCreditPublic)).not.toContain(workerId);
     expect(ids(noCreditCustomer)).toEqual(ids(noCreditPublic));
     expect(ids(noCreditOwner)).toEqual(ids(noCreditPublic));
-    expect(noCreditPublic.body["matchingCount"]).toBe(1);
+    expect(noCreditPublic.body["matchingCount"]).toBe(0);
 
     // Offline / pending-review profiles count as existing workers for the empty-state message,
     // but are not returned as bookable public listings.
@@ -77,9 +77,52 @@ describe("public worker directory consistency", () => {
     if (pendingWorker) s.core.workers.upsert(pendingWorker);
     const pending = await s.call("GET", "/workers?city=Nagpur&trade=plumber", null);
     expect(ids(pending)).not.toContain(workerId);
-    expect(pending.body["matchingCount"]).toBe(1);
+    expect(pending.body["matchingCount"]).toBe(0);
 
     const none = await s.call("GET", "/workers?city=Nagpur&trade=cook", null);
     expect(none.body["matchingCount"]).toBe(0);
   });
+  it("lists city-local and eligible travelling workers only, with counts matching the returned list", async () => {
+    config.seedSample = false;
+    const s = await setup("memory");
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const wardhaOwner = await s.login("9000000201");
+    const travellerOwner = await s.login("9000000202");
+    const nagpurLocalOwner = await s.login("9000000203");
+
+    const wardha = await s.call("PUT", "/me/worker", wardhaOwner.token, {
+      ...workerProfile("Wardha"),
+      travel: { mode: "local", localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+    });
+    const traveller = await s.call("PUT", "/me/worker", travellerOwner.token, {
+      ...workerProfile("Nagpur"),
+      travel: { mode: "nearby", localRadiusKm: 10, maxTripKm: 100, minOutstationOrder: 500, outstationNote: "" },
+    });
+    const nagpurLocal = await s.call("PUT", "/me/worker", nagpurLocalOwner.token, {
+      ...workerProfile("Nagpur"),
+      travel: { mode: "local", localRadiusKm: 10, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+    });
+    expect(wardha.status).toBe(200);
+    expect(traveller.status).toBe(200);
+    expect(nagpurLocal.status).toBe(200);
+
+    const wardhaId = wardha.body["worker"].id as string;
+    const travellerId = traveller.body["worker"].id as string;
+    const nagpurLocalId = nagpurLocal.body["worker"].id as string;
+
+    const wardhaResults = await s.call("GET", "/workers?city=Wardha&trade=plumber", null);
+    const wardhaIds = (wardhaResults.body["workers"] as { id: string }[]).map((w) => w.id);
+    expect(wardhaIds).toContain(wardhaId);
+    expect(wardhaIds).toContain(travellerId);
+    expect(wardhaIds).not.toContain(nagpurLocalId);
+    expect(wardhaResults.body["matchingCount"]).toBe(wardhaIds.length);
+
+    const nagpurResults = await s.call("GET", "/workers?city=Nagpur&trade=plumber", null);
+    const nagpurIds = (nagpurResults.body["workers"] as { id: string }[]).map((w) => w.id);
+    expect(nagpurIds).toContain(travellerId);
+    expect(nagpurIds).toContain(nagpurLocalId);
+    expect(nagpurIds).not.toContain(wardhaId);
+    expect(nagpurResults.body["matchingCount"]).toBe(nagpurIds.length);
+  });
+
 });
