@@ -181,11 +181,11 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
       description={`${trade?.label} · ${me.area}, ${me.city}`}
       action={
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link to="/workers/$workerId" params={{ workerId: me.id }}>View public profile</Link>
+          <Button asChild variant="outline" className="worker-dash-home-public-profile">
+            <Link to="/workers/$workerId" params={{ workerId: me.id }}>View Public Profile</Link>
           </Button>
-          <Button asChild variant="outline">
-            <Link to="/worker/setup">Edit profile</Link>
+          <Button asChild className="worker-dash-home-edit-profile">
+            <Link to="/worker/setup">Edit Profile</Link>
           </Button>
         </div>
       }
@@ -200,14 +200,14 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           </div>
         )}
         {(me.noShows ?? 0) > 0 && (
-          <div className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 notranslate" role="alert" translate="no">
+          <div className="worker-dash-home-alert mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 notranslate" role="alert" translate="no">
             <strong className="block">You have missed {me.noShows} booked visit{me.noShows === 1 ? "" : "s"}.</strong>
             If you do not reach the customer within one hour of the booked time, the booking is cancelled, the customer gets a full refund, and you lose 1 customer. Three missed bookings pause your profile until Support reviews it. Only an admin can reactivate your profile. Message the customer in chat if you will be late.
           </div>
         )}
-        <div className="mb-4"><IdCheckCard verified={me.verified} name={me.name} /></div>
+        <div className="worker-dash-home-verification mb-4"><IdCheckCard verified={me.verified} name={me.name} /></div>
         {credits < 1 && (
-          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900">
+          <div role="alert" className="worker-dash-home-alert mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900">
             <span><strong className="block">You have 0 customers left. You are hidden from customers.</strong><small>Every day without a plan, new customers book someone else. Get a plan now to be listed again.</small></span>
             <Button size="sm" variant="destructive" onClick={() => setTab("pro")}>Get a plan</Button>
           </div>
