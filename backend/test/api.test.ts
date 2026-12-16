@@ -506,7 +506,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
     const w = await s.login("9200000001");
-    const wid = (await s.call("PUT", "/me/worker", w.token, profile())).body["worker"].id;
+    const wid = (await s.call("PUT", "/me/worker", w.token, profile({ lat: 21.1458, lng: 79.0882 }))).body["worker"].id;
     const c = await s.login("9200000002");
     const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
     const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
