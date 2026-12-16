@@ -194,11 +194,12 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     <PageFrame
       eyebrow="Your booking"
       title={finding ? `${booking.service}: urgent request` : `${booking.service} with ${booking.provider}`}
-      description={`${day}, ${booking.time === "ASAP" ? "as soon as possible" : booking.time} · ${booking.area}, ${booking.city}`}
+      description={`${day}, ${booking.time === "ASAP" ? "as soon as possible" : booking.time}${[booking.area, booking.city].map((part) => part?.trim()).filter(Boolean).length ? ` · ${[booking.area, booking.city].map((part) => part?.trim()).filter(Boolean).join(", ")}` : ""}`}
       action={
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="booking-history-back">
           <Link to="/history">
-            <ArrowLeft size={15} /> Back to Booking History
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>Back to Booking History</span>
           </Link>
         </Button>
       }
