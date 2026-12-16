@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CalendarCheck, ClipboardCheck, Flag, LifeBuoy, Tags } from "lucide-react";
+import { ArrowRight, CalendarCheck, ClipboardCheck, Flag, LifeBuoy, Tags, Users, Wallet } from "lucide-react";
 import { CountUp } from "@/components/motion";
 import { Time } from "@/components/pages/shared";
 import { useDemoState } from "@/lib/demo-state";
@@ -23,17 +23,20 @@ export function AdminOverview() {
   const kpis = [
     {
       label: "People",
+      icon: Users,
       value: state.users.length,
       foot: `${state.users.filter((u) => u.status === "Active").length} active`,
     },
-    { label: "Live listings", value: live, foot: `${state.listings.length} in total` },
+    { label: "Live listings", icon: ClipboardCheck, value: live, foot: `${state.listings.length} in total` },
     {
       label: "Bookings",
+      icon: CalendarCheck,
       value: bookings.length,
       foot: `${bookings.filter((b) => b.status === "Confirmed").length} confirmed`,
     },
     {
       label: "Platform charges",
+      icon: Wallet,
       value: revenue,
       foot: state.adminLive ? "From real bookings" : "Demo estimate",
       money: true,
@@ -47,6 +50,7 @@ export function AdminOverview() {
       to: "/admin/disputes",
       icon: Flag,
       title: "Complaints to decide",
+      action: "Resolve",
       count: openDisputes,
       text: "A customer reported a problem after the work. Refund, or pay the worker.",
     },
@@ -54,6 +58,7 @@ export function AdminOverview() {
       to: "/admin/listings",
       icon: ClipboardCheck,
       title: "Listings to review",
+      action: "Review",
       count: reviewQueue,
       text: "New and flagged posts waiting for a decision",
     },
@@ -61,6 +66,7 @@ export function AdminOverview() {
       to: "/admin/reports",
       icon: Flag,
       title: "Open reports",
+      action: "Inspect",
       count: openReports,
       text: "Safety and quality reports from readers",
     },
@@ -68,6 +74,7 @@ export function AdminOverview() {
       to: "/admin/categories",
       icon: Tags,
       title: "Category suggestions",
+      action: "Review",
       count: pendingSuggestions,
       text: "New categories people asked for",
     },
@@ -75,6 +82,7 @@ export function AdminOverview() {
       to: "/admin/bookings",
       icon: CalendarCheck,
       title: "Unanswered bookings",
+      action: "Follow up",
       count: bookings.filter((b) => b.status === "Requested").length,
       text: "Paid, waiting for the worker to reply",
     },
@@ -86,6 +94,7 @@ export function AdminOverview() {
         {kpis.map((kpi) => (
           <span key={kpi.label}>
             <small>{kpi.label}</small>
+            <i className="admin-kpi-icon" aria-hidden="true"><kpi.icon size={17} /></i>
             <strong>
               <CountUp value={kpi.value} format={kpi.money ? formatINR : undefined} />
             </strong>
@@ -108,8 +117,12 @@ export function AdminOverview() {
                     <strong>{q.title}</strong>
                     <small>{q.text}</small>
                   </span>
-                  <span className={`queue-count ${q.count ? "has-items" : ""}`}>{q.count}</span>
-                  <ArrowRight size={15} />
+                  <span className={`queue-count ${q.count ? "has-items" : ""}`}>
+                    {q.count} pending
+                  </span>
+                  <span className="queue-action">
+                    {q.action} <ArrowRight size={14} />
+                  </span>
                 </Link>
               );
             })}
@@ -143,23 +156,28 @@ export function AdminOverview() {
         {state.adminUsage?.counted && (
           <section className="admin-card">
             <h2>Free database quota today</h2>
+            {(["reads", "writes"] as const).map((kind) => (
+              <div key={kind} className="admin-quota-row">
+                <p className="muted-text">
+                  {kind === "reads" ? "Reads" : "Writes"}:{" "}
+                  {state.adminUsage![kind].toLocaleString("en-IN")} of{" "}
+                  {state.adminUsage!.limits[kind].toLocaleString("en-IN")}
+                </p>
+                <progress
+                  max={state.adminUsage!.limits[kind]}
+                  value={Math.min(state.adminUsage!.limits[kind], state.adminUsage![kind])}
+                  aria-label={`${kind} quota used`}
+                />
+              </div>
+            ))}
             <p className="muted-text">
-              {state.adminUsage.reads.toLocaleString("en-IN")} of{" "}
-              {state.adminUsage.limits.reads.toLocaleString("en-IN")} reads ·{" "}
-              {state.adminUsage.writes.toLocaleString("en-IN")} of{" "}
-              {state.adminUsage.limits.writes.toLocaleString("en-IN")} writes (since the server last
-              started).{" "}
-              {state.adminUsage.percent >= 70 && "Close to the limit: check Firebase usage."}
+              This server's own count, not official Firebase usage.
+              {state.adminUsage.percent >= 70 && " Close to the limit: check Firebase usage."}
             </p>
-            <progress
-              max={100}
-              value={Math.min(100, state.adminUsage.percent)}
-              aria-label="Quota used"
-            />
           </section>
         )}
         <section className="admin-card">
-          <h2>Recent decisions</h2>
+          <h2>Recent activity</h2>
           {state.audit.length === 0 ? (
             <p className="muted-text">No admin decisions have been recorded yet.</p>
           ) : <ol className="audit-list">
