@@ -126,7 +126,7 @@ export function WalletCard() {
           </div>
         </div>
         <div className="wallet-withdraw">
-          <h3 className="wallet-panel-title">Withdraw to UPI</h3>
+          <div className="worker-earn-withdraw-heading"><h3 className="wallet-panel-title">Withdraw to UPI</h3><p>Instant transfer to your linked UPI account</p></div>
           <div className="wallet-form">
             <div className="worker-earn-fields-row">
               <div className="worker-earn-amount-field">
@@ -206,7 +206,7 @@ export function WalletCard() {
               disabled={!n || !upi.trim() || Boolean(problem)}
               onClick={() => void submit()}
             >
-              {busy ? "Sending request…" : "Withdraw"}
+              {busy ? "Sending request…" : "Withdraw Funds →"}
             </Button>
             <small className="wallet-note">
               {w.auto && (w.autoMax ?? 0) > 0
@@ -217,10 +217,10 @@ export function WalletCard() {
         </div>
       </div>
     </section>
-      {payoutsNewestFirst.length > 0 && (
+      {true && (
         <section className="worker-dash-card wallet-history worker-earn-withdrawals" aria-label="Recent withdrawals">
-          <h3 className="wallet-panel-title">Recent withdrawals</h3>
-          <ul className="wallet-payouts">
+          <div className="worker-earn-history-heading"><div><h3 className="wallet-panel-title">Recent withdrawals</h3><p>Your latest UPI payout activity</p></div><span>{payoutsNewestFirst.length}</span></div>
+          {visiblePayouts.length > 0 ? <ul className="wallet-payouts">
             {visiblePayouts.map((p) => (
               <li key={p.id}>
                 <span className="wallet-payout-meta">
@@ -228,12 +228,12 @@ export function WalletCard() {
                 </span>
                 <strong>
                   {formatINR(p.amount)}
-                  <small>{PAYOUT_TEXT[p.status] ?? p.status}</small>
+                  <small className={`worker-payout-status ${p.status === "Paid" ? "is-success" : p.status === "Rejected" ? "is-rejected" : "is-pending"}`}>{p.status === "Paid" ? "Success" : PAYOUT_TEXT[p.status] ?? p.status}</small>
                   {p.note && <small>{p.note}</small>}
                 </strong>
               </li>
             ))}
-          </ul>
+          </ul> : <p className="worker-earn-empty">Your completed and pending withdrawals will appear here.</p>}
           <div className="worker-earn-pagination" aria-label="Recent withdrawals pagination">
             <Button type="button" variant="outline" size="sm" disabled={currentWithdrawalsPage === 1} onClick={() => setWithdrawalsPage(currentWithdrawalsPage - 1)}>Previous</Button>
             <span aria-live="polite">Page {currentWithdrawalsPage} of {withdrawalsPageCount}</span>

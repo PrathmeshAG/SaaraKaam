@@ -1,0 +1,55 @@
+/* Worker Earnings & Payouts — scoped exclusively to the earnings tab. */
+.worker-earn-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.worker-earn-section > .worker-earn-heading,
+.worker-earn-section > .worker-earn-wallet,
+.worker-earn-section > .worker-earn-stats,
+.worker-earn-section > .worker-earn-info-note { grid-column: 1 / -1; }
+.worker-earn-heading { margin: 0 0 .15rem; }
+.worker-earn-heading h2 { margin: 0; color: #01345e; font-size: clamp(1.35rem, 2.2vw, 1.8rem); font-weight: 850; letter-spacing: -.035em; }
+.worker-earn-heading p { margin: .25rem 0 0; color: hsl(var(--muted-foreground)); font-size: .84rem; }
+.worker-earn-wallet-grid { grid-template-columns: minmax(15rem, .82fr) minmax(0, 1.35fr); gap: 1rem; }
+.worker-earn-wallet-summary { border: 1px solid rgb(1 197 165 / 28%); background: linear-gradient(145deg, #e8fbf5, #f5fffb); }
+.worker-earn-wallet .wallet-balance { color: #087b68; }
+.worker-earn-wallet .wallet-withdraw { border: 1px solid hsl(var(--border)); border-radius: 1.1rem; background: hsl(var(--card)); }
+.worker-earn-withdraw-heading p,
+.worker-earn-history-heading p { margin: -.45rem 0 .85rem; color: hsl(var(--muted-foreground)); font-size: .76rem; }
+.worker-earn-wallet .wallet-form > button { width: 100%; min-height: 2.8rem; background: #01345e; color: white; font-weight: 750; }
+.worker-earn-wallet .wallet-form > button:hover { background: #06466f; }
+.worker-earn-withdrawals,
+.worker-earn-payments { min-width: 0; height: 100%; border: 1px solid hsl(var(--border)); border-radius: 1.1rem; padding: 1.1rem; background: hsl(var(--card)); box-shadow: 0 8px 24px rgb(1 35 62 / 5%); }
+.worker-earn-withdrawals .wallet-panel-title { margin: 0; color: #01345e; font-size: 1rem; font-weight: 800; }
+.worker-earn-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.worker-earn-history-heading p { margin: .2rem 0 .8rem; }
+.worker-earn-history-heading > span,
+.worker-earn-payments .worker-dash-section-heading > span { display: grid; min-width: 1.8rem; height: 1.8rem; place-items: center; border-radius: 999px; background: rgb(1 197 165 / 12%); color: #087b68; font-size: .75rem; font-weight: 800; }
+.worker-earn-withdrawals .wallet-payouts { margin: 0; padding: 0; list-style: none; }
+.worker-earn-withdrawals .wallet-payouts li { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; padding: .8rem 0; border-bottom: 1px solid hsl(var(--border)); }
+.worker-earn-withdrawals .wallet-payouts li:last-child { border-bottom: 0; }
+.worker-earn-withdrawals .wallet-payouts li strong { display: grid; justify-items: end; gap: .3rem; white-space: nowrap; }
+.worker-earn-empty { margin: .25rem 0; border-radius: .75rem; padding: .9rem; background: hsl(var(--muted) / .45); color: hsl(var(--muted-foreground)); font-size: .8rem; }
+.worker-earn-payments .worker-dash-section-heading h2 { color: #01345e; font-size: 1rem; font-weight: 800; }
+.worker-earn-payments .earn-amount { color: #087b68; }
+.worker-earn-payments .worker-earn-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+@media (max-width: 760px) {
+  .worker-earn-section { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+  .worker-earn-section > .worker-earn-heading,
+  .worker-earn-section > .worker-earn-wallet,
+  .worker-earn-section > .worker-earn-withdrawals,
+  .worker-earn-section > .worker-earn-payments,
+  .worker-earn-section > .worker-earn-stats,
+  .worker-earn-section > .worker-earn-info-note { grid-column: 1; }
+  .worker-earn-wallet-grid { grid-template-columns: minmax(0, 1fr); }
+  .worker-earn-wallet-summary { align-items: flex-start; }
+  .worker-earn-wallet-visual { flex-basis: 3.5rem; width: 3.5rem; height: 3.5rem; }
+  .worker-earn-withdrawals, .worker-earn-payments { padding: .9rem; }
+  .worker-earn-withdrawals .wallet-payouts li { gap: .5rem; }
+  .worker-earn-withdrawals .wallet-payout-meta { overflow-wrap: anywhere; font-size: .7rem; }
+  .worker-earn-pagination { display: flex; justify-content: space-between; gap: .35rem; }
+  .worker-earn-pagination button { min-height: 2rem; padding-inline: .6rem; font-size: .72rem; }
+  .worker-earn-payments .worker-earn-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
