@@ -13,6 +13,7 @@ import { WorkerListingCard } from "@/components/workers/worker-listing-card";
 import type { Pin } from "@/components/location-pin-picker";
 import { useDemoState } from "@/lib/demo-state";
 import { api, apiEnabled } from "@/lib/api";
+import { BrandLoader } from "@/components/brand-loader";
 import { useT } from "@/lib/i18n";
 import { isReachableNow } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
@@ -73,6 +74,9 @@ export function WorkersPage({
   const [customerArea, setCustomerArea] = useState(() => (initial.area === DEFAULT_AREA ? "" : initial.area));
   // Location is managed from the shared header city selector on this page.
   const [matchedWorkers, setMatchedWorkers] = useState<Worker[] | null>(null);
+  const [loadedRequest, setLoadedRequest] = useState("");
+  const [failedRequest, setFailedRequest] = useState("");
+  const [requestRetry, setRequestRetry] = useState(0);
   useEffect(() => {
     const selectedCity = cityOverride?.trim() || browse?.city || "";
     const next = matchContext(browse, cityOverride);
@@ -106,8 +110,12 @@ export function WorkersPage({
     return () => document.body.classList.remove("workers-hub-active");
   }, [activeTrade]);
   const isSeoRoute = Boolean(cityOverride?.trim());
-  // Seed profiles are demo examples, not real availability for SEO landing pages.
-  const listed = matchedWorkers ?? workers;
+  // Never render the previous city's list while a new location request is pending.
+  const requestKey = `${activeTrade?.key ?? ""}|${city.trim().toLowerCase()}|${customerPin?.lat ?? ""}|${customerPin?.lng ?? ""}`;
+  const waiting = apiEnabled && Boolean(activeTrade) && Boolean(city || customerPin) &&
+    loadedRequest !== requestKey && failedRequest !== requestKey;
+  // API failure must not fall back to the global, unfiltered directory.
+  const listed = waiting || failedRequest === requestKey ? [] : (matchedWorkers ?? workers);
   const cityWorkers = seoPage ? listed.filter((w) => w.source !== "seed") : listed;
   const seoWorkerCount = isSeoRoute && activeTrade
     ? cityWorkers.filter((w) => w.accepting && w.trade === activeTrade.key && serveability(w, city, 0, area).ok).length
@@ -117,6 +125,7 @@ export function WorkersPage({
     if (!activeTrade || (!city && !customerPin)) {
       setMatchingWorkerCount(0);
       setMatchedWorkers(null);
+      setFailedRequest("");
       return;
     }
     const localCount = workers.filter(
@@ -128,7 +137,6 @@ export function WorkersPage({
       return;
     }
     let cancelled = false;
-    setMatchedWorkers(null);
     const params = new URLSearchParams({ trade: activeTrade.key });
     if (city) params.set("city", city);
     if (customerPin) {
@@ -140,22 +148,25 @@ export function WorkersPage({
       .then((result) => {
         if (cancelled) return;
         setMatchedWorkers(result.workers);
+        setLoadedRequest(requestKey);
+        setFailedRequest("");
         setMatchingWorkerCount(result.matchingCount);
       })
       .catch(() => {
         if (cancelled) return;
-        setMatchedWorkers(null);
-        setMatchingWorkerCount(localCount);
+        setMatchedWorkers([]);
+        setFailedRequest(requestKey);
+        setMatchingWorkerCount(0);
       });
     return () => { cancelled = true; };
-  }, [activeTrade?.key, city, customerPin?.lat, customerPin?.lng, workers, area]);
+  }, [activeTrade?.key, city, customerPin?.lat, customerPin?.lng, workers, area, requestKey, requestRetry]);
 
   useEffect(() => {
-    if (!isSeoRoute) return;
+    if (!isSeoRoute || waiting) return;
     const hasWorkers = seoWorkerCount > 0;
     const robots = document.querySelector('meta[name="robots"]');
     robots?.setAttribute("content", hasWorkers ? "index, follow, max-image-preview:large" : "noindex, follow");
-  }, [isSeoRoute, seoWorkerCount]);
+  }, [isSeoRoute, seoWorkerCount, waiting]);
 
   const base = useMemo(
     () =>
@@ -317,7 +328,17 @@ export function WorkersPage({
       {!city && <div className="grid gap-2 rounded-xl border border-dashed border-primary/30 bg-card p-4"><strong>Apni location set karo</strong><p className="text-sm text-muted-foreground">Worker listings dekhne ke liye apna area ya city chuno.</p><Button type="button" className="w-fit" onClick={() => window.dispatchEvent(new Event("saarakaam:open-location-picker"))}>Set location</Button></div>}
       {!budgetOk && <p className="form-error">Enter the job size as a number, like 15000.</p>}
 
-      {total === 0 && Boolean(city) && (
+      {waiting && <BrandLoader label="Loading workers" />}
+
+      {!waiting && failedRequest === requestKey && Boolean(city) && (
+        <EmptyState
+          title="Workers could not be loaded."
+          text="Your location-specific results are temporarily unavailable. Please try again; we will not show workers from another city."
+          action={<Button variant="outline" onClick={() => setRequestRetry((value) => value + 1)}>Try again</Button>}
+        />
+      )}
+
+      {!waiting && failedRequest !== requestKey && total === 0 && Boolean(city) && (
         <EmptyState
           title={matchingWorkerCount > 0
             ? `${city} mein ${activeTrade.label.toLowerCase()} workers hain, lekin abhi unavailable hain`
