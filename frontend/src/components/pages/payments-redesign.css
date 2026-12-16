@@ -121,3 +121,8 @@
 .rc-tear { background-image: repeating-linear-gradient(90deg, #b8c9c4 0 5px, transparent 5px 10px); background-size: calc(100% - 36px) 1.5px; background-position: center; background-repeat: no-repeat; }
 .rc-logo img { object-fit: contain; }
 @media print { .rc-tear::before, .rc-tear::after { display: none; } }
+/* No dialog border: it ran across the notches, so they did not look cut out.
+   Head and tear share one flat colour, so no extra line shows beside the holes. */
+.pay2-dialog.pay2-dialog { border: 0; }
+.rc-head { background: #fff; }
+.rc-tear { background-color: #fff; }
