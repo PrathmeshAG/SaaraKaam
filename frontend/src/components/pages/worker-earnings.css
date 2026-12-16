@@ -522,3 +522,28 @@
     grid-column: auto;
   }
 }
+
+
+/* Explicit grid tracks prevent inherited !important grid-column rules from
+   overriding the lower earnings layout-area placement. */
+.worker-dash-page .worker-earn-section > .worker-earn-withdrawals {
+  grid-column: 1 !important;
+  grid-row: 3 !important;
+}
+.worker-dash-page .worker-earn-section > .worker-earn-payments {
+  grid-column: 2 !important;
+  grid-row: 3 / span 2 !important;
+}
+.worker-dash-page .worker-earn-section > .worker-earn-stats {
+  grid-column: 1 !important;
+  grid-row: 4 !important;
+}
+
+@media (max-width: 760px) {
+  .worker-dash-page .worker-earn-section > .worker-earn-withdrawals,
+  .worker-dash-page .worker-earn-section > .worker-earn-stats,
+  .worker-dash-page .worker-earn-section > .worker-earn-payments {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+  }
+}
