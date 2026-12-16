@@ -37,7 +37,7 @@
   border: 1px solid #bfe5d4; border-radius: 999px; background: #dff4e9;
   color: #075c4b; font-size: .7rem; font-weight: 800;
 }
-.worker-dash-home-view .worker-dash-plan-strip > button { margin-left: auto; background: #075c4b; color: white; }
+.worker-dash-home-view .worker-dash-plan-strip > button { margin-left: auto; background: #102c4e; color: #f4f7fa; }
 .worker-dash-home-view .worker-dash-home-kpis {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-block: .85rem;
 }
@@ -63,7 +63,7 @@
   border: 1px solid #e2ebe6; border-radius: .95rem; background: #f7faf8; scrollbar-width: thin;
 }
 .worker-dash-home-view .worker-dash-tabs > button { flex: 0 0 auto; border-radius: .7rem; color: #61736a; font-size: .76rem; font-weight: 700; }
-.worker-dash-home-view .worker-dash-tabs > button.is-active { background: #075c4b; color: #fff; box-shadow: 0 3px 9px rgb(7 92 75 / 18%); }
+.worker-dash-home-view .worker-dash-tabs > button.is-active { background: #102c4e; color: #f4f7fa; box-shadow: 0 3px 9px rgb(7 92 75 / 18%); }
 .worker-dash-home-view .worker-dash-home-columns { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(17rem, .9fr); align-items: start; gap: .9rem; }
 .worker-dash-home-view .worker-dash-home-main,
 .worker-dash-home-view .worker-dash-home-side { display: grid; align-content: start; gap: .9rem; min-width: 0; }
@@ -85,7 +85,7 @@
 .worker-dash-home-view .worker-dash-home-profile-actions,
 .worker-dash-home-view .worker-dash-home-plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .75rem; }
 .worker-dash-home-view .worker-dash-home-profile-actions > button:last-child,
-.worker-dash-home-view .worker-dash-home-plan-actions > button:first-child { background: #075c4b; color: #fff; }
+.worker-dash-home-view .worker-dash-home-plan-actions > button:first-child { background: #102c4e; color: #f4f7fa; }
 .worker-dash-home-view .worker-dash-home-plan .worker-dash-credit-count { display: block; margin: .7rem 0 .35rem; color: #173e32; font-size: 1.25rem; font-weight: 850; font-variant-numeric: tabular-nums; }
 .worker-dash-home-view .worker-dash-home-plan .worker-dash-plan-badge { background: #e3f5eb; color: #075c4b; }
 .worker-dash-home-view .worker-dash-home-rules { background: linear-gradient(145deg, #fff, #f7fbf8); }
@@ -109,8 +109,9 @@
 
 /* Header actions are rendered by PageFrame immediately before the scoped Home content. */
 .worker-dash-home-public-profile { border-color: #b9d7ca !important; color: #075c4b !important; background: #fff !important; }
-.worker-dash-home-edit-profile { border-color: #075c4b !important; background: #075c4b !important; color: #fff !important; }
-.worker-dash-home-edit-profile:hover { background: #064b3e !important; }
+.worker-dash-home-edit-profile { border-color: #102c4e !important; background: linear-gradient(135deg, #102c4e, #1b4a7a) !important; color: #f4f7fa !important; box-shadow: 0 6px 16px rgb(16 44 78 / 22%); }
+.worker-dash-home-edit-profile:hover { background: linear-gradient(135deg, #102c4e, #16406c) !important; box-shadow: 0 8px 22px rgb(16 44 78 / 28%); }
+.worker-dash-home-edit-profile:active { background: #102c4e !important; }
 .worker-dash-home-view .worker-dash-home-alert { border-color: #f0c8ce !important; background: #fff1f2 !important; color: #8d2735 !important; }
 .worker-dash-home-view .worker-dash-home-verification > * { border-color: #c6e9d5 !important; background: #effaf3 !important; color: #175d42 !important; }
 
