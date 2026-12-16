@@ -305,14 +305,10 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
       <datalist id="sk-area-list">{[...new Set(CITIES.flatMap((city) => city.areas))].map((name) => <option key={name} value={name} />)}</datalist>
       <main id="main-content" className="v2-main">
         <MotionConfig reducedMotion="user">
-          <motion.div
-            key={pathname}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          >
+          {/* A CSS entrance (not a motion transform): a transform left on this wrapper would make fixed bars and sheets stick to the page instead of the screen. */}
+          <div key={pathname} className="page-enter">
             <PrivateGate>{children}</PrivateGate>
-          </motion.div>
+          </div>
         </MotionConfig>
       </main>
       <footer className="v2-footer">

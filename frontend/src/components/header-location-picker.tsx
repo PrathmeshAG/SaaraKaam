@@ -355,8 +355,6 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
   const sameAreaAndCity = Boolean(current?.area && current.area.trim().toLocaleLowerCase() === current.city.trim().toLocaleLowerCase());
   const label = current?.area && !sameAreaAndCity ? `${current.area.trim()}, ${current.city.trim()}` : current?.city?.trim() || "Choose location";
 
-  if (!autoPrompt) return null;
-
   return <>
     <button ref={chipRef} type="button" className="location-chip flex items-center gap-2 md:border-l md:border-border md:pl-5" aria-label={`Change locality. Currently ${label}`} aria-expanded={open} onClick={() => { startupPending.current = false; openChangeLocation(); }}>
       <span className="location-dot" />
