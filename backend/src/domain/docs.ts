@@ -113,6 +113,10 @@ export type BookingDoc = Flow & {
   /** The fraud check made when the booking was created. Missing means nothing unusual was seen. */
   risk?: Risk | undefined;
   outstation: boolean;
+  /** Customer accepted the worker's minimum order for this outstation booking. */
+  outstationMinimumAccepted?: boolean;
+  /** The worker's minimum order, snapshotted when the request was created. */
+  outstationMinimumOrder?: number;
   expiresAt: string;
   creditUsed: number;
   /** How many proof photos the worker took. The photos themselves are not stored yet. */

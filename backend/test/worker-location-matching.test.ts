@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
-import { bookingProblem, buildBooking } from "../src/domain/engine.js";
+import { bookingProblem, buildBooking, expire } from "../src/domain/engine.js";
 import { defaultAdminSettings } from "../src/shared/admin-data.js";
 import { haversineKm } from "../src/shared/geo.js";
 import { seedWorkers, serveabilityAtPoint, type Worker, type TravelMode } from "../src/shared/workers.js";
@@ -77,10 +77,16 @@ describe("pin-based worker discovery", () => {
       expect(anywhere.ok).toBe(true);
       expect(anywhere.needsBudget).toBe(true);
       expect(anywhere.minOrder).toBe(500);
+      const farInput = {
+        city: "Nagpur", area: "", address: "Far address outside the travel radius",
+        lat: farPoint.lat, lng: farPoint.lng, estimate: 0,
+      };
+      expect(bookingProblem(makeWorker("local", radius), "customer-1", farInput, defaultAdminSettings(), false)).toContain("works within");
+      expect(bookingProblem(makeWorker("nearby", radius, 75), "customer-1", farInput, defaultAdminSettings(), false)).toContain("travels up to 75 km");
     }
   });
 
-  it("labels nearby and anywhere travel with the minimum order and rejects under-budget bookings", () => {
+  it("shows the outstation minimum but requires server-validated customer consent, without changing the estimate", () => {
     const point = towns.find((town) => town.name === "Katol")!;
     for (const mode of ["nearby", "anywhere"] as const) {
       const worker = makeWorker(mode, 10, 75);
@@ -89,20 +95,72 @@ describe("pin-based worker discovery", () => {
       expect(fit.needsBudget).toBe(true);
       expect(fit.minOrder).toBe(500);
       expect(fit.message).toContain("₹500");
+      const belowMinimum = serveabilityAtPoint(worker, point, 499, "Katol", "");
+      expect(belowMinimum.ok).toBe(true);
+      expect(belowMinimum.needsBudget).toBe(true);
 
       const input = {
         city: "Katol", area: "", address: "Main market, Katol",
         lat: point.lat, lng: point.lng, estimate: 499,
       };
-      expect(bookingProblem(worker, "customer-1", input, defaultAdminSettings(), false)).toContain("₹500");
-      expect(bookingProblem(worker, "customer-1", { ...input, estimate: 500 }, defaultAdminSettings(), false)).toBeNull();
-      const built = buildBooking(worker, { id: "customer-1", name: "Customer", phone: "9000000001" }, {
+      expect(bookingProblem(worker, "customer-1", input, defaultAdminSettings(), false)).toBeNull();
+
+      const base = {
         id: "booking-location-1", at: "2026-10-27T10:00:00.000Z", ...input,
-        estimate: 500, kind: "fixed", urgent: true, date: "2026-10-27", time: "ASAP",
+        kind: "fixed" as const, urgent: true, date: "2026-10-27", time: "ASAP",
         sizeLabel: "Small", problem: "Repair a leaking pipe", note: "",
-      }, defaultAdminSettings(), "booking-location-1", "group-location-1");
-      expect("error" in built ? built.error : built.booking.status).toBe("Requested");
+      };
+      const missingConsent = buildBooking(worker, { id: "customer-1", name: "Customer", phone: "9000000001" },
+        base, defaultAdminSettings(), "booking-location-1", "group-location-1");
+      expect("error" in missingConsent ? missingConsent.error : "").toContain("accept");
+
+      const underAcceptedAmount = buildBooking(worker, { id: "customer-1", name: "Customer", phone: "9000000001" },
+        { ...base, outstationMinimumAccepted: true, outstationMinimumOrder: 499 },
+        defaultAdminSettings(), "booking-location-1", "group-location-1");
+      expect("error" in underAcceptedAmount ? underAcceptedAmount.error : "").toContain("accept");
+
+      const accepted = buildBooking(worker, { id: "customer-1", name: "Customer", phone: "9000000001" },
+        { ...base, outstationMinimumAccepted: true, outstationMinimumOrder: 500 },
+        defaultAdminSettings(), "booking-location-1", "group-location-1");
+      expect("error" in accepted ? accepted.error : accepted.booking.status).toBe("Requested");
+      if (!("error" in accepted)) {
+        expect(accepted.booking.servicePrice).toBe(499);
+        expect(accepted.booking.outstation).toBe(true);
+        expect(accepted.booking.outstationMinimumAccepted).toBe(true);
+        expect(accepted.booking.outstationMinimumOrder).toBe(500);
+        expect(accepted.notice.text).toContain("customer accepted minimum order ₹500");
+      }
     }
+  });
+
+
+  it("returns applied referral credit when an accepted booking expires unpaid, without refunding uncharged money or taking a lead", () => {
+    const point = towns.find((town) => town.name === "Katol")!;
+    const worker = makeWorker("anywhere", 10, 75);
+    const built = buildBooking(worker, { id: "customer-1", name: "Customer", phone: "9000000001" }, {
+      id: "booking-credit-expiry", at: "2026-10-27T10:00:00.000Z",
+      city: "Katol", area: "", address: "Main market, Katol",
+      lat: point.lat, lng: point.lng, estimate: 499, kind: "fixed", urgent: true,
+      date: "2026-10-27", time: "ASAP", sizeLabel: "Small",
+      problem: "Repair a leaking pipe", note: "",
+      outstationMinimumAccepted: true, outstationMinimumOrder: 500,
+    }, defaultAdminSettings(), "booking-credit-expiry", "group-credit-expiry");
+    expect("error" in built).toBe(false);
+    if ("error" in built) return;
+
+    const unpaid = {
+      ...built.booking,
+      status: "Awaiting payment" as const,
+      payBy: "2026-10-27T11:00:00.000Z",
+      creditUsed: 1,
+    };
+    const outcome = expire(unpaid, "2026-10-28T11:00:00.000Z");
+    expect(outcome?.ok).toBe(true);
+    if (!outcome || !outcome.ok) return;
+    expect(outcome.booking.status).toBe("Expired");
+    expect(outcome.effects.creditBack).toBe(1);
+    expect(outcome.effects.refunds).toHaveLength(0);
+    expect(outcome.effects.worker.leadCredits).toBeUndefined();
   });
 
   it("matches pin-based workers across major Indian cities and Venawadi village (unlisted in the city table)", () => {
@@ -149,6 +207,7 @@ describe("pin-based worker discovery", () => {
       id: "booking-cross-state", at: "2026-10-27T10:00:00.000Z", ...input,
       kind: "fixed", urgent: true, date: "2026-10-27", time: "ASAP",
       sizeLabel: "Small", problem: "Repair a leaking pipe", note: "",
+      outstationMinimumAccepted: true, outstationMinimumOrder: 500,
     }, defaultAdminSettings(), "booking-cross-state", "group-cross-state");
     expect("error" in built ? built.error : built.booking.status).toBe("Requested");
   });

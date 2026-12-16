@@ -45,6 +45,9 @@ const bookingInput = z.object({
   date: isoDay.default(""),
   time: z.string().max(10).default(""),
   estimate: money.default(0),
+  /** Customer confirmation for the outstation minimum shown by the frontend. */
+  outstationMinimumAccepted: z.boolean().optional().default(false),
+  outstationMinimumOrder: money.optional(),
   kind: z.enum(["fixed", "visit"]).default("fixed"),
   urgent: z.boolean().default(false),
   sizeLabel: z.string().max(60).default(""),

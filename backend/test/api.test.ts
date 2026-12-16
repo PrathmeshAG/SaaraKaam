@@ -31,6 +31,60 @@ const profile = (over: Record<string, unknown> = {}) => ({
 });
 
 describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store", (kind) => {
+  it("requires outstation minimum consent at the API boundary and exposes acceptance to the worker", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const worker = await s.login("9100000011");
+    const customer = await s.login("9100000012");
+    const saved = await s.call("PUT", "/me/worker", worker.token, profile({
+      lat: 21.1458,
+      lng: 79.0882,
+      travel: { mode: "anywhere", localRadiusKm: 10, maxTripKm: 75, minOutstationOrder: 500, outstationNote: "" },
+    }));
+    const workerId = saved.body["worker"].id as string;
+    const workerProfile = (await s.call("GET", `/workers/${workerId}`, null)).body["worker"];
+    const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
+    const time = slotsFor(workerProfile, date, new Date(s.clock.t))[0];
+    const input = {
+      workerIds: [workerId],
+      city: "Katol",
+      area: "",
+      address: "Main market, Katol",
+      lat: 21.27,
+      lng: 78.58,
+      date,
+      time,
+      estimate: 100,
+      kind: "fixed",
+      urgent: false,
+      sizeLabel: "Small",
+      problem: "Repair a leaking pipe",
+      note: "",
+    };
+
+    const withoutConsent = await s.call("POST", "/bookings", customer.token, input);
+    expect(withoutConsent.status).toBe(400);
+    expect(withoutConsent.body["error"]).toContain("accept");
+
+    const accepted = await s.call("POST", "/bookings", customer.token, {
+      ...input,
+      outstationMinimumAccepted: true,
+      outstationMinimumOrder: 500,
+    });
+    expect(accepted.status).toBe(200);
+    const booking = accepted.body["bookings"][0];
+    expect(booking.servicePrice).toBe(100);
+    expect(booking.outstation).toBe(true);
+    expect(booking.outstationMinimumAccepted).toBe(true);
+    expect(booking.outstationMinimumOrder).toBe(500);
+
+    const workerSnapshot = (await s.call("GET", "/sync?since=0", worker.token)).body;
+    const workerRequest = workerSnapshot["bookings"].find((row: any) => row.id === booking.id && row.role === "worker");
+    expect(workerRequest.outstation).toBe(true);
+    expect(workerRequest.outstationMinimumAccepted).toBe(true);
+    expect(workerRequest.outstationMinimumOrder).toBe(500);
+  });
+
   it("runs request → accept → pay → visit code → work → done → rate", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false, contactVisibility: "always" }, "test");
@@ -448,22 +502,32 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(new Set(all.map((b) => b.workerId)).size).toBe(all.length);
   });
 
-  it("expires an unanswered request and an unpaid acceptance, and gives credit back", async () => {
+  it("declined and unanswered requests do not consume lead credits or charge money", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
     const w = await s.login("9200000001");
-    const wid = (await s.call("PUT", "/me/worker", w.token, profile())).body["worker"].id;
+    const wid = (await s.call("PUT", "/me/worker", w.token, profile({ lat: 21.1458, lng: 79.0882 }))).body["worker"].id;
     const c = await s.login("9200000002");
     const date = new Date(s.clock.t + 86_400_000).toISOString().slice(0, 10);
     const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
     const time = slotsFor(wk, date, new Date(s.clock.t))[0];
     const mk = async () =>
       (await s.call("POST", "/bookings", c.token, { workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "fixed", id: `bk${Math.random().toString(36).slice(2, 9)}` })).body["bookings"][0].id as string;
+    const leadCreditsBefore = (await s.store.get<any>("workers", wid))!.leadCredits;
+
+    const declined = await mk();
+    expect((await s.call("POST", `/bookings/${declined}/decline`, w.token, {})).status).toBe(200);
+    expect((await s.store.get<any>("workers", wid))!.leadCredits).toBe(leadCreditsBefore);
+    expect(await s.store.query("payments", { where: [["ref", "==", declined]], limit: 10 })).toHaveLength(0);
+
     const a = await mk();
     s.clock.t += 3 * 86_400_000; // long past any reply window
     expect(await s.core.sweep()).toBe(1);
     const snap = (await s.call("GET", "/sync?since=0", c.token)).body;
     expect(snap["bookings"].find((b: any) => b.id === a).status).toBe("Expired");
+    expect((await s.store.get<any>("workers", wid))!.leadCredits).toBe(leadCreditsBefore);
+    expect(await s.store.query("payments", { where: [["ref", "==", a]], limit: 10 })).toHaveLength(0);
+
     // nothing left to sweep
     expect(await s.core.sweep()).toBe(0);
   });
