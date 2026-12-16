@@ -9191,26 +9191,7 @@ html {
   }
 }
 
-/* The location used to disappear on phones. It now stays in the header, short enough to fit. */
-@media (max-width: 767px) {
-  .location-chip {
-    display: flex !important;
-    min-width: 0;
-    max-width: 44vw;
-    margin-right: auto;
-  }
-  .location-text {
-    min-width: 0;
-  }
-  .location-text strong,
-  .location-text small {
-    display: block;
-    max-width: 30vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
+/* Mobile location sizing is consolidated with the header rules below. */
 
 
 
@@ -11087,7 +11068,30 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .area-picker-message { align-self: start; margin: 0; padding: 12px 8px; color: #718694; font-size: 12px; line-height: 1.5; }
 .area-picker-handle { display: none; }
 @media (max-width: 767px) {
-  .location-chip { flex: 0 1 180px; width: 180px; min-width: 130px; max-width: 50vw; }
+  .location-chip {
+    display: flex;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    gap: 8px;
+  }
+  .location-chip .location-text { min-width: 0; max-width: 100%; }
+  .location-chip .location-text strong,
+  .location-chip .location-text small {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .v2-header-inner { gap: 8px; padding-inline: 12px; }
+  .v2-logo { flex: 0 0 auto; min-width: 0; }
+  .v2-logo .brand-lockup { display: inline-flex; align-items: center; min-width: 0; }
+  .v2-actions { flex: 0 0 auto; gap: 8px; margin-left: 0; }
+  .v2-worker-link { flex: 0 0 auto; padding-inline: 8px; }
+  .v2-icon-btn { flex: 0 0 38px; width: 38px; height: 38px; }
+  .v2-profile, .v2-header .header-signin { flex: 0 0 auto; white-space: nowrap; }
   .area-picker-root { display: block; padding: 0; }
   .area-picker-dialog { position: fixed; top: auto; right: 0; bottom: var(--area-picker-viewport-bottom, 0px); left: 0; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 9px; width: 100%; height: auto; min-height: min(320px, calc(var(--area-picker-viewport-height, 100dvh) - 24px)); max-height: min(400px, 65dvh, calc(var(--area-picker-viewport-height, 100dvh) - 24px)); border: 0; border-radius: 22px 22px 0 0; padding: 8px 16px max(14px, env(safe-area-inset-bottom)); }
   .area-picker-handle { display: block; justify-self: center; width: 36px; height: 4px; margin: 0 0 3px; border-radius: 99px; background: #c7d2d9; }
@@ -11100,9 +11104,7 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
   .area-picker-dialog:has(.area-picker-search input:focus) { max-height: calc(var(--area-picker-viewport-height, 100dvh) - 24px); }
 }
 @media (max-width: 380px) {
-  .location-chip { max-width: 47vw; gap: 6px; }
-  .location-chip .location-text strong { font-size: 12px; }
-  .location-chip .location-text small { font-size: 10px; }
+  .v2-logo .brand-word { display: none; }
 }
 
 /* Earnings tab: full-width wallet flow and compact responsive payout form. */
@@ -11198,25 +11200,7 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 }
 
 
-/* Header locality picker: responsive trigger sizing. */
-.location-chip {
-  flex: 0 0 180px;
-  width: 180px;
-  min-width: 180px;
-  max-width: 200px;
-}
-.location-chip .location-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-@media (max-width: 767px) {
-  .location-chip {
-    flex: 0 1 180px;
-    width: 180px;
-    min-width: 130px;
-    max-width: 50vw;
-  }
-}
+/* Responsive sizing is defined in the single header location block above. */
 
 
 /* Earnings tab: keep the requested vertical flow and independent payment pagination usable on narrow screens. */
@@ -11478,3 +11462,16 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
     transform: none;
   }
 }
+
+/* Booking history action: keep the arrow and label within one content-sized control. */
+.page-container:has(.booking-details-ui) .page-heading-action .booking-history-back {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: normal;
+}
+.booking-history-back > svg { flex: 0 0 auto; }
+.booking-history-back > span { min-width: 0; }
