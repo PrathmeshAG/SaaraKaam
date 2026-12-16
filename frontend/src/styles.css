@@ -9170,6 +9170,7 @@ html {
     max-height: 88dvh;
     overflow-y: auto;
     transform: none !important;
+    translate: none !important;
     border-radius: 22px 22px 0 0 !important;
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
     animation: sk-sheet-up 0.22s ease-out;
