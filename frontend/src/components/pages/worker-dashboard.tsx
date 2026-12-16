@@ -181,11 +181,11 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
       description={`${trade?.label} · ${me.area}, ${me.city}`}
       action={
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" className="worker-dash-home-public-profile">
-            <Link to="/workers/$workerId" params={{ workerId: me.id }}>View Public Profile</Link>
+          <Button asChild variant="outline" className={tabParam === "home" ? "worker-dash-home-public-profile" : undefined}>
+            <Link to="/workers/$workerId" params={{ workerId: me.id }}>View {tabParam === "home" ? "Public Profile" : "public profile"}</Link>
           </Button>
-          <Button asChild className="worker-dash-home-edit-profile">
-            <Link to="/worker/setup">Edit Profile</Link>
+          <Button asChild className={tabParam === "home" ? "worker-dash-home-edit-profile" : undefined}>
+            <Link to="/worker/setup">Edit {tabParam === "home" ? "Profile" : "profile"}</Link>
           </Button>
         </div>
       }
@@ -305,6 +305,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
               <section className="worker-dash-card worker-dash-home-panel worker-dash-home-plan">
                 <div className="worker-dash-section-heading worker-dash-plan-heading"><div><h2>Your Plan</h2><p>{activePlan ? "Your plan is active" : "You are on the free plan"}</p></div><span className="worker-dash-plan-badge worker-dash-plan-badge-polish notranslate" translate="no">{activePlan?.name ?? "Free"}</span></div>
                 <strong className="worker-dash-credit-count">{credits} customers left</strong>
+                <div className="worker-dash-home-plan-progress" role="progressbar" aria-label="Plan customers remaining" aria-valuemin={0} aria-valuemax={activePlan?.customers ?? 1} aria-valuenow={Math.min(credits, activePlan?.customers ?? 1)}><span style={{ width: `${Math.min(100, (credits / (activePlan?.customers ?? 1)) * 100)}%` }} /></div>
                 <p className="worker-dash-muted">{activePlan ? "Keep your profile updated to get more bookings." : "Your first customer is free. Choose a plan when you need more customers."}</p>
                 <div className="worker-dash-home-plan-actions"><Button size="sm" onClick={() => setTab("pro")}>{activePlan ? "Manage Plan" : "Explore Plans"} <ArrowRight size={14} /></Button><button type="button" className="worker-dash-text-link" onClick={() => setTab("pro")}>View Benefits <ArrowRight size={14} /></button></div>
               </section>
