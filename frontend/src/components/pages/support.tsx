@@ -325,6 +325,7 @@ export function SupportPage() {
                   {anyBusy ? "Sending…" : "Send Request"} <ArrowRight size={16} />
                 </Button>
                 <small className="support-form-note"><CheckCircle2 size={13} /> Your request stays linked to your account.</small>
+                <small className="support-form-note">Prefer a conversation? <Link to="/messages">Open messages</Link></small>
               </form>
             </section>
 
