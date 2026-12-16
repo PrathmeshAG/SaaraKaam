@@ -449,7 +449,7 @@ export const DEFAULT_NOTIFY: NotifyPrefs = {
 export type Serveability = {
   ok: boolean;
   kind: "local" | "outstation" | "none";
-  /** True when the worker would travel but the order value has not been given yet. */
+  /** True when the estimate is below the outstation minimum; informational, not a travel block. */
   needsBudget: boolean;
   distanceKm: number | null;
   minOrder: number;
@@ -458,9 +458,9 @@ export type Serveability = {
 };
 
 /**
- * Can this worker come to `city` for an order of roughly `budget` rupees?
- * Same city: always. Another city: only if the worker travels, the city is within their range and
- * the order is big enough. A budget of 0 means "not told yet", which is reported as `needsBudget`.
+ * Can this worker travel to `city` for an order of roughly `budget` rupees?
+ * Local-only and travel-distance rules determine eligibility. The outstation minimum is informational
+ * and is confirmed separately by the customer; `needsBudget` flags an estimate below that minimum.
  */
 export function serveability(worker: Worker, city: string, budget = 0, _area = ""): Serveability {
   // Only a customer-entered booking budget affects outstation eligibility.
@@ -493,19 +493,15 @@ export function serveability(worker: Worker, city: string, budget = 0, _area = "
       `${city} is about ${distanceKm} km away. ${worker.name.split(" ")[0]} travels up to ${travel.maxTripKm} km.`,
     );
   const need = travel.minOutstationOrder;
-  if (budget <= 0 && need > 0)
+  if (budget < need)
     return {
       ok: true,
       kind: "outstation",
       needsBudget: true,
       distanceKm,
       minOrder: need,
-      message: `Travels to ${city} for orders of ₹${need.toLocaleString("en-IN")} or more`,
+      message: `${worker.name.split(" ")[0]} takes outstation orders for ${city} of ₹${need.toLocaleString("en-IN")} or more.`,
     };
-  if (budget < need)
-    return none(
-      `For ${city}, ${worker.name.split(" ")[0]} takes orders of ₹${need.toLocaleString("en-IN")} or more.`,
-    );
   return {
     ok: true,
     kind: "outstation",
@@ -565,7 +561,7 @@ export function serveabilityAtPoint(
   if (safeWorker.travel.mode === "nearby" && distanceKm > safeWorker.travel.maxTripKm)
     return none(`${first} travels up to ${safeWorker.travel.maxTripKm} km from home.`);
   if (budget < need) {
-    return { ok: budget <= 0, kind: "outstation", needsBudget: budget <= 0, distanceKm: rounded, minOrder: need,
+    return { ok: true, kind: "outstation", needsBudget: true, distanceKm: rounded, minOrder: need,
       message: `${first} accepts this distance for orders of ₹${need.toLocaleString("en-IN")} or more.` };
   }
   return { ok: true, kind: "outstation", needsBudget: false, distanceKm: rounded, minOrder: need,

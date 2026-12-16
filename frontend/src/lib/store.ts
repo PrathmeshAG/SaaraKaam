@@ -283,6 +283,8 @@ export type Booking = {
   contactName?: string;
   contactPhone?: string;
   outstation: boolean;
+  outstationMinimumAccepted?: boolean;
+  outstationMinimumOrder?: number;
   /** When an unanswered request expires and is refunded. */
   expiresAt: string;
   method: PaymentMethod | "";
@@ -635,6 +637,9 @@ export type Action =
       pickAny?: boolean;
       /** The customer's own mobile number. The worker sees it only after the customer pays. */
       phone?: string;
+      /** Explicitly confirms the outstation minimum order shown in the booking form. */
+      outstationMinimumAccepted?: boolean;
+      outstationMinimumOrder?: number;
     }
   | ({ type: "confirmPayment"; id: string; at: string } & Omit<PaymentInput, "amount" | "gst">)
   | {
@@ -885,9 +890,8 @@ export function bookingProblem(
   if (worker.ownerId === YOU_ID) return "You cannot book your own profile.";
   if (!worker.accepting) return `${worker.name.split(" ")[0]} is not taking bookings right now.`;
   if (input.address.trim().length < 5) return "Add the address where the work is needed.";
-  const fit = serveability(worker, input.city, input.estimate);
+  const fit = serveability(worker, input.city, 0);
   if (!fit.ok) return fit.message;
-  if (fit.needsBudget) return fit.message;
   // A customer can make as many bookings as they like: they pay the platform charge on each.
   if (worker.leadCredits < 1) return "This worker is not taking new customers right now.";
   return null;
@@ -1465,13 +1469,10 @@ export function reducer(state: AppState, action: Action): AppState {
         const estimate = visit
           ? visitCharge(worker, km)
           : Math.max(Math.round(action.estimate), 0);
-        const fit = serveability(
-          worker,
-          action.city,
-          Math.max(estimate, Math.round(action.estimate)),
-          action.area,
-        );
-        if (!fit.ok || (visit && fit.kind === "outstation")) {
+        const fit = serveability(worker, action.city, 0, action.area);
+        if (!fit.ok || (visit && fit.kind === "outstation") ||
+          (fit.kind === "outstation" && fit.minOrder > 0 &&
+            (action.outstationMinimumAccepted !== true || (action.outstationMinimumOrder ?? 0) < fit.minOrder))) {
           if (i === 0) return state;
           continue;
         }
@@ -1526,6 +1527,8 @@ export function reducer(state: AppState, action: Action): AppState {
             ? { contactName: action.forName, contactPhone: action.forPhone }
             : {}),
           outstation: fit.kind === "outstation",
+          outstationMinimumAccepted: fit.kind === "outstation" && fit.minOrder > 0 && action.outstationMinimumAccepted === true,
+          outstationMinimumOrder: fit.kind === "outstation" ? fit.minOrder : 0,
           expiresAt: plan
             ? plan.deadline.toISOString()
             : addMinutes(action.at, state.adminSettings.workerResponseMins),

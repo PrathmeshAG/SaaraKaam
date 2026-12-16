@@ -190,6 +190,9 @@ export type CreateInput = {
   date: string;
   time: string;
   estimate: number;
+  /** The customer explicitly accepted this worker's outstation minimum order. */
+  outstationMinimumAccepted?: boolean | undefined;
+  outstationMinimumOrder?: number | undefined;
   kind: "fixed" | "visit";
   urgent: boolean;
   sizeLabel: string;
@@ -217,8 +220,8 @@ export function bookingProblem(
   if (worker.leadCredits < 1 && !allowUrgentWithoutLeadCredit) return "This worker is not taking new customers right now.";
   if (!worker.accepting) return `${worker.name.split(" ")[0]} is not taking bookings right now.`;
   if (input.address.trim().length < 5) return "Add the address where the work is needed.";
-  const fit = serveabilityAtPoint(worker, { lat: input.lat, lng: input.lng }, Math.max(input.estimate, 0), input.city, input.area);
-  if (!fit.ok || fit.needsBudget) return fit.message;
+  const fit = serveabilityAtPoint(worker, { lat: input.lat, lng: input.lng }, 0, input.city, input.area);
+  if (!fit.ok) return fit.message;
   // A customer can make as many bookings as they like. They pay the platform charge on each.
   void freeVisitUsed;
   return null;
@@ -250,12 +253,15 @@ export function buildBooking(
   const fit = serveabilityAtPoint(
     worker,
     { lat: input.lat, lng: input.lng },
-    Math.max(estimate, Math.round(input.estimate), 0),
+    0,
     input.city,
     input.area,
   );
   if (!fit.ok || (visit && fit.kind === "outstation"))
     return { error: fit.ok ? "Visit-first jobs are for the same city only." : fit.message };
+  if (fit.kind === "outstation" && fit.minOrder > 0 &&
+    (input.outstationMinimumAccepted !== true || !Number.isFinite(input.outstationMinimumOrder) || (input.outstationMinimumOrder ?? 0) < fit.minOrder))
+    return { error: "Please accept this worker's outstation minimum order before sending the request." };
   const quote = visitQuote(freeVisitAvailable ? 0 : visitCharge(worker), settings.platformCharge);
   const plan = replyPlan(worker, new Date(input.at), {
     urgent: input.urgent,
@@ -308,6 +314,8 @@ export function buildBooking(
     ...(input.forName && input.forPhone ? { contactName: input.forName, contactPhone: input.forPhone } : {}),
     ...(input.risk && input.risk.level !== "low" ? { risk: input.risk } : {}),
     outstation: fit.kind === "outstation",
+    outstationMinimumAccepted: fit.kind === "outstation" && fit.minOrder > 0 && input.outstationMinimumAccepted === true,
+    outstationMinimumOrder: fit.kind === "outstation" ? fit.minOrder : 0,
     expiresAt: plan.deadline.toISOString(),
     creditUsed: 0,
     proofBeforeCount: 0,
@@ -325,6 +333,10 @@ export function buildBooking(
           booking.area || booking.city,
           booking.time === "ASAP" ? "as soon as possible" : `${booking.date} ${booking.time}`,
           booking.servicePrice > 0 ? `about ₹${booking.servicePrice}` : "",
+          booking.outstation ? "Outstation order" : "",
+          booking.outstation && booking.outstationMinimumAccepted && (booking.outstationMinimumOrder ?? 0) > 0
+            ? `customer accepted minimum order ₹${booking.outstationMinimumOrder!.toLocaleString("en-IN")}`
+            : "",
         ]
           .filter(Boolean)
           .join(" · ") + ". Accept or reject within the time shown.",

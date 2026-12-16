@@ -88,6 +88,7 @@ export function BookingForm({
   const [forName, setForName] = useState(previous?.contactName ?? "");
   const [forPhone, setForPhone] = useState(previous?.contactPhone ?? "");
   const [note, setNote] = useState("");
+  const [outstationMinimumAccepted, setOutstationMinimumAccepted] = useState(false);
   const [addressLabel, setAddressLabel] = useState<AddressLabel | undefined>(undefined);
   const [addressLabelNote, setAddressLabelNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -99,7 +100,11 @@ export function BookingForm({
   const hasAnyStartingPrice = startFrom(worker) !== null;
   const estimate = visit ? visitCharge(worker) : (workerPrice ?? 0);
   // Is this worker able to come to the chosen address? Checked again on the server when the request is sent.
-  const fit = !anonymous && validPin(pin) ? serveabilityAtPoint(worker, pin, Math.max(estimate, workerPrice ?? 0), city, "") : null;
+  const fit = validPin(pin) ? serveabilityAtPoint(worker, pin, 0, city, "") : null;
+  const needsOutstationConsent = Boolean(fit?.kind === "outstation" && fit.minOrder > 0);
+  useEffect(() => {
+    setOutstationMinimumAccepted(false);
+  }, [city, fit?.kind, fit?.minOrder]);
 
   const zone = zoneDecision(
     state.adminSettings.zones ?? [],
@@ -175,8 +180,10 @@ export function BookingForm({
     else {
       const chosen = findServiceCity(city);
       if (chosen && !insideCity(pin, chosen)) next["pin"] = `This spot is outside ${chosen.name}. Move the pin inside ${chosen.name}.`;
-      else if (fit && (!fit.ok || fit.needsBudget)) next["pin"] = fit.message;
+      else if (fit && !fit.ok && !anonymous) next["pin"] = fit.message;
     }
+    if (needsOutstationConsent && !outstationMinimumAccepted)
+      next["outstationMinimumAccepted"] = "Please accept the worker's outstation minimum order to continue.";
     if (forOther) {
       if (forName.trim().length < 2)
         next["forName"] = "Add the name of the person at this address.";
@@ -222,6 +229,8 @@ export function BookingForm({
       sizeLabel: size ? `${size.label} (${size.hint})` : "",
       problem: size ? size.label : "",
       note: note.trim().slice(0, 300),
+      outstationMinimumAccepted,
+      outstationMinimumOrder: needsOutstationConsent ? fit?.minOrder ?? 0 : 0,
       ...addressLabelFields(addressLabel, addressLabelNote),
     });
     if (id) {
@@ -443,10 +452,27 @@ export function BookingForm({
           }}
         />
         {err("pin")}
-        {fit && (!fit.ok || fit.needsBudget) && (
+        {fit && !fit.ok && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950" role="alert">
             {fit.message} Change the address, or choose another worker.
           </p>
+        )}
+        {needsOutstationConsent && (
+          <div className="grid gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-950">
+            <p>
+              <strong>{anonymous ? "The selected worker" : worker.name}</strong> {city} ke liye {formatINR(fit!.minOrder)} ya usse zyada ke order leti hai.
+            </p>
+            <label className="flex cursor-pointer items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                checked={outstationMinimumAccepted}
+                onChange={(event) => setOutstationMinimumAccepted(event.target.checked)}
+              />
+              <span>Mujhe ye minimum order manzoor hai</span>
+            </label>
+            {err("outstationMinimumAccepted")}
+          </div>
         )}
         <label className="field-label" htmlFor="bk-address">
           Full address{forOther ? " of that place" : ""}

@@ -500,6 +500,7 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
           </p>}
           <p className="mt-1 flex flex-wrap gap-1.5">
             {r.urgent && <span className="new-mark">Urgent</span>}
+            {r.outstation && <span className="new-mark">Outstation order</span>}
             {visit && <span className="new-mark">Visit first, then price</span>}
             {r.sizeLabel && <span className="skill-chip">{r.sizeLabel}</span>}
           </p>
@@ -529,6 +530,11 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
             {r.addressLabel && <span className="ml-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{r.addressLabel === "home" ? "Home" : r.addressLabel === "office" ? "Office" : "Other"}</span>}
             {(paid || r.status === "Completed") && r.addressLabel === "other" && r.addressLabelNote && <span className="ml-2 text-muted-foreground">{r.addressLabelNote}</span>}
           </>
+        </p>
+      )}
+      {r.outstation && r.outstationMinimumAccepted && (r.outstationMinimumOrder ?? 0) > 0 && (
+        <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-900" role="status">
+          Outstation order for {r.city}. Customer has accepted your minimum order of {formatINR(r.outstationMinimumOrder!)}.
         </p>
       )}
       {r.note && <p className="mt-1 rounded-md bg-muted/60 p-2 text-sm">“{r.note}”</p>}
