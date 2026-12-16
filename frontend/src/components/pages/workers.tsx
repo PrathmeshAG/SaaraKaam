@@ -137,6 +137,7 @@ export function WorkersPage({
       return;
     }
     let cancelled = false;
+    setFailedRequest("");
     const params = new URLSearchParams({ trade: activeTrade.key });
     if (city) params.set("city", city);
     if (customerPin) {
@@ -334,7 +335,7 @@ export function WorkersPage({
         <EmptyState
           title="Workers could not be loaded."
           text="Your location-specific results are temporarily unavailable. Please try again; we will not show workers from another city."
-          action={<Button variant="outline" onClick={() => setRequestRetry((value) => value + 1)}>Try again</Button>}
+          action={<Button variant="outline" onClick={() => { setFailedRequest(""); setRequestRetry((value) => value + 1); }}>Try again</Button>}
         />
       )}
 
