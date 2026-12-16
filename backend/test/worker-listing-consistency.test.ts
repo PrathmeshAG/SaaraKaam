@@ -70,8 +70,7 @@ describe("public worker directory consistency", () => {
     expect(ids(noCreditOwner)).toEqual(ids(noCreditPublic));
     expect(noCreditPublic.body["matchingCount"]).toBe(0);
 
-    // Offline / pending-review profiles count as existing workers for the empty-state message,
-    // but are not returned as bookable public listings.
+    // Only eligible, bookable workers contribute to the public result count.
     await s.store.update("workers", workerId, { accepting: false, status: "Pending review" } as Partial<WorkerDoc>);
     const pendingWorker = await s.store.get<WorkerDoc>("workers", workerId);
     if (pendingWorker) s.core.workers.upsert(pendingWorker);
