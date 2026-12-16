@@ -155,10 +155,12 @@ describe("pin-based worker discovery", () => {
       creditUsed: 1,
     };
     const outcome = expire(unpaid, "2026-10-28T11:00:00.000Z");
-    expect(outcome?.booking.status).toBe("Expired");
-    expect(outcome?.effects.creditBack).toBe(1);
-    expect(outcome?.effects.refunds).toHaveLength(0);
-    expect(outcome?.effects.worker.leadCredits).toBeUndefined();
+    expect(outcome?.ok).toBe(true);
+    if (!outcome || !outcome.ok) return;
+    expect(outcome.booking.status).toBe("Expired");
+    expect(outcome.effects.creditBack).toBe(1);
+    expect(outcome.effects.refunds).toHaveLength(0);
+    expect(outcome.effects.worker.leadCredits).toBeUndefined();
   });
 
   it("matches pin-based workers across major Indian cities and Venawadi village (unlisted in the city table)", () => {
