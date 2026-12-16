@@ -130,3 +130,139 @@
   .worker-earn-pagination button { min-height: 2rem; padding-inline: .6rem; font-size: .72rem; }
   .worker-earn-payments .worker-earn-row { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
+
+
+/* Rendered earnings-tab layout overrides.
+   Keep these selectors scoped and more specific than shared dashboard card styles. */
+.worker-dash-page .worker-earn-section {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-items: start;
+  gap: .75rem !important;
+}
+.worker-dash-page .worker-earn-section > .worker-earn-heading,
+.worker-dash-page .worker-earn-section > .worker-earn-wallet,
+.worker-dash-page .worker-earn-section > .worker-earn-stats,
+.worker-dash-page .worker-earn-section > .worker-earn-info-note {
+  grid-column: 1 / -1 !important;
+}
+.worker-dash-page .worker-earn-section > .worker-earn-withdrawals,
+.worker-dash-page .worker-earn-section > .worker-earn-payments {
+  grid-column: auto !important;
+  min-width: 0;
+  align-self: stretch;
+}
+.worker-dash-page .worker-earn-section > .worker-earn-wallet {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.worker-dash-page .worker-earn-wallet .worker-earn-wallet-grid {
+  display: grid !important;
+  grid-template-columns: minmax(13rem, .78fr) minmax(0, 1.22fr) !important;
+  align-items: stretch;
+  gap: .75rem !important;
+}
+.worker-dash-page .worker-earn-wallet .worker-earn-wallet-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: .4rem;
+  min-width: 0;
+  padding: .95rem;
+}
+.worker-dash-page .worker-earn-wallet .worker-earn-wallet-visual {
+  flex: 0 0 2.2rem;
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.worker-dash-page .worker-earn-wallet .wallet-summary {
+  width: 100%;
+  min-width: 0;
+}
+.worker-dash-page .worker-earn-wallet .wallet-summary > small {
+  max-width: 32rem;
+  margin-top: .35rem;
+}
+.worker-dash-page .worker-earn-wallet .wallet-withdraw {
+  min-width: 0;
+  padding: .9rem 1rem;
+}
+.worker-dash-page .worker-earn-wallet .wallet-form {
+  gap: .55rem;
+}
+.worker-dash-page .worker-earn-wallet .worker-earn-fields-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: .6rem;
+}
+.worker-dash-page .worker-earn-section > .worker-earn-withdrawals {
+  padding: .8rem .9rem;
+}
+.worker-dash-page .worker-earn-withdrawals .wallet-payouts li {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: .5rem .75rem;
+  padding: .55rem 0;
+}
+.worker-dash-page .worker-earn-withdrawals .wallet-payout-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.worker-dash-page .worker-earn-withdrawals .wallet-payouts li > strong {
+  justify-self: end;
+  min-width: 5.5rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.worker-dash-page .worker-earn-withdrawals .wallet-payouts li > strong > small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.worker-dash-page .worker-earn-section > .worker-earn-payments {
+  padding: .8rem .9rem;
+}
+.worker-dash-page .worker-earn-section .worker-earn-pagination {
+  margin-top: .35rem;
+}
+
+@media (max-width: 900px) and (min-width: 761px) {
+  .worker-dash-page .worker-earn-wallet .worker-earn-wallet-grid {
+    grid-template-columns: minmax(11rem, .7fr) minmax(0, 1.3fr) !important;
+  }
+  .worker-dash-page .worker-earn-wallet .worker-earn-fields-row {
+    gap: .45rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .worker-dash-page .worker-earn-section {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: .7rem !important;
+  }
+  .worker-dash-page .worker-earn-section > .worker-earn-heading,
+  .worker-dash-page .worker-earn-section > .worker-earn-wallet,
+  .worker-dash-page .worker-earn-section > .worker-earn-withdrawals,
+  .worker-dash-page .worker-earn-section > .worker-earn-payments,
+  .worker-dash-page .worker-earn-section > .worker-earn-stats,
+  .worker-dash-page .worker-earn-section > .worker-earn-info-note {
+    grid-column: 1 / -1 !important;
+  }
+  .worker-dash-page .worker-earn-wallet .worker-earn-wallet-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .worker-dash-page .worker-earn-wallet .worker-earn-wallet-summary {
+    flex-direction: row;
+    align-items: center;
+    gap: .7rem;
+  }
+  .worker-dash-page .worker-earn-wallet .worker-earn-fields-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .worker-dash-page .worker-earn-withdrawals .wallet-payouts li {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+}
