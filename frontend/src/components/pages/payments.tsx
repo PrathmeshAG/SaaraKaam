@@ -300,7 +300,7 @@ export function ReceiptSheet({ p, onClose }: { p: Payment; onClose?: () => void 
     <div className="invoice-print rc notranslate" translate="no">
       <header className="rc-head">
         <div className="rc-brand">
-          <span className="rc-logo"><Receipt size={20} /></span>
+          <span className="rc-logo"><img src="/logo-symbol.png" alt="" width={24} height={24} /></span>
           <div>
             <strong>SaaraKaam</strong>
             <small>Local people, good work.</small>
@@ -312,6 +312,7 @@ export function ReceiptSheet({ p, onClose }: { p: Payment; onClose?: () => void 
           <small>{date}, {time}</small>
         </div>
       </header>
+      <div className="rc-tear" aria-hidden="true" />
 
       <div className="rc-body">
         <section className="rc-amount">
