@@ -1,0 +1,327 @@
+/* Support / Help page only. All selectors are scoped to .support-page. */
+.support-page {
+  --support-ink: #12344b;
+  --support-muted: #6c8291;
+  --support-border: #e4edf1;
+  --support-teal: #00a98f;
+  --support-navy: #01345e;
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+  padding-bottom: clamp(28px, 5vw, 56px);
+  color: var(--support-ink);
+}
+.support-page .support-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, .85fr);
+  align-items: start;
+  gap: 24px;
+  min-width: 0;
+}
+.support-page .support-faq-column,
+.support-page .support-side-column {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+.support-page .support-section-heading,
+.support-page .support-requests-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.support-page .support-section-heading h2,
+.support-page .support-requests-heading h2 {
+  margin: 4px 0 0;
+  color: var(--support-ink);
+  font-size: clamp(20px, 2vw, 25px);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+.support-page .support-kicker {
+  color: var(--support-teal);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.support-page .support-count {
+  flex: 0 0 auto;
+  color: var(--support-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.support-page .support-search,
+.support-page .support-mobile-search {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--support-border);
+  border-radius: 12px;
+  padding: 0 13px;
+  background: #fff;
+  color: #7d929e;
+}
+.support-page .support-search { min-height: 48px; }
+.support-page .support-search input,
+.support-page .support-mobile-search input {
+  min-width: 0;
+  border: 0;
+  padding-inline: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.support-page .support-search input:focus,
+.support-page .support-mobile-search input:focus { outline: 0; box-shadow: none; }
+.support-page .support-search kbd {
+  flex: 0 0 auto;
+  border: 1px solid #e5edf0;
+  border-radius: 5px;
+  padding: 2px 6px;
+  color: #91a2ac;
+  font-size: 10px;
+}
+.support-page .support-mobile-search { display: none; }
+.support-page .support-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.support-page .support-categories button {
+  min-height: 35px;
+  border: 1px solid var(--support-border);
+  border-radius: 999px;
+  padding: 0 14px;
+  background: #fff;
+  color: #60798a;
+  font-size: 12px;
+  font-weight: 700;
+  transition: border-color .18s ease, background .18s ease, color .18s ease;
+}
+.support-page .support-categories button:hover,
+.support-page .support-categories button.is-active {
+  border-color: var(--support-navy);
+  background: var(--support-navy);
+  color: #fff;
+}
+.support-page .support-faq-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.support-page .support-faq-card {
+  overflow: hidden;
+  border: 1px solid var(--support-border);
+  border-radius: 13px;
+  background: #fff;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.support-page .support-faq-card.is-open {
+  border-color: rgb(0 169 143 / 45%);
+  box-shadow: 0 8px 24px rgb(1 52 94 / 6%);
+}
+.support-page .support-faq-trigger {
+  display: grid;
+  width: 100%;
+  min-height: 62px;
+  grid-template-columns: 30px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding: 13px 17px;
+  background: transparent;
+  color: var(--support-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.support-page .support-faq-trigger > svg { color: #79909c; transition: transform .2s ease; }
+.support-page .support-faq-card.is-open .support-faq-trigger > svg { color: var(--support-teal); transform: rotate(180deg); }
+.support-page .support-faq-number {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  background: #f0f6f7;
+  color: #6f8795;
+  font-size: 10px;
+  font-weight: 800;
+}
+.support-page .support-faq-card.is-open .support-faq-number { background: #e4f7f2; color: #008e78; }
+.support-page .support-faq-question { font-size: 13px; font-weight: 750; line-height: 1.45; }
+.support-page .support-faq-answer { padding: 0 18px 16px 59px; }
+.support-page .support-faq-answer > p { margin: 0; color: var(--support-muted); font-size: 12.5px; line-height: 1.75; }
+.support-page .support-helpful {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  border-top: 1px solid #edf2f4;
+  padding-top: 11px;
+}
+.support-page .support-helpful > span { margin-right: auto; color: #81949e; font-size: 11px; }
+.support-page .support-helpful button {
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #e5edf0;
+  border-radius: 7px;
+  padding: 0 9px;
+  background: #fff;
+  color: #637b89;
+  font-size: 10px;
+  font-weight: 700;
+}
+.support-page .support-helpful button.is-selected { border-color: #a4dfd1; background: #eaf8f4; color: #008c76; }
+.support-page .support-empty-search,
+.support-page .support-no-requests {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  border: 1px dashed #dce7eb;
+  border-radius: 13px;
+  padding: 28px 18px;
+  color: #8aa0ac;
+  text-align: center;
+}
+.support-page .support-empty-search strong,
+.support-page .support-no-requests strong { color: var(--support-ink); font-size: 13px; }
+.support-page .support-empty-search span,
+.support-page .support-no-requests p { margin: 0; color: var(--support-muted); font-size: 11px; line-height: 1.5; }
+.support-page .support-empty-search button { margin-top: 4px; color: var(--support-teal); font-size: 12px; font-weight: 750; }
+.support-page .support-quick-help {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  border: 1px solid var(--support-border);
+  border-radius: 14px;
+  padding: 14px;
+  background: #f8fbfc;
+}
+.support-page .support-quick-help-title { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.support-page .support-quick-help-title > span { color: var(--support-ink); font-size: 13px; font-weight: 800; }
+.support-page .support-quick-help-title small { color: var(--support-muted); font-size: 10px; }
+.support-page .support-quick-help > button,
+.support-page .support-quick-help > a {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #e6eef1;
+  border-radius: 10px;
+  padding: 10px;
+  background: #fff;
+  color: var(--support-ink);
+  text-align: left;
+  text-decoration: none;
+}
+.support-page .support-quick-help > button > span:nth-child(2),
+.support-page .support-quick-help > a > span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
+.support-page .support-quick-help strong { font-size: 10px; font-weight: 800; line-height: 1.25; }
+.support-page .support-quick-help small { color: var(--support-muted); font-size: 9px; line-height: 1.3; }
+.support-page .support-quick-help > button > svg:last-child,
+.support-page .support-quick-help > a > svg:last-child { flex: 0 0 auto; margin-left: auto; color: #90a2ac; }
+.support-page .support-quick-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 8px;
+  background: #e8f7f3;
+  color: #00977f;
+}
+.support-page .support-form-card,
+.support-page .support-requests-card {
+  min-width: 0;
+  border: 1px solid var(--support-border);
+  border-radius: 16px;
+  padding: 20px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(1 52 94 / 5%);
+}
+.support-page .support-card-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 19px; }
+.support-page .support-card-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 12px;
+  background: #e8f7f3;
+  color: #00977f;
+}
+.support-page .support-card-heading h2 { margin: 4px 0 5px; color: var(--support-ink); font-size: 21px; font-weight: 850; letter-spacing: -.035em; line-height: 1.2; }
+.support-page .support-card-heading p { margin: 0; color: var(--support-muted); font-size: 11px; line-height: 1.55; }
+.support-page .support-form-card form { display: grid; gap: 9px; }
+.support-page .support-form-card .field-label { margin-top: 4px; color: #38566a; font-size: 11px; font-weight: 750; }
+.support-page .support-form-card input,
+.support-page .support-form-card textarea { border-color: #e0e9ed; border-radius: 9px; background: #fbfdfe; font-size: 12px; }
+.support-page .support-form-card textarea { min-height: 118px; resize: vertical; }
+.support-page .support-form-card form > button { width: 100%; min-height: 46px; justify-content: center; gap: 9px; margin-top: 5px; border-radius: 10px; background: var(--support-navy); color: #fff; font-size: 12px; font-weight: 800; }
+.support-page .support-form-note { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 2px; color: #82959f; font-size: 10px; }
+.support-page .support-requests-heading { align-items: center; margin-bottom: 16px; }
+.support-page .support-requests-heading > svg { color: #90a3ad; }
+.support-page .support-requests-heading h2 { font-size: 19px; }
+.support-page .support-requests-heading h2 span { color: var(--support-teal); }
+.support-page .support-ticket-list { display: grid; gap: 12px; }
+.support-page .support-ticket { min-width: 0; border: 1px solid #e8eef1; border-radius: 11px; padding: 12px; background: #fcfefe; }
+.support-page .support-ticket-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.support-page .support-ticket-top > strong { min-width: 0; color: var(--support-ink); font-size: 12px; line-height: 1.4; }
+.support-page .support-ticket-top .status-chip { flex: 0 0 auto; font-size: 9px; }
+.support-page .support-ticket-preview { display: -webkit-box; overflow: hidden; margin: 8px 0; color: var(--support-muted); font-size: 11px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.support-page .support-ticket-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #91a1aa; font-size: 10px; }
+.support-page .support-ticket-meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.support-page .support-ticket-discussion { display: grid; gap: 10px; margin-top: 12px; border-top: 1px solid #e8eef1; padding-top: 12px; }
+.support-page .support-ticket-discussion strong { color: #476174; font-size: 10px; }
+.support-page .support-ticket-discussion p { margin: 4px 0 0; color: var(--support-muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.support-page .support-ticket-reply { border-radius: 8px; padding: 10px; background: #edf8f5; }
+.support-page .support-ticket-waiting { color: #8b9ca5 !important; font-style: italic; }
+.support-page .support-ticket-action { display: inline-flex; align-items: center; gap: 6px; margin-top: 11px; color: var(--support-teal); font-size: 11px; font-weight: 800; }
+.support-page .support-ticket-action svg { transition: transform .18s ease; }
+.support-page .support-ticket-action:hover svg { transform: translateX(3px); }
+@media (max-width: 980px) {
+  .support-page .support-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, .8fr); gap: 16px; }
+  .support-page .support-quick-help { grid-template-columns: minmax(0, 1fr); }
+  .support-page .support-quick-help-title { grid-column: auto; }
+}
+@media (max-width: 767px) {
+  .support-page { gap: 16px; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .support-page .support-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .support-page .support-faq-column,
+  .support-page .support-side-column { gap: 14px; }
+  .support-page .support-mobile-search { display: flex; min-height: 46px; }
+  .support-page .support-search { display: none; }
+  .support-page .support-section-heading { align-items: end; }
+  .support-page .support-section-heading h2 { font-size: 20px; }
+  .support-page .support-faq-trigger { min-height: 60px; grid-template-columns: 26px minmax(0, 1fr) 18px; gap: 9px; padding: 12px; }
+  .support-page .support-faq-number { width: 25px; height: 25px; }
+  .support-page .support-faq-question { font-size: 12px; }
+  .support-page .support-faq-answer { padding: 0 13px 14px 47px; }
+  .support-page .support-helpful > span { flex-basis: 100%; }
+  .support-page .support-quick-help { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .support-page .support-quick-help-title { grid-column: auto; }
+  .support-page .support-quick-help > button,
+  .support-page .support-quick-help > a { min-height: 54px; }
+  .support-page .support-form-card,
+  .support-page .support-requests-card { border-radius: 14px; padding: 16px; }
+  .support-page .support-card-heading h2 { font-size: 19px; }
+  .support-page .support-form-card textarea { min-height: 108px; }
+}
+@media (max-width: 380px) {
+  .support-page .support-categories { gap: 6px; }
+  .support-page .support-categories button { min-height: 33px; padding: 0 11px; font-size: 11px; }
+  .support-page .support-form-card,
+  .support-page .support-requests-card { padding: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .support-page .support-categories button,
+  .support-page .support-faq-card,
+  .support-page .support-faq-trigger > svg,
+  .support-page .support-ticket-action svg { transition: none !important; }
+}
