@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Check } from "lucide-react";
+import "./processing.css";
 
 const STEPS = ["Sending your request", "Telling the worker", "Getting your booking ready"];
 
-export function BookingProcessing({ worker }: { worker?: string }) {
+export function BookingProcessing({ worker: _worker }: { worker?: string }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
     const t = [
@@ -31,10 +32,7 @@ export function BookingProcessing({ worker }: { worker?: string }) {
           </span>
         </div>
         <h2>Booking is processing</h2>
-        <p>
-          {worker ? `We are sending your request to ${worker}.` : "We are sending your request."}{" "}
-          Please keep this page open, it takes a few seconds.
-        </p>
+        <p>We are sending your request. Please keep this page open, it takes a few seconds.</p>
         <ol className="processing-steps">
           {STEPS.map((label, i) => (
             <li key={label} className={i < step ? "is-done" : i === step ? "is-now" : ""}>
