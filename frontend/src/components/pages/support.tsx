@@ -91,7 +91,7 @@ function categoryForQuestion(question: string): Exclude<Category, "All"> {
 export function SupportPage() {
   const { state, dispatch, anyBusy, businessFlowAccess } = useDemoState();
   const questions = (apiEnabled ? LIVE_QUESTIONS : QUESTIONS).filter(
-    (question) => businessFlowAccess || question.q !== "Why is my work post waiting for review?",
+    (question) => businessFlowAccess || question.q !== "Why is my job post waiting?",
   );
   const [open, setOpen] = useState(questions[0]?.q ?? "");
   const [subject, setSubject] = useState("");
@@ -152,7 +152,7 @@ export function SupportPage() {
           ? businessFlowAccess
             ? "Worker, customer and business support. Send a request, browse FAQs, or follow up on your tickets."
             : "Worker and customer support. Send a request, browse FAQs, or follow up on your tickets."
-          : "A few useful answers about the SaaraKaam prototype."
+          : "Worker and customer support. Send a request, browse FAQs, or follow up on your tickets."
       }
       wide
     >
@@ -226,7 +226,7 @@ export function SupportPage() {
                     {isOpen && (
                       <div className="support-faq-answer">
                         <p>
-                          {q === "Why is my work post waiting for review?" && !businessFlowAccess
+                          {q === "Why is my job post waiting?" && !businessFlowAccess
                             ? "The team reviews new work posts before they appear on your worker profile. Check your Activity page for updates."
                             : a}
                         </p>
@@ -273,7 +273,7 @@ export function SupportPage() {
                 <span>Still need help?</span>
                 <small>Choose the next best step</small>
               </div>
-              <button type="button" onClick={() => toast.info("Please use Send Request so our team can follow up with you.")}>
+              <button type="button" onClick={() => toast.info("Phone support is not available here. Send a request and our team will follow up.")}>
                 <span className="support-quick-icon"><MessageCircle size={17} /></span>
                 <span><strong>Call Support</strong><small>Request a callback</small></span>
                 <ArrowUpRight size={15} />
