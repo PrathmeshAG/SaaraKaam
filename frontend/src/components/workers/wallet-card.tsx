@@ -64,9 +64,10 @@ export function WalletCard() {
     (touched && n > 0 && (n < w.minWithdrawal || n > w.balance)) ||
     (upiTouched && Boolean(upi) && !UPI.test(upi.trim()));
   const payoutsNewestFirst = [...w.payouts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const withdrawalsPageCount = Math.max(1, Math.ceil(payoutsNewestFirst.length / 3));
+  const withdrawalsPageSize = 4;
+  const withdrawalsPageCount = Math.max(1, Math.ceil(payoutsNewestFirst.length / withdrawalsPageSize));
   const currentWithdrawalsPage = Math.min(withdrawalsPage, withdrawalsPageCount);
-  const visiblePayouts = payoutsNewestFirst.slice((currentWithdrawalsPage - 1) * 3, currentWithdrawalsPage * 3);
+  const visiblePayouts = payoutsNewestFirst.slice((currentWithdrawalsPage - 1) * withdrawalsPageSize, currentWithdrawalsPage * withdrawalsPageSize);
   const why = busy
     ? ""
     : problem ||
@@ -178,17 +179,6 @@ export function WalletCard() {
                 </span>
               </label>
             </div>
-            {n > 0 && (
-              <small className="wallet-note">
-                Payout fee: <strong>{formatINR(w.fee)}</strong>. You receive:{" "}
-                <strong>{formatINR(net)}</strong>.
-              </small>
-            )}
-            {why && (
-              <div className="worker-earn-withdraw-guidance">
-                <small className={`wallet-note ${showValidationError ? "is-bad" : "worker-earn-note-neutral"}`}>{why}</small>
-              </div>
-            )}
             {w.balance < w.minWithdrawal && w.minWithdrawal > 0 && (
               <div className="worker-earn-min-progress">
                 <span
@@ -201,18 +191,33 @@ export function WalletCard() {
                 />
               </div>
             )}
-            <Button
-              loading={busy}
-              disabled={!n || !upi.trim() || Boolean(problem)}
-              onClick={() => void submit()}
-            >
-              {busy ? "Sending request…" : "Withdraw Funds →"}
-            </Button>
-            <small className="wallet-note">
-              {w.auto && (w.autoMax ?? 0) > 0
-                ? `Withdrawals up to ${formatINR(w.autoMax ?? 0)} to a UPI ID we have paid you on before are sent by themselves, usually within a few minutes. A new UPI ID or a bigger amount is checked by our team first.`
-                : "Our team sends your money to your UPI ID after checking the request."}
-            </small>
+            <div className="worker-earn-withdraw-actions">
+              <div className="worker-earn-withdraw-copy">
+                {n > 0 && (
+                  <small className="wallet-note">
+                    Payout fee: <strong>{formatINR(w.fee)}</strong>. You receive:{" "}
+                    <strong>{formatINR(net)}</strong>.
+                  </small>
+                )}
+                {why && (
+                  <div className="worker-earn-withdraw-guidance">
+                    <small className={`wallet-note ${showValidationError ? "is-bad" : "worker-earn-note-neutral"}`}>{why}</small>
+                  </div>
+                )}
+                <small className="wallet-note">
+                  {w.auto && (w.autoMax ?? 0) > 0
+                    ? `Withdrawals up to ${formatINR(w.autoMax ?? 0)} to a UPI ID we have paid you on before are sent by themselves, usually within a few minutes. A new UPI ID or a bigger amount is checked by our team first.`
+                    : "Our team sends your money to your UPI ID after checking the request."}
+                </small>
+              </div>
+              <Button
+                loading={busy}
+                disabled={!n || !upi.trim() || Boolean(problem)}
+                onClick={() => void submit()}
+              >
+                {busy ? "Sending request…" : "Withdraw Funds →"}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
