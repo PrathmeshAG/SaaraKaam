@@ -220,7 +220,7 @@ export function WalletCard() {
       {true && (
         <section className="worker-dash-card wallet-history worker-earn-withdrawals" aria-label="Recent withdrawals">
           <div className="worker-earn-history-heading"><div><h3 className="wallet-panel-title">Recent withdrawals</h3><p>Your latest UPI payout activity</p></div><span>{payoutsNewestFirst.length}</span></div>
-          <ul className="wallet-payouts">
+          {visiblePayouts.length > 0 ? <ul className="wallet-payouts">
             {visiblePayouts.map((p) => (
               <li key={p.id}>
                 <span className="wallet-payout-meta">
@@ -228,12 +228,12 @@ export function WalletCard() {
                 </span>
                 <strong>
                   {formatINR(p.amount)}
-                  <small>{PAYOUT_TEXT[p.status] ?? p.status}</small>
+                  <small className={`worker-payout-status ${p.status === "Paid" ? "is-success" : p.status === "Rejected" ? "is-rejected" : "is-pending"}`}>{p.status === "Paid" ? "Success" : PAYOUT_TEXT[p.status] ?? p.status}</small>
                   {p.note && <small>{p.note}</small>}
                 </strong>
               </li>
             ))}
-          </ul>
+          </ul> : <p className="worker-earn-empty">Your completed and pending withdrawals will appear here.</p>}
           <div className="worker-earn-pagination" aria-label="Recent withdrawals pagination">
             <Button type="button" variant="outline" size="sm" disabled={currentWithdrawalsPage === 1} onClick={() => setWithdrawalsPage(currentWithdrawalsPage - 1)}>Previous</Button>
             <span aria-live="polite">Page {currentWithdrawalsPage} of {withdrawalsPageCount}</span>
