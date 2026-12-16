@@ -547,3 +547,96 @@
     grid-row: auto !important;
   }
 }
+
+
+/* Premium wallet-balance surface — scoped to the balance summary only. */
+.worker-dash-page .worker-earn-wallet .worker-earn-wallet-summary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(164 255 225 / 11%) 0%, transparent 48%),
+    linear-gradient(145deg, #0F6E5E 0%, #094A40 100%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    0 10px 24px rgb(5 54 45 / 20%);
+}
+.worker-dash-page .worker-earn-wallet .worker-earn-wallet-summary::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 12rem;
+  height: 12rem;
+  right: -5.5rem;
+  top: -7rem;
+  border: 1px solid rgb(255 255 255 / 7%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.2rem rgb(255 255 255 / 2%),
+    0 0 0 2.4rem rgb(255 255 255 / 1.5%);
+  pointer-events: none;
+}
+.worker-dash-page .worker-earn-wallet .worker-earn-wallet-visual {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: .85rem;
+  background: rgba(255,255,255,0.14);
+  color: #eafff7;
+  filter: none;
+  opacity: 1;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+}
+.worker-dash-page .worker-earn-wallet .worker-earn-wallet-visual .wallet-art {
+  display: block;
+  width: 1.35rem;
+  height: 1.35rem;
+  color: inherit;
+  stroke: currentColor;
+}
+.worker-dash-page .worker-earn-wallet .wallet-summary {
+  position: relative;
+  z-index: 1;
+}
+.worker-dash-page .worker-earn-wallet .wallet-summary h3 {
+  color: rgb(244 255 250 / 92%);
+  font-size: .86rem;
+  font-weight: 700;
+  letter-spacing: .005em;
+}
+.worker-dash-page .worker-earn-wallet .wallet-balance {
+  color: #fff;
+  font-size: clamp(1.7rem, 2.2vw, 2rem);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -.045em;
+  line-height: 1.08;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 10%);
+}
+.worker-dash-page .worker-earn-wallet .wallet-summary > small {
+  color: rgb(237 255 248 / 84%);
+  font-size: .71rem;
+  line-height: 1.5;
+}
+.worker-dash-page .worker-earn-wallet .wallet-held {
+  position: relative;
+  z-index: 1;
+  border-color: rgb(255 255 255 / 20%);
+  color: rgb(237 255 248 / 88%);
+}
+.worker-dash-page .worker-earn-wallet .wallet-held strong {
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .worker-dash-page .worker-earn-wallet .worker-earn-wallet-visual {
+    flex-basis: 2.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
