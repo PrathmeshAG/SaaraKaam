@@ -112,3 +112,12 @@
 .rc-close { margin: 0; color: #5b6b7a; font-size: .74rem; text-align: center; }
 .rc-close button { color: #35516e; cursor: pointer; }
 .rc-close button:hover { text-decoration: underline; }
+
+/* Ticket look: dotted tear line with a half-round notch on each side */
+.rc-tear { position: relative; height: 18px; background: #f4fbf8; }
+.rc-tear::before, .rc-tear::after { content: ""; position: absolute; top: 0; width: 18px; height: 18px; border-radius: 50%; background: #333; }
+.rc-tear::before { left: -9px; }
+.rc-tear::after { right: -9px; }
+.rc-tear { background-image: repeating-linear-gradient(90deg, #b8c9c4 0 5px, transparent 5px 10px); background-size: calc(100% - 36px) 1.5px; background-position: center; background-repeat: no-repeat; }
+.rc-logo img { object-fit: contain; }
+@media print { .rc-tear::before, .rc-tear::after { display: none; } }
