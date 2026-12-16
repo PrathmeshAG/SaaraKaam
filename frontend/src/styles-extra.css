@@ -3191,14 +3191,26 @@
 }
 
 
-/* Sign-out confirmation: keep the dialog within the mobile viewport. */
+/* Sign-out confirmation: anchor the card to the viewport, not the Radix 50% transform. */
 .signout-confirm-dialog {
-  box-sizing: border-box;
-  width: min(440px, calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
-  min-width: 0;
+  position: fixed !important;
+  top: 50% !important;
+  left: 16px !important;
+  right: 16px !important;
+  width: calc(100% - 32px) !important;
+  max-width: 420px !important;
+  min-width: 0 !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+  transform: translateY(-50%) !important;
   padding: 24px;
   overflow-wrap: anywhere;
+  z-index: 1001 !important;
+}
+body:has(.signout-confirm-dialog) [data-radix-dialog-overlay] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000 !important;
 }
 .signout-confirm-dialog [data-radix-dialog-title] {
   min-width: 0;
@@ -3213,9 +3225,11 @@
 }
 @media (max-width: 640px) {
   .signout-confirm-dialog {
-    width: calc(100vw - 32px);
-    max-width: calc(100vw - 32px);
-    margin: 0;
+    left: 16px !important;
+    right: 16px !important;
+    width: calc(100% - 32px) !important;
+    max-width: 420px !important;
+    margin: 0 auto !important;
     padding: 24px 20px 20px;
     border-radius: 18px;
   }
@@ -3235,7 +3249,6 @@
     white-space: normal;
   }
 }
-
 .signout-confirm-dialog > button {
   position: absolute;
   top: 12px;
