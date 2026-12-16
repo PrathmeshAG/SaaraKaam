@@ -326,6 +326,7 @@ export function ConfirmDialog({
   onConfirm,
   destructive = false,
   loading,
+  className,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -336,10 +337,11 @@ export function ConfirmDialog({
   destructive?: boolean;
   /** When given, the dialog stays open and shows a spinner while true instead of closing at once. */
   loading?: boolean;
+  className?: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="notranslate" translate="no">
+      <DialogContent className={`notranslate ${className ?? ""}`} translate="no">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

@@ -210,6 +210,7 @@ export function SettingsPage() {
       <ConfirmDialog
         open={dialog === "signout"}
         onOpenChange={(open) => !open && setDialog(null)}
+        className="w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] sm:max-w-lg"
         title={apiEnabled ? "Sign out?" : "End this demo session?"}
         description={
           apiEnabled
