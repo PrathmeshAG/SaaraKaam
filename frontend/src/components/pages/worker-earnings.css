@@ -12,29 +12,104 @@
 .worker-earn-heading { margin: 0 0 .15rem; }
 .worker-earn-heading h2 { margin: 0; color: #01345e; font-size: clamp(1.35rem, 2.2vw, 1.8rem); font-weight: 850; letter-spacing: -.035em; }
 .worker-earn-heading p { margin: .25rem 0 0; color: hsl(var(--muted-foreground)); font-size: .84rem; }
-.worker-earn-wallet-grid { grid-template-columns: minmax(15rem, .82fr) minmax(0, 1.35fr); gap: 1rem; }
-.worker-earn-wallet-summary { border: 1px solid rgb(1 197 165 / 28%); background: linear-gradient(145deg, #e8fbf5, #f5fffb); }
-.worker-earn-wallet .wallet-balance { color: #087b68; }
-.worker-earn-wallet .wallet-withdraw { border: 1px solid hsl(var(--border)); border-radius: 1.1rem; background: hsl(var(--card)); }
+
+/* Keep the balance and withdrawal panels in one balanced desktop row. */
+.worker-earn-wallet {
+  width: 100%;
+  min-width: 0;
+}
+.worker-earn-wallet-grid {
+  display: grid;
+  grid-template-columns: minmax(15rem, .78fr) minmax(0, 1.22fr);
+  align-items: stretch;
+  gap: .9rem;
+}
+.worker-earn-wallet-summary {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  min-width: 0;
+  padding: 1.1rem;
+  border: 1px solid rgb(1 197 165 / 28%);
+  border-radius: 1.1rem;
+  background: linear-gradient(145deg, #e8fbf5, #f5fffb);
+}
+.worker-earn-wallet-visual {
+  flex: 0 0 3.25rem;
+  width: 3.25rem;
+  height: 3.25rem;
+}
+.worker-earn-wallet .wallet-summary { min-width: 0; }
+.worker-earn-wallet .wallet-summary h3 { margin: 0 0 .3rem; color: #01345e; font-size: .88rem; font-weight: 750; }
+.worker-earn-wallet .wallet-balance { margin: 0; color: #087b68; font-size: clamp(1.65rem, 2.5vw, 2.15rem); line-height: 1.1; font-weight: 850; letter-spacing: -.04em; }
+.worker-earn-wallet .wallet-summary > small { display: block; margin-top: .45rem; color: #55736d; font-size: .7rem; line-height: 1.45; }
+.worker-earn-wallet .wallet-held { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .75rem; margin-top: .65rem; padding-top: .55rem; border-top: 1px solid rgb(1 123 104 / 15%); font-size: .72rem; }
+.worker-earn-wallet .wallet-held strong { color: #087b68; }
+.worker-earn-wallet .wallet-withdraw {
+  min-width: 0;
+  padding: 1.05rem 1.15rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.1rem;
+  background: hsl(var(--card));
+}
+.worker-earn-withdraw-heading { margin-bottom: .75rem; }
 .worker-earn-withdraw-heading p,
-.worker-earn-history-heading p { margin: -.45rem 0 .85rem; color: hsl(var(--muted-foreground)); font-size: .76rem; }
-.worker-earn-wallet .wallet-form > button { width: 100%; min-height: 2.8rem; background: #01345e; color: white; font-weight: 750; }
+.worker-earn-history-heading p { margin: .2rem 0 0; color: hsl(var(--muted-foreground)); font-size: .76rem; }
+.worker-earn-wallet .wallet-panel-title { margin: 0; color: #01345e; font-size: 1rem; font-weight: 800; }
+.worker-earn-wallet .wallet-form { display: grid; gap: .65rem; min-width: 0; }
+.worker-earn-fields-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: .75rem; }
+.worker-earn-amount-field { min-width: 0; }
+.worker-earn-wallet .wallet-field { display: grid; gap: .35rem; min-width: 0; }
+.worker-earn-wallet .wallet-label { font-size: .74rem; font-weight: 700; }
+.worker-earn-wallet .wallet-box { min-width: 0; }
+.worker-earn-wallet .wallet-box input { min-width: 0; width: 100%; }
+.worker-earn-wallet .wallet-all { margin-top: .35rem; font-size: .7rem; }
+.worker-earn-wallet .wallet-note { display: block; margin: 0; font-size: .7rem; line-height: 1.45; }
+.worker-earn-wallet .worker-earn-withdraw-guidance { margin-top: -.2rem; }
+.worker-earn-wallet .worker-earn-min-progress { margin-top: -.25rem; }
+.worker-earn-wallet .wallet-form > button { width: 100%; min-height: 2.65rem; background: #01345e; color: white; font-weight: 750; }
 .worker-earn-wallet .wallet-form > button:hover { background: #06466f; }
+
 .worker-earn-withdrawals,
-.worker-earn-payments { min-width: 0; height: 100%; border: 1px solid hsl(var(--border)); border-radius: 1.1rem; padding: 1.1rem; background: hsl(var(--card)); box-shadow: 0 8px 24px rgb(1 35 62 / 5%); }
+.worker-earn-payments {
+  min-width: 0;
+  height: 100%;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.1rem;
+  padding: 1rem 1.1rem;
+  background: hsl(var(--card));
+  box-shadow: 0 8px 24px rgb(1 35 62 / 5%);
+}
 .worker-earn-withdrawals .wallet-panel-title { margin: 0; color: #01345e; font-size: 1rem; font-weight: 800; }
-.worker-earn-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-.worker-earn-history-heading p { margin: .2rem 0 .8rem; }
+.worker-earn-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: .25rem; }
 .worker-earn-history-heading > span,
 .worker-earn-payments .worker-dash-section-heading > span { display: grid; min-width: 1.8rem; height: 1.8rem; place-items: center; border-radius: 999px; background: rgb(1 197 165 / 12%); color: #087b68; font-size: .75rem; font-weight: 800; }
 .worker-earn-withdrawals .wallet-payouts { margin: 0; padding: 0; list-style: none; }
-.worker-earn-withdrawals .wallet-payouts li { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; padding: .8rem 0; border-bottom: 1px solid hsl(var(--border)); }
+.worker-earn-withdrawals .wallet-payouts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8.5rem, auto);
+  align-items: center;
+  gap: .75rem 1rem;
+  padding: .7rem 0;
+  border-bottom: 1px solid hsl(var(--border));
+}
 .worker-earn-withdrawals .wallet-payouts li:last-child { border-bottom: 0; }
-.worker-earn-withdrawals .wallet-payouts li strong { display: grid; justify-items: end; gap: .3rem; white-space: nowrap; }
+.worker-earn-withdrawals .wallet-payout-meta { min-width: 0; overflow-wrap: anywhere; color: hsl(var(--muted-foreground)); font-size: .76rem; line-height: 1.45; }
+.worker-earn-withdrawals .wallet-payouts li strong { display: grid; justify-items: end; gap: .2rem; min-width: 0; text-align: right; white-space: normal; }
+.worker-earn-withdrawals .wallet-payouts li strong > small { max-width: 100%; overflow-wrap: anywhere; font-size: .7rem; font-weight: 500; }
 .worker-earn-empty { margin: .25rem 0; border-radius: .75rem; padding: .9rem; background: hsl(var(--muted) / .45); color: hsl(var(--muted-foreground)); font-size: .8rem; }
+.worker-earn-pagination { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .55rem; }
+.worker-earn-pagination > span { color: hsl(var(--muted-foreground)); font-size: .72rem; }
 .worker-earn-payments .worker-dash-section-heading h2 { color: #01345e; font-size: 1rem; font-weight: 800; }
 .worker-earn-payments .earn-amount { color: #087b68; }
 .worker-earn-payments .worker-earn-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+
+@media (max-width: 900px) and (min-width: 761px) {
+  .worker-earn-wallet-grid { grid-template-columns: minmax(13rem, .72fr) minmax(0, 1.28fr); gap: .7rem; }
+  .worker-earn-wallet-summary { padding: .9rem; gap: .65rem; }
+  .worker-earn-wallet .wallet-withdraw { padding: .9rem; }
+  .worker-earn-fields-row { gap: .55rem; }
+}
 @media (max-width: 760px) {
   .worker-earn-section { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
   .worker-earn-section > .worker-earn-heading,
@@ -43,13 +118,15 @@
   .worker-earn-section > .worker-earn-payments,
   .worker-earn-section > .worker-earn-stats,
   .worker-earn-section > .worker-earn-info-note { grid-column: 1; }
-  .worker-earn-wallet-grid { grid-template-columns: minmax(0, 1fr); }
-  .worker-earn-wallet-summary { align-items: flex-start; }
+  .worker-earn-wallet-grid { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .worker-earn-wallet-summary { align-items: flex-start; padding: .95rem; }
   .worker-earn-wallet-visual { flex-basis: 3.5rem; width: 3.5rem; height: 3.5rem; }
+  .worker-earn-fields-row { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .worker-earn-wallet .wallet-withdraw { padding: .95rem; }
   .worker-earn-withdrawals, .worker-earn-payments { padding: .9rem; }
-  .worker-earn-withdrawals .wallet-payouts li { gap: .5rem; }
-  .worker-earn-withdrawals .wallet-payout-meta { overflow-wrap: anywhere; font-size: .7rem; }
-  .worker-earn-pagination { display: flex; justify-content: space-between; gap: .35rem; }
+  .worker-earn-withdrawals .wallet-payouts li { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+  .worker-earn-withdrawals .wallet-payout-meta { font-size: .7rem; }
+  .worker-earn-pagination { gap: .35rem; }
   .worker-earn-pagination button { min-height: 2rem; padding-inline: .6rem; font-size: .72rem; }
   .worker-earn-payments .worker-earn-row { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
