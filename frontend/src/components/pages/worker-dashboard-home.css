@@ -113,3 +113,11 @@
 .worker-dash-home-edit-profile:hover { background: #064b3e !important; }
 .worker-dash-home-alert { border-color: #f0c8ce !important; background: #fff1f2 !important; color: #8d2735 !important; }
 .worker-dash-home-verification > * { border-color: #c6e9d5 !important; background: #effaf3 !important; color: #175d42 !important; }
+
+.worker-dash-home-view .worker-dash-home-plan-progress {
+  height: .42rem; margin: .45rem 0 .65rem; overflow: hidden; border-radius: 999px; background: #e8f0eb;
+}
+.worker-dash-home-view .worker-dash-home-plan-progress > span {
+  display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0b765d, #53b98d);
+  transition: width .2s ease;
+}
