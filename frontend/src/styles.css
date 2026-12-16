@@ -9169,7 +9169,7 @@ html {
     max-width: 100% !important;
     max-height: 88dvh;
     overflow-y: auto;
-    transform: none !important;
+    /* Tailwind centres dialogs with `translate`. Do not add `transform` here: the CSS minifier merges the two and drops the reset. */
     translate: none !important;
     border-radius: 22px 22px 0 0 !important;
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
