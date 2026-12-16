@@ -449,3 +449,13 @@
     padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Mobile booking sheet: full width, with the step buttons spanning the sheet. */
+@media (max-width: 767px) {
+  .wp-redesign .worker-profile-booking.is-open { border: 0; border-radius: 22px 22px 0 0; }
+  .wp-redesign .worker-profile-booking.is-open .booking-form-shell .wizard-nav { width: auto; margin-inline: -18px; }
+}
+
+/* Price summary on the review step: one tidy box, total row inside the border. */
+.wp-redesign .worker-profile-booking .booking-form-shell .price-breakdown { overflow: hidden; padding: 0; border: 1px solid var(--wp-border); border-radius: 14px; }
+.wp-redesign .worker-profile-booking .booking-form-shell .price-breakdown > div { margin: 0; padding: 10px 12px; border-radius: 0; }
