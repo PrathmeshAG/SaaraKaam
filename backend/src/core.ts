@@ -676,7 +676,7 @@ export class Core {
       Number.isFinite(f.lat) && Number.isFinite(f.lng);
     const base = this.workers.all().filter((w) =>
       w.accepting && w.leadCredits >= 1 && (!f.trade || w.trade === f.trade) &&
-      (hasPoint || !city || w.city.trim().toLowerCase() === city.trim())
+      (hasPoint || !city || w.city.trim().toLowerCase() === city.trim() || w.travel?.mode === "nearby" || w.travel?.mode === "anywhere")
     );
     const matches = hasPoint
       ? base.map((worker) => ({
@@ -693,12 +693,7 @@ export class Core {
         ...(fit.kind !== "none" ? { matchKind: fit.kind } : {}),
         ...(fit.minOrder > 0 ? { matchMinOrder: fit.minOrder } : {}),
       }));
-    const matchingCount = hasPoint
-      ? ranked.length
-      : f.city && f.trade
-        ? (await this.store.query<WorkerDoc>("workers", { where: [["trade", "==", f.trade]] }))
-            .filter((w) => serveability(w, f.city!, 0).ok).length
-        : ranked.length;
+    const matchingCount = ranked.length;
     return { version: this.workers.version, items: ranked, matchingCount };
   }
   /** One worker. Phone and social links only reach the owner, or a customer with a paid booking. */
