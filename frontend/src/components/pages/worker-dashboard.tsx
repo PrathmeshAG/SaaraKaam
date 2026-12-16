@@ -43,6 +43,7 @@ import {
   showTestAlert,
 } from "@/lib/push";
 import { WalletCard } from "@/components/workers/wallet-card";
+import "./worker-earnings.css";
 import { formatINR, isDemoPhone } from "@/lib/sabkaam";
 import { leadsLeft, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
@@ -360,7 +361,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
           return (
             <section className="worker-dash-card worker-earn-section">
               <div className="worker-earn-heading">
-                <SectionHeading title="Earnings" />
+                <div><h2>Earnings &amp; Payouts</h2><p>Worker dashboard / Earnings</p></div>
               </div>
               <WalletCard />
               <section className="worker-earn-payments" aria-label="Visit charge payments">
