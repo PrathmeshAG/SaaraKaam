@@ -490,6 +490,8 @@ export class Core {
       try {
         await this.store.update("users", id, { rev });
       } catch {
+        this.userCache.drop(id);
+        this.syncUserCache.drop(id);
         continue; // the person was removed
       }
       if (current) {
