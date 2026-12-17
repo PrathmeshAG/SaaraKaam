@@ -55,6 +55,33 @@ import { isNetworkError } from "@/lib/api";
 import { shouldHydrateFromStorage } from "@/lib/store";
 
 const STORAGE_KEY = "sab-kaam-prototype-v3";
+
+export function isServerOwnedAction(action: Action): boolean {
+  switch (action.type) {
+    case "apply": case "withdrawApplication": case "advanceApplication": case "respondInterview":
+    case "inviteApplicant": case "decideApplicant": case "publishListing": case "publishJob":
+    case "closeListing": case "moderateListing": case "startConversation": case "sendMessage":
+    case "readConversation": case "reviewShop": case "fileReport": case "submitTicket":
+    case "updateReport": case "answerTicket": case "addCategory": case "renameCategory":
+    case "setCategoryEnabled": case "resolveSuggestion": case "submitVerification":
+    case "createBooking": case "confirmPayment": case "workerRespondBooking": case "respondRequest":
+    case "verifyVisit": case "workerQuote": case "respondQuote": case "rejectVisit":
+    case "leftForVisit": case "reportNotHome": case "answerNotHome": case "startWork":
+    case "markDone": case "raiseIssue": case "rescheduleBooking": case "rateBooking":
+    case "saveWorker": case "setWorkerAccepting": case "setWorkerSchedule":
+    case "subscribePro": case "buyWorkerPlan": case "buyLeadPack": case "applyReferralCode":
+      return true;
+    case "setBookingStatus": return action.actor !== "admin" && action.status === "Cancelled";
+    case "confirmDone": return action.actor !== "admin" && action.actor !== "auto";
+    default: return false;
+  }
+}
+export function sanitizeForMode(data: unknown, live = apiEnabled): Partial<AppState> {
+  const saved = sanitizeSaved(data);
+  return live ? { ...saved, bookings: [], workRequests: [] } : saved;
+}
+export const shouldRunDemoAutoAccept = (live = apiEnabled) => !live;
+
 /** How long a simulated worker takes to accept a paid booking. Replaced by the real worker's reply later. */
 export const DEMO_REPLY_MS = 7000;
 /** Real people's data that only staff load must not stay in the browser's storage. */
@@ -164,7 +191,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) dispatch({ type: "hydrate", data: sanitizeSaved(JSON.parse(saved)) });
+      if (saved) dispatch({ type: "hydrate", data: sanitizeForMode(JSON.parse(saved)) });
     } catch {
       try {
         window.localStorage.removeItem(STORAGE_KEY);
@@ -206,7 +233,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue || !shouldHydrateFromStorage(apiEnabled, getToken())) return;
       try {
-        dispatch({ type: "hydrate", data: sanitizeSaved(JSON.parse(e.newValue)) });
+        dispatch({ type: "hydrate", data: sanitizeForMode(JSON.parse(e.newValue)) });
       } catch {
         /* ignore a half-written value */
       }
@@ -231,7 +258,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     .map((b) => b.id)
     .join(",");
   useEffect(() => {
-    if (!ready || !requestedKey || serverMode()) return;
+    if (!ready || !requestedKey || !shouldRunDemoAutoAccept()) return;
     const timers = requestedKey.split(",").map((id) =>
       window.setTimeout(() => {
         const booking = stateRef.current.bookings.find((b) => b.id === id);
