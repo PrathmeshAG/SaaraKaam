@@ -63,7 +63,7 @@ describe("payout fee presentation", () => {
     expect(preview.textContent).toContain("₹11.8");
     expect(preview.textContent).toContain("You receive:");
     expect(preview.textContent).toContain("₹488.2");
-    const withdraw = screen.getByRole("button", { name: "Withdraw" });
+    const withdraw = screen.getByRole("button", { name: "Withdraw Funds →" });
     expect(Boolean(preview.compareDocumentPosition(withdraw) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 

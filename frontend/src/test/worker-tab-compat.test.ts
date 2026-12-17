@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { normalizeWorkerTab, WORKER_TABS } from "@/components/pages/worker-dashboard";
 
 describe("worker dashboard tab compatibility", () => {
-  it("exposes the seven canonical dashboard tabs", () => {
-    expect(WORKER_TABS).toEqual(["home", "jobs", "time", "pro", "settings", "profile", "earnings"]);
+  it("exposes the eight canonical dashboard tabs", () => {
+    expect(WORKER_TABS).toEqual(["home", "jobs", "time", "pro", "settings", "rules", "profile", "earnings"]);
   });
 
   it.each([
     ["requests", "home"],
     ["completed", "jobs"],
     ["alerts", "settings"],
-    ["rules", "settings"],
+    ["rules", "rules"],
   ])("maps legacy tab %s to %s", (legacy, current) => {
     expect(normalizeWorkerTab(legacy)).toBe(current);
   });
