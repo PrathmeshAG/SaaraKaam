@@ -157,6 +157,7 @@ describe("worker contact privacy", () => {
     const worker = await s.login("9760000004");
     const created = await s.call("PUT", "/me/worker", worker.token, {
       trade: "plumber",
+      city: "Nagpur",
       contact: { phone: "9760000004", whatsapp: "9760000004" },
     });
     expect(created.status).toBe(200);
