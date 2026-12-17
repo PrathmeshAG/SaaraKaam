@@ -55,6 +55,33 @@ import { isNetworkError } from "@/lib/api";
 import { shouldHydrateFromStorage } from "@/lib/store";
 
 const STORAGE_KEY = "sab-kaam-prototype-v3";
+
+export function isServerOwnedAction(action: Action): boolean {
+  switch (action.type) {
+    case "apply": case "withdrawApplication": case "advanceApplication": case "respondInterview":
+    case "inviteApplicant": case "decideApplicant": case "publishListing": case "publishJob":
+    case "closeListing": case "moderateListing": case "startConversation": case "sendMessage":
+    case "readConversation": case "reviewShop": case "fileReport": case "submitTicket":
+    case "updateReport": case "answerTicket": case "addCategory": case "renameCategory":
+    case "setCategoryEnabled": case "resolveSuggestion": case "submitVerification":
+    case "createBooking": case "confirmPayment": case "workerRespondBooking": case "respondRequest":
+    case "verifyVisit": case "workerQuote": case "respondQuote": case "rejectVisit":
+    case "leftForVisit": case "reportNotHome": case "answerNotHome": case "startWork":
+    case "markDone": case "raiseIssue": case "rescheduleBooking": case "rateBooking":
+    case "saveWorker": case "setWorkerAccepting": case "setWorkerSchedule":
+    case "subscribePro": case "buyWorkerPlan": case "buyLeadPack": case "applyReferralCode":
+      return true;
+    case "setBookingStatus": return action.actor !== "admin" && action.status === "Cancelled";
+    case "confirmDone": return action.actor !== "admin" && action.actor !== "auto";
+    default: return false;
+  }
+}
+export function sanitizeForMode(data: unknown, live = apiEnabled): Partial<AppState> {
+  const saved = sanitizeSaved(data);
+  return live ? { ...saved, bookings: [], workRequests: [] } : saved;
+}
+export const shouldRunDemoAutoAccept = (live = apiEnabled) => !live;
+
 /** How long a simulated worker takes to accept a paid booking. Replaced by the real worker's reply later. */
 export const DEMO_REPLY_MS = 7000;
 /** Real people's data that only staff load must not stay in the browser's storage. */
@@ -164,7 +191,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) dispatch({ type: "hydrate", data: sanitizeSaved(JSON.parse(saved)) });
+      if (saved) dispatch({ type: "hydrate", data: sanitizeForMode(JSON.parse(saved)) });
     } catch {
       try {
         window.localStorage.removeItem(STORAGE_KEY);
@@ -206,7 +233,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue || !shouldHydrateFromStorage(apiEnabled, getToken())) return;
       try {
-        dispatch({ type: "hydrate", data: sanitizeSaved(JSON.parse(e.newValue)) });
+        dispatch({ type: "hydrate", data: sanitizeForMode(JSON.parse(e.newValue)) });
       } catch {
         /* ignore a half-written value */
       }
@@ -231,7 +258,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
     .map((b) => b.id)
     .join(",");
   useEffect(() => {
-    if (!ready || !requestedKey || serverMode()) return;
+    if (!ready || !requestedKey || !shouldRunDemoAutoAccept()) return;
     const timers = requestedKey.split(",").map((id) =>
       window.setTimeout(() => {
         const booking = stateRef.current.bookings.find((b) => b.id === id);
@@ -245,6 +272,22 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   // ---------- real server (only when VITE_API_URL is set and the person signed in with an OTP) ----------
   const revRef = useRef(0);
   const pulling = useRef(false);
+  const sessionExpiryHandled = useRef(false);
+  const expireSession = useCallback((error: unknown, requestToken = getToken()) => {
+    if ((error as { status?: number })?.status !== 401 || !requestToken || getToken() !== requestToken || sessionExpiryHandled.current) return false;
+    sessionExpiryHandled.current = true;
+    setToken("");
+    setBusinessFlowAccess(false);
+    revRef.current = 0;
+    rawDispatch({ type: "serverSignOut" });
+    toast.error("Session expired, please sign in again");
+    void import("@/lib/firebase-auth").then((m) => m.firebaseSignOut()).catch(() => {});
+    if (window.location.pathname !== "/welcome") {
+      const next = window.location.pathname + window.location.search;
+      window.location.assign("/welcome?next=" + encodeURIComponent(next));
+    }
+    return true;
+  }, []);
   const pull = useCallback(async (force = false) => {
     const tokenAtRequest = getToken();
     if (!apiEnabled || !tokenAtRequest || pulling.current) return;
@@ -259,48 +302,41 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         rawDispatch({ type: "serverSync", snapshot: res as ServerSnapshot });
       }
     } catch (e) {
-      if ((e as { status?: number }).status === 401 && getToken() === tokenAtRequest) {
-        setToken("");
-        setBusinessFlowAccess(false);
-        revRef.current = 0;
-      }
+      expireSession(e, tokenAtRequest);
     } finally {
       pulling.current = false;
     }
-  }, []);
+  }, [expireSession]);
   const loadWorkers = useCallback(async () => {
     if (!apiEnabled) return;
+    const tokenAtRequest = getToken();
     try {
       // Load the same public directory for every account. The page applies its selected browse
       // city locally; filtering by the signed-in account's home city hid workers in other cities.
       const res = await api<{ workers: Worker[] }>("/workers");
       rawDispatch({ type: "serverWorkers", workers: res.workers });
-    } catch {
-      /* keep what is on screen */
-    }
-  }, []);
+    } catch (e) { expireSession(e, tokenAtRequest); }
+  }, [expireSession]);
   const loadModules = useCallback(async () => {
     if (!apiEnabled) return;
     for (const m of clientModules) {
       if (!m.load) continue;
+      const tokenAtRequest = getToken();
       try {
         const data = await m.load();
         if (m.name === "jobs") setBusinessFlowAccess(true);
         rawDispatch({ type: "serverLoad", name: m.name, data });
-      } catch {
-        /* keep what is on screen */
-      }
+      } catch (e) { expireSession(e, tokenAtRequest); }
     }
-  }, []);
+  }, [expireSession]);
   const loadSettings = useCallback(async () => {
     if (!apiEnabled) return;
+    const tokenAtRequest = getToken();
     try {
       const res = await api<{ settings: AdminSettings }>("/settings");
       rawDispatch({ type: "serverSettings", settings: res.settings });
-    } catch {
-      /* keep what is on screen */
-    }
-  }, []);
+    } catch (e) { expireSession(e, tokenAtRequest); }
+  }, [expireSession]);
   useEffect(() => {
     if (!ready || !apiEnabled) return;
     void loadWorkers();
@@ -342,6 +378,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       void loadModules();
     }, 180000);
     const onToken = () => {
+      if (getToken()) sessionExpiryHandled.current = false;
       setBusinessFlowAccess(false);
       revRef.current = 0;
       void pull(true);
@@ -398,6 +435,14 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         void import("@/lib/firebase-auth").then((m) => m.firebaseSignOut()).catch(() => {});
         return;
       }
+      if (apiEnabled && !getToken() && !getAdminToken() && isServerOwnedAction(action)) {
+        toast.info("Please sign in first", { description: "Sign in again to continue." });
+        if (window.location.pathname !== "/welcome") {
+          const next = window.location.pathname + window.location.search;
+          window.location.assign("/welcome?next=" + encodeURIComponent(next));
+        }
+        return;
+      }
       if (!serverMode() && getAdminToken() === "") return rawDispatch(action);
       const own = stateRef.current.workers.find((w) => w.ownerId === "u-you")?.id;
       const key = `${action.type}:${(action as { id?: string }).id ?? ""}`;
@@ -429,6 +474,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
           return Promise.all([pull(true), pullAdmin()]);
         })
         .catch((e) => {
+          if (expireSession(e)) return;
           if (paid && isNetworkError(e)) {
             toast.error("Payment received, but not confirmed yet", {
               description:
@@ -442,7 +488,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         })
         .finally(release);
     },
-    [pull, pullAdmin],
+    [pull, pullAdmin, expireSession],
   );
 
   useEffect(() => installErrorReporter(), []);
@@ -455,6 +501,14 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       });
     /** Posting, applying, booking and chatting need a signed-in account. Browsing never does. */
     const needLogin = () => {
+      if (apiEnabled && !getToken()) {
+        toast.info("Please sign in first", { description: "Sign in again to continue." });
+        if (window.location.pathname !== "/welcome") {
+          const next = window.location.pathname + window.location.search;
+          window.location.assign("/welcome?next=" + encodeURIComponent(next));
+        }
+        return true;
+      }
       if (stateRef.current.signedIn) return false;
       toast.info("Please sign in first", { description: "Sign in with Google to continue." });
       if (typeof window !== "undefined") {
@@ -566,15 +620,29 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       dispatch: dispatchSmart,
       saveWorker: async (worker, govId) => {
         const action: Action = { type: "saveWorker", worker, at: nowIso(), ...(govId ? { govId } : {}) };
+        if (apiEnabled && !getToken()) {
+          toast.info("Please sign in first", { description: "Sign in again to continue." });
+          if (window.location.pathname !== "/welcome") {
+            const next = window.location.pathname + window.location.search;
+            window.location.assign("/welcome?next=" + encodeURIComponent(next));
+          }
+          return;
+        }
         if (!serverMode() && getAdminToken() === "") {
           rawDispatch(action);
           return;
         }
         const own = stateRef.current.workers.find((w) => w.ownerId === "u-you")?.id;
-        const handled = await sendToServer(action, own, {
-          state: stateRef.current,
-          admin: getAdminToken() !== "",
-        });
+        let handled: boolean;
+        try {
+          handled = await sendToServer(action, own, {
+            state: stateRef.current,
+            admin: getAdminToken() !== "",
+          });
+        } catch (e) {
+          expireSession(e);
+          throw e;
+        }
         if (!handled) rawDispatch(action);
         // Read the authoritative snapshot directly after the write. The background poll
         // can already be in flight; pull(true) would otherwise return early and leave
