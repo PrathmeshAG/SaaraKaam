@@ -2,11 +2,20 @@ import { buildApp } from "../src/app-builder.js";
 import { devVerifier } from "../src/auth.js";
 import { Core } from "../src/core.js";
 import { config } from "../src/config.js";
+import { CITIES } from "../src/shared/geo.js";
 import { FirestoreStore } from "../src/store/firestore.js";
 import { MemoryStore } from "../src/store/memory.js";
 import { FakeFirestore } from "./fake-firestore.js";
 
 export type Kind = "memory" | "firestore";
+
+/** Registration now needs a map pin: fixtures that only name a city get that city's centre. */
+function withCityPin<T>(input: T): T {
+  const w = input as { city?: string; lat?: number; lng?: number } | undefined;
+  if (!w?.city || w.lat !== undefined || w.lng !== undefined) return input;
+  const at = CITIES.find((c) => c.name === w.city);
+  return at ? ({ ...w, lat: at.lat, lng: at.lng } as T) : input;
+}
 
 export async function setup(kind: Kind = "memory") {
   // Existing integration tests assume the feature is enabled; access-denial behavior is tested separately.
@@ -15,12 +24,17 @@ export async function setup(kind: Kind = "memory") {
   const clock = { t: Date.parse("2026-10-27T10:00:00+05:30") };
   const core = new Core(store, () => new Date(clock.t).toISOString());
   await core.init();
+  const saveWorker = core.saveWorker.bind(core);
+  core.saveWorker = ((id: string, input: never, ...rest: never[]) =>
+    (saveWorker as (...a: unknown[]) => unknown)(id, withCityPin(input), ...rest)) as typeof core.saveWorker;
   const app = buildApp(core, devVerifier);
   const call = async (method: string, url: string, token: string | null, payload?: unknown) => {
     const res = await app.inject({
       method: method as "GET",
       url,
-      ...(payload !== undefined ? { payload: payload as object } : {}),
+      ...(payload !== undefined
+        ? { payload: (method === "PUT" && url === "/me/worker" ? withCityPin(payload) : payload) as object }
+        : {}),
       headers: token ? { authorization: `Bearer ${token}` } : {},
     });
     return { status: res.statusCode, body: (res.body ? res.json() : {}) as Record<string, any> };
@@ -37,6 +51,7 @@ export async function setup(kind: Kind = "memory") {
 
 
 /** A tiny valid-looking PDF, enough for the type check. */
+// A tiny valid-looking PDF, enough for the type check.
 export const PDF_B64 = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF").toString("base64");
 type Caller = { call: (m: string, p: string, t: string | null, b?: unknown) => Promise<{ status: number; body: Record<string, any> }> };
 export async function uploadResume(s: Caller, token: string) {
