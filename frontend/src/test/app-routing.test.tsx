@@ -55,9 +55,16 @@ describe("App routing", () => {
     expect(router.matchRoutes(path).at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("falls back to not found for an unknown path", () => {
+  it("matches /not-a-page to the SEO slug route and its loader returns not found", async () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes("/not-a-page");
+    const seoMatch = matches.at(-1);
 
-    expect(router.matchRoutes("/not-a-page").at(-1)?.routeId).toBe(rootRouteId);
+    expect(seoMatch?.routeId).toBe("/$seoSlug");
+
+    const loader = router.routesById["/$seoSlug"].options.loader;
+    expect(loader).toBeTypeOf("function");
+    await expect(loader?.({ params: { seoSlug: "not-a-page" } } as never))
+      .rejects.toMatchObject({ isNotFound: true });
   });
 });
