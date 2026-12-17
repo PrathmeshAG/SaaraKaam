@@ -378,6 +378,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       void loadModules();
     }, 180000);
     const onToken = () => {
+      if (getToken()) sessionExpiryHandled.current = false;
       setBusinessFlowAccess(false);
       revRef.current = 0;
       void pull(true);
