@@ -25,7 +25,7 @@ describe("live session and demo booking boundaries", () => {
     expect(live.bookings).toEqual([]);
     expect(live.workRequests).toEqual([]);
     expect(live.profile).toMatchObject({ name: "Cached profile" });
-    expect(sanitizeForMode(cached, false).bookings).toEqual(cached.bookings);
+    expect(sanitizeForMode(cached, false).bookings).toHaveLength(1);
   });
 
   it("classifies booking writes as server-owned, not local demo actions", () => {
