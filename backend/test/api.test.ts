@@ -602,6 +602,15 @@ describe("sync and caching", () => {
       vi.useRealTimers();
     }
   });
+  it("refreshes a cached sync revision immediately after a local write", async () => {
+    const s = await setup("firestore");
+    const u = await s.login("9400000003");
+    const first = (await s.call("GET", "/sync?since=0", u.token)).body;
+    await s.core.touch([u.id]);
+    const next = (await s.call("GET", `/sync?since=${first["rev"]}`, u.token)).body;
+    expect(next["changed"]).toBe(true);
+    expect(next["rev"]).toBeGreaterThan(first["rev"]);
+  });
   it("serves the worker list from memory and honours ETag", async () => {
     const s = await setup("memory");
     const a = await s.app.inject({ method: "GET", url: "/workers?city=Nagpur" });
