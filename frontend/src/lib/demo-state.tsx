@@ -434,6 +434,14 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         void import("@/lib/firebase-auth").then((m) => m.firebaseSignOut()).catch(() => {});
         return;
       }
+      if (apiEnabled && !getToken() && !getAdminToken() && isServerOwnedAction(action)) {
+        toast.info("Please sign in first", { description: "Sign in again to continue." });
+        if (window.location.pathname !== "/welcome") {
+          const next = window.location.pathname + window.location.search;
+          window.location.assign("/welcome?next=" + encodeURIComponent(next));
+        }
+        return;
+      }
       if (!serverMode() && getAdminToken() === "") return rawDispatch(action);
       const own = stateRef.current.workers.find((w) => w.ownerId === "u-you")?.id;
       const key = `${action.type}:${(action as { id?: string }).id ?? ""}`;
@@ -465,6 +473,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
           return Promise.all([pull(true), pullAdmin()]);
         })
         .catch((e) => {
+          if (expireSession(e)) return;
           if (paid && isNetworkError(e)) {
             toast.error("Payment received, but not confirmed yet", {
               description:
@@ -478,7 +487,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         })
         .finally(release);
     },
-    [pull, pullAdmin],
+    [pull, pullAdmin, expireSession],
   );
 
   useEffect(() => installErrorReporter(), []);
@@ -491,6 +500,14 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       });
     /** Posting, applying, booking and chatting need a signed-in account. Browsing never does. */
     const needLogin = () => {
+      if (apiEnabled && !getToken()) {
+        toast.info("Please sign in first", { description: "Sign in again to continue." });
+        if (window.location.pathname !== "/welcome") {
+          const next = window.location.pathname + window.location.search;
+          window.location.assign("/welcome?next=" + encodeURIComponent(next));
+        }
+        return true;
+      }
       if (stateRef.current.signedIn) return false;
       toast.info("Please sign in first", { description: "Sign in with Google to continue." });
       if (typeof window !== "undefined") {
@@ -602,15 +619,29 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       dispatch: dispatchSmart,
       saveWorker: async (worker, govId) => {
         const action: Action = { type: "saveWorker", worker, at: nowIso(), ...(govId ? { govId } : {}) };
+        if (apiEnabled && !getToken()) {
+          toast.info("Please sign in first", { description: "Sign in again to continue." });
+          if (window.location.pathname !== "/welcome") {
+            const next = window.location.pathname + window.location.search;
+            window.location.assign("/welcome?next=" + encodeURIComponent(next));
+          }
+          return;
+        }
         if (!serverMode() && getAdminToken() === "") {
           rawDispatch(action);
           return;
         }
         const own = stateRef.current.workers.find((w) => w.ownerId === "u-you")?.id;
-        const handled = await sendToServer(action, own, {
-          state: stateRef.current,
-          admin: getAdminToken() !== "",
-        });
+        let handled: boolean;
+        try {
+          handled = await sendToServer(action, own, {
+            state: stateRef.current,
+            admin: getAdminToken() !== "",
+          });
+        } catch (e) {
+          expireSession(e);
+          throw e;
+        }
         if (!handled) rawDispatch(action);
         // Read the authoritative snapshot directly after the write. The background poll
         // can already be in flight; pull(true) would otherwise return early and leave
