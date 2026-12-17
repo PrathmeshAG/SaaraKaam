@@ -74,7 +74,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
       {numberError && <em className="form-error" role="alert">{numberError}</em>}
     </label>
     <div className="grid gap-2 text-sm font-medium">{idType === "Aadhaar" ? "Masked front-side Aadhaar photo" : "Photo of the ID"} <span className="text-destructive">*</span>
-      <input ref={pick} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" id="id-photo" onChange={e => void choose(e.target.files?.[0])} />
+      <input ref={pick} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="id-photo" onChange={e => void choose(e.target.files?.[0])} />
       {idType === "Aadhaar" && <input ref={manualPick} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => void chooseManualMasked(e.target.files?.[0])} />}
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="id-photo" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium"><Camera size={15} />{busy ? "Aadhaar chhupa rahe hain..." : image ? "Change photo" : "Take or choose a photo"}</label>
