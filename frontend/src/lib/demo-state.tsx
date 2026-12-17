@@ -272,6 +272,22 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   // ---------- real server (only when VITE_API_URL is set and the person signed in with an OTP) ----------
   const revRef = useRef(0);
   const pulling = useRef(false);
+  const sessionExpiryHandled = useRef(false);
+  const expireSession = useCallback((error: unknown, requestToken = getToken()) => {
+    if ((error as { status?: number })?.status !== 401 || !requestToken || getToken() !== requestToken || sessionExpiryHandled.current) return false;
+    sessionExpiryHandled.current = true;
+    setToken("");
+    setBusinessFlowAccess(false);
+    revRef.current = 0;
+    rawDispatch({ type: "serverSignOut" });
+    toast.error("Session expired, please sign in again");
+    void import("@/lib/firebase-auth").then((m) => m.firebaseSignOut()).catch(() => {});
+    if (window.location.pathname !== "/welcome") {
+      const next = window.location.pathname + window.location.search;
+      window.location.assign("/welcome?next=" + encodeURIComponent(next));
+    }
+    return true;
+  }, []);
   const pull = useCallback(async (force = false) => {
     const tokenAtRequest = getToken();
     if (!apiEnabled || !tokenAtRequest || pulling.current) return;
@@ -286,48 +302,41 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
         rawDispatch({ type: "serverSync", snapshot: res as ServerSnapshot });
       }
     } catch (e) {
-      if ((e as { status?: number }).status === 401 && getToken() === tokenAtRequest) {
-        setToken("");
-        setBusinessFlowAccess(false);
-        revRef.current = 0;
-      }
+      expireSession(e, tokenAtRequest);
     } finally {
       pulling.current = false;
     }
-  }, []);
+  }, [expireSession]);
   const loadWorkers = useCallback(async () => {
     if (!apiEnabled) return;
+    const tokenAtRequest = getToken();
     try {
       // Load the same public directory for every account. The page applies its selected browse
       // city locally; filtering by the signed-in account's home city hid workers in other cities.
       const res = await api<{ workers: Worker[] }>("/workers");
       rawDispatch({ type: "serverWorkers", workers: res.workers });
-    } catch {
-      /* keep what is on screen */
-    }
-  }, []);
+    } catch (e) { expireSession(e, tokenAtRequest); }
+  }, [expireSession]);
   const loadModules = useCallback(async () => {
     if (!apiEnabled) return;
     for (const m of clientModules) {
       if (!m.load) continue;
+      const tokenAtRequest = getToken();
       try {
         const data = await m.load();
         if (m.name === "jobs") setBusinessFlowAccess(true);
         rawDispatch({ type: "serverLoad", name: m.name, data });
-      } catch {
-        /* keep what is on screen */
-      }
+      } catch (e) { expireSession(e, tokenAtRequest); }
     }
-  }, []);
+  }, [expireSession]);
   const loadSettings = useCallback(async () => {
     if (!apiEnabled) return;
+    const tokenAtRequest = getToken();
     try {
       const res = await api<{ settings: AdminSettings }>("/settings");
       rawDispatch({ type: "serverSettings", settings: res.settings });
-    } catch {
-      /* keep what is on screen */
-    }
-  }, []);
+    } catch (e) { expireSession(e, tokenAtRequest); }
+  }, [expireSession]);
   useEffect(() => {
     if (!ready || !apiEnabled) return;
     void loadWorkers();
