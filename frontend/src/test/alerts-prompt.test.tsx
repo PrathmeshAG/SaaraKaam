@@ -73,10 +73,10 @@ describe("native location then notification permission", () => {
     expect(screen.queryByRole("dialog", { name: "Booking updates ke liye notifications allow karein" })).toBeNull();
   });
 
-  it("asks a signed-in worker account for notifications straight away and never shows a location picker", () => {
+  it("asks a signed-in worker account for notifications straight away and still shows the location picker", () => {
     mocks.state.value = { signedIn: true, settings: { notificationsOn: true }, profile: { role: "Service provider" } };
     render(<><HeaderLocationPicker autoPrompt={false} /><AlertsPrompt /></>);
-    expect(screen.queryByRole("button", { name: /Change locality/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Change locality/ })).toBeTruthy();
     expect(requestPermission).toHaveBeenCalledTimes(1);
     expect(anyDialog()).toHaveLength(0);
   });
