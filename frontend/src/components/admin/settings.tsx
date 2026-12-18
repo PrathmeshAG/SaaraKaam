@@ -72,7 +72,7 @@ const NUM_FIELDS: {
   {
     key: "newWorkerVisits",
     label: "New worker = first … jobs",
-    hint: "How many first visits are free for a new worker. On these, customers pay only the platform charge"
+    hint: "How many first visits are free for a new worker. On these, customers pay only the platform charge",
     min: 0,
     max: 50,
     suffix: "jobs",
