@@ -183,9 +183,7 @@ export class Core {
   readonly workers: WorkerIndex;
   readonly usage: UsageMeter;
   private readonly userCache = new TtlCache<UserDoc>(config.serverless ? 3_000 : 120_000, 5000);
-  // /sync polls every few seconds; cache its revision for two minutes and refresh it on local writes.
-  private readonly syncUserCache = new TtlCache<UserDoc>(120_000, 5000);
-  private readonly settingsCache = new TtlCache<AdminSettings>(config.serverless ? 60_000 : 120_000, 2);
+  private readonly settingsCache = new TtlCache<AdminSettings>(config.serverless ? 10_000 : 120_000, 2);
   // One-time settings migrations. Once seen as done in this process they are not read again (saves 2 reads per refresh).
   private bundlesMigrated = false;
   private visitsMigrated = false;
@@ -490,18 +488,9 @@ export class Core {
       try {
         await this.store.update("users", id, { rev });
       } catch {
-        this.userCache.drop(id);
-        this.syncUserCache.drop(id);
         continue; // the person was removed
       }
-      if (current) {
-        const next = { ...current, rev };
-        this.userCache.put(id, next);
-        this.syncUserCache.put(id, next);
-      } else {
-        this.userCache.drop(id);
-        this.syncUserCache.drop(id);
-      }
+      if (current) this.userCache.put(id, { ...current, rev });
     }
   }
   async updateProfile(id: string, patch: { name?: string | undefined; city?: string | undefined; locality?: string | undefined; phone?: string | undefined }) {
@@ -2375,8 +2364,9 @@ export class Core {
 
   // ---------- what a signed-in person's screens need ----------
   async syncFor(userId: string, since: number): Promise<{ rev: number; changed: false } | ({ changed: true } & Snapshot)> {
-    // Reuse the user's revision between frequent polls. Local writes refresh this cache
-    // in bump(); another serverless instance is observed after at most two minutes.
+    // /sync can land on a different serverless instance than the write. Read the
+    // authoritative revision directly so a stale per-instance user cache cannot
+    // select an older 60-second snapshot.
     const u = await this.mustUserFresh(userId);
     if (since === u.rev) return { rev: u.rev, changed: false };
     const snap = await this.snapshots.get(`${userId}:${u.rev}`, async () => {
@@ -2589,7 +2579,7 @@ export class Core {
     await this.bump([next.ownerId]);
   }
   private async mustUserFresh(id: string): Promise<UserDoc> {
-    return (await this.syncUserCache.get(id, () => this.store.get<UserDoc>("users", id))) ?? bad("Person not found.", 404);
+    return (await this.store.get<UserDoc>("users", id)) ?? bad("Person not found.", 404);
   }
   auditLog() {
     return this.store.query<AuditDoc>("audit", { orderBy: ["at", "desc"], limit: 200 });
