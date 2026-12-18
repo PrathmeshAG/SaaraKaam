@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { config } from "./config.js";
 import { Core } from "./core.js";
 import type { UserDoc, WorkerDoc } from "./domain/docs.js";
 import { MemoryStore } from "./store/memory.js";
@@ -6,7 +7,10 @@ import { seedWorkers } from "./shared/workers.js";
 
 describe("worker starting prices in /sync", () => {
   it("returns saved jobPrices when /sync is served by an instance with an older user cache", async () => {
-    const raw = new MemoryStore();
+    const previousServerless = config.serverless;
+    config.serverless = true;
+    try {
+      const raw = new MemoryStore();
     const userId = "user-starting-prices";
     const user = {
       id: userId,
@@ -57,5 +61,8 @@ describe("worker starting prices in /sync", () => {
     expect(refreshed.changed).toBe(true);
     if (!refreshed.changed) throw new Error("Expected refreshed snapshot");
     expect(refreshed.worker?.jobPrices).toEqual({ plumbing: 750 });
+    } finally {
+      config.serverless = previousServerless;
+    }
   });
 });
