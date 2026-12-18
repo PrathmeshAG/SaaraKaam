@@ -287,13 +287,16 @@ describe("pin-based worker discovery", () => {
     const owner = await s.login("9000000192");
     const saved = await s.core.saveWorker(owner.id, {
       trade: "plumber", city: "Nagpur", area: "Dharampeth",
-      travel: { mode: "local", localRadiusKm: 35, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+      travel: { mode: "local", localRadiusKm: 20, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
     });
-    expect(saved.travel.localRadiusKm).toBe(35);
-    const edited = await s.core.saveWorker(owner.id, { travel: { ...saved.travel, localRadiusKm: 123 } });
-    expect(edited.travel.localRadiusKm).toBe(123);
+    expect(saved.travel.localRadiusKm).toBe(20);
+    const edited = await s.core.saveWorker(owner.id, { travel: { ...saved.travel, localRadiusKm: 25 } });
+    expect(edited.travel.localRadiusKm).toBe(25);
     const persisted = await s.store.get<Worker>("workers", saved.id);
-    expect(persisted?.travel.localRadiusKm).toBe(123);
+    expect(persisted?.travel.localRadiusKm).toBe(25);
+    await expect(s.core.saveWorker(owner.id, {
+      travel: { ...edited.travel, localRadiusKm: 26 },
+    })).rejects.toThrow("up to 25 km");
     for (const invalid of [0, 1.5, 201]) {
       await expect(s.core.saveWorker(owner.id, {
         travel: { ...edited.travel, localRadiusKm: invalid },
