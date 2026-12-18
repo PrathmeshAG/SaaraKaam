@@ -91,7 +91,7 @@ export const serviceCategoriesModule: Module = {
         const doc = await tx.get<CategoryConfig>("config", configId);
         const items = doc?.items ?? seedItems;
         if (items.some((x) => x.slug === item.slug)) throw new Error("That service slug already exists.");
-        savedItems = [...items, item].sort((a,b) => a.order-b.order);
+        savedItems = [...items, item as ServiceCategory].sort((a,b) => a.order-b.order);
         await tx.set("config", { id: configId, items: savedItems, updatedAt: new Date().toISOString() });
       });
       refreshCache(savedItems);
