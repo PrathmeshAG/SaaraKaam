@@ -913,6 +913,11 @@ export type WorkRequest = {
   advancePaid: number;
   status: RequestStatus;
   createdAt: string;
+  outstation?: boolean;
+  /** The customer accepted the worker's outstation minimum order. */
+  outstationMinimumAccepted?: boolean;
+  /** Minimum order amount the worker requires for this outstation city. */
+  outstationMinimumOrder?: number;
   /** If the worker does not answer by this time the request expires and the customer is refunded. */
   expiresAt: string;
   /** What the worker earns after the platform commission, once completed. */
