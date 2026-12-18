@@ -3,6 +3,7 @@ import { config } from "../src/config.js";
 import { bookingProblem, buildBooking, expire } from "../src/domain/engine.js";
 import { defaultAdminSettings } from "../src/shared/admin-data.js";
 import { haversineKm } from "../src/shared/geo.js";
+import { cityForPoint, effectiveRadiusKm } from "../src/shared/service-cities.js";
 import { seedWorkers, serveabilityAtPoint, type Worker, type TravelMode } from "../src/shared/workers.js";
 import { setup } from "./helpers.js";
 
@@ -46,7 +47,8 @@ describe("pin-based worker discovery", () => {
       for (const town of towns) {
         const distance = haversineKm(home, town);
         const fit = serveabilityAtPoint(worker, town, 500, town.name, "");
-        if (distance <= radius) {
+        const effectiveRadius = effectiveRadiusKm(radius, "Nagpur");
+        if (distance <= effectiveRadius) {
           expect(fit.ok, `${mode} / ${radius} km / ${town.name}`).toBe(true);
           expect(fit.kind).toBe("local");
         } else if (mode === "local") {
@@ -163,7 +165,7 @@ describe("pin-based worker discovery", () => {
     expect(outcome.effects.worker.leadCredits).toBeUndefined();
   });
 
-  it("matches pin-based workers across major Indian cities and Venawadi village (unlisted in the city table)", () => {
+  it("matches pin-based workers only inside live service cities and Venawadi village (unlisted in the city table)", () => {
     const places = [
       { name: "Pune", lat: 18.5204, lng: 73.8567 },
       { name: "Delhi", lat: 28.6139, lng: 77.209 },
@@ -174,8 +176,16 @@ describe("pin-based worker discovery", () => {
     ];
     for (const place of places) {
       const placeName = place.name === "Venawadi village" ? "" : place.name;
+      const point = { lat: place.lat, lng: place.lng };
       const worker = { ...makeWorker("local", 10), city: placeName, lat: place.lat, lng: place.lng };
-      const fit = serveabilityAtPoint(worker, { lat: place.lat, lng: place.lng }, 0, placeName, "");
+      const fit = serveabilityAtPoint(worker, point, 0, placeName, "");
+      const liveCity = cityForPoint(point);
+      if (!liveCity) {
+        expect(fit.ok, place.name).toBe(false);
+        expect(fit.kind, place.name).toBe("none");
+        expect(fit.message, place.name).toContain("not live");
+        continue;
+      }
       expect(fit.ok, place.name).toBe(true);
       expect(fit.kind, place.name).toBe("local");
       expect(fit.distanceKm, place.name).toBe(0);
@@ -260,27 +270,33 @@ describe("pin-based worker discovery", () => {
 
   it("uses an exact custom home radius for discovery and booking, and persists edits", async () => {
     const custom = makeWorker("local", 35);
-    const within = { lat: home.lat + 0.25, lng: home.lng };
-    const outside = { lat: home.lat + 0.4, lng: home.lng };
-    expect(haversineKm(home, within)).toBeLessThan(35);
-    expect(haversineKm(home, outside)).toBeGreaterThan(35);
+    const effectiveRadius = effectiveRadiusKm(35, "Nagpur");
+    const within = { lat: home.lat + (effectiveRadius * 0.8) / 111, lng: home.lng };
+    const outside = { lat: home.lat + (effectiveRadius * 1.2) / 111, lng: home.lng };
+    expect(haversineKm(home, within)).toBeLessThan(effectiveRadius);
+    expect(haversineKm(home, outside)).toBeGreaterThan(effectiveRadius);
     expect(serveabilityAtPoint(custom, within, 0, "Nagpur", "").ok).toBe(true);
     expect(serveabilityAtPoint(custom, outside, 0, "Nagpur", "").ok).toBe(false);
     const withinBooking = { city: "Nagpur", area: "", address: "Near home", lat: within.lat, lng: within.lng, estimate: 300 };
     const outsideBooking = { ...withinBooking, lat: outside.lat, lng: outside.lng };
     expect(bookingProblem(custom, "customer-custom", withinBooking, defaultAdminSettings(), false)).toBeNull();
-    expect(bookingProblem(custom, "customer-custom", outsideBooking, defaultAdminSettings(), false)).toContain("35 km");
+    expect(bookingProblem(custom, "customer-custom", outsideBooking, defaultAdminSettings(), false)).toContain(`${effectiveRadius} km`);
 
     config.seedSample = false;
     const s = await setup("memory");
     const owner = await s.login("9000000192");
     const saved = await s.core.saveWorker(owner.id, {
       trade: "plumber", city: "Nagpur", area: "Dharampeth",
-      travel: { mode: "local", localRadiusKm: 35, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
+      travel: { mode: "local", localRadiusKm: 20, maxTripKm: 0, minOutstationOrder: 0, outstationNote: "" },
     });
-    expect(saved.travel.localRadiusKm).toBe(35);
-    const edited = await s.core.saveWorker(owner.id, { travel: { ...saved.travel, localRadiusKm: 123 } });
-    expect(edited.travel.localRadiusKm).toBe(123);
+    expect(saved.travel.localRadiusKm).toBe(20);
+    const edited = await s.core.saveWorker(owner.id, { travel: { ...saved.travel, localRadiusKm: 25 } });
+    expect(edited.travel.localRadiusKm).toBe(25);
+    const persisted = await s.store.get<Worker>("workers", saved.id);
+    expect(persisted?.travel.localRadiusKm).toBe(25);
+    await expect(s.core.saveWorker(owner.id, {
+      travel: { ...edited.travel, localRadiusKm: 26 },
+    })).rejects.toThrow("up to 25 km");
     for (const invalid of [0, 1.5, 201]) {
       await expect(s.core.saveWorker(owner.id, {
         travel: { ...edited.travel, localRadiusKm: invalid },
