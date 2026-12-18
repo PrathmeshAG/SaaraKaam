@@ -183,7 +183,6 @@ export class Core {
   readonly workers: WorkerIndex;
   readonly usage: UsageMeter;
   private readonly userCache = new TtlCache<UserDoc>(config.serverless ? 3_000 : 120_000, 5000);
-  private readonly syncUserCache = new TtlCache<UserDoc>(120_000, 5000);
   private readonly settingsCache = new TtlCache<AdminSettings>(config.serverless ? 10_000 : 120_000, 2);
   // One-time settings migrations. Once seen as done in this process they are not read again (saves 2 reads per refresh).
   private bundlesMigrated = false;
@@ -490,16 +489,13 @@ export class Core {
         await this.store.update("users", id, { rev });
       } catch {
         this.userCache.drop(id);
-        this.syncUserCache.drop(id);
         continue; // the person was removed
       }
       if (current) {
         const next = { ...current, rev };
         this.userCache.put(id, next);
-        this.syncUserCache.put(id, next);
       } else {
         this.userCache.drop(id);
-        this.syncUserCache.drop(id);
       }
     }
   }
@@ -2589,9 +2585,10 @@ export class Core {
     await this.bump([next.ownerId]);
   }
   private async mustUserFresh(id: string): Promise<UserDoc> {
-    // Render's single server can safely use this cache; serverless must always read the authoritative store.
+    // One server (Render): userCache already holds this for 120 s and bump() refreshes it on local writes.
+    // Serverless: many instances, so always read the authoritative store.
     if (config.serverless) return (await this.store.get<UserDoc>("users", id)) ?? bad("Person not found.", 404);
-    return (await this.syncUserCache.get(id, () => this.store.get<UserDoc>("users", id))) ?? bad("Person not found.", 404);
+    return (await this.user(id)) ?? bad("Person not found.", 404);
   }
   auditLog() {
     return this.store.query<AuditDoc>("audit", { orderBy: ["at", "desc"], limit: 200 });
