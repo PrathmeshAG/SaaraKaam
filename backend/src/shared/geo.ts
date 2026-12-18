@@ -16,16 +16,7 @@ export const CITIES: readonly City[] = [
     state: "Maharashtra",
     lat: 21.1458,
     lng: 79.0882,
-    areas: [
-      "Dharampeth",
-      "Sitabuldi",
-      "Manish Nagar",
-      "Sadar",
-      "Itwari",
-      "Pratap Nagar",
-      "Wardha Road",
-      "Hingna",
-    ],
+    areas: [],
   },
   {
     name: "Kamthi",
@@ -67,7 +58,7 @@ export const CITIES: readonly City[] = [
     state: "Maharashtra",
     lat: 20.7453,
     lng: 78.6022,
-    areas: ["Civil Lines", "Station Road", "Ramnagar", "Sawangi"],
+    areas: [],
   },
   {
     name: "Hinganghat",
@@ -81,56 +72,56 @@ export const CITIES: readonly City[] = [
     state: "Maharashtra",
     lat: 20.9374,
     lng: 77.7796,
-    areas: ["Camp", "Rajapeth", "Badnera Road", "Gadge Nagar"],
+    areas: [],
   },
   {
     name: "Mumbai",
     state: "Maharashtra",
     lat: 19.076,
     lng: 72.8777,
-    areas: ["Andheri", "Bandra", "Borivali", "Dadar", "Powai", "Thane"],
+    areas: [],
   },
   {
     name: "Pune",
     state: "Maharashtra",
     lat: 18.5204,
     lng: 73.8567,
-    areas: ["Kothrud", "Hadapsar", "Wakad", "Baner", "Viman Nagar"],
+    areas: [],
   },
   {
     name: "Nashik",
     state: "Maharashtra",
     lat: 19.9975,
     lng: 73.7898,
-    areas: ["College Road", "Nashik Road", "Panchavati", "Satpur"],
+    areas: [],
   },
   {
     name: "Indore",
     state: "Madhya Pradesh",
     lat: 22.7196,
     lng: 75.8577,
-    areas: ["Vijay Nagar", "Palasia", "Rajwada", "Bhawarkuan"],
+    areas: [],
   },
   {
     name: "Bengaluru",
     state: "Karnataka",
     lat: 12.9716,
     lng: 77.5946,
-    areas: ["Indiranagar", "Koramangala", "HSR Layout", "Whitefield", "Jayanagar"],
+    areas: [],
   },
   {
     name: "Hyderabad",
     state: "Telangana",
     lat: 17.385,
     lng: 78.4867,
-    areas: ["Madhapur", "Gachibowli", "Banjara Hills", "Kukatpally", "Secunderabad"],
+    areas: [],
   },
   {
     name: "Delhi",
     state: "Delhi NCR",
     lat: 28.6139,
     lng: 77.209,
-    areas: ["Dwarka", "Rohini", "Saket", "Laxmi Nagar", "Janakpuri"],
+    areas: [],
   },
 ];
 
@@ -160,7 +151,7 @@ export const setExtraCities = (list: readonly City[]) => {
 };
 export const findCity = (name: string): City | undefined => {
   const key = name.trim().toLowerCase();
-  return CITIES.find((c) => c.name.toLowerCase() === key) ?? extraCities.find((c) => c.name.toLowerCase() === key);
+  return extraCities.find((c) => c.name.toLowerCase() === key) ?? CITIES.find((c) => c.name.toLowerCase() === key);
 };
 export const areasOf = (city: string): readonly string[] =>
   findCity(city)?.areas ?? [];
