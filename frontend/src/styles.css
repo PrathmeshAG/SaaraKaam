@@ -5066,19 +5066,19 @@ a.queue-item:hover {
   justify-content: stretch;
 }
 .fee-input {
-  position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
 }
 .fee-input input {
-  width: 88px;
-  padding-right: 26px;
+  width: 96px;
   text-align: right;
 }
 .fee-input i {
-  position: absolute;
-  right: 10px;
+  flex: none;
+  min-width: 42px;
   font-style: normal;
+  font-size: 13px;
   color: var(--color-muted-foreground);
 }
 .settings-actions {
