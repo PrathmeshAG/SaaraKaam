@@ -7,6 +7,7 @@ import { DEFAULT_SERVICE_CITIES, setServiceCities, type ServiceCity } from "../s
 // Which cities take local bookings, and how far a worker may go inside each one. Staff edit this list.
 type CityConfig = Row & { items: ServiceCity[]; updatedAt?: string };
 const configId = "cities";
+const CACHE_TTL_MS = 120_000;
 
 const citySchema = z.object({
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60),
@@ -21,16 +22,27 @@ const citySchema = z.object({
 const listSchema = z.object({ items: z.array(citySchema).min(1).max(500) }).strict();
 
 let coreRef: Core | null = null;
+let cache: { expires: number; items: ServiceCity[] } | null = null;
 
 async function refresh(core: Core): Promise<ServiceCity[]> {
+  if (cache && cache.expires > Date.now()) {
+    setServiceCities(cache.items);
+    return cache.items;
+  }
   try {
     const doc = await core.store.get<CityConfig>("config", configId);
     const items = doc?.items?.length ? doc.items : [...DEFAULT_SERVICE_CITIES];
+    cache = { expires: Date.now() + CACHE_TTL_MS, items };
     setServiceCities(items);
     return items;
   } catch {
     return [...DEFAULT_SERVICE_CITIES];
   }
+}
+
+function refreshCache(items: ServiceCity[]) {
+  cache = { expires: Date.now() + CACHE_TTL_MS, items };
+  setServiceCities(items);
 }
 
 export const serviceCitiesModule: Module = {
@@ -62,11 +74,11 @@ export const serviceCitiesModule: Module = {
       await core.store.tx(async (tx) => {
         await tx.set("config", { id: configId, items: body.items, updatedAt: new Date().toISOString() });
       });
-      setServiceCities(body.items);
+      refreshCache(body.items);
       return { ok: true, items: body.items };
     });
   },
-  // Keeps every server copy up to date within about a minute.
+  // The cached list is reused across sweeps and refreshed after an admin save.
   async sweep() {
     if (coreRef) await refresh(coreRef);
   },
