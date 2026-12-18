@@ -1,0 +1,90 @@
+diff --git a/frontend/src/admin-enterprise.css b/frontend/src/admin-enterprise.css
+index 38231f3..87ab7c9 100644
+--- a/frontend/src/admin-enterprise.css
++++ b/frontend/src/admin-enterprise.css
+@@ -375,3 +375,20 @@
+ .admin-root .queue-action { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 6px 10px; border: 1px solid var(--admin-line); border-radius: 8px; font-size: 12px; font-weight: 650; }
+ .admin-root .admin-quota-row progress { width: 100%; height: 7px; accent-color: #0f766e; }
+ @media (max-width: 560px) { .admin-root .queue-action { display: none; } }
++
++/* The older .admin-nav rule in styles.css drew a white box inside the dark sidebar */
++.admin-root.admin-enterprise .admin-sidebar .admin-nav { background: transparent; border: 0; border-radius: 0; margin: 0; overflow: visible; flex: none; }
++.admin-root.admin-enterprise .admin-brand { border-bottom: 0; }
++.admin-root.admin-enterprise .admin-brand-mark { background: #0f9c87; }
++.admin-root.admin-enterprise .admin-nav-count { background: #7f2d2d; border-color: #7f2d2d; color: #fff; }
++.admin-root .admin-side-column { display: grid; gap: 16px; align-content: start; min-width: 0; }
++.admin-root .queue-list .queue-count.has-items { background: #fdf0d8; color: #92600a; border-radius: 99px; }
++.admin-root .queue-list a.queue-item:first-child .queue-count.has-items { background: #fde8e8; color: #b42318; }
++.admin-root .admin-quota-row p { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0 6px; }
++.admin-root .admin-quota-row b { color: #0f766e; font-size: 12px; white-space: nowrap; }
++.admin-root .admin-quota-row progress { appearance: none; display: block; border: 0; border-radius: 99px; overflow: hidden; background: #e6ecee; }
++.admin-root .admin-quota-row progress::-webkit-progress-bar { background: #e6ecee; }
++.admin-root .admin-quota-row progress::-webkit-progress-value { background: #0f766e; border-radius: 99px; }
++.admin-root .admin-quota-row progress::-moz-progress-bar { background: #0f766e; }
++.admin-root .queue-list a.queue-item { padding: 12px 14px; }
++.admin-root .admin-card h2 + p.muted-text { margin: -4px 0 12px; font-size: 13px; }
+diff --git a/frontend/src/components/admin/overview.tsx b/frontend/src/components/admin/overview.tsx
+index 9d36645..2e6ae97 100644
+--- a/frontend/src/components/admin/overview.tsx
++++ b/frontend/src/components/admin/overview.tsx
+@@ -44,7 +44,8 @@ export function AdminOverview() {
+   ];
+   const openDisputes = (
+     state.adminLive ? state.adminDisputes : state.bookings.filter((b) => b.status === "Disputed")
+-  ).filter((b) => b.issueStatus === "Open").length;
++  ).filter((b) => b.issueStatus === "Open").length +
++    (state.adminLive ? (state.adminFlagged?.length ?? 0) : 0);
+   const queues = [
+     {
+       to: "/admin/disputes",
+@@ -105,6 +106,7 @@ export function AdminOverview() {
+       <div className="admin-two-col">
+         <section className="admin-card">
+           <h2>Needs your attention</h2>
++          <p className="muted-text">Urgent operational tasks</p>
+           <div className="queue-list">
+             {queues.map((q) => {
+               const Icon = q.icon;
+@@ -153,15 +155,21 @@ export function AdminOverview() {
+             </a>
+           )}
+         </section>
++        <div className="admin-side-column">
+         {state.adminUsage?.counted && (
+           <section className="admin-card">
+-            <h2>Free database quota today</h2>
++            <h2>Database &amp; Server Quota</h2>
+             {(["reads", "writes"] as const).map((kind) => (
+               <div key={kind} className="admin-quota-row">
+                 <p className="muted-text">
+-                  {kind === "reads" ? "Reads" : "Writes"}:{" "}
+-                  {state.adminUsage![kind].toLocaleString("en-IN")} of{" "}
+-                  {state.adminUsage!.limits[kind].toLocaleString("en-IN")}
++                  <span>
++                    {kind === "reads" ? "Reads" : "Writes"}:{" "}
++                    <strong>{state.adminUsage![kind].toLocaleString("en-IN")}</strong> of{" "}
++                    {state.adminUsage!.limits[kind].toLocaleString("en-IN")} {kind}
++                  </span>
++                  <b>
++                    {+((state.adminUsage![kind] / state.adminUsage!.limits[kind]) * 100).toFixed(1)}% used
++                  </b>
+                 </p>
+                 <progress
+                   max={state.adminUsage!.limits[kind]}
+@@ -177,7 +185,7 @@ export function AdminOverview() {
+           </section>
+         )}
+         <section className="admin-card">
+-          <h2>Recent activity</h2>
++          <h2>Recent Platform Activity</h2>
+           {state.audit.length === 0 ? (
+             <p className="muted-text">No admin decisions have been recorded yet.</p>
+           ) : <ol className="audit-list">
+@@ -193,6 +201,7 @@ export function AdminOverview() {
+             ))}
+           </ol>}
+         </section>
++        </div>
+       </div>
+       {state.adminGateway && <PaymentsHealth g={state.adminGateway} />}
+       {!state.adminLive && (

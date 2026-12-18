@@ -1,0 +1,71 @@
+diff --git a/frontend/src/components/pages/settings.tsx b/frontend/src/components/pages/settings.tsx
+index 2a7ae8e..f6838e9 100644
+--- a/frontend/src/components/pages/settings.tsx
++++ b/frontend/src/components/pages/settings.tsx
+@@ -6,8 +6,14 @@ import {
+   ChevronRight,
+   CircleHelp,
+   Download,
++  FileText,
+   Languages,
++  Lock,
+   RotateCcw,
++  Scale,
++  ShieldAlert,
++  ShieldCheck,
++  Undo2,
+   UserRound,
+ } from "lucide-react";
+ import { useState } from "react";
+@@ -20,6 +26,15 @@ import { InstallButton } from "./install-button";
+ import { AccountPanel } from "./account-panel";
+ import { ConfirmDialog } from "./shared";
+ 
++const POLICY_LINKS = [
++  { slug: "terms", label: "Terms & Conditions", Icon: FileText },
++  { slug: "privacy", label: "Privacy Policy", Icon: Lock },
++  { slug: "refund", label: "Refund & Cancellation", Icon: Undo2 },
++  { slug: "disclaimer", label: "Disclaimer", Icon: ShieldAlert },
++  { slug: "rules", label: "Platform Rules", Icon: ShieldCheck },
++  { slug: "grievance", label: "Grievance Redressal", Icon: Scale },
++] as const;
++
+ function Toggle({
+   on,
+   label,
+@@ -205,6 +220,20 @@ export function SettingsPage() {
+           </span>
+           <ChevronRight size={18} />
+         </button>
++      <h2 className="settings-group-title">Policies</h2>
++      <div className="settings-list" aria-label="Policies">
++        {POLICY_LINKS.map(({ slug, label, Icon }) => (
++          <Link key={slug} to="/legal/$slug" params={{ slug }}>
++            <span className="settings-icon">
++              <Icon size={18} />
++            </span>
++            <span>
++              <strong>{label}</strong>
++            </span>
++            <ChevronRight size={18} />
++          </Link>
++        ))}
++      </div>
+       </div>
+       <AccountPanel />
+       <ConfirmDialog
+diff --git a/frontend/src/styles-extra.css b/frontend/src/styles-extra.css
+index f3a9796..19c996c 100644
+--- a/frontend/src/styles-extra.css
++++ b/frontend/src/styles-extra.css
+@@ -3296,3 +3296,10 @@
+   .checkout-side { padding: 20px; border-radius: 24px; }
+   .checkout-side h3 { font-size: 1.15rem; }
+ }
++
++/* Phones and tablets: no big footer (it is a desktop thing). Policies live in Settings instead. */
++@media (max-width: 1023.98px) {
++  .v2-footer { display: none; }
++  .v2-main { padding-bottom: 104px; }
++}
++.settings-group-title { margin: 28px 0 10px; color: var(--color-muted-foreground); font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }

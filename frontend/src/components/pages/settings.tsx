@@ -6,8 +6,14 @@ import {
   ChevronRight,
   CircleHelp,
   Download,
+  FileText,
   Languages,
+  Lock,
   RotateCcw,
+  Scale,
+  ShieldAlert,
+  ShieldCheck,
+  Undo2,
   UserRound,
 } from "lucide-react";
 import { useState } from "react";
@@ -19,6 +25,15 @@ import { Link } from "@tanstack/react-router";
 import { InstallButton } from "./install-button";
 import { AccountPanel } from "./account-panel";
 import { ConfirmDialog } from "./shared";
+
+const POLICY_LINKS = [
+  { slug: "terms", label: "Terms & Conditions", Icon: FileText },
+  { slug: "privacy", label: "Privacy Policy", Icon: Lock },
+  { slug: "refund", label: "Refund & Cancellation", Icon: Undo2 },
+  { slug: "disclaimer", label: "Disclaimer", Icon: ShieldAlert },
+  { slug: "rules", label: "Platform Rules", Icon: ShieldCheck },
+  { slug: "grievance", label: "Grievance Redressal", Icon: Scale },
+] as const;
 
 function Toggle({
   on,
@@ -205,6 +220,20 @@ export function SettingsPage() {
           </span>
           <ChevronRight size={18} />
         </button>
+      <h2 className="settings-group-title">Policies</h2>
+      <div className="settings-list" aria-label="Policies">
+        {POLICY_LINKS.map(({ slug, label, Icon }) => (
+          <Link key={slug} to="/legal/$slug" params={{ slug }}>
+            <span className="settings-icon">
+              <Icon size={18} />
+            </span>
+            <span>
+              <strong>{label}</strong>
+            </span>
+            <ChevronRight size={18} />
+          </Link>
+        ))}
+      </div>
       </div>
       <AccountPanel />
       <ConfirmDialog
