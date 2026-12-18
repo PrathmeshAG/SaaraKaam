@@ -16,6 +16,7 @@ import {
   Home as HomeIcon,
   Compass,
   Bell,
+  Heart,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -731,6 +732,13 @@ export function HomePage() {
           <Link to="/post-job"><Store size={20} /><span><strong>Hire for your shop</strong><small>Connect with local talent.</small></span><ArrowRight size={17} /></Link>
         </section>
       )}
+
+      <section className="home-tagline" aria-label="SaaraKaam">
+        <p className="home-tagline-text">
+          Har kaam ke liye, <span>sahi insaan.</span> <Heart size={36} fill="currentColor" aria-hidden="true" />
+        </p>
+        <p className="home-tagline-sub">SaaraKaam · Local people, good work.</p>
+      </section>
 
       <nav className="home-mobile-nav" aria-label="Home navigation">
         <Link to="/" className="is-active" aria-current="page"><HomeIcon size={20} /><span>Home</span></Link>
