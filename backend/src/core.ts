@@ -488,9 +488,15 @@ export class Core {
       try {
         await this.store.update("users", id, { rev });
       } catch {
+        this.userCache.drop(id);
         continue; // the person was removed
       }
-      if (current) this.userCache.put(id, { ...current, rev });
+      if (current) {
+        const next = { ...current, rev };
+        this.userCache.put(id, next);
+      } else {
+        this.userCache.drop(id);
+      }
     }
   }
   async updateProfile(id: string, patch: { name?: string | undefined; city?: string | undefined; locality?: string | undefined; phone?: string | undefined }) {
@@ -2579,7 +2585,10 @@ export class Core {
     await this.bump([next.ownerId]);
   }
   private async mustUserFresh(id: string): Promise<UserDoc> {
-    return (await this.store.get<UserDoc>("users", id)) ?? bad("Person not found.", 404);
+    // One server (Render): userCache already holds this for 120 s and bump() refreshes it on local writes.
+    // Serverless: many instances, so always read the authoritative store.
+    if (config.serverless) return (await this.store.get<UserDoc>("users", id)) ?? bad("Person not found.", 404);
+    return (await this.user(id)) ?? bad("Person not found.", 404);
   }
   auditLog() {
     return this.store.query<AuditDoc>("audit", { orderBy: ["at", "desc"], limit: 200 });
