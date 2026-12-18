@@ -2057,7 +2057,9 @@ body:has(.home-page-redesign) .mobile-bottom-nav { display: none !important; }
 /* Phones and tablets: a big closing line instead of the footer (desktop keeps the real footer) */
 .home-tagline { display: none; }
 @media (max-width: 1023.98px) {
-  .home-tagline { display: block; margin: 28px 0 0; padding: 28px 22px 24px; }
+  /* The shell already keeps clear of the bottom bar (.v2-main), so the home page does not add its own big gap on top. */
+  .home-page-redesign { padding-bottom: 0 !important; }
+  .home-tagline { display: block; margin: 28px 0 0; padding: 28px 22px 8px; }
   .home-tagline .home-tagline-text { margin: 0; color: #c3cbd6; font-size: clamp(2.3rem, 11vw, 3.4rem) !important; font-weight: 800 !important; line-height: 1.08 !important; letter-spacing: -.03em; }
   .home-tagline .home-tagline-text span { color: #b2bdca; }
   .home-tagline .home-tagline-text svg { display: inline-block; width: .8em !important; height: .8em !important; margin-left: 2px; color: #ff6f61; vertical-align: -.06em; }
