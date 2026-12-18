@@ -256,11 +256,16 @@ export function AdminSettingsPage() {
       found.money = "Check the pricing numbers and make sure they are inside the allowed range.";
     setErrors(found);
     if (Object.keys(found).length) return;
-    dispatch({
-      type: "updateAdminSettings",
-      patch: merged(),
-      at: nowIso(),
-    });
+    // The server rejects unknown keys, so send only fields that actually changed.
+    const next = merged();
+    const patch = Object.fromEntries(
+      Object.entries(next).filter(
+        ([key, value]) =>
+          JSON.stringify(value) !== JSON.stringify((state.adminSettings as unknown as Record<string, unknown>)[key]),
+      ),
+    ) as Partial<AdminSettings>;
+    if (Object.keys(patch).length === 0) return;
+    dispatch({ type: "updateAdminSettings", patch, at: nowIso() });
     toast.success("Settings saved", {
       description: "New bookings use the updated charges straight away.",
     });
