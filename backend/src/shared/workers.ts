@@ -431,6 +431,34 @@ export const HOURS_OPTIONS = [
   "Any time (call first)",
 ] as const;
 
+/** Working hours can be any whole hours between these two, or any time of day. */
+export const ANY_HOURS = "Any time (call first)";
+const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h < 12 ? "AM" : "PM"}`;
+export const FIRST_WORK_HOUR = 5;
+export const LAST_WORK_HOUR = 23;
+/** The hours a worker can pick, 5 AM to 11 PM, as { value: 9, label: "9 AM" }. */
+export const WORK_HOURS = Array.from({ length: LAST_WORK_HOUR - FIRST_WORK_HOUR + 1 }, (_, i) => ({
+  value: FIRST_WORK_HOUR + i,
+  label: hourLabel(FIRST_WORK_HOUR + i),
+}));
+/** (9, 18) → "9 AM – 6 PM", the text stored on the worker and read by the schedule code. */
+export const formatHours = (from: number, to: number) => `${hourLabel(from)} – ${hourLabel(to)}`;
+/** "9 AM – 6 PM" → { from: 9, to: 18 }. Anything else, such as "Any time (call first)", gives null. */
+export function splitHours(text: string): { from: number; to: number } | null {
+  const m = /^(\d{1,2}) (AM|PM) – (\d{1,2}) (AM|PM)$/.exec(text.trim());
+  if (!m) return null;
+  const at = (h: string, ap: string) => (Number(h) % 12) + (ap === "PM" ? 12 : 0);
+  const from = at(m[1] ?? "0", m[2] ?? "AM");
+  const to = at(m[3] ?? "0", m[4] ?? "PM");
+  return { from, to };
+}
+/** True for "Any time (call first)" or a same-day range inside 5 AM to 11 PM, such as "7 AM – 9 PM". */
+export function isValidHours(text: string): boolean {
+  if (text === ANY_HOURS) return true;
+  const r = splitHours(text);
+  return !!r && r.from >= FIRST_WORK_HOUR && r.to <= LAST_WORK_HOUR && r.to > r.from;
+}
+
 export const DEFAULT_TRAVEL: Travel = {
   mode: "local",
   localRadiusKm: 10,

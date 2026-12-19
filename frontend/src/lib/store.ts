@@ -91,7 +91,7 @@ import {
   isFreeVisit,
   workerDistanceKm,
   WEEKDAY_OPTIONS,
-  HOURS_OPTIONS,
+  isValidHours,
 } from "./workers";
 
 export type Profile = {
@@ -2450,7 +2450,7 @@ export function reducer(state: AppState, action: Action): AppState {
         (WEEKDAY_OPTIONS as readonly string[]).includes(p.workingDays)
       )
         patch.workingDays = p.workingDays;
-      if (typeof p.hours === "string" && (HOURS_OPTIONS as readonly string[]).includes(p.hours))
+      if (typeof p.hours === "string" && isValidHours(p.hours))
         patch.hours = p.hours;
       if (Array.isArray(p.busyDates))
         patch.busyDates = [...new Set(p.busyDates.filter((d) => parseIsoDate(d)))]

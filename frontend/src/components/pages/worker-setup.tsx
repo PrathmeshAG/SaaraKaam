@@ -14,6 +14,7 @@ import { CityChips } from "@/components/city-chips";
 import { useServiceCities } from "@/lib/use-service-cities";
 import { cityForPoint, defaultRadiusKm, findServiceCity, insideCity, liveCityNames, radiusChoices } from "@/lib/service-cities";
 import { InstallAppCard } from "./worker-settings-sections";
+import { WorkingHoursPicker } from "@/components/workers/working-hours";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import { digitsOnly, parseFacebook, parseInstagram } from "@/lib/contact";
 import { normalizeCityName } from "@/lib/geo";
@@ -27,7 +28,6 @@ import { uid, type IdType } from "@/lib/store";
 import {
   DEFAULT_NOTIFY,
   DEFAULT_TRAVEL,
-  HOURS_OPTIONS,
   LANGUAGES,
   MAX_VISIT_FEE,
   MIN_VISIT_FEE,
@@ -907,9 +907,9 @@ export function WorkerSetupPage() {
                 />
                 <small className="font-normal text-muted-foreground">
                   {freeVisits > 0
-                    ? `Your first ${freeVisits === 1 ? "customer" : `${freeVisits} customers`} pay you ₹0 visit charge (free). `
+                    ? `Your first ${freeVisits === 1 ? "customer pays" : `${freeVisits} customers pay`} you ₹0 visit charge (free). `
                     : ""}
-                  After that your visit charge is set automatically from ₹${MIN_VISIT_FEE} to ₹${MAX_VISIT_FEE}, based on your
+                  After that your visit charge is set automatically from ₹{MIN_VISIT_FEE} to ₹{MAX_VISIT_FEE}, based on your
                   rating, experience and reliability.
                 </small>
               </div>
@@ -927,18 +927,7 @@ export function WorkerSetupPage() {
                     ))}
                   </select>
                 </label>
-                <label className="grid gap-1 text-sm font-medium">
-                  <span>Hours <span className="text-destructive">*</span></span>
-                  <select
-                    className="full-select"
-                    value={form.hours}
-                    onChange={(e) => patch({ hours: e.target.value })}
-                  >
-                    {HOURS_OPTIONS.map((o) => (
-                      <option key={o}>{o}</option>
-                    ))}
-                  </select>
-                </label>
+                <WorkingHoursPicker className="col-span-2" value={form.hours} onChange={(hours) => patch({ hours })} />
               </div>
 </div></section>              <section className="worker-setup-section"><h3>Service preferences</h3><div className="worker-setup-section-body">              <label className="worker-setup-toggle-row">
                 <span>

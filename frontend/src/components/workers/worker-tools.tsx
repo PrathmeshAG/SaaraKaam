@@ -13,7 +13,8 @@ import { formatWorkerPlanOfferEnd, useWorkerPlanPricing } from "@/lib/worker-pla
 import { formatINR } from "@/lib/sabkaam";
 import { supportReplyTargetLongLabel } from "@/lib/support-priority";
 import { availabilityText, formatDay, isoDate, isReachableNow, parseIsoDate } from "@/lib/schedule";
-import { HOURS_OPTIONS, WEEKDAY_OPTIONS, type Worker, planTier } from "@/lib/workers";
+import { WEEKDAY_OPTIONS, type Worker, planTier } from "@/lib/workers";
+import { WorkingHoursPicker } from "@/components/workers/working-hours";
 
 type SchedulePatch = Extract<Action, { type: "setWorkerSchedule" }>["patch"];
 /** Hours, days, busy dates, "I am out for an hour", service areas and urgent jobs. */
@@ -129,18 +130,7 @@ export function ScheduleTab({ me }: { me: Worker }) {
             ))}
           </select>
         </label>
-        <label className="grid gap-1 text-sm font-medium">
-          Hours
-          <select
-            className="full-select"
-            value={me.hours}
-            onChange={(e) => set({ hours: e.target.value })}
-          >
-            {HOURS_OPTIONS.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
-        </label>
+        <WorkingHoursPicker className="col-span-2" value={me.hours} onChange={(hours) => set({ hours })} />
       </div>
 
       <div>
