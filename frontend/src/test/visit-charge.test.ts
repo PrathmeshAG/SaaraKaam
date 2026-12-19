@@ -25,18 +25,18 @@ const w = (
 });
 
 describe("the distance-independent visit charge", () => {
-  it("keeps the ₹100 base for a new or low-history worker", () => {
-    expect(visitCharge(w())).toBe(100);
+  it("keeps the ₹50 base for a new or low-history worker", () => {
+    expect(visitCharge(w())).toBe(50);
     expect(visitParts(w())).toMatchObject({
-      base: 100, experience: 0, rating: 0, total: 100,
+      base: 50, experience: 0, rating: 0, total: 50,
     });
   });
 
   it("rewards established workers for completed work and strong reviews", () => {
     const veteran = w({ rating: 4.9, reviews: 60, jobsDone: 100 });
     const p = visitParts(veteran);
-    expect(p.experience).toBe(60);
-    expect(p.rating).toBeGreaterThan(30);
+    expect(p.experience).toBe(75);
+    expect(p.rating).toBeGreaterThan(40);
     expect(visitCharge(veteran)).toBeGreaterThan(visitCharge(w()));
     expect(visitCharge(veteran)).toBeLessThanOrEqual(MAX_VISIT_FEE);
   });
@@ -50,7 +50,13 @@ describe("the distance-independent visit charge", () => {
     expect(visitParts(bad).reliability).toBeLessThan(0);
   });
 
-  it("is always between ₹100 and ₹500 in steps of ₹10", () => {
+  it("reaches ₹200 at 100 jobs with a top rating and never goes above it", () => {
+    expect(visitCharge(w({ rating: 5, reviews: 80, jobsDone: 100 }))).toBe(200);
+    expect(visitCharge(w({ rating: 5, reviews: 300, jobsDone: 500 }))).toBe(200);
+    expect(MAX_VISIT_FEE).toBe(200);
+  });
+
+  it("is always between ₹50 and ₹200 in steps of ₹10", () => {
     for (const jobsDone of [0, 3, 40, 500])
       for (const rating of [3, 4.2, 5]) {
         const amount = visitCharge(w({ rating, reviews: 80, jobsDone }));
@@ -65,7 +71,8 @@ describe("the distance-independent visit charge", () => {
     const automatic = visitParts(established).total;
     expect(visitCharge({ ...established, visitFee: 220 })).toBe(Math.min(220, automatic));
     expect(visitCharge({ ...established, visitFee: 500 })).toBe(automatic);
-    expect(visitCharge({ ...established, visitFee: 75 })).toBe(MIN_VISIT_FEE);
+    expect(visitCharge({ ...established, visitFee: 75 })).toBe(80); // rounded to ₹10
+    expect(visitCharge({ ...established, visitFee: 30 })).toBe(MIN_VISIT_FEE);
     expect(visitCharge({ ...established, visitFee: 99999 })).toBe(automatic);
     expect(visitCharge({ ...established, visitFee: 0 })).toBe(automatic);
   });
