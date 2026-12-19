@@ -8,7 +8,6 @@ import type { BookingDoc, PaymentDoc, WorkerDoc } from "../src/domain/docs.js";
 
 /** What a new worker earns per visit: the platform base. */
 const VISIT = MIN_VISIT_FEE;
-
 const KEY = "rzp_test_abc";
 const SECRET = "secret_xyz";
 const HOOK = "whsec_123";
@@ -502,7 +501,7 @@ describe("worker wallet", () => {
     const bal = ((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance;
     expect(bal).toBe(VISIT);
     expect((await s.call("POST", `/bookings/${id}/reject-visit`, c.token, {})).status).toBe(400); // only once
-    expect(((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance).toBe(100);
+    expect(((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance).toBe(VISIT);
   });
 });
 
