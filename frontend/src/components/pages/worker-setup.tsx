@@ -914,7 +914,6 @@ export function WorkerSetupPage() {
                 </small>
               </div>
               <p className="text-xs text-muted-foreground">No commission; customers pay you directly for the work.</p>
-              <p className="text-xs text-muted-foreground">No commission; customers pay you directly for the work.</p>
 </div></section>              <section className="worker-setup-section"><h3>Working hours</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
                   <span>Working days <span className="text-destructive">*</span></span>
