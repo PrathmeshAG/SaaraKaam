@@ -533,10 +533,10 @@ describe("withdrawals", () => {
     const first = await ask(300, "po_first_1");
     expect(first.body).toMatchObject({ amount: 300, fee: 11.8, net: 288.2 });
     expect(first.body).not.toHaveProperty("gst");
-    expect((await wallet()).balance).toBe(VISIT);
+    expect((await wallet()).balance).toBe(100);
     // the same request id again takes nothing more
     expect((await ask(300, "po_first_1")).status).toBe(200);
-    expect((await wallet()).balance).toBe(VISIT);
+    expect((await wallet()).balance).toBe(100);
     // reject → money returns; paying twice is refused
     expect((await s.call("POST", "/admin/payouts/po_first_1/decide", adm, { decision: "reject", note: "" })).status).toBe(400);
     expect((await s.call("POST", "/admin/payouts/po_first_1/decide", adm, { decision: "reject", note: "UPI id was wrong" })).status).toBe(200);
