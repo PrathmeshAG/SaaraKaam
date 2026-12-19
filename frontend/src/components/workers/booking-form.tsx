@@ -535,7 +535,7 @@ export function BookingForm({
           <div>
             <span>Visit charge to {first}</span>
             <strong>
-              {anonymous ? "Shown when a worker accepts" : visitAmount === 0 ? "Free (new worker)" : formatINR(visitAmount)}
+              {anonymous ? "Shown when a worker accepts" : visitAmount === 0 ? "₹0 (free first visit)" : formatINR(visitAmount)}
             </strong>
           </div>
           <div>

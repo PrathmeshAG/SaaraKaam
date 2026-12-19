@@ -165,9 +165,9 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
           </h2>
           <div className="price-breakdown large-breakdown">
             <div>
-              <span>Visit charge to {first} (adjusted in the final bill)</span>
+              <span>Visit charge to {first} (separate from the work price)</span>
               <strong>
-                {booking.advance === 0 ? "Free (new worker)" : formatINR(booking.advance)}
+                {booking.advance === 0 ? "₹0 (free first visit)" : formatINR(booking.advance)}
               </strong>
             </div>
             <div>
@@ -235,7 +235,8 @@ export function CheckoutPage({ bookingId }: { bookingId?: string }) {
           </span>
           <h3>The visit charge is held safely.</h3>
           <p>
-            {first} gets the visit charge only after the work is finished. The platform charge keeps
+            {first} gets the visit charge after the visit, once you confirm or {state.adminSettings.confirmHours} hours
+            pass without a problem report. It is separate from the work price. The platform charge keeps
             SaaraKaam running. Cancel at least {state.adminSettings.freeCancelHours} hours before
             the visit and the visit charge comes back.
           </p>

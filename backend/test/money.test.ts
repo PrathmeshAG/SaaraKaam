@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { config, razorpayProductionKeyPolicy } from "../src/config.js";
 import { DisabledGateway, RazorpayGateway, signPayment, signWebhook } from "../src/gateway.js";
 import { slotsFor } from "../src/shared/schedule.js";
+import { MIN_VISIT_FEE } from "../src/shared/workers.js";
 import { setup } from "./helpers.js";
 import type { BookingDoc, PaymentDoc, WorkerDoc } from "../src/domain/docs.js";
 
+/** What a new worker earns per visit: the platform base. */
+const VISIT = MIN_VISIT_FEE;
 const KEY = "rzp_test_abc";
 const SECRET = "secret_xyz";
 const HOOK = "whsec_123";
@@ -89,7 +92,7 @@ async function world() {
   const w = await s.login("9500000001");
   const wid = (await s.call("PUT", "/me/worker", w.token, {
     name: "Money Plumber", trade: "plumber", headline: "Leaks fixed fast", bio: "Ten years of work in Nagpur.", city: "Nagpur", area: "Dharampeth",
-    experienceYears: 5, languages: ["Hindi"], skills: ["Leaks"], price: 300, dayRate: 0, visitFee: 100, responseMins: 10, accepting: true,
+    experienceYears: 5, languages: ["Hindi"], skills: ["Leaks"], price: 300, dayRate: 0, visitFee: VISIT, responseMins: 10, accepting: true,
     availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
   })).body["worker"].id as string;
   const c = await s.login("9500000002");
@@ -112,8 +115,8 @@ describe("a worker's own visit fee", () => {
     const { s, c, book } = await world();
     const id = await book();
     const b = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
-    expect(b.advance).toBe(100);
-    expect(b.total).toBe(b.fee + 100);
+    expect(b.advance).toBe(VISIT);
+    expect(b.total).toBe(b.fee + VISIT);
   });
 });
 
@@ -409,9 +412,9 @@ describe("worker wallet", () => {
     await s.call("POST", `/bookings/${id}/done`, w.token, { finalAmount: 300, receivedAmount: 0, note: "done", photoCount: 1 });
     expect(await bal()).toBe(0); // still held until the customer accepts
     await s.call("POST", `/bookings/${id}/confirm`, c.token, {});
-    expect(await bal()).toBe(100);
+    expect(await bal()).toBe(VISIT);
     await s.call("POST", `/bookings/${id}/confirm`, c.token, {});
-    expect(await bal()).toBe(100); // never twice
+    expect(await bal()).toBe(VISIT); // never twice
   });
 
   // The worker has met the customer and tapped done: the booking waits for the customer for 3 hours.
@@ -440,17 +443,17 @@ describe("worker wallet", () => {
     expect(await bal()).toBe(0);
     const confirmed = await s.call("POST", `/bookings/${id}/confirm`, c.token, {});
     expect(confirmed.body["booking"].status).toBe("Completed");
-    expect(await bal()).toBe(100);
+    expect(await bal()).toBe(VISIT);
     const rated = await s.call("POST", `/bookings/${id}/rate`, c.token, { rating: 5, feedback: "" });
     expect(rated.status).toBe(200);
     expect(rated.body["booking"].rating).toBe(5);
-    expect(await bal()).toBe(100);
+    expect(await bal()).toBe(VISIT);
     const profile = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
     expect(profile.jobsDone).toBe(1);
     expect(profile.reviews).toBeGreaterThanOrEqual(1);
     // a second rating changes nothing and pays nothing again
     await s.call("POST", `/bookings/${id}/rate`, c.token, { rating: 1, feedback: "" });
-    expect(await bal()).toBe(100);
+    expect(await bal()).toBe(VISIT);
   });
 
   it("3 hours after the work is done with no report, the visit charge goes to the worker by itself, rated or not", async () => {
@@ -461,7 +464,7 @@ describe("worker wallet", () => {
     expect((await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id).status).toBe("Awaiting confirmation");
     s.clock.t += 2 * 60_000; // past 3 hours
     await s.core.sweep();
-    expect(await bal()).toBe(100);
+    expect(await bal()).toBe(VISIT);
     const mine = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id);
     expect(mine.status).toBe("Completed");
     expect(mine.rating).toBeFalsy(); // never rated, still paid
@@ -496,9 +499,9 @@ describe("worker wallet", () => {
     expect(b.metOnly).toBe(true);
     expect((mine["payments"] as { kind: string }[]).some((p) => p.kind === "refund")).toBe(false);
     const bal = ((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance;
-    expect(bal).toBe(100);
+    expect(bal).toBe(VISIT);
     expect((await s.call("POST", `/bookings/${id}/reject-visit`, c.token, {})).status).toBe(400); // only once
-    expect(((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance).toBe(100);
+    expect(((await s.call("GET", "/sync?since=0", w.token)).body["x"]["wallet"] as { balance: number }).balance).toBe(VISIT);
   });
 });
 
@@ -508,8 +511,8 @@ describe("withdrawals", () => {
     s.core.gateway = (await import("../src/gateway.js")).makeGateway({ keyId: "", keySecret: "", webhookSecret: "" });
     (await import("../src/config.js")).config.adminPasscode = "correct-horse-battery";
     const adm = (await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" })).body["token"] as string;
-    // earn ₹100 + ₹100 + ₹100 + ₹100 = 400 from four visits
-    for (let i = 0; i < 4; i += 1) {
+    // earn ₹400 from enough visits at the base visit charge
+    for (let i = 0; i < 400 / VISIT; i += 1) {
       const id = await book();
       await s.call("POST", `/bookings/${id}/pay`, c.token, { method: "UPI" });
       const code = (await s.call("GET", "/sync?since=0", c.token)).body["bookings"].find((x: { id: string }) => x.id === id).visitCode as string;
@@ -597,10 +600,10 @@ describe("a complaint after the work", () => {
       expect((await resolve({ outcome: "split", refund: b.total, worker: 100, note: "more than was paid" })).status).toBe(400);
       expect((await resolve({ outcome: "split", refund: 10, worker: 10, note: "" })).status).toBe(400);
       expect(await wallet()).toBe(0);
-      const done = await resolve({ outcome: "split", refund: b.fee, worker: 100, note: "Work was late, visit still done" });
+      const done = await resolve({ outcome: "split", refund: b.fee, worker: VISIT, note: "Work was late, visit still done" });
       expect(done.status).toBe(200);
       expect(done.body["booking"].status).toBe("Completed");
-      expect(await wallet()).toBe(100);
+      expect(await wallet()).toBe(VISIT);
       const refunds = ((await s.call("GET", "/sync?since=0", c.token)).body["payments"] as { kind: string; amount: number }[]).filter((p) => p.kind === "refund");
       expect(refunds.map((p) => p.amount)).toEqual([b.fee]);
       // deciding twice is refused
@@ -1339,7 +1342,7 @@ describe("three workers asked at once: the first to accept wins, like a train se
       const w = await s.login(phone);
       const wid = (await s.call("PUT", "/me/worker", w.token, {
         name, trade: "plumber", headline: "Leaks fixed fast", bio: "Ten years of work in Nagpur.", city: "Nagpur", area: "Dharampeth",
-        experienceYears: 5, languages: ["Hindi"], skills: ["Leaks"], price: 300, dayRate: 0, visitFee: 100, responseMins: 10, accepting: true,
+        experienceYears: 5, languages: ["Hindi"], skills: ["Leaks"], price: 300, dayRate: 0, visitFee: VISIT, responseMins: 10, accepting: true,
         availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
       })).body["worker"].id as string;
       return { w, wid };

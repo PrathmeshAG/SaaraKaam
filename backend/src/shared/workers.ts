@@ -616,11 +616,11 @@ export const canShowSocial = (w: PlanFields, now: Date = new Date()) => isPro(w,
 /** Legacy neighbourhood preferences are retained but never restrict discovery or booking. */
 export const servesArea = (_w: Pick<Worker, "serviceAreas" | "area">, _area: string) => true;
 /**
- * The platform calculates a visit charge from a ₹100 base, experience and rating,
+ * The platform calculates a visit charge from a ₹50 base, experience and rating,
  * with reliability reducing the quality bonuses. Distance is used for matching only.
  */
-export const MIN_VISIT_FEE = 100;
-export const MAX_VISIT_FEE = 500;
+export const MIN_VISIT_FEE = 50;
+export const MAX_VISIT_FEE = 200;
 export const DEFAULT_VISIT_FEE = MIN_VISIT_FEE;
 const roundTo10 = (n: number) => Math.round(n / 10) * 10;
 const clampVisit = (n: number) => Math.min(MAX_VISIT_FEE, Math.max(MIN_VISIT_FEE, roundTo10(n)));
@@ -638,16 +638,16 @@ type VisitProfile = Pick<Worker, "rating" | "reviews" | "jobsDone"> & {
 };
 /**
  * The parts of the automatic visit charge, so staff and workers can see why it is what it is.
- * - Base is ₹100 for every worker.
- * - Established workers can earn up to ₹60 for experience and ₹60 for adjusted rating.
+ * - Base is ₹50 for every worker.
+ * - Established workers can earn up to ₹75 for experience (reached at 100 jobs) and ₹75 for adjusted rating.
  * - Failed jobs reduce both bonuses using the existing reliability rule.
  * - Distance never changes the visit charge; it remains available for matching and ranking.
- * - The total remains subject to the platform's ₹100 minimum and ₹500 cap.
+ * - The total remains subject to the platform's ₹50 minimum and ₹200 cap.
  */
 export function visitParts(w: VisitProfile): VisitParts {
   const veteran = !isNewWorker(w);
-  const exp = veteran ? Math.min(60, Math.round(Math.log10(1 + w.jobsDone) * 30)) : 0;
-  const rate = Math.min(60, Math.max(0, Math.round(((adjustedRating(w) - 4.2) / 0.8) * 60)));
+  const exp = veteran ? Math.min(75, Math.round(Math.log10(1 + w.jobsDone) * 37.5)) : 0;
+  const rate = Math.min(75, Math.max(0, Math.round(((adjustedRating(w) - 4.2) / 0.7) * 75)));
   const failed = w.failedJobs ?? 0;
   const tried = w.jobsDone + failed;
   const success = tried < 5 ? 1 : w.jobsDone / tried;

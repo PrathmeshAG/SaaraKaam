@@ -8,6 +8,10 @@ import type { BookingDoc } from "../src/domain/docs.js";
 import { appointmentDate, slotsFor } from "../src/shared/schedule.js";
 
 import { type Kind, setup } from "./helpers.js";
+import { MIN_VISIT_FEE } from "../src/shared/workers.js";
+
+/** What a new worker earns per visit: the platform base. */
+const VISIT = MIN_VISIT_FEE;
 
 const profile = (over: Record<string, unknown> = {}) => ({
   name: "Test Plumber",
@@ -220,7 +224,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     }
 
     const fourth = await make("free_arrival_4");
-    expect(fourth.advance).toBe(100); // the fourth confirmed arrival is no longer free
+    expect(fourth.advance).toBe(VISIT); // the fourth confirmed arrival is no longer free
   });
 
   it("reserves open free visits and releases reservations for declines and customer-not-home reports", async () => {
@@ -251,7 +255,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const third = await make("free_reserve_3", times[2]!);
     expect([first.advance, second.advance, third.advance]).toEqual([0, 0, 0]);
     const fourth = await make("free_reserve_4", times[3]!);
-    expect(fourth.advance).toBe(100); // three open free bookings reserve all three slots
+    expect(fourth.advance).toBe(VISIT); // three open free bookings reserve all three slots
 
     // A worker decline is not an arrival and releases that pending slot.
     expect((await s.call("POST", `/bookings/${first.id}/decline`, worker.token, {})).status).toBe(200);

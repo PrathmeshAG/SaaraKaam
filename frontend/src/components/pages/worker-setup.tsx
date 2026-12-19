@@ -87,7 +87,6 @@ type Form = Omit<
   | "voiceIntro"
 > & {
   priceText: string;
-  visitFeeText: string;
   minOrderText: string;
 };
 
@@ -139,8 +138,6 @@ export function formFrom(
     skills: worker?.skills ?? [],
     price: worker?.price ?? tradeOf(trade)?.from ?? 300,
     priceText: String(worker?.price ?? tradeOf(trade)?.from ?? 300),
-    visitFeeText:
-      typeof worker?.visitFee === "number" && worker.visitFee > 0 ? String(worker.visitFee) : "",
     accepting: worker?.accepting ?? true,
     availableToday: worker?.availableToday ?? true,
     workingDays: worker?.workingDays ?? "Mon – Sat",
@@ -161,6 +158,9 @@ export function formFrom(
 
 export function WorkerSetupPage() {
   const { state, me, saveWorker } = useDemoState();
+  const freeVisits = state.adminSettings.newWorkerVisits;
+  // The charge a worker earns once the free visits are used, with no personal preference.
+  const autoVisit = visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0 });
   const { categories, failed: categoriesFailed, refresh: reloadCategories } = useCategories();
   const [workTypeSearch, setWorkTypeSearch] = useState("");
   const [workTypeOpen, setWorkTypeOpen] = useState(false);
@@ -210,7 +210,7 @@ export function WorkerSetupPage() {
   const invalidateStep = (index: number) => setCompletedSteps((done) => done.filter((completed) => completed !== index));
   const patch = (p: Partial<Form>) => {
     setForm((f) => ({ ...f, ...p }));
-    const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", priceText: "price", visitFeeText: "visitFee" };
+    const keys: Record<string, string> = { experienceYears: "experience", minOrderText: "minOrder", priceText: "price" };
     setErrors((current) => {
       const next = { ...current };
       for (const key of Object.keys(p)) { delete next[key]; delete next[keys[key] ?? ""]; }
@@ -318,8 +318,6 @@ export function WorkerSetupPage() {
     if (i === 2) {
       if (!(Number(form.priceText) >= 50 && Number(form.priceText) <= 500000))
         e["price"] = "Enter a starting price between ₹50 and ₹5,00,000.";
-      if (form.visitFeeText !== "" && !(Number(form.visitFeeText) >= MIN_VISIT_FEE && Number(form.visitFeeText) <= MAX_VISIT_FEE))
-        e["visitFee"] = "Enter a valid visit charge, or leave it empty.";
       if (!form.workingDays.trim()) e["workingDays"] = "Choose your working days.";
       if (!form.hours.trim()) e["hours"] = "Choose your working hours.";
 
@@ -400,11 +398,8 @@ export function WorkerSetupPage() {
     price: Math.round(Number(form.priceText)),
     // Preserve legacy full-day pricing on edits without exposing it in the form.
     dayRate: me?.dayRate ?? 0,
-    // Empty means automatic (₹100 to ₹500, worked out from experience, rating and reliability).
-    visitFee:
-      form.visitFeeText !== "" && Number(form.visitFeeText) > 0
-        ? Math.min(MAX_VISIT_FEE, Math.max(MIN_VISIT_FEE, Math.round(Number(form.visitFeeText))))
-        : 0,
+    // Automatic (₹50 to ₹200, worked out from experience, rating and reliability). An older saved preference is kept.
+    visitFee: me?.visitFee ?? 0,
     // Preserve legacy extra prices on edits; they are no longer customer-facing.
     priceTiers: me?.priceTiers ?? [],
     rating: me?.rating ?? 0,
@@ -902,22 +897,22 @@ export function WorkerSetupPage() {
                   <small className="font-normal text-muted-foreground">Your work price starts from this.</small>
                   {err("price")}
                 </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Visit charge (₹) <span className="worker-setup-optional-tag">Optional</span>
-                <span className="text-xs font-normal text-muted-foreground">Leave empty and we calculate it.</span>
+              <div className="grid gap-1 text-sm font-medium">
+                <span>Visit charge (₹)</span>
                 <Input
-                  inputMode="numeric"
-                  placeholder="Enter amount"
-                  value={form.visitFeeText}
-                  onChange={(e) => patch({ visitFeeText: digitsOnly(e.target.value, 3) })}
-                  aria-invalid={Boolean(errors["visitFee"])}
+                  value={String(autoVisit)}
+                  disabled
+                  readOnly
+                  aria-label="Visit charge, set automatically"
                 />
                 <small className="font-normal text-muted-foreground">
-                  Calculated visit charge based on your experience, ratings and reliability: {formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))}.
+                  {freeVisits > 0
+                    ? `Your first ${freeVisits === 1 ? "customer" : `${freeVisits} customers`} pay you ₹0 visit charge (free). `
+                    : ""}
+                  After that your visit charge is set automatically from ₹${MIN_VISIT_FEE} to ₹${MAX_VISIT_FEE}, based on your
+                  rating, experience and reliability.
                 </small>
-                {err("visitFee")}
-              </label>
-              <p className="text-xs text-muted-foreground">First 3 customer-confirmed arrivals are free.</p>
+              </div>
               <p className="text-xs text-muted-foreground">No commission; customers pay you directly for the work.</p>
 </div></section>              <section className="worker-setup-section"><h3>Working hours</h3><div className="worker-setup-section-body">              <div className="grid grid-cols-2 gap-3">
                 <label className="grid gap-1 text-sm font-medium">
@@ -1171,7 +1166,7 @@ export function WorkerSetupPage() {
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
                   <div className="worker-review-price-item"><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
-                  <div className="worker-review-price-item"><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: form.visitFeeText ? Number(form.visitFeeText) : undefined }))}</strong><small>First 3 confirmed arrivals free</small></div>
+                  <div className="worker-review-price-item"><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: undefined }))}</strong><small>{freeVisits > 0 ? `First ${freeVisits === 1 ? "customer" : `${freeVisits} customers`} free (₹0)` : "Set automatically"}</small></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>
                 </div>
