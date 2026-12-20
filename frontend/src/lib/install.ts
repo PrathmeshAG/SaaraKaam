@@ -1,5 +1,5 @@
 // One place that catches Chrome's "install app" event, so every Install button works from any page.
-// The browser fires \`beforeinstallprompt\` only once, soon after the site loads. If each button waited for
+// The browser fires `beforeinstallprompt` only once, soon after the site loads. If each button waited for
 // its own page to open before listening, it missed the event and could only show a "use the menu" hint.
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -45,8 +45,8 @@ export function useInstallApp() {
 function manualHint(): string {
   if (isIos()) return "Tap Share, then “Add to Home Screen”.";
   if (typeof navigator !== "undefined" && /android/i.test(navigator.userAgent))
-    return "Open the Chrome menu (⋮) and choose “Install app”. If SaaraKaam is already installed, open it from your apps.";
-  return "Click the install icon at the right end of the address bar, or open the browser menu and choose “Install SaaraKaam”. If it is already installed, open it from your apps.";
+    return "SaaraKaam is already installed on this device.";
+  return "SaaraKaam is already installed on this device.";
 }
 
 /** Opens the real browser install popup. Falls back to a short how-to only when the browser gives no popup. */
