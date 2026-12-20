@@ -913,7 +913,7 @@ export type RequestStatus =
 export type WorkRequest = {
   id: string;
   /** "taken" when the customer asked three workers and another one answered first. */
-  closedReason?: "taken" | "no-show" | "group-cancelled" | undefined;
+  closedReason?: "taken" | "no-show" | "group-cancelled" | "worker-cancelled" | undefined;
   updatedAt?: string | undefined;
   workerId: string;
   customer: string;
