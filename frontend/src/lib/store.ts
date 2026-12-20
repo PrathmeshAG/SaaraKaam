@@ -1692,7 +1692,7 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case "workerCancelBooking": {
       const booking = state.bookings.find((b) => b.id === action.id);
-      if (!booking || !["Awaiting payment", "Confirmed"].includes(booking.status) || booking.visitedAt) return state;
+      if (!booking || !["Awaiting payment", "Confirmed"].includes(booking.status) || booking.visitedAt || (booking.kind === "visit" && booking.quoteStatus === "Accepted")) return state;
       const awaitingPayment = booking.status === "Awaiting payment";
       return notify({
         ...state,
