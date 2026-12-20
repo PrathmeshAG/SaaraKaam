@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, OFFLINE_MESSAGE, WEAK_NETWORK_MESSAGE, api, isNetworkError } from "@/lib/api";
+import { ApiError, OFFLINE_MESSAGE, WEAK_NETWORK_MESSAGE, api, isNetworkError, setToken } from "@/lib/api";
+import { sendToServer } from "@/lib/server-sync";
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  setToken("");
 });
 
 describe("api on a weak connection", () => {
@@ -53,5 +55,23 @@ describe("api on a weak connection", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(err.message).toBe("No.");
     expect(isNetworkError(err)).toBe(false);
+  });
+});
+
+describe("worker cancellation server sync", () => {
+  it("posts the optional reason to the worker cancellation endpoint", async () => {
+    setToken("worker-token");
+    const fetchMock = vi.fn().mockResolvedValue(ok({ booking: { id: "bk-1" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(sendToServer(
+      { type: "workerCancelBooking", id: "bk-1", reason: "vehicle", at: "2026-12-20T10:00:00.000Z" },
+      undefined,
+      {} as never,
+    )).resolves.toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("/bookings/bk-1/cancel-worker");
+    expect(JSON.parse(String(init.body))).toEqual({ reason: "vehicle" });
+    expect((init.headers as Record<string, string>).authorization).toBe("Bearer worker-token");
   });
 });
