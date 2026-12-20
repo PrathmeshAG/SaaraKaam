@@ -31,7 +31,7 @@ import { ProTab, ScheduleTab } from "@/components/workers/worker-tools";
 import { IdCheckCard } from "@/components/workers/id-check";
 import { MapLinks, WorkerAvatar } from "@/components/workers/worker-ui";
 import { whatsappUrl } from "@/lib/contact";
-import { NOT_HOME_FROM_MIN, formatDay, notHomeOpensAt } from "@/lib/schedule";
+import { NOT_HOME_FROM_MIN, formatDay, isWorkerLateCancel, notHomeOpensAt } from "@/lib/schedule";
 import { Input } from "@/components/ui/input";
 import { nowIso, useDemoState } from "@/lib/demo-state";
 import {
@@ -449,6 +449,8 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
 function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean }) {
   const { state, dispatch, busyFor } = useDemoState();
   const [notHomeOpen, setNotHomeOpen] = useState(false);
+  const [workerCancelOpen, setWorkerCancelOpen] = useState(false);
+  const [workerCancelReason, setWorkerCancelReason] = useState<"" | "sick" | "vehicle" | "wrong-booking" | "other">("");
   const busy = busyFor(r.id);
   const now = useNow(1000);
   const me = state.workers.find((w) => w.id === r.workerId);
@@ -458,6 +460,8 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
     r.status,
   );
   const visited = r.visitedAt !== "";
+  const canWorkerCancel = ["Awaiting payment", "Accepted", "Confirmed"].includes(r.status) && !visited && !(r.kind === "visit" && r.quoteStatus === "Accepted");
+  const workerCancelLate = now > 0 && isWorkerLateCancel(r, now);
   const payLeft = r.status === "Awaiting payment" && r.payBy && now ? Date.parse(r.payBy) - now : 0;
   const left = r.status === "New" && now ? Date.parse(r.expiresAt) - now : 0;
   const confirmLeft =
@@ -562,6 +566,49 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
             </p>
           )}
           <MapLinks mapsUrl={r.mapsUrl} address={r.address} lat={r.lat} lng={r.lng} showMap />
+        </div>
+      )}
+      {canWorkerCancel && (
+        <div className="mt-3">
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setWorkerCancelOpen(true)}>
+            Can't come? Cancel
+          </Button>
+          <ConfirmDialog
+            open={workerCancelOpen}
+            onOpenChange={setWorkerCancelOpen}
+            title="Cancel this booking?"
+            description={
+              <div className="grid gap-3 text-sm">
+                <label className="grid gap-1">
+                  <span>Reason (optional)</span>
+                  <select className="h-10 rounded-md border border-input bg-background px-3" value={workerCancelReason} onChange={(event) => setWorkerCancelReason(event.target.value as typeof workerCancelReason)}>
+                    <option value="">Choose a reason</option>
+                    <option value="sick">Sick</option>
+                    <option value="vehicle">Vehicle problem</option>
+                    <option value="wrong-booking">Wrong booking</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                {r.status === "Awaiting payment" ? (
+                  <p>Nothing was charged. The customer can pick another worker.</p>
+                ) : (
+                  <>
+                    <p>The customer gets a full refund. This counts as a failed job on your record.</p>
+                    {workerCancelLate && <p>Cancelling this close to the visit also costs you one customer.</p>}
+                  </>
+                )}
+              </div>
+            }
+            confirmLabel="Cancel booking"
+            destructive
+            loading={busy}
+            onConfirm={() => {
+              dispatch({ type: "workerCancelBooking", id: r.id, ...(workerCancelReason ? { reason: workerCancelReason } : {}), at: nowIso() });
+              toast.success("Booking cancelled. The customer has been notified.");
+              setWorkerCancelReason("");
+              setWorkerCancelOpen(false);
+            }}
+          />
         </div>
       )}
       {r.status === "Awaiting payment" && (
