@@ -2144,6 +2144,11 @@ export class Core {
     await this.notify(owner.id, { userId: owner.id, kind: "payment", title: `₹${s.referralCredit} credit added`, text: "A friend you invited made their first booking.", to: "/profile" });
     await this.bump([owner.id]);
   }
+  async cancelByWorker(id: string, a: Actor, reason?: "sick" | "vehicle" | "wrong-booking" | "other") {
+    const booking = await this.act(id, a, "worker", (c) => engine.cancelByWorker(c.b, c.settings, c.at));
+    if (reason) await this.audit(booking.provider, `Cancelled booking ${id} (${reason})`);
+    return booking;
+  }
   cancel(id: string, a: Actor) {
     return this.act(id, a, a.admin ? "any" : "customer", (c) => engine.cancel(c.b, a.admin ? "admin" : "customer", c.settings, c.at));
   }
