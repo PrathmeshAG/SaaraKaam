@@ -39,6 +39,8 @@ describe("the fraud check on a new booking", () => {
     // inside the usual range is fine, and a visit booking has no job price to judge
     expect(assessRisk(base({ estimate: band.low })).score).toBe(0);
     expect(assessRisk(base({ kind: "visit", estimate: 1 })).score).toBe(0);
+    // no price at all (worker quotes after the visit) is not "unusually cheap"
+    expect(assessRisk(base({ estimate: 0 })).score).toBe(0);
   });
 
   it("a brand-new account with a big booking is a flag, an old account is not", () => {
