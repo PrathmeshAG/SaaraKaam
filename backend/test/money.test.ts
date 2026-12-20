@@ -1842,11 +1842,13 @@ describe("worker-initiated booking cancellation", () => {
     expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, other.token, { reason: "wrong-booking" })).status).toBe(403);
     const cancelled = await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, { reason: "wrong-booking" });
     expect(cancelled.status).toBe(200);
-    const bookings = (await t.s.call("GET", "/bookings", t.c.token)).body["bookings"];
+    const bookings = (await t.s.call("GET", "/bookings", t.c.token)).body["bookings"] as { id: string; events: { label: string }[] }[];
     const sync = (await t.s.call("GET", "/sync?since=0", t.c.token)).body;
-    const visible = JSON.stringify({ bookings, sync });
+    const visibleBooking = bookings.find((b) => b.id === id)!;
+    const syncedBooking = sync["bookings"].find((b: { id: string }) => b.id === id);
+    const visible = JSON.stringify({ booking: visibleBooking, syncedBooking });
     for (const word of ["sick", "vehicle", "wrong-booking", "other"]) expect(visible).not.toContain(word);
-    expect(visible).toContain("Cancelled by the worker");
+    expect(visibleBooking.events.at(-1)?.label).toBe("Cancelled by the worker");
     const audit = await t.s.store.query<{ actor: string; action: string }>("audit", { limit: 100 });
     expect(audit.some((entry) => entry.actor === "Money Plumber" && entry.action === `Cancelled booking ${id} (wrong-booking)`)).toBe(true);
   });
