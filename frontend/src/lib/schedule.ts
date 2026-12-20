@@ -266,6 +266,14 @@ export function appointmentDate(iso: string, slot: string): Date | null {
 }
 
 /** A customer can cancel a confirmed booking until this many minutes before the visit. */
+/** Worker cancellation inside this window before the appointment costs one customer. */
+export const WORKER_LATE_CANCEL_HOURS = 3;
+export function isWorkerLateCancel(b: { date: string; time: string; urgent?: boolean }, now: number): boolean {
+  if (b.urgent) return true;
+  const appointment = appointmentDate(b.date, b.time)?.getTime();
+  return appointment !== undefined && appointment - now <= WORKER_LATE_CANCEL_HOURS * 3_600_000;
+}
+
 export const CANCEL_CLOSES_MIN = 60;
 /**
  * Why a customer can no longer cancel a confirmed booking, or "" while they still can.
