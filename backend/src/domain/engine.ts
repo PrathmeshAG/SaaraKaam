@@ -602,12 +602,15 @@ export function cancelByWorker(b: BookingDoc, settings: AdminSettings, at: strin
   const fx = noEffects();
   fx.creditBack = b.creditUsed;
   if (b.status === "Awaiting payment") {
-    fx.notices.push(toCustomer(b, `${b.provider} cannot come`, "Nothing was charged. Try another worker."));
+    fx.notices.push(
+      toCustomer(b, `${b.provider} cannot come`, "Nothing was charged. Try another worker."),
+      toWorker(b, "Booking cancelled", "You cancelled this booking. Nothing was charged to the customer."),
+    );
   } else {
     fx.refunds.push({ amount: b.total, why: "The worker cancelled. We refunded the visit charge and the platform charge in full." });
     fx.worker.failedJobs = 1;
     const appointment = appointmentDate(b.date, b.time)?.getTime();
-    const late = b.urgent || (appointment !== undefined && appointment - Date.parse(at) <= WORKER_LATE_CANCEL_HOURS * 3_600_000 && appointment - Date.parse(at) >= 0);
+    const late = b.urgent || (appointment !== undefined && appointment - Date.parse(at) <= WORKER_LATE_CANCEL_HOURS * 3_600_000);
     if (late) fx.worker.leadCredits = -1;
     fx.notices.push(
       { ...toCustomer(b, `${b.provider} cannot come`, "Refund started. Rebook: saarakaam.in/workers"), to: "/workers" },
