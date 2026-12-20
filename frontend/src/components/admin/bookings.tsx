@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CountUp } from "@/components/motion";
 import { ConfirmDialog, StatusChip, Time } from "@/components/pages/shared";
+import { BookingSupport } from "@/components/admin/booking-support";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BookingStatus, PlatformBooking } from "@/lib/admin-data";
@@ -231,7 +232,7 @@ export function AdminBookings() {
         </section>
       )}
       <Dialog open={Boolean(viewing)} onOpenChange={(o) => !o && setViewing(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               {viewing ? `${viewing.service} · ${refCode("BK", viewing.id)}` : ""}
@@ -258,6 +259,7 @@ export function AdminBookings() {
                 ))}
                 {(viewing.events ?? []).length === 0 && <li>No steps recorded.</li>}
               </ol>
+              {state.adminLive && <BookingSupport bookingId={viewing.id} />}
             </div>
           )}
         </DialogContent>
