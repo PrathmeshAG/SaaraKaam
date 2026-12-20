@@ -1,41 +1,36 @@
-// "Install the app" for everyone (Android Chrome shows the real prompt; iPhone needs Add to Home Screen).
+// "Install the app" row on the Settings page. Opens the real install popup on Android and on laptop
+// Chrome / Edge; iPhone shows how to Add to Home Screen.
 import { Download } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { isIos, isStandalone, registerWorker } from "@/lib/push";
+import { useEffect } from "react";
+import { installApp, useInstallApp } from "@/lib/install";
+import { registerWorker } from "@/lib/push";
 
-type Evt = Event & { prompt: () => Promise<void> };
 export function InstallButton() {
-  const [evt, setEvt] = useState<Evt | null>(null);
-  const [done, setDone] = useState(false);
+  const { installed } = useInstallApp();
   useEffect(() => {
     void registerWorker();
-    setDone(isStandalone());
-    const on = (e: Event) => (e.preventDefault(), setEvt(e as Evt));
-    window.addEventListener("beforeinstallprompt", on);
-    return () => window.removeEventListener("beforeinstallprompt", on);
   }, []);
-  if (done) return null;
+  if (installed) return null;
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        if (evt) await evt.prompt();
-        else
-          toast(
-            isIos()
-              ? "Tap Share, then “Add to Home Screen”."
-              : "Open the browser menu and choose “Install app”.",
-          );
-      }}
-    >
+    <button type="button" onClick={() => void installApp()}>
       <span className="settings-icon">
         <Download size={18} />
       </span>
       <span>
-        <strong>Install SaaraKaam on your phone</strong>
+        <strong>Install SaaraKaam on your phone or laptop</strong>
         <small>Opens like an app, with alerts</small>
       </span>
+    </button>
+  );
+}
+
+/** Small link-style install button for the website footer. Hidden once the app is installed. */
+export function FooterInstallButton() {
+  const { installed } = useInstallApp();
+  if (installed) return null;
+  return (
+    <button type="button" className="v2-footer-install" onClick={() => void installApp()}>
+      <Download size={15} /> Install the app
     </button>
   );
 }

@@ -27,6 +27,7 @@ import { cleanText } from "@/lib/contact";
 import { SocialLinks } from "@/components/social-links";
 import { BrandLogo, BrandSymbol } from "@/components/brand";
 import { LiveStatus } from "@/components/live-status";
+import { FooterInstallButton } from "@/components/pages/install-button";
 import { IncomingRequests } from "@/components/incoming-requests";
 import { PrivateGate } from "@/components/private-gate";
 import { startReveal } from "@/lib/reveal";
@@ -365,6 +366,7 @@ export function SaaraKaamShell({ children }: { children: ReactNode }) {
             <Link to="/support">Help & support</Link>
             <Link to="/history">Booking history</Link>
             <Link to="/settings">Settings</Link>
+            <FooterInstallButton />
           </nav>
         </div>
         <div className="v2-footer-base">

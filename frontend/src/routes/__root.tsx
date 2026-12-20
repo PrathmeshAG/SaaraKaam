@@ -22,6 +22,7 @@ import { SaaraKaamShell } from "@/components/sabkaam-shell";
 import { AlertsPrompt } from "@/components/alerts-prompt";
 import { NotificationPopups } from "@/components/notification-popups";
 import { Toaster } from "@/components/ui/sonner";
+import "@/lib/install";
 import { registerWorker } from "@/lib/push";
 import { Button } from "@/components/ui/button";
 
