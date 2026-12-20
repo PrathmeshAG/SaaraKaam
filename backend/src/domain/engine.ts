@@ -106,6 +106,8 @@ const toWorker = (b: BookingDoc, title: string, text: string): Notice => ({
 export const NO_SHOW_GRACE_MIN = 60;
 /** Urgent ("abhi chahiye") bookings have no fixed time: the worker has this long after the booking is paid. */
 export const URGENT_ARRIVAL_MIN = 120;
+/** Worker cancellations within this many hours of the visit are late. */
+export const WORKER_LATE_CANCEL_HOURS = 3;
 /** When a paid booking counts as missed (ISO time), or "" when it has no deadline. */
 export function noShowDeadline(b: BookingDoc): string {
   // In normal flow "In progress" always has visitedAt. Keep a defensive no-show
@@ -589,6 +591,30 @@ export function expire(b: BookingDoc, at: string): Outcome | null {
   if (b.status === "Awaiting confirmation" && b.confirmBy && b.confirmBy <= at)
     return finish(b, at, "Confirmed automatically: no reply in time");
   return null;
+}
+
+// ---------- worker cancellation ----------
+export function cancelByWorker(b: BookingDoc, settings: AdminSettings, at: string): Outcome {
+  if (b.status === "Requested") return fail("Use Decline for a request you have not accepted.");
+  if (!(b.status === "Awaiting payment" || b.status === "Confirmed")) return fail("This booking can no longer be cancelled by the worker.");
+  if (b.visitedAt || (b.kind === "visit" && b.quoteStatus === "Accepted"))
+    return fail("The visit code was entered, so this booking can no longer be cancelled by the worker. Use Report a problem.");
+  const fx = noEffects();
+  fx.creditBack = b.creditUsed;
+  if (b.status === "Awaiting payment") {
+    fx.notices.push(toCustomer(b, `${b.provider} cannot come`, "Nothing was charged. Try another worker."));
+  } else {
+    fx.refunds.push({ amount: b.total, why: "The worker cancelled. We refunded the visit charge and the platform charge in full." });
+    fx.worker.failedJobs = 1;
+    const appointment = appointmentDate(b.date, b.time)?.getTime();
+    const late = b.urgent || (appointment !== undefined && appointment - Date.parse(at) <= WORKER_LATE_CANCEL_HOURS * 3_600_000 && appointment - Date.parse(at) >= 0);
+    if (late) fx.worker.leadCredits = -1;
+    fx.notices.push(
+      { ...toCustomer(b, `${b.provider} cannot come`, "Refund started. Rebook: saarakaam.in/workers"), to: "/workers" },
+      toWorker(b, "Booking cancelled", "You cancelled this booking. The customer has been fully refunded."),
+    );
+  }
+  return { ok: true, booking: settled(withEvent(b, at, "Cancelled by the worker", { status: "Cancelled", closedReason: "worker-cancelled" })), effects: fx };
 }
 
 // ---------- cancel ----------
