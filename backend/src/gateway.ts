@@ -17,6 +17,8 @@ export interface Gateway {
   createOrder(input: { amountRupees: number; receipt: string; notes: Record<string, string> }): Promise<GatewayOrder>;
   verifySignature(orderId: string, paymentId: string, signature: string): boolean;
   fetchPayment(paymentId: string): Promise<GatewayPayment>;
+  /** Every payment attempt Razorpay has for one order. Lets staff find the payment when only the order id is known. */
+  paymentsOfOrder?(orderId: string): Promise<GatewayPayment[]>;
   refund(paymentId: string, amountRupees: number, notes: Record<string, string>, idempotencyKey?: string): Promise<GatewayRefund>;
   /** Refunds already made on a payment; `note` is our payment-document id, so a retry never refunds twice. */
   refundsOf(paymentId: string): Promise<(GatewayRefund & { note: string })[]>;
@@ -125,6 +127,13 @@ export class RazorpayGateway implements Gateway {
   async fetchPayment(paymentId: string): Promise<GatewayPayment> {
     const p = await this.call<{ id: string; order_id: string; amount: number; status: string; method: string }>("GET", `/payments/${encodeURIComponent(paymentId)}`);
     return { id: p.id, orderId: p.order_id, amountPaise: p.amount, status: p.status, method: p.method };
+  }
+  async paymentsOfOrder(orderId: string): Promise<GatewayPayment[]> {
+    const r = await this.call<{ items?: { id: string; order_id: string; amount: number; status: string; method: string }[] }>(
+      "GET",
+      `/orders/${encodeURIComponent(orderId)}/payments`,
+    );
+    return (r.items ?? []).map((p) => ({ id: p.id, orderId: p.order_id, amountPaise: p.amount, status: p.status, method: p.method }));
   }
   async refund(paymentId: string, amountRupees: number, notes: Record<string, string>, idempotencyKey?: string): Promise<GatewayRefund> {
     const r = await this.call<{ id: string; status: string }>(

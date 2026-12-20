@@ -46,4 +46,5 @@ import { mediaModule } from "./media.js";
 import { fraudModule } from "./fraud.js";
 import { serviceCategoriesModule } from "./service-categories.js";
 import { serviceCitiesModule } from "./service-cities.js";
-export const modules: Module[] = [fraudModule, jobsModule, socialModule, verificationModule, walletModule, accountModule, contentModule, mediaModule, serviceCategoriesModule, serviceCitiesModule];
+import { supportModule } from "./support.js";
+export const modules: Module[] = [fraudModule, jobsModule, socialModule, verificationModule, walletModule, accountModule, contentModule, mediaModule, serviceCategoriesModule, serviceCitiesModule, supportModule];

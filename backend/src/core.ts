@@ -1931,6 +1931,82 @@ export class Core {
   }
 
   /**
+   * Support tool: asks Razorpay what really happened to one payment and repairs only what is safe to repair
+   * (the same two steps the webhook takes: confirm a booking that is still waiting, or complete a missing ledger row).
+   * It never refunds and never moves money. A payment for a booking that is no longer open is only reported.
+   */
+  async recheckPayment(by: string, input: { bookingId?: string | undefined; paymentId?: string | undefined }) {
+    type Verdict = "demo" | "not-found" | "not-captured" | "no-booking" | "mismatch" | "ok" | "recovered" | "stray";
+    const report = (verdict: Verdict, message: string, extra: { razorpay?: Record<string, unknown>; booking?: BookingDoc | null; action?: string } = {}) => ({
+      verdict,
+      message,
+      action: extra.action ?? "none",
+      razorpay: extra.razorpay ?? null,
+      booking: extra.booking ? { id: extra.booking.id, status: extra.booking.status, total: extra.booking.total, orderId: extra.booking.orderId, txn: extra.booking.txn } : null,
+    });
+    if (this.gateway.mode !== "razorpay") return report("demo", "Demo mode: there are no real payments to check.");
+    let b = input.bookingId ? await this.store.get<BookingDoc>("bookings", input.bookingId) : null;
+    if (input.bookingId && !b) return bad("Booking not found.", 404);
+    let paymentId = (input.paymentId ?? "").trim() || b?.txn || "";
+    // Only the order is known (no payment id on the booking or in the ledger): ask Razorpay which payment belongs to it.
+    if (!paymentId && b?.orderId && this.gateway.paymentsOfOrder) {
+      let attempts: Awaited<ReturnType<NonNullable<Gateway["paymentsOfOrder"]>>> | null = null;
+      try {
+        attempts = await this.gateway.paymentsOfOrder(b.orderId);
+      } catch {
+        attempts = null;
+      }
+      if (attempts) {
+        const captured = attempts.filter((x) => x.status === "captured");
+        if (captured.length > 1) {
+          await this.audit(by, `Payment re-check for booking ${b.id}: ${captured.length} captured payments on one order`).catch(() => undefined);
+          return report("mismatch", "Razorpay shows more than one captured payment for this order. Nothing was changed. Check them in the Razorpay dashboard.", { booking: b });
+        }
+        const pick = captured[0] ?? attempts[attempts.length - 1];
+        if (!pick) {
+          await this.audit(by, `Payment re-check for booking ${b.id}: Razorpay has no payment on the order`).catch(() => undefined);
+          return report("not-found", "Razorpay has no payment for this order. The customer most likely did not pay.", { booking: b });
+        }
+        paymentId = pick.id;
+      }
+    }
+    if (!paymentId) return bad("No payment id is on file. Paste the Razorpay payment id (it starts with pay_).", 400);
+    let p: Awaited<ReturnType<Gateway["fetchPayment"]>>;
+    try {
+      p = await this.fetchSettledPayment(paymentId);
+    } catch {
+      await this.audit(by, `Payment re-check for ${paymentId}: Razorpay did not return it`).catch(() => undefined);
+      return report("not-found", "Razorpay did not return this payment. Check the id, or try again in a minute.");
+    }
+    const razorpay = { id: p.id, status: p.status, amount: p.amountPaise / 100, orderId: p.orderId, method: p.method };
+    if (!b) {
+      const [found] = await this.store.query<BookingDoc>("bookings", { where: [["orderId", "==", p.orderId]], limit: 1 });
+      b = found ?? null;
+    }
+    const done = async (r: ReturnType<typeof report>) => {
+      await this.audit(by, `Payment re-check ${p.id}${b ? ` (booking ${b.id})` : ""}: ${r.verdict}`).catch(() => undefined);
+      return r;
+    };
+    if (!b) return done(report("no-booking", "No booking uses this order. It may be a plan, lead pack or job-listing payment.", { razorpay }));
+    if (p.status !== "captured")
+      return done(report("not-captured", `Razorpay says this payment is "${p.status}". No money has been taken for it.`, { razorpay, booking: b }));
+    if (!b.orderId || p.orderId !== b.orderId || p.amountPaise !== toPaise(b.total))
+      return done(report("mismatch", "The Razorpay order or amount does not match this booking. Nothing was changed.", { razorpay, booking: b }));
+    const method = realMethod(p.method ?? "", b.method || "UPI");
+    if (b.txn === p.id) {
+      await this.ensureBookingPaymentRecord(b, method, "Paid through Razorpay (ledger checked by staff).");
+      this.invalidateAdmin();
+      return done(report("ok", "This payment is on the booking and the ledger entry is in place.", { razorpay, booking: b, action: "ledger-checked" }));
+    }
+    if (b.status === "Awaiting payment") {
+      const fresh = await this.confirmPaid(b.id, { userId: "system", admin: true } as Actor, method, { orderId: p.orderId, paymentId: p.id }, "Paid through Razorpay (confirmed by staff re-check).");
+      this.invalidateAdmin();
+      return done(report("recovered", "Money was taken and the booking was waiting. The booking is now confirmed.", { razorpay, booking: fresh, action: "confirmed" }));
+    }
+    return done(report("stray", "Money was taken, but this booking is no longer waiting for payment. Nothing was changed. Decide on a refund; this tool does not refund.", { razorpay, booking: b }));
+  }
+
+  /**
    * Razorpay tells us about payments even when the customer closed the tab. A payment for a booking that is still
    * waiting confirms it; a payment for one that is no longer open is refunded at once, so no one loses money.
    */
