@@ -23,7 +23,7 @@ import { useDemoState } from "@/lib/demo-state";
 import { GTRANSLATE_ENABLED, useGTranslateStatus } from "@/lib/gtranslate";
 import { Link } from "@tanstack/react-router";
 import { InstallButton } from "./install-button";
-import { AccountPanel } from "./account-panel";
+import { useAccountSections } from "./account-panel";
 import { ConfirmDialog } from "./shared";
 
 const POLICY_LINKS = [
@@ -64,6 +64,7 @@ export function SettingsPage() {
   const [dialog, setDialog] = useState<"signout" | "reset" | null>(null);
   const { language, notificationsOn, profileVisible } = state.settings;
   const { failed: gtranslateFailed } = useGTranslateStatus();
+  const account = useAccountSections();
   const notificationsDenied = typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied";
 
   const exportData = () => {
@@ -87,7 +88,9 @@ export function SettingsPage() {
         These settings only affect the local prototype. Language switches the menus and home screen;
         other pages stay in English.
       </DemoNotice>
-      <div className="settings-list">
+      <div className="settings-stack">
+        <h2 className="settings-group-title">Preferences</h2>
+        <div className="settings-list">
         <section>
           <span className="settings-icon">
             <Languages size={18} />
@@ -169,7 +172,16 @@ export function SettingsPage() {
             }
           />
         </section>
-        <InstallButton />
+        </div>
+        {account && (
+          <>
+            <h2 className="settings-group-title">Phone alerts</h2>
+            <div className="settings-list">{account.alerts}</div>
+          </>
+        )}
+        <h2 className="settings-group-title">App and help</h2>
+        <div className="settings-list">
+          <InstallButton />
         <Link to="/support">
           <span className="settings-icon">
             <CircleHelp size={18} />
@@ -180,6 +192,10 @@ export function SettingsPage() {
           </span>
           <ChevronRight size={18} />
         </Link>
+        </div>
+        <h2 className="settings-group-title">Your account</h2>
+        <div className="settings-list">
+          {account?.data}
         {!apiEnabled && (
           <>
             <button type="button" onClick={exportData}>
@@ -220,6 +236,7 @@ export function SettingsPage() {
           </span>
           <ChevronRight size={18} />
         </button>
+        </div>
       <h2 className="settings-group-title">Policies</h2>
       <div className="settings-list" aria-label="Policies">
         {POLICY_LINKS.map(({ slug, label, Icon }) => (
@@ -235,7 +252,7 @@ export function SettingsPage() {
         ))}
       </div>
       </div>
-      <AccountPanel />
+
       <ConfirmDialog
         open={dialog === "signout"}
         onOpenChange={(open) => !open && setDialog(null)}
