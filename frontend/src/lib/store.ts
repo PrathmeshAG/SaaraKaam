@@ -654,7 +654,7 @@ export type Action =
       note: string;
     }
   | { type: "workerRespondBooking"; id: string; response: "accept" | "decline"; at: string }
-  | { type: "workerCancelBooking"; id: string; reason?: "sick" | "vehicle" | "wrong-booking" | "other"; at: string };
+  | { type: "workerCancelBooking"; id: string; reason?: "sick" | "vehicle" | "wrong-booking" | "other"; at: string }
   | { type: "expireStale"; at: string }
   | { type: "receiveWorkRequest"; id: string; at: string; customerIndex: number }
   | { type: "respondRequest"; id: string; response: "accept" | "decline"; at: string }
