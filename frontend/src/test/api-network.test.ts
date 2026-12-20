@@ -72,6 +72,6 @@ describe("worker cancellation server sync", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain("/bookings/bk-1/cancel-worker");
     expect(JSON.parse(String(init.body))).toEqual({ reason: "vehicle" });
-    expect((init.headers as Record<string, string>).authorization).toBe("Bearer worker-token");
+    expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer worker-token");
   });
 });
