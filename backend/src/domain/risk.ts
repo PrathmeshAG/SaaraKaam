@@ -44,7 +44,8 @@ export function assessRisk(i: RiskInput): Risk {
   const now = Date.parse(i.now);
 
   // 1. Price far from what this kind of job usually costs (only for jobs priced up front).
-  if (i.kind === "fixed") {
+  // A booking with no price (₹0) means the worker has not set one and will quote after inspecting, so there is nothing to judge.
+  if (i.kind === "fixed" && i.estimate > 0) {
     const band = usualBand(i.trade);
     if (band) {
       if (i.estimate < band.low * 0.4)
