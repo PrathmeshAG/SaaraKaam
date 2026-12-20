@@ -47,6 +47,7 @@ import { addDays, appointmentDate, isWorkerLateCancel, isoDate, worksOn } from "
 import { getWorkerVerificationCardState } from "@/lib/verification-status";
 import {
   type Worker,
+  canWorkerCancelBooking,
   adjustedRating,
   pickForMe,
   seedWorkers,
@@ -944,6 +945,15 @@ describe("server-owned worker verification state", () => {
 });
 
 describe("worker booking cancellation", () => {
+  it("shows cancellation only for eligible pre-visit worker bookings", () => {
+    const base = { status: "Accepted" as const, visitedAt: "", kind: "fixed" as const, quoteStatus: "" as const };
+    expect(canWorkerCancelBooking(base)).toBe(true);
+    expect(canWorkerCancelBooking({ ...base, status: "Awaiting payment" })).toBe(true);
+    expect(canWorkerCancelBooking({ ...base, status: "Requested" as never })).toBe(false);
+    expect(canWorkerCancelBooking({ ...base, visitedAt: at })).toBe(false);
+    expect(canWorkerCancelBooking({ ...base, kind: "visit", quoteStatus: "Accepted" })).toBe(false);
+  });
+
   it("cancels an accepted demo booking with one customer-facing event and returns reserved credit", () => {
     const accepted = run([
       book(),
