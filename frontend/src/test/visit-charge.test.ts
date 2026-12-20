@@ -66,15 +66,14 @@ describe("the distance-independent visit charge", () => {
       }
   });
 
-  it("caps the worker-requested amount at the quality-based maximum", () => {
+  it("ignores any visit fee saved on the worker: the charge is always the automatic one", () => {
     const established = w({ rating: 5, reviews: 100, jobsDone: 100 });
     const automatic = visitParts(established).total;
-    expect(visitCharge({ ...established, visitFee: 220 })).toBe(Math.min(220, automatic));
-    expect(visitCharge({ ...established, visitFee: 500 })).toBe(automatic);
-    expect(visitCharge({ ...established, visitFee: 75 })).toBe(80); // rounded to ₹10
-    expect(visitCharge({ ...established, visitFee: 30 })).toBe(MIN_VISIT_FEE);
-    expect(visitCharge({ ...established, visitFee: 99999 })).toBe(automatic);
-    expect(visitCharge({ ...established, visitFee: 0 })).toBe(automatic);
+    for (const saved of [0, 30, 50, 75, 220, 500, 99999]) {
+      expect(visitCharge({ ...established, visitFee: saved })).toBe(automatic);
+    }
+    // an old low preference must not hold a worker with a good record at the minimum
+    expect(visitCharge({ ...established, visitFee: MIN_VISIT_FEE })).toBe(200);
   });
 
   it("uses customer-confirmed free arrivals rather than requiring job completion", () => {
