@@ -542,7 +542,7 @@ export function expire(b: BookingDoc, at: string): Outcome | null {
   const fx = noEffects();
   if (b.status === "Requested" && b.expiresAt && b.expiresAt <= at) {
     if (!b.groupId) fx.notices.push(toCustomer(b, `${b.provider} did not respond`, "Nothing was charged. Try another worker."));
-    fx.worker.failedJobs = 1; // the worker did not answer in time
+    // A request nobody answered is not a failed job: the worker may simply not want it.
     return { ok: true, booking: settled(withEvent(b, at, "No reply from the worker", { status: "Expired" })), effects: fx };
   }
   if (b.status === "Awaiting payment" && b.payBy && addMinutes(b.payBy, payGrace(b)) <= at) {

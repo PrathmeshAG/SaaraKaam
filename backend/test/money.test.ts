@@ -1128,7 +1128,7 @@ describe("a payment and a refund must never both happen for the same money", () 
 });
 
 describe("work that goes wrong is counted against the worker's record", () => {
-  it("a request the worker leaves unanswered counts as one failed job, a customer who never pays does not", async () => {
+  it("neither an unanswered request nor a customer who never pays counts against the worker", async () => {
     const { s, wid, c, book } = await world();
     const failed = async () => (await s.core.store.get<{ id: string; failedJobs?: number }>("workers", wid))?.failedJobs ?? 0;
     // the customer never pays: not the worker's fault
@@ -1146,7 +1146,8 @@ describe("work that goes wrong is counted against the worker's record", () => {
     expect(made.status).toBe(200);
     s.clock.t += 3 * 86_400_000;
     await s.core.sweep();
-    expect(await failed()).toBe(1);
+    // the request expired and the customer is refunded, but the worker may simply not have wanted it
+    expect(await failed()).toBe(0);
   });
 
   it("a complaint decided for the customer counts, a complaint decided for the worker does not", async () => {
