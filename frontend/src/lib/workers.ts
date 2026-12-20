@@ -367,7 +367,7 @@ export type Worker = {
   visitFee?: number | undefined;
   /** Other prices the worker wants to show, for example "20 to 50 people" from ₹10,000. The card shows the lowest as "Start from". */
   priceTiers?: PriceTier[] | undefined;
-  /** Work that went wrong: complaints decided for the customer and requests left unanswered. Set by the server, never by the form. */
+  /** Work that went wrong because of the worker: no-shows and complaints decided for the customer. An unanswered request does not count. Set by the server, never by the form. */
   failedJobs?: number | undefined;
   rating: number;
   reviews: number;
@@ -692,13 +692,11 @@ export function visitParts(w: VisitProfile): VisitParts {
     total,
   };
 }
-/** A worker may set a preferred visit fee, but cannot charge above the platform's quality-based ceiling. */
-export const visitCharge = (w: VisitProfile) => {
-  const calculated = visitParts(w).total;
-  const requested =
-    typeof w.visitFee === "number" && w.visitFee > 0 ? clampVisit(w.visitFee) : calculated;
-  return Math.min(calculated, requested);
-};
+/**
+ * The visit charge is always the platform's own calculation. Workers can no longer set a fee,
+ * so an older saved `visitFee` is ignored and cannot quietly hold the charge down.
+ */
+export const visitCharge = (w: VisitProfile) => visitParts(w).total;
 /** A worker's first visits are free until the server-confirmed arrival allowance is used. */
 export const isFreeVisit = (w: Pick<Worker, "jobsDone" | "freeVisitsUsed">, newWorkerVisits: number) =>
   (w.freeVisitsUsed ?? w.jobsDone) < newWorkerVisits;
