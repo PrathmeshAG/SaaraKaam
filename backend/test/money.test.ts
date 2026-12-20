@@ -1757,3 +1757,109 @@ describe("customer not at home", () => {
     expect(ok.body["booking"].status).toBe("Disputed");
   });
 });
+
+
+describe("worker-initiated booking cancellation", () => {
+  async function payBooking(t: Awaited<ReturnType<typeof world>>, id: string, suffix: string) {
+    const order = await t.s.call("POST", `/bookings/${id}/order`, t.c.token, {});
+    const amount = order.body["amount"] as number;
+    const orderId = order.body["orderId"] as string;
+    const paymentId = `pay_worker_cancel_${suffix}`;
+    t.rz.payments.set(paymentId, { order_id: orderId, amount: amount * 100, status: "captured" });
+    const paid = await t.s.call("POST", `/bookings/${id}/pay`, t.c.token, {
+      method: "UPI", razorpay_order_id: orderId, razorpay_payment_id: paymentId,
+      razorpay_signature: signPayment(SECRET, orderId, paymentId),
+    });
+    expect(paid.status).toBe(200);
+    return amount;
+  }
+
+  it("cancels Awaiting payment without a refund or failed job", async () => {
+    const t = await world();
+    const id = await t.book();
+    const r = await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, { reason: "sick" });
+    expect(r.status).toBe(200);
+    expect(r.body["booking"].status).toBe("Cancelled");
+    expect(t.rz.refunds).toHaveLength(0);
+    const worker = await t.s.store.get<{ id: string; failedJobs?: number }>("workers", t.wid);
+    expect(worker?.failedJobs ?? 0).toBe(0);
+  });
+
+  it("fully refunds a Confirmed booking, records one failed job and keeps lead credits when early", async () => {
+    const t = await world();
+    const id = await t.book();
+    const total = await payBooking(t, id, "early");
+    const before = await t.s.store.get<{ id: string; leadCredits: number }>("workers", t.wid);
+    const r = await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, { reason: "vehicle" });
+    expect(r.status).toBe(200);
+    expect(t.rz.refunds).toHaveLength(1);
+    const refund = (await t.s.call("GET", "/sync?since=0", t.c.token)).body["payments"].find((p: { kind: string }) => p.kind === "refund");
+    expect(refund.amount).toBe(total);
+    const after = await t.s.store.get<{ id: string; failedJobs: number; leadCredits: number }>("workers", t.wid);
+    expect(after?.failedJobs).toBe(1);
+    expect(after?.leadCredits).toBe(before?.leadCredits);
+  });
+
+  it("fully refunds and removes one lead when cancelled within three hours", async () => {
+    const t = await world();
+    const id = await t.book();
+    const total = await payBooking(t, id, "late");
+    const booking = (await t.s.store.get<{ id: string; date: string; time: string }>("bookings", id))!;
+    const { appointmentDate } = await import("../src/shared/schedule.js");
+    const appointment = appointmentDate(booking.date, booking.time)!.getTime();
+    t.s.clock.t = appointment - 2 * 60 * 60 * 1000;
+    const before = await t.s.store.get<{ id: string; leadCredits: number }>("workers", t.wid);
+    const r = await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, {});
+    expect(r.status).toBe(200);
+    expect(t.rz.refunds).toHaveLength(1);
+    const refund = (await t.s.call("GET", "/sync?since=0", t.c.token)).body["payments"].find((p: { kind: string }) => p.kind === "refund");
+    expect(refund.amount).toBe(total);
+    const after = await t.s.store.get<{ id: string; failedJobs: number; leadCredits: number }>("workers", t.wid);
+    expect(after?.failedJobs).toBe(1);
+    expect(after?.leadCredits).toBe((before?.leadCredits ?? 0) - 1);
+  });
+
+  it("rejects cancellation after the visit code and for an unanswered Requested booking", async () => {
+    const t = await world();
+    const id = await t.book();
+    await payBooking(t, id, "visited");
+    const synced = (await t.s.call("GET", "/sync?since=0", t.c.token)).body["bookings"].find((b: { id: string }) => b.id === id);
+    expect((await t.s.call("POST", `/bookings/${id}/verify`, t.w.token, { code: synced.visitCode })).status).toBe(200);
+    expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, {})).status).toBe(400);
+
+    const requested = await t.s.call("POST", "/bookings", t.c.token, {
+      id: "bk_worker_cancel_requested", workerIds: [t.wid], city: "Nagpur", area: "Dharampeth",
+      address: "Some address here", lat: 21.1458, lng: 79.0882, date: new Date(t.s.clock.t + 86_400_000).toISOString().slice(0, 10),
+      time: "10:00 AM", estimate: 300, kind: "visit",
+    });
+    const requestedId = requested.body["bookings"][0].id as string;
+    expect((await t.s.call("POST", `/bookings/${requestedId}/cancel-worker`, t.w.token, {})).status).toBe(400);
+  });
+
+  it("blocks customer and unrelated accounts, writes the reason only to admin audit, and never exposes it in customer booking data", async () => {
+    const t = await world();
+    const id = await t.book();
+    expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.c.token, { reason: "wrong-booking" })).status).toBe(403);
+    const other = await t.s.login("9500000003");
+    expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, other.token, { reason: "wrong-booking" })).status).toBe(403);
+    const cancelled = await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, { reason: "wrong-booking" });
+    expect(cancelled.status).toBe(200);
+    const sync = (await t.s.call("GET", "/sync?since=0", t.c.token)).body;
+    const visibleBooking = (sync["bookings"] as { id: string; events: { label: string }[] }[]).find((b) => b.id === id)!;
+    const syncedBooking = sync["bookings"].find((b: { id: string }) => b.id === id);
+    const visible = JSON.stringify({ booking: visibleBooking, syncedBooking });
+    for (const word of ["sick", "vehicle", "wrong-booking", "other"]) expect(visible).not.toContain(word);
+    expect(visibleBooking.events.at(-1)?.label).toBe("Cancelled by the worker");
+    const audit = await t.s.store.query<{ id: string; action: string }>("audit", { limit: 100 });
+    expect(audit.some((entry) => entry.action === `Cancelled booking ${id} (wrong-booking)`)).toBe(true);
+  });
+
+  it("does not create a second refund when a worker repeats cancellation", async () => {
+    const t = await world();
+    const id = await t.book();
+    await payBooking(t, id, "repeat");
+    expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, {})).status).toBe(200);
+    expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, {})).status).toBe(400);
+    expect(t.rz.refunds).toHaveLength(1);
+  });
+});

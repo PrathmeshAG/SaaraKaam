@@ -37,6 +37,17 @@ describe("live session and demo booking boundaries", () => {
     expect(isServerOwnedAction(action)).toBe(true);
   });
 
+
+  it("keeps worker cancellation server-owned so it is never saved locally without a token", () => {
+    const action = {
+      type: "workerCancelBooking",
+      id: "booking-1",
+      reason: "sick",
+      at: "2026-12-20T10:00:00.000Z",
+    } as Action;
+    expect(isServerOwnedAction(action)).toBe(true);
+  });
+
   it("does not classify browse, city, sign-in/out, or admin actions as user-session writes", () => {
     const allowed = [
       { type: "signIn" },

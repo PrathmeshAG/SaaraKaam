@@ -38,7 +38,7 @@ export type Flow = {
   /** "worker" when the worker reached the address and nobody was there. Missing means the customer reported it. */
   issueBy?: "customer" | "worker" | undefined;
   /** "taken" when the customer asked three workers and another worker answered first. */
-  closedReason?: "taken" | "no-show" | "group-cancelled" | undefined;
+  closedReason?: "taken" | "no-show" | "group-cancelled" | "worker-cancelled" | undefined;
   /** The fraud check, for the team only. */
   risk?:
     | {

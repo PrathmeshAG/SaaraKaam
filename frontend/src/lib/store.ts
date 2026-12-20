@@ -654,6 +654,7 @@ export type Action =
       note: string;
     }
   | { type: "workerRespondBooking"; id: string; response: "accept" | "decline"; at: string }
+  | { type: "workerCancelBooking"; id: string; reason?: "sick" | "vehicle" | "wrong-booking" | "other"; at: string }
   | { type: "expireStale"; at: string }
   | { type: "receiveWorkRequest"; id: string; at: string; customerIndex: number }
   | { type: "respondRequest"; id: string; response: "accept" | "decline"; at: string }
@@ -1688,6 +1689,21 @@ export function reducer(state: AppState, action: Action): AppState {
         `/workers?trade=${booking.trade}`,
         action.at,
       );
+    }
+    case "workerCancelBooking": {
+      const booking = state.bookings.find((b) => b.id === action.id);
+      if (!booking || !["Awaiting payment", "Confirmed"].includes(booking.status) || booking.visitedAt || (booking.kind === "visit" && booking.quoteStatus === "Accepted")) return state;
+      const awaitingPayment = booking.status === "Awaiting payment";
+      return notify({
+        ...state,
+        referral: { ...state.referral, credit: state.referral.credit + (booking.creditUsed || 0) },
+        bookings: state.bookings.map((b) => b.id === action.id
+          ? addEvent({ ...b, status: "Cancelled" as BookingStatus, closedReason: "worker-cancelled" }, action.at, "Cancelled by the worker")
+          : b),
+      }, "booking", `${booking.provider} cannot come`, awaitingPayment
+        ? "Nothing was charged. Try another worker."
+        : "Refund started. Rebook: saarakaam.in/workers",
+      `/bookings/${booking.id}`, action.at);
     }
     case "expireStale": {
       let next = state;

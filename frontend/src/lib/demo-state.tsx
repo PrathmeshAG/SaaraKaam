@@ -64,7 +64,7 @@ export function isServerOwnedAction(action: Action): boolean {
     case "readConversation": case "reviewShop": case "fileReport": case "submitTicket":
     case "updateReport": case "answerTicket": case "addCategory": case "renameCategory":
     case "setCategoryEnabled": case "resolveSuggestion": case "submitVerification":
-    case "createBooking": case "confirmPayment": case "workerRespondBooking": case "respondRequest":
+    case "createBooking": case "confirmPayment": case "workerRespondBooking": case "workerCancelBooking": case "respondRequest":
     case "verifyVisit": case "workerQuote": case "respondQuote": case "rejectVisit":
     case "leftForVisit": case "reportNotHome": case "answerNotHome": case "startWork":
     case "markDone": case "raiseIssue": case "rescheduleBooking": case "rateBooking":

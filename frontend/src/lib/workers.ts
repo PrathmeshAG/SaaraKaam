@@ -913,7 +913,7 @@ export type RequestStatus =
 export type WorkRequest = {
   id: string;
   /** "taken" when the customer asked three workers and another one answered first. */
-  closedReason?: "taken" | "no-show" | "group-cancelled" | undefined;
+  closedReason?: "taken" | "no-show" | "group-cancelled" | "worker-cancelled" | undefined;
   updatedAt?: string | undefined;
   workerId: string;
   customer: string;
@@ -949,6 +949,11 @@ export type WorkRequest = {
   /** What the worker earns after the platform commission, once completed. */
   payout: number;
 } & Flow;
+
+/** Whether the worker may still cancel before entering the visit code. */
+export function canWorkerCancelBooking(r: Pick<WorkRequest, "status" | "visitedAt" | "kind" | "quoteStatus">): boolean {
+  return ["Awaiting payment", "Accepted", "Confirmed"].includes(r.status) && !r.visitedAt && !(r.kind === "visit" && r.quoteStatus === "Accepted");
+}
 
 // ---------- Sample reviews (invented) ----------
 const REVIEW_TEXT = [

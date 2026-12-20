@@ -100,6 +100,9 @@ export async function sendToServer(
           : {}),
       });
       return true;
+    case "workerCancelBooking":
+      await post(`/bookings/${a.id}/cancel-worker`, { reason: a.reason });
+      return true;
     case "workerRespondBooking":
     case "respondRequest":
       await post(`/bookings/${a.id}/${a.response}`);
