@@ -43,7 +43,7 @@ import {
   visibleJobs,
   visibleWorkers,
 } from "@/lib/store";
-import { addDays, appointmentDate, isoDate, worksOn } from "@/lib/schedule";
+import { addDays, appointmentDate, isWorkerLateCancel, isoDate, worksOn } from "@/lib/schedule";
 import { getWorkerVerificationCardState } from "@/lib/verification-status";
 import {
   type Worker,
@@ -940,5 +940,29 @@ describe("server-owned worker verification state", () => {
       serverLive: afterStorageEvent.serverLive,
       apiEnabled: true,
     })).toBe("rejected");
+  });
+});
+
+describe("worker booking cancellation", () => {
+  it("cancels an accepted demo booking with one customer-facing event and returns reserved credit", () => {
+    const accepted = run([
+      book(),
+      { type: "workerRespondBooking", id: "bk-1", response: "accept", at } as Action,
+    ]);
+    const before = accepted.bookings.find((b) => b.id === "bk-1")!;
+    const after = reducer(accepted, { type: "workerCancelBooking", id: "bk-1", reason: "sick", at });
+    const cancelled = after.bookings.find((b) => b.id === "bk-1")!;
+    expect(cancelled.status).toBe("Cancelled");
+    expect(cancelled.closedReason).toBe("worker-cancelled");
+    expect(cancelled.events.at(-1)?.label).toBe("Cancelled by the worker");
+    expect(cancelled.events.at(-1)?.label).not.toContain("sick");
+    expect(after.referral.credit).toBe(accepted.referral.credit + (before.creditUsed || 0));
+  });
+
+  it("marks urgent bookings late and scheduled bookings late only inside the three-hour window", () => {
+    const appointment = appointmentDate("2026-10-22", "10:00 AM")!.getTime();
+    expect(isWorkerLateCancel({ date: "2026-10-22", time: "10:00 AM" }, appointment - 2 * 60 * 60 * 1000)).toBe(true);
+    expect(isWorkerLateCancel({ date: "2026-10-22", time: "10:00 AM" }, appointment - 4 * 60 * 60 * 1000)).toBe(false);
+    expect(isWorkerLateCancel({ date: "2026-10-22", time: "ASAP", urgent: true }, appointment - 24 * 60 * 60 * 1000)).toBe(true);
   });
 });
