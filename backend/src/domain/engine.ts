@@ -595,6 +595,7 @@ export function expire(b: BookingDoc, at: string): Outcome | null {
 
 // ---------- worker cancellation ----------
 export function cancelByWorker(b: BookingDoc, settings: AdminSettings, at: string): Outcome {
+  void settings; // Kept alongside the other engine actions for a consistent cancellation contract.
   if (b.status === "Requested") return fail("Use Decline for a request you have not accepted.");
   if (b.visitedAt || (b.kind === "visit" && b.quoteStatus === "Accepted"))
     return fail("The visit code was entered, so this booking can no longer be cancelled by the worker. Use Report a problem.");
