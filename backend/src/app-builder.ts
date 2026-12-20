@@ -548,11 +548,6 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
 
   // ---------- bookings ----------
-  app.get("/bookings", async (req) => {
-    const a = await user(req);
-    const snapshot = await core.syncFor(a.userId, -1);
-    return { bookings: "bookings" in snapshot ? snapshot.bookings : [] };
-  });
   app.post("/bookings", async (req) => {
     const a = await user(req);
     const { workerIds, pickAny, id, ...input } = parse(bookingInput, req.body);
