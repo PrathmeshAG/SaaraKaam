@@ -550,7 +550,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   // ---------- bookings ----------
   app.get("/bookings", async (req) => {
     const a = await user(req);
-    const snapshot = await core.syncFor(a.userId, 0);
+    const snapshot = await core.syncFor(a.userId, -1);
     return { bookings: snapshot.bookings };
   });
   app.post("/bookings", async (req) => {
