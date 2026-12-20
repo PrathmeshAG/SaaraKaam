@@ -38,10 +38,10 @@ import {
   type PushState,
   askForPush,
   isIos,
-  isStandalone,
   pushState,
   showTestAlert,
 } from "@/lib/push";
+import { installApp, useInstallApp } from "@/lib/install";
 import { WalletCard } from "@/components/workers/wallet-card";
 import "./worker-earnings.css";
 import "./worker-dashboard-home.css";
@@ -760,20 +760,9 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
 function AlertsTab() {
   const { me } = useDemoState();
   const [push, setPush] = useState<PushState>("default");
-  const [installEvent, setInstallEvent] = useState<
-    (Event & { prompt: () => Promise<void> }) | null
-  >(null);
-  const [installed, setInstalled] = useState(false);
+  const { installed, canPrompt } = useInstallApp();
   useEffect(() => {
     setPush(pushState());
-    setInstalled(isStandalone());
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as Event & { prompt: () => Promise<void> });
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", () => setInstalled(true));
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
   }, []);
   if (!me) return null;
   const sample = `*New SaaraKaam booking*\nAnjali · Dharampeth\nTomorrow 10:00 AM · ₹500\nMap: https://maps.app.goo.gl/…\nReply 1 to ACCEPT or 2 to DECLINE`;
@@ -813,15 +802,9 @@ function AlertsTab() {
             any app. Works on Android Chrome with the browser closed.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {!installed && installEvent && (
-              <Button
-                size="sm"
-                onClick={async () => {
-                  await installEvent.prompt();
-                  setInstallEvent(null);
-                }}
-              >
-                <Download size={14} /> Add to home screen
+            {!installed && (
+              <Button size="sm" onClick={() => void installApp()}>
+                <Download size={14} /> Install app
               </Button>
             )}
             {installed && (
@@ -850,7 +833,7 @@ function AlertsTab() {
               <BellRing size={14} /> {push === "granted" ? "Send a test alert" : "Allow alerts"}
             </Button>
           </div>
-          {!installed && !installEvent && (
+          {!installed && !canPrompt && (
             <p className="mt-2 text-xs text-muted-foreground">
               {isIos()
                 ? "On iPhone: tap Share, then “Add to Home Screen”. Alerts need iOS 16.4 or newer."
