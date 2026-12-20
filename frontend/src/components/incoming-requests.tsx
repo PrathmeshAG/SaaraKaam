@@ -128,7 +128,7 @@ export function IncomingRequests() {
           {muted ? <BellOff size={14} /> : <BellRing size={14} />}
         </Button>
         <Button asChild size="sm" variant="ghost">
-          <Link to="/worker" search={{ tab: "requests" }}>
+          <Link to="/worker" search={{ tab: "home" }}>
             Details
           </Link>
         </Button>
