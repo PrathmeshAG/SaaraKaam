@@ -1,7 +1,8 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { BadgeCheck, ChevronRight, Clock3 } from "lucide-react";
 import { RatingBadge, TravelNote, WorkerAvatar } from "@/components/workers/worker-ui";
 import { useDemoState } from "@/lib/demo-state";
+import { canBook } from "@/lib/session";
 import { useCategories } from "@/lib/use-categories";
 import { availabilityText } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
@@ -13,6 +14,7 @@ export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankCo
   const serviceCategory = categories.find((item) => item.slug === worker.trade);
   const trade = tradeOf(serviceCategory?.pricingLike ?? worker.trade);
   const { state } = useDemoState();
+  const navigate = useNavigate();
   const nowMs = useNow(60000);
   const availability = nowMs > 0 ? availabilityText(worker, new Date(nowMs)) : "";
   const chips = highlights(worker, ctx);
@@ -82,7 +84,18 @@ export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankCo
           <small>Visit charge</small>
           <strong>{freeVisit ? "Free" : formatINR(visitCharge(worker))}</strong>
         </span>
-        <span className="wl-card-book">Book <ChevronRight size={15} /></span>
+        <span
+          className="wl-card-book"
+          onClick={(event) => {
+            // Signed out, or the sign-in has lapsed: ask for sign in now, then come back to this worker.
+            if (canBook(state.signedIn)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            void navigate({ to: "/welcome", search: { next: `/workers/${worker.id}` } });
+          }}
+        >
+          Book <ChevronRight size={15} />
+        </span>
       </div>
     </Link>
   );
