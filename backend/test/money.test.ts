@@ -1808,13 +1808,13 @@ describe("worker-initiated booking cancellation", () => {
     const { appointmentDate } = await import("../src/shared/schedule.js");
     const appointment = appointmentDate(booking.date, booking.time)!.getTime();
     t.s.clock.t = appointment - 2 * 60 * 60 * 1000;
-    const before = await t.s.store.get<{ leadCredits: number }>("workers", t.wid);
+    const before = await t.s.store.get<{ id: string; leadCredits: number }>("workers", t.wid);
     const r = await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, {});
     expect(r.status).toBe(200);
     expect(t.rz.refunds).toHaveLength(1);
     const refund = (await t.s.call("GET", "/sync?since=0", t.c.token)).body["payments"].find((p: { kind: string }) => p.kind === "refund");
     expect(refund.amount).toBe(total);
-    const after = await t.s.store.get<{ failedJobs: number; leadCredits: number }>("workers", t.wid);
+    const after = await t.s.store.get<{ id: string; failedJobs: number; leadCredits: number }>("workers", t.wid);
     expect(after?.failedJobs).toBe(1);
     expect(after?.leadCredits).toBe((before?.leadCredits ?? 0) - 1);
   });
