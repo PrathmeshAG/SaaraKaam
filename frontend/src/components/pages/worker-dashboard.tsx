@@ -48,7 +48,7 @@ import "./worker-dashboard-home.css";
 import { formatINR, isDemoPhone } from "@/lib/sabkaam";
 import { leadsLeft, workerEarnings } from "@/lib/store";
 import { formatCountdown, useNow } from "@/lib/use-now";
-import { type WorkRequest, type Worker, planTier, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
+import { type WorkRequest, type Worker, canWorkerCancelBooking, planTier, profileChecks, profilePercent, tradeOf } from "@/lib/workers";
 import { useCategories } from "@/lib/use-categories";
 import { PickAnother } from "@/components/workers/pick-another";
 import { WorkerRulesTab } from "@/components/workers/worker-rules";
@@ -460,7 +460,7 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
     r.status,
   );
   const visited = r.visitedAt !== "";
-  const canWorkerCancel = ["Awaiting payment", "Accepted", "Confirmed"].includes(r.status) && !visited && !(r.kind === "visit" && r.quoteStatus === "Accepted");
+  const canWorkerCancel = canWorkerCancelBooking(r);
   const workerCancelLate = now > 0 && isWorkerLateCancel(r, now);
   const payLeft = r.status === "Awaiting payment" && r.payBy && now ? Date.parse(r.payBy) - now : 0;
   const left = r.status === "New" && now ? Date.parse(r.expiresAt) - now : 0;
