@@ -11495,3 +11495,21 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .toggle-switch:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .toggle-switch::after { content: ""; position: absolute; inset: -9px -4px; }
 @media (max-width: 520px) { .settings-list > section, .settings-list > a, .settings-list > button { padding: 12px; gap: 10px; } }
+
+/* Footer "Install the app" button looks like the other footer links */
+.v2-footer-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #55d5b6;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.v2-footer-install:hover {
+  text-decoration: underline;
+}
