@@ -8,46 +8,22 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { parseFacebook, parseInstagram } from "@/lib/contact";
 import { useDemoState } from "@/lib/demo-state";
-import { isIos, isStandalone, registerWorker } from "@/lib/push";
+import { installApp, useInstallApp } from "@/lib/install";
+import { registerWorker } from "@/lib/push";
 import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, sizesOf, type Worker } from "@/lib/workers";
 import { useCategories } from "@/lib/use-categories";
 import { serverMode } from "@/lib/server-sync";
 
-type InstallEvent = Event & { prompt: () => Promise<void> };
-
-/** Direct install button. Android Chrome shows the real install prompt; iPhone needs Add to Home Screen. */
+/** Direct install button. Opens the real install popup on Android and laptop Chrome / Edge; iPhone needs Add to Home Screen. */
 function InstallAppButton() {
-  const [evt, setEvt] = useState<InstallEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
+  const { installed } = useInstallApp();
   useEffect(() => {
     void registerWorker();
-    setInstalled(isStandalone());
-    const on = (e: Event) => {
-      e.preventDefault();
-      setEvt(e as InstallEvent);
-    };
-    const done = () => setInstalled(true);
-    window.addEventListener("beforeinstallprompt", on);
-    window.addEventListener("appinstalled", done);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", on);
-      window.removeEventListener("appinstalled", done);
-    };
   }, []);
-  if (installed) return <p className="text-xs font-medium text-emerald-700">SaaraKaam is installed on this phone.</p>;
+  if (installed) return <p className="text-xs font-medium text-emerald-700">SaaraKaam is installed on this device.</p>;
   return (
-    <Button
-      type="button"
-      className="w-full sm:w-fit"
-      onClick={async () => {
-        if (evt) {
-          await evt.prompt();
-          return;
-        }
-        toast(isIos() ? "Tap Share, then “Add to Home Screen”." : "Open the Chrome menu (⋮) and choose “Install app”.");
-      }}
-    >
-      <Download size={16} /> Install app from Chrome
+    <Button type="button" className="w-full sm:w-fit" onClick={() => void installApp()}>
+      <Download size={16} /> Install app
     </Button>
   );
 }
@@ -56,9 +32,9 @@ function InstallAppButton() {
 export function InstallAppCard() {
   return (
     <div className="grid gap-2 rounded-xl border border-border bg-muted/60 p-4">
-      <p className="text-sm font-semibold">Install the SaaraKaam app from Chrome</p>
+      <p className="text-sm font-semibold">Install the SaaraKaam app</p>
       <p className="text-xs leading-5 text-muted-foreground">
-        SaaraKaam is not on the Play Store yet, so you install it straight from Chrome. It takes a few seconds, opens like a normal
+        SaaraKaam is not on the Play Store yet, so you install it straight from your browser, on phone or laptop. It takes a few seconds, opens like a normal
         app and gives you booking alerts with sound even when the browser is closed.
       </p>
       <InstallAppButton />
@@ -260,8 +236,9 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
             />
           </label>
         ))}
-        <p className="text-xs text-muted-foreground">Phone alerts need SaaraKaam installed on your phone. Install steps are just below.</p>
+        <p className="text-xs text-muted-foreground">Phone alerts need SaaraKaam installed on your phone. The install button is just below.</p>
       </section>
+      <InstallAppCard />
     </div>
   );
 }
