@@ -2,6 +2,7 @@
   "name": "SaaraKaam",
   "short_name": "SaaraKaam",
   "description": "Book trusted local workers and find local jobs.",
+  "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
