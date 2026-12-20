@@ -950,6 +950,11 @@ export type WorkRequest = {
   payout: number;
 } & Flow;
 
+/** Whether the worker may still cancel before entering the visit code. */
+export function canWorkerCancelBooking(r: Pick<WorkRequest, "status" | "visitedAt" | "kind" | "quoteStatus">): boolean {
+  return ["Awaiting payment", "Accepted", "Confirmed"].includes(r.status) && !r.visitedAt && !(r.kind === "visit" && r.quoteStatus === "Accepted");
+}
+
 // ---------- Sample reviews (invented) ----------
 const REVIEW_TEXT = [
   "Came on time and explained the work clearly before starting.",
