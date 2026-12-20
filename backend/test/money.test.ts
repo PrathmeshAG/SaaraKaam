@@ -1804,7 +1804,7 @@ describe("worker-initiated booking cancellation", () => {
     const t = await world();
     const id = await t.book();
     const total = await payBooking(t, id, "late");
-    const booking = (await t.s.store.get<{ date: string; time: string }>("bookings", id))!;
+    const booking = (await t.s.store.get<{ id: string; date: string; time: string }>("bookings", id))!;
     const { appointmentDate } = await import("../src/shared/schedule.js");
     const appointment = appointmentDate(booking.date, booking.time)!.getTime();
     t.s.clock.t = appointment - 2 * 60 * 60 * 1000;
@@ -1850,7 +1850,7 @@ describe("worker-initiated booking cancellation", () => {
     const visible = JSON.stringify({ booking: visibleBooking, syncedBooking });
     for (const word of ["sick", "vehicle", "wrong-booking", "other"]) expect(visible).not.toContain(word);
     expect(visibleBooking.events.at(-1)?.label).toBe("Cancelled by the worker");
-    const audit = await t.s.store.query<{ action: string }>("audit", { limit: 100 });
+    const audit = await t.s.store.query<{ id: string; action: string }>("audit", { limit: 100 });
     expect(audit.some((entry) => entry.action === `Cancelled booking ${id} (wrong-booking)`)).toBe(true);
   });
 
