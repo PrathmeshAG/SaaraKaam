@@ -582,6 +582,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   book("not-home", none, (id, a) => core.reportNotHome(id, a));
   book("home-reply", z.object({ home: z.boolean() }), (id, a, b) => core.answerNotHome(id, a, b.home));
   book("cancel", none, (id, a) => core.cancel(id, a));
+  book("cancel-worker", z.object({ reason: z.enum(["sick", "vehicle", "wrong-booking", "other"]).optional() }), (id, a, body) => core.cancelByWorker(id, a, body.reason));
   book("reschedule", z.object({ date: isoDay, time: z.string().max(10) }), (id, a, b) => core.reschedule(id, a, b.date, b.time));
   book("verify", z.object({ code: z.string().max(4) }), (id, a, b) => core.verifyVisit(id, a, b.code));
   book("quote", z.object({ amount: money, days: z.number().int().min(1).max(60), note: z.string().max(300).default("") }), (id, a, b) => core.sendQuote(id, a, b.amount, b.days, b.note));
