@@ -1,7 +1,8 @@
-// Settings, server mode: phone alerts, SMS/WhatsApp opt-in, download my data, delete my account, legal links.
-import { Link, useNavigate } from "@tanstack/react-router";
-import { BellRing, ChevronRight, Download, FileText, MessageSquare, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+// Settings, server mode: phone alerts, SMS/WhatsApp opt-in, download my data, delete my account.
+// Returned as two pieces so the settings page can place them in the right groups.
+import { useNavigate } from "@tanstack/react-router";
+import { BellRing, ChevronRight, Download, MessageSquare, Trash2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ApiError, api, getToken } from "@/lib/api";
 import { enablePush } from "@/lib/push";
@@ -25,7 +26,7 @@ type Cfg = {
   channels: { sms: boolean; whatsapp: boolean; push: boolean };
 };
 
-export function AccountPanel() {
+export function useAccountSections(): { alerts: ReactNode; data: ReactNode } | null {
   const { state } = useDemoState();
   const navigate = useNavigate();
   const [cfg, setCfg] = useState<Cfg | null>(null);
@@ -112,8 +113,9 @@ export function AccountPanel() {
     }
   };
 
-  return (
-    <div className="settings-list" style={{ marginTop: 18 }}>
+  return {
+    alerts: (
+      <>
       <button
         type="button"
         onClick={async () => {
@@ -166,16 +168,10 @@ export function AccountPanel() {
           </span>
         </section>
       )}
-      <Link to="/legal/$slug" params={{ slug: "terms" }}>
-        <span className="settings-icon">
-          <FileText size={18} />
-        </span>
-        <span>
-          <strong>Terms, privacy and refunds</strong>
-          <small>What you agree to and your rights</small>
-        </span>
-        <ChevronRight size={18} />
-      </Link>
+      </>
+    ),
+    data: (
+      <>
       <button type="button" onClick={() => void download()}>
         <span className="settings-icon">
           <Download size={18} />
@@ -226,6 +222,7 @@ export function AccountPanel() {
           void remove();
         }}
       />
-    </div>
-  );
+      </>
+    ),
+  };
 }

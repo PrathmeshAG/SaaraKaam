@@ -30,6 +30,7 @@ import { BookingForm } from "@/components/workers/booking-form";
 import { PlanBadge, RatingBadge, SocialLinks, WorkerAvatar } from "@/components/workers/worker-ui";
 import { api, apiEnabled } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
+import { canBook } from "@/lib/session";
 import { useCategories } from "@/lib/use-categories";
 import { bestMapsLink, areasOf, CITY_NAMES, isSafeMapsUrl, mapsPinUrl } from "@/lib/geo";
 import { readBrowseLocation } from "@/lib/browse-location";
@@ -144,7 +145,7 @@ export function WorkerDetailPage({
           </Button>
         }
       >
-        {!state.signedIn ? (
+        {!canBook(state.signedIn) ? (
           <div className="application-note">
             <strong>Sign in to book</strong>
             <p>We use your mobile number so the worker who accepts can reach you.</p>
@@ -398,7 +399,7 @@ export function WorkerDetailPage({
                 <Link to="/worker/setup">Edit profile</Link>
               </Button>
             </div>
-          ) : !state.signedIn ? (
+          ) : !canBook(state.signedIn) ? (
             <div className="application-note">
               <strong>Sign in to book</strong>
               <p>We use your mobile number so {first} can reach you after accepting.</p>
