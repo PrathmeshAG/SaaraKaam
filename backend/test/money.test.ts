@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { config, razorpayProductionKeyPolicy } from "../src/config.js";
 import { DisabledGateway, RazorpayGateway, signPayment, signWebhook } from "../src/gateway.js";
 import { slotsFor } from "../src/shared/schedule.js";
@@ -100,14 +100,19 @@ async function world() {
   const wk = (await s.call("GET", `/workers/${wid}`, null)).body["worker"];
   const time = slotsFor(wk, date, new Date(s.clock.t))[0];
   let n = 0;
-  const book = async () => {
+  /** A request the worker has not answered yet. */
+  const ask = async () => {
     n += 1;
-    const r = await s.call("POST", "/bookings", c.token, { id: `bk_money_${n}`, workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit" });
+    const r = await s.call("POST", "/bookings", c.token, { id: `bk_money-${n}`, workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit" });
     const b = r.body["bookings"][0];
-    await s.call("POST", `/bookings/${b.id}/accept`, w.token, {});
     return b.id as string;
   };
-  return { s, rz, w, c, book, wid };
+  const book = async () => {
+    const id = await ask();
+    await s.call("POST", `/bookings/${id}/accept`, w.token, {});
+    return id;
+  };
+  return { s, rz, w, c, book, ask, wid };
 }
 
 describe("a worker's own visit fee", () => {
@@ -1861,5 +1866,81 @@ describe("worker-initiated booking cancellation", () => {
     expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, {})).status).toBe(200);
     expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, {})).status).toBe(400);
     expect(t.rz.refunds).toHaveLength(1);
+  });
+});
+
+
+describe("admin insights", () => {
+  const adminToken = async (s: Awaited<ReturnType<typeof world>>["s"]) => {
+    config.adminPasscode = "correct-horse-battery";
+    return (await s.call("POST", "/auth/admin", null, { passcode: "correct-horse-battery" })).body["token"] as string;
+  };
+
+  it("tells the team when a worker cancels three accepted bookings in a week, and not before", async () => {
+    const t = await world();
+    const alert = vi.spyOn(t.s.core, "tellStaff").mockResolvedValue(undefined);
+    const ids = [await t.book(), await t.book(), await t.book(), await t.book()];
+    const cancel = async (id: string) => expect((await t.s.call("POST", `/bookings/${id}/cancel-worker`, t.w.token, {})).status).toBe(200);
+    await cancel(ids[0]!);
+    await cancel(ids[1]!);
+    expect(alert).not.toHaveBeenCalled();
+    await cancel(ids[2]!);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(String(alert.mock.calls[0]![1])).toMatch(/cancelled 3 accepted bookings/);
+    t.s.clock.t += 8 * 86_400_000;
+    alert.mockClear();
+    await cancel(ids[3]!);
+    expect(alert).not.toHaveBeenCalled();
+    expect((await t.s.store.get<WorkerDoc>("workers", t.wid))?.recentCancels).toHaveLength(1);
+    const publicWorker = (await t.s.call("GET", `/workers/${t.wid}`, null)).body["worker"];
+    expect("recentCancels" in publicWorker).toBe(false);
+  });
+
+  it("lets an admin forgive failed jobs with a reason, never below zero, and writes the audit log", async () => {
+    const t = await world();
+    const adm = await adminToken(t.s);
+    await t.s.store.update("workers", t.wid, { failedJobs: 5 });
+    const forgive = (body: object, token: string | null = adm) => t.s.call("POST", `/admin/workers/${t.wid}/forgive-failed`, token, body);
+    expect((await forgive({ count: 1 })).status).toBe(400);
+    expect((await forgive({ count: 1, note: "ok" })).status).toBe(400);
+    expect((await forgive({ count: 1, note: "Hospital emergency" }, t.w.token)).status).toBeGreaterThanOrEqual(401);
+    const first = await forgive({ count: 2, note: "Hospital emergency" });
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ failedJobs: 3, forgiven: 2 });
+    expect((await t.s.store.get<WorkerDoc>("workers", t.wid))?.failedJobs).toBe(3);
+    const rest = await forgive({ count: 10, note: "Customer confirmed the delay" });
+    expect(rest.body).toMatchObject({ failedJobs: 0, forgiven: 3 });
+    expect((await forgive({ count: 1, note: "Nothing left" })).status).toBe(400);
+    const log = (await t.s.store.query<{ id: string; actor: string; action: string }>("audit", {})).map((e) => e.action);
+    expect(log).toContain("Forgave 2 failed jobs for Person 9500000001: Hospital emergency");
+    expect(((await t.s.call("GET", `/workers/${t.wid}`, null)).body["worker"] as { failedJobs?: number }).failedJobs ?? 0).toBe(0);
+  });
+
+  it("counts where bookings are lost: no reply, declined, accepted but never paid, waiting and paid", async () => {
+    const t = await world();
+    const adm = await adminToken(t.s);
+    const paidId = await t.book();
+    const order = await t.s.call("POST", `/bookings/${paidId}/order`, t.c.token, {});
+    const orderId = order.body["orderId"] as string;
+    t.rz.payments.set("pay_funnel", { order_id: orderId, amount: (order.body["amount"] as number) * 100, status: "captured" });
+    expect((await t.s.call("POST", `/bookings/${paidId}/pay`, t.c.token, { method: "UPI", razorpay_order_id: orderId, razorpay_payment_id: "pay_funnel", razorpay_signature: signPayment(SECRET, orderId, "pay_funnel") })).status).toBe(200);
+    const unpaidId = await t.book();
+    await t.book();
+    const declinedId = await t.ask();
+    expect((await t.s.call("POST", `/bookings/${declinedId}/decline`, t.w.token, {})).status).toBe(200);
+    const silentId = await t.ask();
+    const before = (await t.s.call("GET", "/admin/analytics?days=7", adm)).body["payment"];
+    expect(before).toMatchObject({ asked: 5, accepted: 3, paid: 1, waiting: 2, unpaid: 0, declined: 1, noReply: 0 });
+    t.s.clock.t += 3 * 86_400_000;
+    await t.s.core.sweep();
+    const gone = await t.s.store.get<BookingDoc>("bookings", unpaidId);
+    expect(gone?.status).toBe("Expired");
+    expect((await t.s.store.get<BookingDoc>("bookings", silentId))?.status).toBe("Expired");
+    const core = (t.s.core as unknown as { analyticsCache: { clear?: () => void } });
+    core.analyticsCache.clear?.();
+    const after = (await t.s.call("GET", "/admin/analytics?days=7", adm)).body["payment"];
+    expect(after).toMatchObject({ asked: 5, accepted: 3, paid: 1, declined: 1, noReply: 1 });
+    expect(after.unpaid + after.waiting).toBe(2);
+    expect(after.unpaid).toBeGreaterThanOrEqual(1);
   });
 });
