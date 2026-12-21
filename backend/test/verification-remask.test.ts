@@ -62,7 +62,7 @@ describe("admin Aadhaar remasking", () => {
     expect(saved.body).toMatchObject({ ok: true, imageMaskStatus: "Pending" });
     const v = await s.store.get<VerificationDoc>("verifications", id);
     expect(v).toMatchObject({ idLast4: "5678", imageMaskStatus: "Pending" });
-    const stored = await s.store.get<{ sealed: string; masked: boolean; maskStatus: string }>("verificationImages", id);
+    const stored = await s.store.get<{ id: string; sealed: string; masked: boolean; maskStatus: string }>("verificationImages", id);
     expect(stored).toMatchObject({ masked: false, maskStatus: "Pending" });
     expect(stored?.sealed).not.toContain(TEST_ID_IMAGE);
     expect((await s.call("POST", `${path(id)}/decide`, owner, { decision: "approve", note: "" })).status).toBe(409);
