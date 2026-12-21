@@ -86,6 +86,7 @@ type WorkerSupportView = {
   } | null;
   notes: SupportNote[];
   canAdjustCredits: boolean;
+  canChangePhone: boolean;
 };
 
 const reasonOk = (reason: string) => reason.trim().length >= 10;
@@ -384,6 +385,121 @@ function LeadCredits({
   );
 }
 
+/** Owners only: change the number customers reach the worker on, or the number on the worker's account. */
+function PhoneChange({ base, onSaved }: { base: string; onSaved: () => void }) {
+  const [target, setTarget] = useState<"listedPhone" | "accountPhone">("listedPhone");
+  const [phone, setPhone] = useState("");
+  const [again, setAgain] = useState("");
+  const [reason, setReason] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const valid = /^[6-9]\d{9}$/.test(phone) && phone === again;
+  const digits = (v: string) => v.replace(/\D/g, "").slice(0, 10);
+
+  const apply = async () => {
+    setBusy(true);
+    try {
+      await api(`${base}/change-phone`, {
+        method: "POST",
+        admin: true,
+        body: { target, phone, confirmPhone: again, reason: reason.trim() },
+      });
+      toast.success("Number changed. The worker was told.");
+      setPhone("");
+      setAgain("");
+      setReason("");
+      setConfirming(false);
+      onSaved();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not change the number.");
+      setConfirming(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-2 rounded-lg border border-border p-3">
+      <p className="text-xs text-muted-foreground">
+        Only for a real problem, such as a lost SIM that you checked by call. One change a day per
+        worker. The new number must not be used by anyone else. The worker is told, and the log
+        keeps both numbers masked.
+      </p>
+      <label className="grid gap-1 text-sm font-medium">
+        Which number
+        <select
+          className="full-select"
+          value={target}
+          onChange={(e) => {
+            setTarget(e.target.value as typeof target);
+            setConfirming(false);
+          }}
+        >
+          <option value="listedPhone">Number shown to customers</option>
+          <option value="accountPhone">Account phone</option>
+        </select>
+      </label>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Input
+          aria-label="New phone number"
+          inputMode="numeric"
+          placeholder="New 10-digit number"
+          value={phone}
+          onChange={(e) => {
+            setPhone(digits(e.target.value));
+            setConfirming(false);
+          }}
+        />
+        <Input
+          aria-label="New phone number again"
+          inputMode="numeric"
+          placeholder="Type it again"
+          value={again}
+          onChange={(e) => {
+            setAgain(digits(e.target.value));
+            setConfirming(false);
+          }}
+        />
+      </div>
+      <Input
+        aria-label="Reason for changing the number"
+        value={reason}
+        maxLength={500}
+        placeholder="Reason, at least 10 characters (saved in the log)"
+        onChange={(e) => {
+          setReason(e.target.value);
+          setConfirming(false);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {confirming ? (
+          <>
+            <Button size="sm" disabled={busy} onClick={() => void apply()}>
+              {busy ? "Changing…" : "Yes, change the number"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </Button>
+          </>
+        ) : (
+          <Button
+            size="sm"
+            disabled={!valid || !reasonOk(reason)}
+            onClick={() => setConfirming(true)}
+          >
+            Change number
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function WorkerSupport({ workerId }: { workerId: string }) {
   const [data, setData] = useState<WorkerSupportView | null>(null);
   const [error, setError] = useState("");
@@ -487,6 +603,12 @@ export function WorkerSupport({ workerId }: { workerId: string }) {
             credits={w.leadCredits}
             onSaved={() => void load()}
           />
+        </Section>
+      )}
+
+      {data.canChangePhone && (
+        <Section title="Change phone number (owner only)">
+          <PhoneChange base={base} onSaved={() => void load()} />
         </Section>
       )}
 

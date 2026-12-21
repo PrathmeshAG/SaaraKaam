@@ -212,6 +212,7 @@ export const supportModule: Module = {
         verification: verification ? { id: verification.id, status: verification.status, idType: verification.idType, idLast4: verification.idLast4, tries: verification.tries, submittedAt: verification.submittedAt, decidedAt: verification.decidedAt } : null,
         notes,
         canAdjustCredits: adm.role === "owner",
+        canChangePhone: adm.role === "owner",
       };
     });
     // The work photos are fetched only when staff ask, because they are large.
@@ -270,13 +271,34 @@ export const supportModule: Module = {
       return { ok: true, ...(await core.staffEditWorker(w.id, { leadCreditsDelta: b.delta }, b.reason, adm.userId, adm.label ?? "admin")) };
     });
 
+    // A payment that no booking uses can be sent back. Owners only, with a reason; the payment must really be captured
+    // at Razorpay and belong to this booking's order. The core method refuses a payment that pays for its booking.
+    app.post("/admin/payments/refund-stray", async (req) => {
+      const adm = h.admin(req, "owner");
+      const b = h.parse(z.object({ bookingId: z.string().trim().min(1).max(120), paymentId: z.string().trim().min(4).max(120), reason: reasonField }), req.body);
+      return { ok: true, ...(await core.staffRefundStray(adm.label ?? "admin", b)) };
+    });
+
+    // Owners only. Changes the number customers reach the worker on, or the number on the worker's account.
+    app.post("/admin/workers/:id/change-phone", async (req) => {
+      const adm = h.admin(req, "owner");
+      const b = h.parse(
+        z.object({ target: z.enum(["listedPhone", "accountPhone"]), phone: z.string().trim().max(20), confirmPhone: z.string().trim().max(20), reason: reasonField })
+          .refine((v) => v.phone.replace(/\D/g, "").slice(-10) === v.confirmPhone.replace(/\D/g, "").slice(-10), "The two numbers do not match."),
+        req.body,
+      );
+      const w = await loadWorker(h.idParam(req));
+      return core.staffChangeWorkerPhone(w.id, b.target, b.phone, b.reason, adm.userId, adm.label ?? "admin");
+    });
+
     app.post("/admin/payments/recheck", async (req) => {
       const adm = h.admin(req, "admin");
       const body = h.parse(
         z.object({ bookingId: z.string().trim().max(120).optional(), paymentId: z.string().trim().max(120).optional() }).refine((v) => v.bookingId || v.paymentId, "Give a booking or a payment id."),
         req.body,
       );
-      return core.recheckPayment(adm.label ?? "admin", body);
+      // Only an owner is offered the refund button for a payment that no booking uses.
+      return { ...(await core.recheckPayment(adm.label ?? "admin", body)), canRefund: adm.role === "owner" };
     });
   },
 };
