@@ -68,6 +68,8 @@ export type Effects = {
     responseMins?: number;
     /** The worker did not turn up for a paid booking. */
     noShow?: number;
+    /** The worker cancelled a booking they had accepted (any time before the visit code). */
+    cancelled?: number;
   };
   /** Other bookings sent together that are now closed. */
   closeSiblings: string;
@@ -602,6 +604,7 @@ export function cancelByWorker(b: BookingDoc, settings: AdminSettings, at: strin
   if (!(b.status === "Awaiting payment" || b.status === "Confirmed")) return fail("This booking can no longer be cancelled by the worker.");
   const fx = noEffects();
   fx.creditBack = b.creditUsed;
+  fx.worker.cancelled = 1;
   if (b.status === "Awaiting payment") {
     fx.notices.push(
       toCustomer(b, `${b.provider} cannot come`, "Nothing was charged. Try another worker."),
