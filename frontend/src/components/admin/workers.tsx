@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { IdChecks } from "@/components/admin/id-checks";
 import { AdminEditWorkerProfile } from "@/components/admin/edit-worker-profile";
+import { WorkerSupportButton } from "@/components/admin/worker-support";
 import { StatusChip } from "@/components/pages/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,6 +101,9 @@ export function AdminWorkers() {
                   </td>
                   <td className="row-actions">
                     {w.source === "user" && w.ownerId !== "you" && <AdminEditWorkerProfile worker={w} />}
+                    {w.source === "user" && w.ownerId !== "you" && (
+                      <WorkerSupportButton workerId={w.id} name={w.name} />
+                    )}
                     {w.status === "Pending review" && (
                       <>
                         <Button

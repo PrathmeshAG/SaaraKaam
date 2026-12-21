@@ -6,7 +6,7 @@ import { jobPostQuote } from "./domain/jobs.js";
 import { assessRisk } from "./domain/risk.js";
 import { normalizeIndianMobile } from "./shared/sabkaam.js";
 import { describeZone } from "./shared/zones.js";
-import { adjustedRating, isNewWorker, isPremium, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, serveability, serveabilityAtPoint, workPhotoLimit, type Worker } from "./shared/workers.js";
+import { adjustedRating, isNewWorker, isPremium, isValidHours, isPro, MAX_VISIT_FEE, MIN_VISIT_FEE, planAfterCredits, planTier, seedWorkers, sortWorkers, serveability, serveabilityAtPoint, workPhotoLimit, type Worker } from "./shared/workers.js";
 import { cityForPoint, findServiceCity, liveCityNames } from "./shared/service-cities.js";
 import { deleteMedia, isOwnMedia, mediaEnabled, pruneMedia } from "./media.js";
 import { WORKER_PLANS, workerPlanById } from "./shared/payments.js";
@@ -591,6 +591,85 @@ export class Core {
     this.invalidateAdmin("workers");
     this.invalidateAdmin("audit");
     return result;
+  }
+
+  /**
+   * Staff changes a worker's starting prices, working hours, a photo or lead credits. Every field that really changes
+   * gets its own audit row with the reason. Money (wallet, withdrawals, refunds) is never touched here.
+   */
+  async staffEditWorker(
+    workerId: string,
+    change: {
+      jobPrices?: Record<string, number> | undefined;
+      workingDays?: string | undefined;
+      hours?: string | undefined;
+      removePhoto?: boolean | undefined;
+      removePortfolioAt?: number | undefined;
+      leadCreditsDelta?: number | undefined;
+    },
+    rawReason: string, adminId: string, actor: string,
+  ) {
+    const reason = cleanText(rawReason, 500);
+    if (reason.length < 10) bad("Enter a reason of at least 10 characters.");
+    const at = this.clock();
+    const result = await this.store.tx(async (tx) => {
+      const worker = await tx.get<WorkerDoc>("workers", workerId);
+      if (!worker) return bad("Worker profile not found.", 404);
+      const next = { ...worker, updatedAt: at } as WorkerDoc;
+      const entries: AuditDoc[] = [];
+      let photoRemoved = false;
+      const record = (field: string, oldValue: unknown, newValue: unknown) => {
+        if (JSON.stringify(oldValue) === JSON.stringify(newValue)) return;
+        entries.push({ id: newId("a"), at, actor, action: `Edited worker ${field} for ${worker.ownerId}`, adminId, targetUserId: worker.ownerId, field, oldValue, newValue, reason } as AuditDoc);
+      };
+      if (change.jobPrices !== undefined) {
+        const v = cleanJobPrices(change.jobPrices);
+        record("jobPrices", worker.jobPrices ?? {}, v);
+        next.jobPrices = v;
+      }
+      if (change.workingDays !== undefined) {
+        const v = cleanText(change.workingDays, 40);
+        if (!v) bad("Choose the working days.");
+        record("workingDays", worker.workingDays, v);
+        next.workingDays = v;
+      }
+      if (change.hours !== undefined) {
+        const v = cleanText(change.hours, 40);
+        if (!isValidHours(v)) bad("Working hours must look like 9 AM – 7 PM (between 5 AM and 11 PM), or Any time (call first).");
+        record("hours", worker.hours, v);
+        next.hours = v;
+      }
+      if (change.removePhoto) {
+        if (!worker.photo) bad("This worker has no profile photo.", 409);
+        // The photo itself is not copied into the log.
+        record("photo", "had a profile photo", "removed by staff");
+        next.photo = "";
+        photoRemoved = true;
+      }
+      if (change.removePortfolioAt !== undefined) {
+        const list = worker.portfolio ?? [];
+        if (!Number.isInteger(change.removePortfolioAt) || change.removePortfolioAt < 0 || change.removePortfolioAt >= list.length) bad("That work photo does not exist.", 404);
+        record("portfolio", `work photo ${change.removePortfolioAt + 1} of ${list.length}`, "removed by staff");
+        next.portfolio = list.filter((_, i) => i !== change.removePortfolioAt);
+        photoRemoved = true;
+      }
+      if (change.leadCreditsDelta !== undefined) {
+        const v = Math.max(0, (worker.leadCredits ?? 0) + change.leadCreditsDelta);
+        record("leadCredits", worker.leadCredits ?? 0, v);
+        next.leadCredits = v;
+      }
+      if (!entries.length) bad("Nothing changed.", 409);
+      await tx.set("workers", next);
+      for (const entry of entries) await tx.set("audit", entry);
+      return { worker: next, auditEntries: entries.length, photoRemoved };
+    });
+    this.workers.upsert(result.worker);
+    await this.bump([result.worker.ownerId]);
+    this.invalidateAdmin("workers");
+    this.invalidateAdmin("audit");
+    if (result.photoRemoved)
+      await this.notify(result.worker.ownerId, { userId: result.worker.ownerId, kind: "worker", title: "A photo was removed from your profile", text: "Our team removed a photo that did not follow the rules. You can add a new one from your worker page.", to: "/worker" });
+    return { auditEntries: result.auditEntries };
   }
 
   async renameByStaff(id: string, rawName: string, rawReason: string, by: string) {
