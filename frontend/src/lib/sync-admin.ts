@@ -18,6 +18,8 @@ export const adminModule: ClientModule = {
         return run(() =>
           adminPost(`/admin/workers/${a.id}/status`, { status: a.status, reason: a.reason }),
         );
+      case "forgiveFailedJob":
+        return run(() => adminPost(`/admin/workers/${a.id}/forgive-failed`, { count: a.count, note: a.note }));
       case "setWorkerVerified":
         return run(() => adminPost(`/admin/workers/${a.id}/verify`, { verified: a.verified }));
       case "setUserStatus":

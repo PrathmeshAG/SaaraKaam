@@ -50,6 +50,10 @@ export function referralCodeFor(seed: string): string {
 const isData = (s: string) => s.startsWith("data:");
 /** Images and audio are not stored yet, so inline data never leaves or enters the server. */
 const workerContactDefaults = { phone: "", whatsapp: "", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true };
+/** The team is told when a worker cancels this many accepted bookings inside the window. */
+const WORKER_CANCEL_ALERT = 3;
+const WORKER_CANCEL_WINDOW_DAYS = 7;
+
 const withoutMedia = (w: Worker): Worker => {
   const contact = { ...workerContactDefaults, ...(w.contact ?? {}) };
   const apiWorker = { ...w };
@@ -66,7 +70,7 @@ const withoutMedia = (w: Worker): Worker => {
  * the area and city they chose, never an exact position. Social links and expanded portfolio are plan-gated.
  */
 const noContact = (w: Worker): Worker => {
-  const { dateOfBirth: _privateDateOfBirth, lat: _privateLat, lng: _privateLng, ...publicWorker } = w;
+  const { dateOfBirth: _privateDateOfBirth, lat: _privateLat, lng: _privateLng, recentCancels: _privateCancels, ...publicWorker } = w;
   delete publicWorker.voiceIntro;
   return {
   ...publicWorker,
@@ -1784,7 +1788,7 @@ export class Core {
     await this.sendRefunds(result.booking, result.refundDocs);
     touched.add(result.booking.customerId);
     touched.add(result.booking.workerOwnerId);
-    if (result.effects.worker.jobsDone || result.effects.worker.failedJobs || result.effects.worker.noShow || result.effects.worker.leadCredits || result.effects.worker.rating || result.effects.worker.responseMins) {
+    if (result.effects.worker.jobsDone || result.effects.worker.failedJobs || result.effects.worker.noShow || result.effects.worker.cancelled || result.effects.worker.leadCredits || result.effects.worker.rating || result.effects.worker.responseMins) {
       const w = await this.store.get<WorkerDoc>("workers", result.booking.workerId);
       if (w) this.workers.upsert(w);
     }
@@ -1813,7 +1817,7 @@ export class Core {
     }
     if (fx.creditBack) await tx.update("users", customer.id, { referralCredit: Math.max(0, customer.referralCredit + fx.creditBack) });
     const w = fx.worker;
-    if (w.jobsDone || w.failedJobs || w.noShow || w.leadCredits || w.rating || w.responseMins) {
+    if (w.jobsDone || w.failedJobs || w.noShow || w.cancelled || w.leadCredits || w.rating || w.responseMins) {
       const patch: Partial<WorkerDoc> = { updatedAt: at };
       if (w.responseMins) patch.responseMins = w.responseMins;
       if (w.jobsDone) patch.jobsDone = worker.jobsDone + w.jobsDone;
@@ -1830,6 +1834,14 @@ export class Core {
           fx.notices.push(paused);
           void this.tellStaff("Worker paused: 3 no-shows", `${worker.name} missed three bookings and was paused.`, "/admin/workers").catch(() => undefined);
         }
+      }
+      if (w.cancelled) {
+        // Cancelling now and then happens. Three in a week is a pattern the team should look at.
+        const since = Date.parse(at) - WORKER_CANCEL_WINDOW_DAYS * 86_400_000;
+        const recent = [...(worker.recentCancels ?? []), at].filter((t) => Date.parse(t) >= since).slice(-10);
+        patch.recentCancels = recent;
+        if (recent.length >= WORKER_CANCEL_ALERT)
+          void this.tellStaff("Worker is cancelling often", `${worker.name} cancelled ${recent.length} accepted bookings in the last ${WORKER_CANCEL_WINDOW_DAYS} days.`, "/admin/workers").catch(() => undefined);
       }
       if (w.leadCredits) patch.leadCredits = Math.max(0, worker.leadCredits + w.leadCredits);
       // The plan's perks last until its customers are used. Free customers are used first.
@@ -2603,7 +2615,9 @@ export class Core {
    * The last 7 days are always recounted because bookings finish a few days after they are made.
    */
   async buildAnalytics(days: number) {
-    type Day = { date: string; signups: number; bookings: number; listings: number; gmv: number; booked: string[]; done: string[] };
+    /** Per-booking counts for "where do bookings get lost". Days saved before this existed do not have them. */
+    type Steps = { asked?: number; accepted?: number; paid?: number; completed?: number; unpaid?: number; waiting?: number; noReply?: number; declined?: number };
+    type Day = { date: string; signups: number; bookings: number; listings: number; gmv: number; booked: string[]; done: string[] } & Steps;
     const DAY = 86_400_000;
     const today = new Date(this.clock());
     const todayStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
@@ -2627,6 +2641,18 @@ export class Core {
     for (const l of listings) { const r = counted.get(day(l.createdAt)); if (r) r.listings += 1; }
     for (const b of bookings) {
       const r = counted.get(day(b.createdAt));
+      // A request sent to several workers at once: the ones that lost the race are not separate requests.
+      if (r && b.closedReason !== "taken" && b.closedReason !== "group-cancelled") {
+        const add = (k: keyof Steps) => { r[k] = (r[k] ?? 0) + 1; };
+        add("asked");
+        if (b.acceptedAt) add("accepted");
+        if (b.visitCode) add("paid");
+        if (b.status === "Completed") add("completed");
+        if (b.status === "Awaiting payment") add("waiting");
+        if (b.status === "Expired" && b.acceptedAt && !b.visitCode) add("unpaid");
+        if (b.status === "Expired" && !b.acceptedAt) add("noReply");
+        if (b.status === "Declined") add("declined");
+      }
       if (!r || b.status === "Cancelled" || b.status === "Expired" || b.status === "Declined") continue;
       r.bookings += 1; r.gmv += b.total;
       if (r.booked.length < 500 && !r.booked.includes(b.customerId)) r.booked.push(b.customerId);
@@ -2644,11 +2670,27 @@ export class Core {
     }
     const cutoff = iso(todayStart - (days - 1) * DAY);
     const recent = all.filter((r) => r.date >= cutoff);
+    // Only days counted with the per-booking steps are used, so older saved days cannot make the numbers look too low.
+    const counted2 = recent.filter((r) => r.asked !== undefined);
+    const total = (k: keyof Steps) => counted2.reduce((n, r) => n + (r[k] ?? 0), 0);
+    const payment = {
+      from: counted2[0]?.date ?? "",
+      days: counted2.length,
+      asked: total("asked"),
+      accepted: total("accepted"),
+      paid: total("paid"),
+      completed: total("completed"),
+      unpaid: total("unpaid"),
+      waiting: total("waiting"),
+      noReply: total("noReply"),
+      declined: total("declined"),
+    };
     const bookedPeople = new Set(recent.flatMap((r) => r.booked));
     const donePeople = new Set(recent.flatMap((r) => r.done));
     return {
       days,
-      series: all.slice(-days * 2).map(({ booked: _b, done: _d, ...r }) => r),
+      payment,
+      series: all.slice(-days * 2).map(({ booked: _b, done: _d, asked: _a, accepted: _ac, paid: _p, completed: _c, unpaid: _u, waiting: _w, noReply: _n, declined: _dc, ...r }) => r),
       funnel: [
         { step: "New people", value: recent.reduce((n, r) => n + r.signups, 0) },
         { step: "Asked for a booking", value: bookedPeople.size },
@@ -2743,6 +2785,22 @@ export class Core {
     this.invalidateAdmin();
     await this.audit(actor, `Worker ${w!.name} ${verified ? "verified" : "unverified"}`);
     await this.bump([next.ownerId]);
+  }
+  /**
+   * Staff can remove failed jobs from a worker record, for example after a real emergency. The reason is required and
+   * goes to the audit log. Only the failed-job count changes: no-show strikes and wallet money stay as they are.
+   */
+  async forgiveFailedJobs(id: string, count: number, note: string, actor: string) {
+    const w = await this.store.get<WorkerDoc>("workers", id);
+    if (!w) bad("Worker not found.", 404);
+    const had = w!.failedJobs ?? 0;
+    if (had <= 0) bad("This worker has no failed jobs to forgive.", 400);
+    const removed = Math.min(Math.max(1, Math.round(count)), had);
+    const next = await this.patchWorker(w!, { failedJobs: had - removed });
+    this.invalidateAdmin();
+    await this.audit(actor, `Forgave ${removed} failed job${removed === 1 ? "" : "s"} for ${w!.name}: ${note}`);
+    await this.bump([next.ownerId]);
+    return { failedJobs: next.failedJobs ?? 0, forgiven: removed };
   }
   private async mustUserFresh(id: string): Promise<UserDoc> {
     // One server (Render): userCache already holds this for 120 s and bump() refreshes it on local writes.

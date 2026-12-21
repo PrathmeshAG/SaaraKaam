@@ -9,7 +9,38 @@ import { StatusChip } from "@/components/pages/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { nowIso, useDemoState } from "@/lib/demo-state";
-import { type WorkerStatus, tradeOf } from "@/lib/workers";
+import { ForgiveFailedJob } from "@/components/admin/forgive-failed-job";
+import { type Worker, type WorkerStatus, tradeOf, visitCharge, visitParts } from "@/lib/workers";
+import { formatINR } from "@/lib/sabkaam";
+
+/** Visit charge breakdown for staff. */
+function VisitBreakdown({ worker }: { worker: Worker }) {
+  const parts = visitParts(worker);
+  const failed = worker.failedJobs ?? 0;
+  const tried = worker.jobsDone + failed;
+  const success = tried > 0 ? Math.round((worker.jobsDone / tried) * 100) : 100;
+  return (
+    <details>
+      <summary className="cursor-pointer font-medium">{formatINR(visitCharge(worker))}</summary>
+      <dl className="mt-2 grid gap-0.5 text-xs text-muted-foreground">
+        <div>Base {formatINR(parts.base)}</div>
+        <div>Experience +{formatINR(parts.experience)}</div>
+        <div>Rating +{formatINR(parts.rating)}</div>
+        {parts.reliability < 0 && (
+          <div className="font-medium text-destructive">
+            Reliability {formatINR(parts.reliability).replace("-", "−")}: success rate {success}% ({worker.jobsDone} done,{" "}
+            {failed} failed)
+          </div>
+        )}
+        {parts.reliability === 0 && failed > 0 && (
+          <div>
+            {failed} failed {failed === 1 ? "job" : "jobs"}, success rate {success}%: no deduction
+          </div>
+        )}
+      </dl>
+    </details>
+  );
+}
 
 const STATUSES: ("All" | WorkerStatus)[] = [
   "All",
@@ -69,6 +100,7 @@ export function AdminWorkers() {
                 <th>Trade</th>
                 <th>Where</th>
                 <th>Jobs · rating</th>
+                <th>Visit charge</th>
                 <th>Status</th>
                 <th>
                   <span className="sr-only">Actions</span>
@@ -97,6 +129,9 @@ export function AdminWorkers() {
                     {w.jobsDone} · {w.rating.toFixed(1)}
                   </td>
                   <td>
+                    <VisitBreakdown worker={w} />
+                  </td>
+                  <td>
                     <StatusChip status={w.status} />
                   </td>
                   <td className="row-actions">
@@ -104,6 +139,7 @@ export function AdminWorkers() {
                     {w.source === "user" && w.ownerId !== "you" && (
                       <WorkerSupportButton workerId={w.id} name={w.name} />
                     )}
+                    <ForgiveFailedJob worker={w} />
                     {w.status === "Pending review" && (
                       <>
                         <Button
@@ -176,7 +212,7 @@ export function AdminWorkers() {
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="table-empty">
+                  <td colSpan={7} className="table-empty">
                     No workmen match these filters.
                   </td>
                 </tr>

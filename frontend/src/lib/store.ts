@@ -605,6 +605,7 @@ export type Action =
   | { type: "setMode"; mode: AppState["mode"] }
   | { type: "moderateWorker"; id: string; status: WorkerStatus; reason: string; at: string }
   | { type: "setWorkerVerified"; id: string; verified: boolean; at: string }
+  | { type: "forgiveFailedJob"; id: string; count: number; note: string; at: string }
   | {
       type: "createBooking";
       id: string;
@@ -2026,6 +2027,17 @@ export function reducer(state: AppState, action: Action): AppState {
           action.at,
         );
       return audit(next, `Worker ${worker.name} → ${action.status}`, action.at);
+    }
+    case "forgiveFailedJob": {
+      const worker = state.workers.find((w) => w.id === action.id);
+      const had = worker?.failedJobs ?? 0;
+      if (!worker || had <= 0) return state;
+      const removed = Math.min(Math.max(1, Math.round(action.count)), had);
+      return audit(
+        { ...state, workers: state.workers.map((w) => (w.id === worker.id ? { ...w, failedJobs: had - removed } : w)) },
+        `Forgave ${removed} failed job${removed === 1 ? "" : "s"} for ${worker.name}: ${action.note}`,
+        action.at,
+      );
     }
     case "setWorkerVerified": {
       const worker = state.workers.find((w) => w.id === action.id);
