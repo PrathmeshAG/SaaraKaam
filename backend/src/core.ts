@@ -676,6 +676,72 @@ export class Core {
     return { auditEntries: result.auditEntries };
   }
 
+  /**
+   * Staff change the number customers reach a worker on, or the number on the worker's account. Owners only, with a reason.
+   * The new number must be a real mobile number that no one else uses, one change per worker per day, and the worker is told.
+   * The log keeps both numbers masked.
+   */
+  async staffChangeWorkerPhone(
+    workerId: string, target: "listedPhone" | "accountPhone", rawPhone: string, rawReason: string, adminId: string, actor: string,
+  ) {
+    const reason = cleanText(rawReason, 500);
+    if (reason.length < 10) bad("Enter a reason of at least 10 characters.");
+    const phone = normalizeIndianMobile(rawPhone);
+    if (!phone || !/^[6-9]\d{9}$/.test(phone)) bad("Enter a valid 10-digit Indian mobile number.");
+    const maskOf = (n: string) => (n.length >= 6 ? `${n.slice(0, 2)}${"•".repeat(n.length - 5)}${n.slice(-3)}` : "•••");
+    const w0 = await this.store.get<WorkerDoc>("workers", workerId);
+    if (!w0) return bad("Worker not found.", 404);
+    const metaId = `phonechg_${w0.id}`.slice(0, 200);
+    const last = await this.store.get<MetaDoc<{ at: string }>>("meta", metaId);
+    if (last && Date.parse(this.clock()) - Date.parse(last.value.at) < 86_400_000)
+      bad("A phone number was already changed for this worker in the last 24 hours. Try again tomorrow.", 429);
+    const sameNumber = await this.store.query<UserDoc>("users", { where: [["phone", "==", phone]], limit: 3 });
+    if (sameNumber.some((u) => u.id !== w0.ownerId)) bad("This number is already on another account.", 409);
+    await this.workers.ready();
+    if (this.workers.all().some((x) => x.id !== w0.id && (x.contact?.phone === phone || x.contact?.whatsapp === phone)))
+      bad("Another worker already lists this number.", 409);
+    const at = this.clock();
+    const result = await this.store.tx(async (tx) => {
+      const worker = await tx.get<WorkerDoc>("workers", workerId);
+      const user = worker ? await tx.get<UserDoc>("users", worker.ownerId) : null;
+      if (!worker || !user) return bad("Worker not found.", 404);
+      const entries: AuditDoc[] = [];
+      const record = (field: string, oldValue: string, newValue: string) =>
+        entries.push({ id: newId("a"), at, actor, action: `Changed worker ${field} for ${worker.ownerId}`, adminId, targetUserId: worker.ownerId, field, oldValue: maskOf(oldValue), newValue: maskOf(newValue), reason } as AuditDoc);
+      const next = { ...worker, updatedAt: at } as WorkerDoc;
+      if (target === "listedPhone") {
+        const old = worker.contact?.phone ?? "";
+        if (old === phone) bad("This is already the number on file.", 409);
+        record("contactPhone", old, phone);
+        next.contact = { ...worker.contact, phone };
+        // A WhatsApp number that was the same as the old phone moves with it.
+        if (worker.contact?.whatsapp && worker.contact.whatsapp === old) {
+          record("contactWhatsapp", old, phone);
+          next.contact = { ...next.contact, whatsapp: phone };
+        }
+        await tx.set("workers", next);
+      } else {
+        if (user.phone === phone) bad("This is already the number on file.", 409);
+        record("accountPhone", user.phone, phone);
+        await tx.update("users", user.id, { phone, updatedAt: at } as unknown as Record<string, unknown>);
+      }
+      for (const entry of entries) await tx.set("audit", entry);
+      await tx.set<MetaDoc<{ at: string }>>("meta", { id: metaId, value: { at }, updatedAt: at });
+      return { worker: next, ownerId: worker.ownerId };
+    });
+    this.userCache.drop(result.ownerId);
+    this.workers.upsert(result.worker);
+    await this.bump([result.ownerId]);
+    this.invalidateAdmin("workers");
+    this.invalidateAdmin("audit");
+    await this.notify(result.ownerId, {
+      userId: result.ownerId, kind: "worker", title: "Your phone number was changed",
+      text: `Our team changed your ${target === "listedPhone" ? "contact number" : "account phone"} to a number ending in ${phone.slice(-3)}. If this was not you, please contact support now.`,
+      to: "/worker",
+    });
+    return { ok: true };
+  }
+
   async renameByStaff(id: string, rawName: string, rawReason: string, by: string) {
     const name = cleanText(rawName, 60);
     const reason = cleanText(rawReason, 200);
@@ -2285,6 +2351,37 @@ export class Core {
     await this.notify(b.customerId, { userId: b.customerId, kind: "payment", title: "Payment refunded", text: `We could not use your payment for ${b.service}. ₹${doc.amount} is going back to you.`, to: "/payments" });
     await this.bump([b.customerId]);
     return { ok: true, note: "refunded" };
+  }
+
+  /**
+   * Staff send back a payment that no booking uses (the booking was cancelled or expired, or the customer paid twice).
+   * It reuses refundStray, which creates one refund row per payment and asks Razorpay with a fixed idempotency key, so
+   * pressing the button twice can never refund twice. It refuses a payment that pays for its booking: that money goes
+   * back through cancelling the booking, which also fixes the booking.
+   */
+  async staffRefundStray(by: string, input: { bookingId: string; paymentId: string; reason: string }) {
+    const reason = cleanText(input.reason, 300);
+    if (reason.length < 10) return bad("Write the reason (at least 10 characters).");
+    if (this.gateway.mode !== "razorpay") return bad("Real payments are not switched on, so there is nothing to refund.", 409);
+    const b = await this.store.get<BookingDoc>("bookings", input.bookingId);
+    if (!b) return bad("Booking not found.", 404);
+    let p: Awaited<ReturnType<Gateway["fetchPayment"]>>;
+    try {
+      p = await this.fetchSettledPayment(input.paymentId.trim());
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      return bad("Razorpay did not return this payment. Try again in a minute.", 502);
+    }
+    if (p.status !== "captured") return bad(`Razorpay says this payment is "${p.status}", so there is nothing to refund.`, 409);
+    if (!b.orderId || p.orderId !== b.orderId) return bad("This payment does not belong to this booking.", 409);
+    if (b.txn === p.id) return bad("This payment pays for the booking. Cancel the booking to refund it.", 409);
+    if (b.status === "Awaiting payment") return bad("This booking is still waiting for payment. Use Check with Razorpay to confirm it instead of refunding.", 409);
+    // The reason stays in the staff log. The customer sees a plain note on the refund.
+    const done = await this.refundStray(b, p.id, p.amountPaise, "Refunded by our team: this payment could not be used for the booking.");
+    await this.audit(by, `Refunded the unused payment ${p.id} (₹${p.amountPaise / 100}) for booking ${b.id}. Reason: ${reason}`);
+    this.invalidateAdmin("payments");
+    const row = (await this.store.query<PaymentDoc>("payments", { where: [["paymentId", "==", p.id]], limit: 10 })).find((d) => d.kind === "refund");
+    return { amount: p.amountPaise / 100, status: row?.status ?? "Refund pending", already: done.note === "already refunded" };
   }
 
   // The actions below are what the routes call.
