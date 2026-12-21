@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { CountUp } from "@/components/motion";
+import { PaymentFunnel, type PaymentFunnelData } from "@/components/admin/payment-funnel";
 
 import { api, apiEnabled, getAdminToken } from "@/lib/api";
 import { useDemoState } from "@/lib/demo-state";
@@ -29,7 +30,7 @@ const COLORS = [
   "oklch(0.6 0.05 300)",
 ];
 type Row = { date: string; signups: number; bookings: number; listings: number; gmv: number };
-type Live = { series: Row[]; funnel: { step: string; value: number }[] };
+type Live = { series: Row[]; funnel: { step: string; value: number }[]; payment?: PaymentFunnelData };
 const sum = (rows: Row[], key: "signups" | "bookings" | "listings" | "gmv") =>
   rows.reduce((total, row) => total + row[key], 0);
 
@@ -285,6 +286,7 @@ export function AdminAnalytics() {
             )}
           </div>
         </section>
+        {live && real?.payment && <PaymentFunnel data={real.payment} />}
         <section className="admin-card chart-card">
           <h3>Moderation status</h3>
           <div
