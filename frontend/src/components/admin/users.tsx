@@ -3,6 +3,7 @@ import { Search, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog, StatusChip, Time } from "@/components/pages/shared";
+import { UserSupport } from "@/components/admin/user-support";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -192,6 +193,7 @@ export function AdminUsers() {
                 </div>
                 {selected.note && <p className="sheet-note">{selected.note}</p>}
                 <RenameBlock key={selected.id + selected.name} user={selected} />
+                {state.adminLive && <UserSupport userId={selected.id} />}
                 <label className="field-label" htmlFor="user-role">
                   Role
                 </label>

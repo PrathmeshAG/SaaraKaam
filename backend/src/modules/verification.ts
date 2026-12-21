@@ -269,6 +269,26 @@ export const verificationModule: Module = {
       return { verification: pub(saved!) };
     });
 
+    /** Unseals one worker's ID number, ID photo and selfie for staff. Every opening is written to the activity log. */
+    const unsealIdDetails = async (v: VerificationDoc, label: string, why: string) => {
+      const w = await store.get<WorkerDoc>("workers", v.workerId);
+      const bookings = await store.query<{ id: string; status: string }>("bookings", { where: [["workerId", "==", v.workerId]], limit: 500 });
+      const by: Record<string, number> = {};
+      for (const x of bookings) by[x.status] = (by[x.status] ?? 0) + 1;
+      // The number and the picture are unsealed only here, for staff who opened the check. Each opening is logged.
+      const sealedImage = await store.get<{ id: string; mime: string; sealed: string }>("verificationImages", v.id);
+      // Never reveal a full Aadhaar number, including on legacy records that may contain a sealed value.
+      const idNumber = v.idType === "Aadhaar" ? "" : v.idNumberSealed ? (openSealed(v.idNumberSealed, sealSecret()) ?? "") : "";
+      const image = sealedImage ? (openSealed(sealedImage.sealed, sealSecret()) ?? "") : "";
+      const sealedSelfie = await store.get<{ id: string; mime: string; sealed: string }>("verificationSelfies", v.id);
+      const selfie = sealedSelfie ? (openSealed(sealedSelfie.sealed, sealSecret()) ?? "") : "";
+      await core.audit(label, `Viewed the ID, selfie and photo of ${v.workerName}${why}`);
+      return {
+        details: { idType: v.idType, idLast4: v.idLast4, idNumber, image, selfie, imageMaskStatus: v.imageMaskStatus ?? (v.idType === "Aadhaar" ? "Pending" : "Confirmed"), nameOnId: v.nameOnId, phone: w?.contact.phone ?? "", nameMatches: norm(v.nameOnId) === norm(w?.name ?? v.workerName) },
+        worker: w ? { name: w.name, photo: w.photo ?? "", trade: w.trade, city: w.city, area: w.area, rating: w.rating, reviews: w.reviews, jobsDone: w.jobsDone, since: w.createdAt, status: w.status, bookings: bookings.length, byStatus: by } : null,
+      };
+    };
+
     app.post("/admin/verifications/:id/open", async (req) => {
       const adm = h.admin(req);
       const v = await store.get<VerificationDoc>("verifications", h.idParam(req));
@@ -278,22 +298,17 @@ export const verificationModule: Module = {
         await store.update("verifications", v!.id, { openedBy: label, openedAt: core.clock() });
         await core.audit(label, `Opened ID details of ${v!.workerName}`);
       }
-      const w = await store.get<WorkerDoc>("workers", v!.workerId);
-      const bookings = await store.query<{ id: string; status: string }>("bookings", { where: [["workerId", "==", v!.workerId]], limit: 500 });
-      const by: Record<string, number> = {};
-      for (const x of bookings) by[x.status] = (by[x.status] ?? 0) + 1;
-      // The number and the picture are unsealed only here, for staff who opened the check. Each opening is logged.
-      const sealedImage = await store.get<{ id: string; mime: string; sealed: string }>("verificationImages", v!.id);
-      // Never reveal a full Aadhaar number, including on legacy records that may contain a sealed value.
-      const idNumber = v!.idType === "Aadhaar" ? "" : v!.idNumberSealed ? (openSealed(v!.idNumberSealed, sealSecret()) ?? "") : "";
-      const image = sealedImage ? (openSealed(sealedImage.sealed, sealSecret()) ?? "") : "";
-      const sealedSelfie = await store.get<{ id: string; mime: string; sealed: string }>("verificationSelfies", v!.id);
-      const selfie = sealedSelfie ? (openSealed(sealedSelfie.sealed, sealSecret()) ?? "") : "";
-      await core.audit(label, `Viewed the ID, selfie and photo of ${v!.workerName}`);
-      return {
-        details: { idType: v!.idType, idLast4: v!.idLast4, idNumber, image, selfie, imageMaskStatus: v!.imageMaskStatus ?? (v!.idType === "Aadhaar" ? "Pending" : "Confirmed"), nameOnId: v!.nameOnId, phone: w?.contact.phone ?? "", nameMatches: norm(v!.nameOnId) === norm(w?.name ?? v!.workerName) },
-        worker: w ? { name: w.name, photo: w.photo ?? "", trade: w.trade, city: w.city, area: w.area, rating: w.rating, reviews: w.reviews, jobsDone: w.jobsDone, since: w.createdAt, status: w.status, bookings: bookings.length, byStatus: by } : null,
-      };
+      return unsealIdDetails(v!, label, "");
+    });
+
+    // Support view of an ID that is already on file (pending, approved or rejected). Unlike the review queue it needs the
+    // admin role and a written reason, and it does not count as the "opened for review" step of a decision.
+    app.post("/admin/verifications/:id/view", async (req) => {
+      const adm = h.admin(req, "admin");
+      const b = h.parse(z.object({ reason: z.string().trim().min(5, "Write why you need to see this ID.").max(200) }), req.body);
+      const v = await store.get<VerificationDoc>("verifications", h.idParam(req));
+      if (!v) bad("No ID is on file for this worker.", 404);
+      return unsealIdDetails(v!, adm.label ?? "admin", `. Reason: ${cleanText(b.reason, 200)}`);
     });
 
     app.post("/admin/verifications/:id/mask-review", async (req) => {
