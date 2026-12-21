@@ -343,7 +343,7 @@ export const verificationModule: Module = {
     // Staff cover a number the worker left visible. The new picture replaces the old one and must be confirmed again.
     app.post("/admin/verifications/:id/remask", { bodyLimit: ID_BODY_LIMIT }, async (req) => {
       const adm = h.admin(req);
-      const b = h.parse(z.object({ image: z.string().max(650_000), last4: z.string().regex(/^\\d{4}$/, "Enter only the last 4 Aadhaar digits.") }).strict(), req.body);
+      const b = h.parse(z.object({ image: z.string().max(650_000), last4: z.string().regex(/^\d{4}$/, "Enter only the last 4 Aadhaar digits.") }).strict(), req.body);
       const v = await store.get<VerificationDoc>("verifications", h.idParam(req));
       if (!v) bad("ID check not found.", 404);
       if (v!.idType !== "Aadhaar") bad("Masking applies only to Aadhaar.", 400);

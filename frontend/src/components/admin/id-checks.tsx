@@ -80,7 +80,7 @@ function Row({ row }: { row: VerificationRow }) {
   const [editing, setEditing] = useState(false);
   const [last4, setLast4] = useState("");
   const saveMask = async (image: string) => {
-    if (!/^\\d{4}$/.test(last4)) return void toast.error("Aakhri 4 digits likhein");
+    if (!/^\d{4}$/.test(last4)) return void toast.error("Aakhri 4 digits likhein");
     setBusy(true);
     try {
       await api(`/admin/verifications/${row.id}/remask`, { body: { image, last4 }, admin: true });
@@ -174,7 +174,7 @@ function Row({ row }: { row: VerificationRow }) {
           {editing && open.image && (
             <div className="grid gap-2">
               <label className="grid max-w-40 gap-1 text-sm">Aakhri 4 digits
-                <Input value={last4} inputMode="numeric" maxLength={4} onChange={(e) => setLast4(e.target.value.replace(/\\D/g, ""))} />
+                <Input value={last4} inputMode="numeric" maxLength={4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, ""))} />
               </label>
               <IdPhotoEditor src={open.image} mode="mask" onSave={(url) => void saveMask(url)} onCancel={() => setEditing(false)} />
             </div>
