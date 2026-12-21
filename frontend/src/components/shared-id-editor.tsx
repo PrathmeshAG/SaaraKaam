@@ -3,10 +3,123 @@ import { useEffect, useRef, useState } from "react";
 type Rect = { x: number; y: number; w: number; h: number };
 const MAX_BYTES = 400_000;
 
-/** Draw on an ID photo: "crop" keeps only the dragged area, "mask" burns solid black boxes into the pixels. */
-export function IdPhotoEditor({ src, mode, onSave, onCancel }: {
-  src: string; mode: "crop" | "mask"; onSave: (dataUrl: string) => void; onCancel: () => void;
-}) {
+type Props = { src: string; onSave: (dataUrl: string) => void; onCancel: () => void };
+
+/** "crop" fits the photo inside a card shaped box, "mask" burns solid black boxes into the pixels. */
+export function IdPhotoEditor({ mode, ...props }: Props & { mode: "crop" | "mask" }) {
+  return mode === "crop" ? <CardFrameEditor key={props.src} {...props} /> : <MaskEditor {...props} />;
+}
+
+const button = "min-h-11 rounded-md border border-border bg-background px-3 text-sm font-medium";
+// Aadhaar / ID-1 card shape (85.6 x 54 mm).
+const FRAME_W = 1400, FRAME_H = 883, MAX_ZOOM = 8, MIN_CARD_PIXELS = 400;
+
+function encodeJpeg(canvas: HTMLCanvasElement) {
+  for (const q of [0.86, 0.76, 0.66, 0.54]) {
+    const url = canvas.toDataURL("image/jpeg", q);
+    if (((url.length - url.indexOf(",") - 1) * 3) / 4 <= MAX_BYTES) return url;
+  }
+  return "";
+}
+
+/** The box stays still; the user moves, zooms and rotates the photo until the card fills it. */
+function CardFrameEditor({ src, onSave, onCancel }: Props) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [view, setView] = useState({ zoom: 1, x: 0, y: 0, turns: 0 });
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    const next = new Image();
+    next.onload = () => setImg(next);
+    next.onerror = () => setProblem("Photo open nahi hui.");
+    next.src = src;
+  }, [src]);
+
+  // Photo size as it looks after rotation, and the scale at which all of it fits in the box.
+  const sideways = view.turns % 2 === 1;
+  const width = img ? (sideways ? img.naturalHeight : img.naturalWidth) : 1;
+  const height = img ? (sideways ? img.naturalWidth : img.naturalHeight) : 1;
+  const fit = Math.min(FRAME_W / width, FRAME_H / height);
+
+  useEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    if (!ctx || !img) return;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, FRAME_W, FRAME_H);
+    ctx.save();
+    ctx.translate(FRAME_W / 2 + view.x, FRAME_H / 2 + view.y);
+    ctx.rotate((view.turns * Math.PI) / 2);
+    ctx.scale(fit * view.zoom, fit * view.zoom);
+    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+    ctx.restore();
+  }, [img, view, fit]);
+
+  // Move and zoom together, never letting the photo slide completely out of the box.
+  const adjust = (factor: number, moveX = 0, moveY = 0) => {
+    setProblem("");
+    setView((v) => {
+      const zoom = Math.min(MAX_ZOOM, Math.max(1, v.zoom * factor)), k = zoom / v.zoom;
+      const limitX = Math.max(FRAME_W, width * fit * zoom) / 2, limitY = Math.max(FRAME_H, height * fit * zoom) / 2;
+      const clamp = (n: number, limit: number) => Math.min(limit, Math.max(-limit, n));
+      return { ...v, zoom, x: clamp(v.x * k + moveX, limitX), y: clamp(v.y * k + moveY, limitY) };
+    });
+  };
+
+  // One finger drags, two fingers pinch.
+  const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const before = pointers.current.get(e.pointerId);
+    if (!before) return;
+    const after = { x: e.clientX, y: e.clientY };
+    const toCanvas = FRAME_W / (e.currentTarget.getBoundingClientRect().width || FRAME_W);
+    const other = [...pointers.current.entries()].find(([id]) => id !== e.pointerId)?.[1];
+    pointers.current.set(e.pointerId, after);
+    if (!other) return adjust(1, (after.x - before.x) * toCanvas, (after.y - before.y) * toCanvas);
+    const gap = Math.hypot(before.x - other.x, before.y - other.y);
+    adjust(gap ? Math.hypot(after.x - other.x, after.y - other.y) / gap : 1,
+      ((after.x - before.x) / 2) * toCanvas, ((after.y - before.y) / 2) * toCanvas);
+  };
+  const release = (e: React.PointerEvent<HTMLCanvasElement>) => { pointers.current.delete(e.pointerId); };
+
+  const save = () => {
+    const canvas = ref.current;
+    if (!canvas || !img) return;
+    // A tall photo left as it is means a full page: only the card should be sent.
+    if (view.zoom === 1 && height > width) return setProblem("Zoom karke sirf card ko box mein laayein, poora kagaz nahi.");
+    if (FRAME_W / (fit * view.zoom) < MIN_CARD_PIXELS) return setProblem("Card bahut chhota hai. Zoom kam karein ya paas se photo lein.");
+    const url = encodeJpeg(canvas);
+    if (!url) return setProblem("Photo bahut badi hai.");
+    onSave(url);
+  };
+
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm">Photo ko khiskayein aur zoom karein, taaki sirf Aadhaar card (neeche wala front card) box mein poora aa jaye.</p>
+      <div className="relative w-full max-w-md overflow-hidden rounded-xl border border-border">
+        <canvas
+          ref={ref} width={FRAME_W} height={FRAME_H} aria-label="Aadhaar card adjust box"
+          className="block h-auto w-full cursor-move touch-none"
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }}
+          onPointerMove={move} onPointerUp={release} onPointerCancel={release}
+        />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-lg border-2 border-dashed border-emerald-600" />
+      </div>
+      <label className="flex w-full max-w-md items-center gap-3 text-sm">Zoom
+        <input type="range" className="min-h-11 flex-1" min={1} max={MAX_ZOOM} step={0.01} value={view.zoom} onChange={(e) => adjust(Number(e.target.value) / view.zoom)} />
+      </label>
+      {problem && <em className="form-error" role="alert">{problem}</em>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} disabled={!img} onClick={save}>Card use karein</button>
+        <button type="button" className={button} disabled={!img} onClick={() => { setProblem(""); setView((v) => ({ zoom: 1, x: 0, y: 0, turns: (v.turns + 1) % 4 })); }}>Ghumayein</button>
+        <button type="button" className={button} disabled={!img} onClick={() => { setProblem(""); setView({ zoom: 1, x: 0, y: 0, turns: 0 }); }}>Reset</button>
+        <button type="button" className={button} onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+function MaskEditor({ src, onSave, onCancel }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const image = useRef<HTMLImageElement | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -33,12 +146,8 @@ export function IdPhotoEditor({ src, mode, onSave, onCancel }: {
     if (!ctx) return;
     ctx.drawImage(img, 0, 0, width, height);
     ctx.fillStyle = "#000";
-    if (mode === "mask") for (const b of drag ? [...boxes, drag] : boxes) ctx.fillRect(b.x, b.y, b.w, b.h);
-    else {
-      const b = drag ?? boxes[0];
-      if (b) { ctx.strokeStyle = "#16a34a"; ctx.lineWidth = Math.max(3, width / 200); ctx.strokeRect(b.x, b.y, b.w, b.h); }
-    }
-  }, [ready, boxes, drag, mode]);
+    for (const b of drag ? [...boxes, drag] : boxes) ctx.fillRect(b.x, b.y, b.w, b.h);
+  }, [ready, boxes, drag]);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const c = e.currentTarget, r = c.getBoundingClientRect();
@@ -50,28 +159,15 @@ export function IdPhotoEditor({ src, mode, onSave, onCancel }: {
 
   const save = () => {
     const canvas = ref.current;
-    if (!canvas || !boxes.length) return setProblem(mode === "crop" ? "Pehle card ke upar box banayein." : "Pehle number par black box banayein.");
-    let out = canvas;
-    if (mode === "crop") {
-      const b = boxes[0]!, ratio = b.w / b.h;
-      if (ratio < 1.35 || ratio > 2) return setProblem("Sirf card select karein (aadi/landscape patti), poora kagaz nahi.");
-      if (b.w < 400) return setProblem("Card bahut chhota hai. Paas se photo lein.");
-      out = document.createElement("canvas"); out.width = b.w; out.height = b.h;
-      // Draw from the original image so the green guide line is not saved.
-      const img = image.current!, k = img.naturalWidth / canvas.width;
-      out.getContext("2d")!.drawImage(img, b.x * k, b.y * k, b.w * k, b.h * k, 0, 0, b.w, b.h);
-    }
-    for (const q of [0.86, 0.76, 0.66, 0.54]) {
-      const url = out.toDataURL("image/jpeg", q);
-      if (((url.length - url.indexOf(",") - 1) * 3) / 4 <= MAX_BYTES) return onSave(url);
-    }
-    setProblem("Photo bahut badi hai.");
+    if (!canvas || !boxes.length) return setProblem("Pehle number par black box banayein.");
+    const url = encodeJpeg(canvas);
+    if (!url) return setProblem("Photo bahut badi hai.");
+    onSave(url);
   };
 
-  const button = "min-h-11 rounded-md border border-border bg-background px-3 text-sm font-medium";
   return (
     <div className="grid gap-2">
-      <p className="text-sm">{mode === "crop" ? "Ungli/mouse se sirf Aadhaar card (neeche wala front card) par box banayein." : "Aadhaar number ke pehle 8 digits, VID aur QR par box banayein. Sirf aakhri 4 digits dikhne chahiye."}</p>
+      <p className="text-sm">Aadhaar number ke pehle 8 digits, VID aur QR par box banayein. Sirf aakhri 4 digits dikhne chahiye.</p>
       <canvas
         ref={ref} className="max-h-[70vh] max-w-full touch-none cursor-crosshair justify-self-start rounded-md border border-border"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = point(e); setProblem(""); }}
@@ -79,13 +175,13 @@ export function IdPhotoEditor({ src, mode, onSave, onCancel }: {
         onPointerUp={(e) => {
           if (!start.current) return;
           const b = rect(start.current, point(e)); start.current = null; setDrag(null);
-          if (b.w > 5 && b.h > 5) setBoxes((all) => (mode === "crop" ? [b] : [...all, b]));
+          if (b.w > 5 && b.h > 5) setBoxes((all) => [...all, b]);
         }}
         onPointerCancel={() => { start.current = null; setDrag(null); }}
       />
       {problem && <em className="form-error" role="alert">{problem}</em>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} onClick={save}>{mode === "crop" ? "Card use karein" : "Mask lagayein"}</button>
+        <button type="button" className={button} onClick={save}>Mask lagayein</button>
         <button type="button" className={button} disabled={!boxes.length} onClick={() => setBoxes((all) => all.slice(0, -1))}>Undo</button>
         <button type="button" className={button} onClick={onCancel}>Cancel</button>
       </div>
