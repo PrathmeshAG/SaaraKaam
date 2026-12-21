@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { IdPhotoEditor } from "@/components/shared-id-editor";
 import { apiEnabled } from "@/lib/api";
 import { toast } from "sonner";
 import { EmptyState, Time } from "@/components/pages/shared";
@@ -74,6 +75,20 @@ function Row({ row }: { row: VerificationRow }) {
       if (decision === "confirm") { setMaskStatus("Confirmed"); toast.success("Aadhaar mask confirmed"); }
       else { toast.success("Unmasked image deleted; worker asked to upload again."); window.dispatchEvent(new Event("sabkaam:admin-token")); }
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not review mask"); }
+    finally { setBusy(false); }
+  };
+  const [editing, setEditing] = useState(false);
+  const [last4, setLast4] = useState("");
+  const saveMask = async (image: string) => {
+    if (!/^\\d{4}$/.test(last4)) return void toast.error("Aakhri 4 digits likhein");
+    setBusy(true);
+    try {
+      await api(`/admin/verifications/${row.id}/remask`, { body: { image, last4 }, admin: true });
+      setOpen((o) => (o ? { ...o, image, idLast4: last4, imageMaskStatus: "Pending" } : o));
+      setMaskStatus("Pending");
+      setEditing(false);
+      toast.success("Masked photo saved. Ab check karke Confirm masked dabayein.");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); }
     finally { setBusy(false); }
   };
   const decide = async (decision: "approve" | "reject") => {
@@ -154,7 +169,16 @@ function Row({ row }: { row: VerificationRow }) {
           <span className="text-xs text-muted-foreground">Image mask review: {maskStatus ?? open.imageMaskStatus ?? "Pending"}</span>
           <Button size="sm" variant="outline" disabled={busy || maskStatus === "Confirmed"} onClick={() => void reviewMask("confirm")}>Confirm masked</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void reviewMask("reupload")}>Unmasked — delete & request re-upload</Button>
+          <Button size="sm" variant="outline" disabled={busy || !open.image} onClick={() => { setLast4(open.idLast4); setEditing(true); }}>Mask &amp; Save</Button>
           </div>
+          {editing && open.image && (
+            <div className="grid gap-2">
+              <label className="grid max-w-40 gap-1 text-sm">Aakhri 4 digits
+                <Input value={last4} inputMode="numeric" maxLength={4} onChange={(e) => setLast4(e.target.value.replace(/\\D/g, ""))} />
+              </label>
+              <IdPhotoEditor src={open.image} mode="mask" onSave={(url) => void saveMask(url)} onCancel={() => setEditing(false)} />
+            </div>
+          )}
         </div>
       )}
       <div className="moderation-actions">
