@@ -103,7 +103,7 @@ async function world() {
   /** A request the worker has not answered yet. */
   const ask = async () => {
     n += 1;
-    const r = await s.call("POST", "/bookings", c.token, { id: `bk_money-${n}`, workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit" });
+    const r = await s.call("POST", "/bookings", c.token, { id: `bk_money_${n}`, workerIds: [wid], city: "Nagpur", area: "Dharampeth", address: "Some address here", lat: 21.1458, lng: 79.0882, date, time, estimate: 300, kind: "visit" });
     const b = r.body["bookings"][0];
     return b.id as string;
   };
