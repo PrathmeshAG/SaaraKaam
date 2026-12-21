@@ -340,6 +340,25 @@ export const verificationModule: Module = {
       return { ok: true, status: "Rejected", reuploadRequired: true };
     });
 
+    // Staff cover a number the worker left visible. The new picture replaces the old one and must be confirmed again.
+    app.post("/admin/verifications/:id/remask", { bodyLimit: ID_BODY_LIMIT }, async (req) => {
+      const adm = h.admin(req);
+      const b = h.parse(z.object({ image: z.string().max(650_000), last4: z.string().regex(/^\d{4}$/, "Enter only the last 4 Aadhaar digits.") }).strict(), req.body);
+      const v = await store.get<VerificationDoc>("verifications", h.idParam(req));
+      if (!v) bad("ID check not found.", 404);
+      if (v!.idType !== "Aadhaar") bad("Masking applies only to Aadhaar.", 400);
+      if (v!.status !== "Submitted") bad("This Aadhaar check is no longer pending.", 409);
+      if (!v!.openedBy) bad("Open the Aadhaar image first.", 409);
+      const image = readIdImage(b.image);
+      if (!image) bad("The masked picture could not be read.");
+      const label = adm.label ?? "admin";
+      await removeAadhaarMedia(v!.id);
+      await store.set("verificationImages", { id: v!.id, mime: image!.mime, maskStatus: "Pending" as const, masked: false, sealed: seal(b.image, sealSecret()) });
+      await store.update("verifications", v!.id, { idLast4: b.last4, imageMaskStatus: "Pending" });
+      await core.audit(label, `Masked and replaced the Aadhaar image of ${v!.workerName}`);
+      await core.touch([v!.id]); core.invalidateAdmin();
+      return { ok: true, imageMaskStatus: "Pending" };
+    });
     // Support only: clears a worker's ID on file so they can give a corrected one (a typo, a wrong ID type).
     app.post("/admin/verifications/:id/reset", async (req) => {
       const adm = h.admin(req);
