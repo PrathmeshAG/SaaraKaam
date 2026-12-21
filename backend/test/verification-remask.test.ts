@@ -6,12 +6,12 @@ import { TEST_ID_IMAGE, setup } from "./helpers.js";
 const cfg = config as unknown as { adminEmails: string[]; requireWorkerId: boolean };
 const token = (email: string, name = "") => ({ idToken: `dev:${email}:${name}` });
 const profile = {
-  name: "Aadhaar Test Worker", dateOfBirth: "1990-01-01", trade: "plumber", headline: "Test work", bio: "Test profile",
+  name: "Person 9811111111", dateOfBirth: "1990-01-01", trade: "plumber", headline: "Test work", bio: "Test profile",
   city: "Nagpur", area: "Dharampeth", experienceYears: 5, languages: ["Hindi"], skills: ["Repair"], price: 300,
   dayRate: 0, responseMins: 10, accepting: true, travel: { mode: "local", localRadiusKm: 10 },
   contact: { phone: "9811111111", whatsapp: "9811111111", instagram: "", facebook: "", allowCall: true, allowSms: true, allowWhatsapp: true },
   availableToday: true, workingDays: "Every day", hours: "9 AM – 7 PM", acceptsUrgent: false,
-  govId: { idType: "Aadhaar", idNumber: "1234", nameOnId: "Aadhaar Test Worker", maskedImage: TEST_ID_IMAGE, maskConfirmed: true, liveSelfie: TEST_ID_IMAGE, selfieConsent: true },
+  govId: { idType: "Aadhaar", idNumber: "1234", nameOnId: "Person 9811111111", maskedImage: TEST_ID_IMAGE, maskConfirmed: true, liveSelfie: TEST_ID_IMAGE, selfieConsent: true },
 };
 
 beforeEach(() => { cfg.adminEmails = ["owner@test.in"]; cfg.requireWorkerId = true; });

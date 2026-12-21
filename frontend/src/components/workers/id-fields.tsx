@@ -90,14 +90,16 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
       {image && idType === "Aadhaar" && <span className="text-xs font-normal text-muted-foreground">Only the masked photo is uploaded. The original stays on this device. For manual masking, enter the last 4 digits above.</span>}
       {idType !== "Aadhaar" && <span className="text-xs font-normal text-muted-foreground">Upload a clear front-side photo in good light. Only our verification team can see it.</span>}
       {imageError && <em className="form-error" role="alert">{imageError}</em>}
-    </div>
-    <div className="grid gap-2">
-      <div className="flex items-center justify-between"><strong className="text-sm">Live selfie</strong><span className="text-xs text-muted-foreground">Only our verification team can see it</span></div>
-      {selfie && <img src={selfie} alt="Live selfie preview" className="h-24 w-24 rounded-full border border-border object-cover" />}
-      {!cameraOpen ? <button type="button" className="worker-id-camera" disabled={busy} onClick={() => void startCamera()}><Video size={16} />{selfie ? "Retake selfie" : "Open front camera"}</button> : <div className="grid gap-2"><video ref={videoRef} autoPlay playsInline muted className="w-full max-w-sm rounded-lg bg-black" /><div className="flex gap-2"><button type="button" className="worker-id-camera" onClick={captureSelfie}><Camera size={16} />Capture selfie</button><button type="button" className="worker-id-secondary" onClick={stopCamera}><RefreshCw size={16} />Cancel</button></div></div>}
-      {selfieError && <em className="form-error" role="alert">{selfieError}</em>}
-      <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={selfieConsent} onChange={e => onSelfieConsent(e.target.checked)} />I agree to capture a live selfie for identity verification. It will be used only for this check.</label>
-      {consentError && <em className="form-error" role="alert">{consentError}</em>}
+      <section className="grid gap-2 rounded-lg border border-border p-3">
+        <div className="flex items-center gap-2 text-sm font-semibold"><Video size={16} /> Live selfie <span className="text-destructive">*</span></div>
+        <p className="text-xs font-normal text-muted-foreground">Take a live photo with your front camera. Gallery uploads are not allowed. Only verification admins can view it.</p>
+        {selfie ? <div className="flex items-center gap-3"><img src={selfie} alt="Your captured live selfie" className="h-24 w-24 rounded-lg border border-border object-cover" /><button type="button" className="worker-id-camera" onClick={() => { onSelfie(""); void startCamera(); }}><RefreshCw size={14} /> Retake selfie</button></div>
+          : cameraOpen ? <div className="grid gap-2"><video ref={videoRef} autoPlay muted playsInline className="w-full max-w-sm rounded-lg bg-black" /><div className="grid grid-cols-2 gap-2"><button type="button" className="worker-id-camera" onClick={captureSelfie}><Camera size={14} /> Capture selfie</button><button type="button" className="worker-id-secondary" onClick={stopCamera}>Cancel</button></div></div>
+          : <button type="button" className="worker-id-camera" onClick={() => void startCamera()}><Camera size={14} /> Open front camera</button>}
+        {selfieError && <em className="form-error" role="alert">{selfieError}</em>}
+        <label className="flex items-start gap-2 text-xs font-normal"><input type="checkbox" checked={selfieConsent} onChange={e => onSelfieConsent(e.target.checked)} className="mt-0.5" />I consent to SaaraKaam using this live selfie only to verify my identity. <span className="text-destructive">*</span></label>
+        {consentError && <em className="form-error" role="alert">{consentError}</em>}
+      </section>
     </div>
   </>;
 }
