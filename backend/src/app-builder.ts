@@ -696,6 +696,11 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     await core.setUserFlags(idParam(req), b as never, a.label ?? "admin");
     return { ok: true };
   });
+  app.post("/admin/workers/:id/forgive-failed", async (req) => {
+    const a = admin(req, "admin");
+    const b = parse(z.object({ count: z.number().int().min(1).max(10).default(1), note: z.string().trim().min(3).max(200) }), req.body);
+    return { ok: true, ...(await core.forgiveFailedJobs(idParam(req), b.count, b.note, a.label ?? "admin")) };
+  });
   app.post("/admin/workers/:id/verify", async (req) => {
     const a = admin(req);
     const b = parse(z.object({ verified: z.boolean() }), req.body);
