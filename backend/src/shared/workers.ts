@@ -396,6 +396,8 @@ export type Worker = {
   planLeft?: number | undefined;
   /** Booked visits the worker did not turn up for. Three pause the profile. */
   noShows?: number | undefined;
+  /** When the worker last cancelled accepted bookings (newest last, at most 10). Private: the team sees a pattern, the public does not. */
+  recentCancels?: string[] | undefined;
   /** Legacy stored recording retained for compatibility; never exposed or edited by the app. */
   voiceIntro?: string | undefined;
   /** Takes "Abhi chahiye" (urgent) jobs when on duty. */
