@@ -15,7 +15,7 @@ describe("legal pages, careers, resume", () => {
     expect((await s.call("GET", "/legal/nope", null)).status).toBe(404);
     expect((await s.call("PUT", "/admin/legal/terms", null, { title: "Terms", body: "x".repeat(30) })).status).toBe(401);
     const put = await s.call("PUT", "/admin/legal/terms", adm, { title: "Terms & Conditions", body: "New terms text for {{companyName}} — long enough." });
-    expect(put.body["version"]).toBe(3);
+    expect(put.body["version"]).toBe(4);
     expect((await s.call("GET", "/legal/terms", null)).body["body"]).toContain("New terms text");
 
     await s.call("POST", "/admin/careers", adm, { title: "Support executive", department: "Support", city: "Nagpur", type: "Full-time", description: "Help customers on chat.", apply: "jobs@saarakaam.example" });

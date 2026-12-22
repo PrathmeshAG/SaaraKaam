@@ -7,7 +7,7 @@ const MAX_BYTES = 400_000;
 type Props = { src: string; onSave: (dataUrl: string) => void; onCancel: () => void };
 
 /** "crop" fits the photo inside a card shaped box, "mask" burns solid black boxes into the pixels. */
-export function IdPhotoEditor({ mode, ...props }: Props & { mode: "crop" | "mask" }) {
+export function IdPhotoEditor({ mode, review, ...props }: Props & { mode: "crop" | "mask"; review?: boolean | undefined }) {
   return (
     <Popup.Root open onOpenChange={(open) => { if (!open) props.onCancel(); }}>
       <Popup.Portal>
@@ -17,7 +17,7 @@ export function IdPhotoEditor({ mode, ...props }: Props & { mode: "crop" | "mask
         <Popup.Content className="fixed left-1/2 top-1/2 z-[201] grid max-h-[95dvh] w-[calc(100%-1rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto rounded-lg border border-border bg-background p-4 shadow-xl" onInteractOutside={(e) => e.preventDefault()}>
           <Popup.Title className="text-base font-semibold">{mode === "crop" ? "Aadhaar card box mein set karein" : "Aadhaar number chhupayein"}</Popup.Title>
           <Popup.Description className="sr-only">Aadhaar photo ko upload se pehle theek karein.</Popup.Description>
-          {mode === "crop" ? <CardFrameEditor key={props.src} {...props} /> : <MaskEditor {...props} />}
+          {mode === "crop" ? <CardFrameEditor key={props.src} {...props} /> : <MaskEditor {...props} review={review} />}
         </Popup.Content>
       </Popup.Portal>
     </Popup.Root>
@@ -156,7 +156,7 @@ function CardFrameEditor({ src, onSave, onCancel }: Props) {
   );
 }
 
-function MaskEditor({ src, onSave, onCancel }: Props) {
+function MaskEditor({ src, onSave, onCancel, review }: Props & { review?: boolean | undefined }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const image = useRef<HTMLImageElement | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -196,7 +196,7 @@ function MaskEditor({ src, onSave, onCancel }: Props) {
 
   const save = () => {
     const canvas = ref.current;
-    if (!canvas || !boxes.length) return setProblem("Pehle number par black box banayein.");
+    if (!canvas || (!boxes.length && !review)) return setProblem("Pehle number par black box banayein.");
     const url = encodeJpeg(canvas);
     if (!url) return setProblem("Photo bahut badi hai.");
     onSave(url);
@@ -204,7 +204,7 @@ function MaskEditor({ src, onSave, onCancel }: Props) {
 
   return (
     <div className="grid gap-2">
-      <p className="text-sm">Aadhaar number ke pehle 8 digits, VID aur QR par box banayein. Sirf aakhri 4 digits dikhne chahiye.</p>
+      <p className="text-sm">{review ? "Dhyan se dekhein. " : ""}Aadhaar number ke pehle 8 digit, VID, enrolment number, QR aur barcode kaale hone chahiye. Kuch dikh raha ho to us par ungli ya mouse se box banayein.</p>
       <canvas
         ref={ref} className="max-h-[70vh] max-w-full touch-none cursor-crosshair justify-self-start rounded-md border border-border"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = point(e); setProblem(""); }}
@@ -218,7 +218,7 @@ function MaskEditor({ src, onSave, onCancel }: Props) {
       />
       {problem && <em className="form-error" role="alert">{problem}</em>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} onClick={save}>Mask lagayein</button>
+        <button type="button" className={button} onClick={save}>{review ? "Sab chhupa hai, aage badhein" : "Mask lagayein"}</button>
         <button type="button" className={button} disabled={!boxes.length} onClick={() => setBoxes((all) => all.slice(0, -1))}>Undo</button>
         <button type="button" className={button} onClick={onCancel}>Cancel</button>
       </div>

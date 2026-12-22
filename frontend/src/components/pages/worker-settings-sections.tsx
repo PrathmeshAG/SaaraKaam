@@ -12,6 +12,7 @@ import { installApp, useInstallApp } from "@/lib/install";
 import { registerWorker } from "@/lib/push";
 import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, sizesOf, type Worker } from "@/lib/workers";
 import { useCategories } from "@/lib/use-categories";
+import { NIGHT_MIN_JOBS, NIGHT_MIN_RATING, NIGHT_TRADES } from "@/lib/schedule";
 import { serverMode } from "@/lib/server-sync";
 
 /** Direct install button. Opens the real install popup on Android and laptop Chrome / Edge; iPhone needs Add to Home Screen. */
@@ -126,6 +127,26 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
 
   return (
     <div className="mt-6 grid gap-4">
+      {NIGHT_TRADES.includes(me.trade) && (
+        <section className={card}>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span>
+              <strong>Night emergency jobs (10 PM – 1 AM)</strong>
+              <small className="block text-muted-foreground">
+                {me.verified
+                  ? `Also needed: working time that includes that hour, ${NIGHT_MIN_JOBS}+ jobs, ${NIGHT_MIN_RATING}+ rating and no missed bookings.`
+                  : "Verify your ID first to turn this on."}
+              </small>
+            </span>
+            <Switch
+              checked={Boolean(me.acceptsNight)}
+              disabled={saving || (!me.verified && !me.acceptsNight)}
+              onCheckedChange={(v) => void save({ ...me, acceptsNight: v }, v ? "Night jobs on" : "Night jobs off")}
+              aria-label="Night emergency jobs"
+            />
+          </label>
+        </section>
+      )}
       <h2 className="text-lg font-semibold">Contact, social links & alerts</h2>
 
       <section className={card}>
