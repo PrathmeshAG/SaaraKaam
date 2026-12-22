@@ -339,6 +339,20 @@ export function urgentPhase(now: Date): "day" | "night" | "closed" {
 
 type UrgentWorker = Schedule & { verified: boolean; acceptsUrgent: boolean; availableToday: boolean; acceptsNight?: boolean | undefined; trade: string; jobsDone: number; rating: number; noShows?: number | undefined };
 
+/** True when the worker's own working time includes this India-time moment, also past midnight. */
+function shiftCovers(w: Schedule, ist: Date): boolean {
+  const { start } = parseHours(w.hours);
+  const last = /[–-]\s*(\d{1,2})\s*(AM|PM)/i.exec(w.hours);
+  let end = last ? (Number(last[1]) % 12) + (last[2]!.toUpperCase() === "PM" ? 12 : 0) : 24;
+  if (end <= start) end += 24;
+  let hour = ist.getHours() + ist.getMinutes() / 60;
+  let day = ist;
+  // After midnight the worker is still on the shift that began yesterday.
+  if (hour < URGENT_NIGHT_END) { hour += 24; day = new Date(ist.getTime() - 86_400_000); }
+  // "Any time" has no clock range, so it covers the night too.
+  return worksOn(w, day) && (!last || (hour >= start && hour < end));
+}
+
 /** Why this worker cannot get an urgent request at this moment, or null. */
 export function urgentBlock(w: UrgentWorker, now: Date): "off" | "closed" | "night" | "busy" | "urgent-off" | "off-duty" | null {
   if (!w.accepting) return "off";
