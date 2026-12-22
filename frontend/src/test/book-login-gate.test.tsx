@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkerListingCard } from "@/components/workers/worker-listing-card";
 import { seedWorkers } from "@/lib/workers";
+import { workerProfilePath } from "@/lib/worker-seo";
+import { safePostLoginPath } from "@/lib/entrypoint-access";
 
 const nav = vi.hoisted(() => ({ navigate: vi.fn(), signedIn: false, token: "" }));
 vi.mock("@tanstack/react-router", () => ({
@@ -28,7 +30,9 @@ describe("Book button asks for sign in before the booking steps", () => {
     nav.signedIn = false; nav.token = "";
     render(<WorkerListingCard worker={worker} ctx={ctx} />);
     fireEvent.click(screen.getByText(/^Book/));
-    expect(nav.navigate).toHaveBeenCalledWith({ to: "/welcome", search: { next: `/workers/${worker.id}` } });
+    const canonicalWorkerUrl = workerProfilePath(worker);
+    expect(safePostLoginPath(canonicalWorkerUrl, false)).toBe(canonicalWorkerUrl);
+    expect(nav.navigate).toHaveBeenCalledWith({ to: "/welcome", search: { next: canonicalWorkerUrl } });
   });
 
   it("also does it when the page still says signed in but the server session is gone", () => {
