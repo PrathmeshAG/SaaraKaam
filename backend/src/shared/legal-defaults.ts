@@ -1,6 +1,6 @@
 // Starting text for the legal pages. DRAFTS: have a lawyer read and adapt them before launch.
 // Staff edit them in Admin → Legal & careers. {{placeholders}} are filled from Admin → Settings → Company details.
-// Version 2 is the text written for the launch version of SaaraKaam. Pages a team member edited before that are replaced by it.
+// Version 3 adds urgent hours, night jobs, SOS and Aadhaar masking. Pages a team member edited before that are replaced by it.
 export type PageDoc = {
   id: string;
   title: string;
