@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
 import { compressIdPhoto, createAadhaarMaskDraft } from "@/lib/id-photo";
 import "./id-fields.css";
+import { assessSelfieCanvas } from "@/lib/selfie-quality";
 import { IdPhotoEditor } from "@/components/shared-id-editor";
 export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError, selfie, onSelfie, selfieConsent, onSelfieConsent, selfieError, consentError, onProcessingChange }: {
   idType: GovIdType; onIdType: (t: GovIdType) => void; idNumber: string; onIdNumber: (n: string) => void;
@@ -25,13 +26,15 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
     try { streamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "user" }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false }); setCameraOpen(true); }
     catch { setProblem("Allow access to the front camera, then try again."); }
   };
-  const captureSelfie = () => {
+  const captureSelfie = async () => {
     const video = videoRef.current;
     if (!video?.videoWidth || !video.videoHeight) { setProblem("Wait for the front camera to start, then capture."); return; }
     const scale = Math.min(1, 1000 / Math.max(video.videoWidth, video.videoHeight)), canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale)); canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
     const ctx = canvas.getContext("2d"); if (!ctx) { setProblem("This browser could not prepare the selfie."); return; }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const quality = await assessSelfieCanvas(canvas);
+    if (!quality.ok) { setProblem(quality.message); return; }
     let result = "";
     for (const quality of [.82, .7, .58, .46]) { const data = canvas.toDataURL("image/jpeg", quality); if (Math.floor(((data.length - data.indexOf(",") - 1) * 3) / 4) <= 400000) { result = data; break; } }
     if (!result) { setProblem("The selfie is too large. Move closer and try again."); return; }
