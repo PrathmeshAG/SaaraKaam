@@ -37,7 +37,7 @@ const profile = (over: Record<string, unknown> = {}) => ({
 describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store", (kind) => {
   it("requires outstation minimum consent at the API boundary and exposes acceptance to the worker", async () => {
     const s = await setup(kind);
-    await s.core.saveSettings({ requireWorkerReview: false, newWorkerVisits: 3 }, "test");
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
     const worker = await s.login("9100000011");
     const customer = await s.login("9100000012");
     const saved = await s.call("PUT", "/me/worker", worker.token, profile({
@@ -229,7 +229,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
 
   it("reserves open free visits and releases reservations for declines and customer-not-home reports", async () => {
     const s = await setup(kind);
-    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    await s.core.saveSettings({ requireWorkerReview: false, newWorkerVisits: 3 }, "test");
     const worker = await s.login("9000000021");
     const customer = await s.login("9000000022");
     const saved = await s.call("PUT", "/me/worker", worker.token, profile());
