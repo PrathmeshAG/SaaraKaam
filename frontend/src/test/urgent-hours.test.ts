@@ -19,8 +19,15 @@ describe("urgent booking hours", () => {
   });
   it("needs every trust check after 10 PM", () => {
     const night = { ...worker, verified: true, acceptsNight: true };
-    expect(urgentBlock(night, at("22:30"))).toBeNull();
+    const late = { ...night, hours: "8 AM – 1 AM" };
+    expect(urgentBlock(late, at("22:30"))).toBeNull();
     for (const bad of [{ verified: false }, { acceptsNight: false }, { jobsDone: 9 }, { rating: 3.9 }, { noShows: 1 }, { trade: "painter" }])
-      expect(urgentBlock({ ...night, ...bad } as typeof night, at("22:30"))).toBe("night");
+      expect(urgentBlock({ ...late, ...bad } as typeof night, at("22:30"))).toBe("night");
+  });
+  it("sends night jobs only inside the worker's own working time, also past midnight", () => {
+    const night = { ...worker, verified: true, acceptsNight: true };
+    expect(urgentBlock(night, at("22:30"))).toBe("night"); // works 8 AM – 8 PM
+    expect(urgentBlock({ ...night, hours: "6 PM – 1 AM" }, at("00:30"))).toBeNull();
+    expect(urgentBlock({ ...night, hours: "6 PM – 11 PM" }, at("23:30"))).toBe("night");
   });
 });
