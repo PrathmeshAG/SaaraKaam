@@ -402,6 +402,8 @@ export type Worker = {
   voiceIntro?: string | undefined;
   /** Takes "Abhi chahiye" (urgent) jobs when on duty. */
   acceptsUrgent: boolean;
+  /** Own choice to get urgent jobs from 11 PM to 1 AM. Used only for ID-verified workers. */
+  acceptsNight?: boolean | undefined;
   /** Customers the worker can still take. One is free, then ₹100 buys five. */
   leadCredits: number;
   travel: Travel;
