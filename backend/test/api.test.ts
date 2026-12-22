@@ -37,7 +37,7 @@ const profile = (over: Record<string, unknown> = {}) => ({
 describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store", (kind) => {
   it("requires outstation minimum consent at the API boundary and exposes acceptance to the worker", async () => {
     const s = await setup(kind);
-    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    await s.core.saveSettings({ requireWorkerReview: false, newWorkerVisits: 3 }, "test");
     const worker = await s.login("9100000011");
     const customer = await s.login("9100000012");
     const saved = await s.call("PUT", "/me/worker", worker.token, profile({
@@ -185,7 +185,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
 
   it("counts each of the first three free visits at OTP arrival, before work completion", async () => {
     const s = await setup(kind);
-    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    await s.core.saveSettings({ requireWorkerReview: false, newWorkerVisits: 3 }, "test");
     const worker = await s.login("9000000011");
     const customer = await s.login("9000000012");
     const saved = await s.call("PUT", "/me/worker", worker.token, profile());
@@ -561,7 +561,7 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
 });
 
 describe("new-worker free-visit setting migration", () => {
-  it("moves the previous default of five visits to three once, but preserves later admin choices", async () => {
+  it("moves the previous defaults of five or three visits to one once, but preserves later admin choices", async () => {
     const s = await setup("memory");
     const previous = { ...defaultAdminSettings(), newWorkerVisits: 5 };
     await s.store.set("meta", {
@@ -570,7 +570,7 @@ describe("new-worker free-visit setting migration", () => {
       updatedAt: new Date(s.clock.t).toISOString(),
     });
 
-    expect((await s.core.settings()).newWorkerVisits).toBe(3);
+    expect((await s.core.settings()).newWorkerVisits).toBe(1);
     await s.core.saveSettings({ newWorkerVisits: 5 }, "test");
     expect((await s.core.settings()).newWorkerVisits).toBe(5);
   });
