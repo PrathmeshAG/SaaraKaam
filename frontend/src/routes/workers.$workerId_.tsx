@@ -38,7 +38,8 @@ export const Route = createFileRoute("/workers/$workerId_")({
         const query = new URLSearchParams();
         if (search.again) query.set("again", search.again);
         if (search.urgent) query.set("urgent", "true");
-        const suffix = query.size ? `?${query.toString()}` : "";
+        const queryString = query.toString();
+        const suffix = queryString ? `?${queryString}` : "";
         throw redirect({ href: `${resolution.canonicalPath}${suffix}`, statusCode: 301 });
       }
     }
