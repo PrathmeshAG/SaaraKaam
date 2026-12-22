@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Rect = { x: number; y: number; w: number; h: number };
 const MAX_BYTES = 400_000;
@@ -7,7 +8,16 @@ type Props = { src: string; onSave: (dataUrl: string) => void; onCancel: () => v
 
 /** "crop" fits the photo inside a card shaped box, "mask" burns solid black boxes into the pixels. */
 export function IdPhotoEditor({ mode, ...props }: Props & { mode: "crop" | "mask" }) {
-  return mode === "crop" ? <CardFrameEditor key={props.src} {...props} /> : <MaskEditor {...props} />;
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) props.onCancel(); }}>
+      {/* Outside taps are ignored so a slipped finger does not throw away the work. */}
+      <DialogContent className="max-h-[95dvh] w-[calc(100%-1rem)] max-w-lg overflow-y-auto p-4" onInteractOutside={(e) => e.preventDefault()}>
+        <DialogTitle>{mode === "crop" ? "Aadhaar card box mein set karein" : "Aadhaar number chhupayein"}</DialogTitle>
+        <DialogDescription className="sr-only">Aadhaar photo ko upload se pehle theek karein.</DialogDescription>
+        {mode === "crop" ? <CardFrameEditor key={props.src} {...props} /> : <MaskEditor {...props} />}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 const button = "min-h-11 rounded-md border border-border bg-background px-3 text-sm font-medium";
@@ -67,6 +77,22 @@ function CardFrameEditor({ src, onSave, onCancel }: Props) {
     });
   };
 
+  // Mouse wheel zoom for laptops. A native listener is needed to stop the popup from scrolling.
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const wheel = (e: WheelEvent) => { e.preventDefault(); adjust(e.deltaY < 0 ? 1.08 : 1 / 1.08); };
+    canvas.addEventListener("wheel", wheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", wheel);
+  });
+
+  // Jumps near the front card of a full e-Aadhaar page (bottom left). The user then fine-tunes it.
+  const showPageCard = () => {
+    const zoom = Math.min(MAX_ZOOM, Math.max(1, FRAME_W / (0.46 * width * fit)));
+    setProblem("");
+    setView((v) => ({ ...v, zoom, x: 0.23 * width * fit * zoom, y: -0.32 * height * fit * zoom }));
+  };
+
   // One finger drags, two fingers pinch.
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const before = pointers.current.get(e.pointerId);
@@ -95,7 +121,7 @@ function CardFrameEditor({ src, onSave, onCancel }: Props) {
 
   return (
     <div className="grid gap-2">
-      <p className="text-sm">Photo ko khiskayein aur zoom karein, taaki sirf Aadhaar card (neeche wala front card) box mein poora aa jaye.</p>
+      <p className="text-sm">Apna photo wala hissa dhaanche se milayein: <b>ungli ya mouse se khiskayein</b>, phir <b>+ / −</b> se bada-chhota karein.</p>
       <div className="relative w-full max-w-md overflow-hidden rounded-xl border border-border">
         <canvas
           ref={ref} width={FRAME_W} height={FRAME_H} aria-label="Aadhaar card adjust box"
@@ -103,14 +129,21 @@ function CardFrameEditor({ src, onSave, onCancel }: Props) {
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }}
           onPointerMove={move} onPointerUp={release} onPointerCancel={release}
         />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-lg border-2 border-dashed border-emerald-600" />
+        {/* Ghost of an Aadhaar front, so the user can see where each part should land. Never saved. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-2 rounded-lg border-2 border-dashed border-emerald-600">
+          <span className="absolute left-[5%] top-[27%] grid h-[45%] w-[23%] place-items-center rounded border-2 border-dashed border-emerald-600 bg-white/20 text-xs font-semibold text-emerald-800">Photo</span>
+          <span className="absolute bottom-[8%] left-[22%] grid h-[15%] w-[56%] place-items-center rounded border-2 border-dashed border-emerald-600 bg-white/20 text-xs font-semibold text-emerald-800">Aadhaar number</span>
+        </div>
       </div>
-      <label className="flex w-full max-w-md items-center gap-3 text-sm">Zoom
-        <input type="range" className="min-h-11 flex-1" min={1} max={MAX_ZOOM} step={0.01} value={view.zoom} onChange={(e) => adjust(Number(e.target.value) / view.zoom)} />
-      </label>
+      <div className="flex w-full max-w-md items-center gap-2 text-sm">
+        <button type="button" className={button + " w-11 text-xl"} aria-label="Chhota karein" disabled={!img} onClick={() => adjust(1 / 1.15)}>−</button>
+        <input type="range" aria-label="Zoom" className="min-h-11 flex-1" min={1} max={MAX_ZOOM} step={0.01} value={view.zoom} onChange={(e) => adjust(Number(e.target.value) / view.zoom)} />
+        <button type="button" className={button + " w-11 text-xl"} aria-label="Bada karein" disabled={!img} onClick={() => adjust(1.15)}>+</button>
+      </div>
+      {img && height > width && <button type="button" className={button} onClick={showPageCard}>Poora Aadhaar page hai? Card dhoondein</button>}
       {problem && <em className="form-error" role="alert">{problem}</em>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} disabled={!img} onClick={save}>Card use karein</button>
+        <button type="button" className={button + " w-full !border-emerald-700 !bg-emerald-700 text-white"} disabled={!img} onClick={save}>Card use karein</button>
         <button type="button" className={button} disabled={!img} onClick={() => { setProblem(""); setView((v) => ({ zoom: 1, x: 0, y: 0, turns: (v.turns + 1) % 4 })); }}>Ghumayein</button>
         <button type="button" className={button} disabled={!img} onClick={() => { setProblem(""); setView({ zoom: 1, x: 0, y: 0, turns: 0 }); }}>Reset</button>
         <button type="button" className={button} onClick={onCancel}>Cancel</button>
