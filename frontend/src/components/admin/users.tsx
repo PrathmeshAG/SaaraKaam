@@ -1,5 +1,5 @@
 import { AdminDataTable } from "@/components/admin/data-table";
-import { Search, ShieldCheck } from "lucide-react";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog, StatusChip, Time } from "@/components/pages/shared";
@@ -134,11 +134,6 @@ export function AdminUsers() {
               <tr key={user.id}>
                 <td>
                   <strong>{user.name}</strong>
-                  {user.verified && (
-                    <span className="verified-mark">
-                      <ShieldCheck size={12} /> demo-verified
-                    </span>
-                  )}
                   {user.id === YOU_ID && <span className="you-tag">you</span>}
                 </td>
                 <td>{user.role}</td>
@@ -215,22 +210,6 @@ export function AdminUsers() {
                   ))}
                 </select>
                 <div className="sheet-actions">
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      dispatch({
-                        type: "setUserVerified",
-                        id: selected.id,
-                        verified: !selected.verified,
-                        at: nowIso(),
-                      });
-                      toast(
-                        selected.verified ? "Demo verification removed" : "Marked as demo-verified",
-                      );
-                    }}
-                  >
-                    {selected.verified ? "Remove demo verification" : "Mark as demo-verified"}
-                  </Button>
                   {selected.status === "Pending" && (
                     <Button onClick={() => setUserStatus(selected, "Active")}>
                       Approve person

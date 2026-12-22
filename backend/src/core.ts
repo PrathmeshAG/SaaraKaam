@@ -464,7 +464,7 @@ export class Core {
       referralApplied: "",
       referralRewarded: false,
       invited: [],
-      verified: true,
+      verified: false,
       roleLabel: "",
       note: "",
       createdAt: at,
