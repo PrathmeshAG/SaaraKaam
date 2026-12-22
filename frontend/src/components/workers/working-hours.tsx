@@ -12,7 +12,7 @@ export function WorkingHoursPicker({ value, onChange, className = "" }: { value:
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">
           From
           <select className="full-select" aria-label="Working hours from" disabled={any} value={range.from} onChange={(e) => setFrom(Number(e.target.value))}>
-            {WORK_HOURS.filter((h) => h.value < LAST_WORK_HOUR).map((h) => (<option key={h.value} value={h.value}>{h.label}</option>))}
+            {WORK_HOURS.filter((h) => h.value < 24).map((h) => (<option key={h.value} value={h.value}>{h.label}</option>))}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">
