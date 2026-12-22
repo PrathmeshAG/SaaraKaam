@@ -437,9 +437,10 @@ export const HOURS_OPTIONS = [
 
 /** Working hours can be any whole hours between these two, or any time of day. */
 export const ANY_HOURS = "Any time (call first)";
-const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h < 12 ? "AM" : "PM"}`;
+const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? "AM" : "PM"}`;
 export const FIRST_WORK_HOUR = 5;
-export const LAST_WORK_HOUR = 23;
+/** 25 is 1 AM of the next day, so that night workers can say so. */
+export const LAST_WORK_HOUR = 25;
 /** The hours a worker can pick, 5 AM to 11 PM, as { value: 9, label: "9 AM" }. */
 export const WORK_HOURS = Array.from({ length: LAST_WORK_HOUR - FIRST_WORK_HOUR + 1 }, (_, i) => ({
   value: FIRST_WORK_HOUR + i,
@@ -453,10 +454,11 @@ export function splitHours(text: string): { from: number; to: number } | null {
   if (!m) return null;
   const at = (h: string, ap: string) => (Number(h) % 12) + (ap === "PM" ? 12 : 0);
   const from = at(m[1] ?? "0", m[2] ?? "AM");
-  const to = at(m[3] ?? "0", m[4] ?? "PM");
+  let to = at(m[3] ?? "0", m[4] ?? "PM");
+  if (to <= from) to += 24; // ends after midnight
   return { from, to };
 }
-/** True for "Any time (call first)" or a same-day range inside 5 AM to 11 PM, such as "7 AM – 9 PM". */
+/** True for "Any time (call first)" or a same-day range from 5 AM to 1 AM, such as "7 AM – 9 PM". */
 export function isValidHours(text: string): boolean {
   if (text === ANY_HOURS) return true;
   const r = splitHours(text);

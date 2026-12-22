@@ -12,7 +12,7 @@ export function WorkingHoursPicker({ value, onChange, className = "" }: { value:
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">
           From
           <select className="full-select" aria-label="Working hours from" disabled={any} value={range.from} onChange={(e) => setFrom(Number(e.target.value))}>
-            {WORK_HOURS.filter((h) => h.value < LAST_WORK_HOUR).map((h) => (<option key={h.value} value={h.value}>{h.label}</option>))}
+            {WORK_HOURS.filter((h) => h.value < 24).map((h) => (<option key={h.value} value={h.value}>{h.label}</option>))}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">
@@ -26,6 +26,7 @@ export function WorkingHoursPicker({ value, onChange, className = "" }: { value:
         <input type="checkbox" checked={any} onChange={(e) => onChange(e.target.checked ? ANY_HOURS : formatHours(range.from, range.to))} />
         Any time of day (customers call first)
       </label>
+      <p className="text-xs text-muted-foreground">Night urgent jobs (10 PM – 1 AM) are only for electricians and plumbers. Your working time must include that hour. You also need a verified ID, 10+ jobs, 4+ rating, no missed bookings, and the night switch on.</p>
     </div>
   );
 }

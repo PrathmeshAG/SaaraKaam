@@ -339,6 +339,20 @@ export function urgentPhase(now: Date): "day" | "night" | "closed" {
 
 type UrgentWorker = Schedule & { verified: boolean; acceptsUrgent: boolean; availableToday: boolean; acceptsNight?: boolean | undefined; trade: string; jobsDone: number; rating: number; noShows?: number | undefined };
 
+/** True when the worker's own working time includes this India-time moment, also past midnight. */
+function shiftCovers(w: Schedule, ist: Date): boolean {
+  const { start } = parseHours(w.hours);
+  const last = /[–-]\s*(\d{1,2})\s*(AM|PM)/i.exec(w.hours);
+  let end = last ? (Number(last[1]) % 12) + (last[2]!.toUpperCase() === "PM" ? 12 : 0) : 24;
+  if (end <= start) end += 24;
+  let hour = ist.getHours() + ist.getMinutes() / 60;
+  let day = ist;
+  // After midnight the worker is still on the shift that began yesterday.
+  if (hour < URGENT_NIGHT_END) { hour += 24; day = new Date(ist.getTime() - 86_400_000); }
+  // "Any time" has no clock range, so it covers the night too.
+  return worksOn(w, day) && (!last || (hour >= start && hour < end));
+}
+
 /** Why this worker cannot get an urgent request at this moment, or null. */
 export function urgentBlock(w: UrgentWorker, now: Date): "off" | "closed" | "night" | "busy" | "urgent-off" | "off-duty" | null {
   if (!w.accepting) return "off";
@@ -347,10 +361,10 @@ export function urgentBlock(w: UrgentWorker, now: Date): "off" | "closed" | "nig
   if (w.busyUntil && new Date(w.busyUntil).getTime() > now.getTime()) return "busy";
   // A Date whose local fields read as India time, whatever zone this machine is in.
   const ist = new Date(now.getTime() + (IST_MINS + now.getTimezoneOffset()) * 60_000);
-  // Night: day hours do not apply, but every trust check below must pass.
+  // Night: the working time must include this hour, and every trust check must pass.
   if (phase === "night") {
     const trusted = w.verified && w.jobsDone >= NIGHT_MIN_JOBS && w.rating >= NIGHT_MIN_RATING && !w.noShows;
-    return trusted && w.acceptsNight && NIGHT_TRADES.includes(w.trade) && !w.busyDates.includes(isoDate(ist)) ? null : "night";
+    return trusted && w.acceptsNight && NIGHT_TRADES.includes(w.trade) && shiftCovers(w, ist) ? null : "night";
   }
   if (!w.acceptsUrgent && !w.availableToday) return "urgent-off";
   // "Free today" left on no longer reaches a worker outside their working hours.
