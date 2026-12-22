@@ -12,7 +12,7 @@ try {
   });
   await page.goto(base, { waitUntil: "networkidle" });
   const result = await page.evaluate(async () => {
-    const { createAadhaarMaskDraft, resetAadhaarScanFailures } = await import("/src/lib/id-photo.ts");
+    const { createAadhaarMaskDraft } = await import("/src/lib/id-photo.ts");
     const scenarios = [
       { name: "sans-40", font: "Arial", size: 40, clear: true },
       { name: "serif-52", font: "Georgia", size: 52, clear: true },
@@ -29,7 +29,6 @@ try {
     ];
     const outcomes = [];
     for (const scenario of scenarios) {
-      resetAadhaarScanFailures();
       const width = scenario.width ?? 1200, height = scenario.height ?? 720;
       const factor = width / 1200;
       const card = document.createElement("canvas");
