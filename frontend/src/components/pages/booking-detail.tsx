@@ -1,3 +1,4 @@
+import { SosButton } from "@/components/safety/sos-button";
 import { BookingStepper, compactStage } from "@/components/booking-stepper";
 import { Illustration } from "@/components/illustration";
 import { api, apiEnabled } from "@/lib/api";
@@ -351,6 +352,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
             </Link>
           </Button>
         )}
+        {["Confirmed", "In progress", "Quote sent", "Awaiting confirmation", "Disputed"].includes(booking.status) && <SosButton bookingId={booking.id} />}
         {booking.status === "Confirmed" && !booking.visitedAt && (
           <div
             className="track-code"

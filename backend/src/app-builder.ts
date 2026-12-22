@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { urgentPhase } from "./shared/schedule.js";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -96,6 +97,7 @@ const workerBody = z
     busyUntil: z.string().max(40),
     serviceAreas: z.array(z.string().max(30)).max(15),
     acceptsUrgent: z.boolean(),
+    acceptsNight: z.boolean().optional(),
     travel: z.object({ mode: z.enum(["local", "nearby", "anywhere"]) }).passthrough(),
     contact: z
       .object({
@@ -551,6 +553,8 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   app.post("/bookings", async (req) => {
     const a = await user(req);
     const { workerIds, pickAny, id, ...input } = parse(bookingInput, req.body);
+    if (input.urgent && urgentPhase(new Date(core.clock())) === "night" && !/^[6-9]\d{9}$/.test(input.phone))
+      throw new HttpError(400, "A 10-digit mobile number is needed for a night booking.");
     return core.createBookings(a.userId, { workerIds, pickAny, ...(id ? { id } : {}), input });
   });
   const book = <S extends z.ZodTypeAny>(path: string, schema: S, run: (id: string, a: Actor, b: z.infer<S>) => Promise<unknown>) =>

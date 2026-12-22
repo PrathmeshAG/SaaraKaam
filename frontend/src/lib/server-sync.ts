@@ -210,6 +210,7 @@ export async function sendToServer(
           busyUntil: w.busyUntil,
           serviceAreas: w.serviceAreas,
           acceptsUrgent: w.acceptsUrgent,
+          acceptsNight: w.acceptsNight,
           travel: w.travel,
           contact: w.contact,
           notify: w.notify,

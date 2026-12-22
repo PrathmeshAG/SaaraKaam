@@ -1,3 +1,4 @@
+import { SosAlerts } from "@/components/safety/sos-alerts";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   AlertTriangle, BarChart3, Building2, CalendarCheck, ChevronDown, ChevronRight,
@@ -182,6 +183,7 @@ export function AdminLayout() {
             ) : (
               <>
                 {adminSync.error && <div className="admin-stale-warning" role="status">Latest refresh failed: {adminSync.error}. Showing the last successfully loaded data. <button type="button" onClick={() => window.dispatchEvent(new Event("sabkaam:admin-token"))}>Retry</button></div>}
+                <SosAlerts />
                 <Outlet/>
               </>
             )}

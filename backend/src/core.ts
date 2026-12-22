@@ -990,6 +990,7 @@ export class Core {
         busyUntil: incoming.busyUntil ?? base.busyUntil,
         serviceAreas: [...new Set((incoming.serviceAreas ?? base.serviceAreas).map((a) => cleanText(a, 30)).filter(Boolean))].slice(0, 15),
         acceptsUrgent: incoming.acceptsUrgent ?? base.acceptsUrgent,
+        acceptsNight: incoming.acceptsNight ?? base.acceptsNight ?? false,
         // 0 or empty means "worked out by the platform". A number is the worker's own choice, kept within ₹100 to ₹500.
         visitFee: incoming.visitFee === undefined ? base.visitFee : incoming.visitFee <= 0 ? 0 : clampInt(incoming.visitFee, MIN_VISIT_FEE, MAX_VISIT_FEE, MIN_VISIT_FEE),
         priceTiers: incoming.priceTiers === undefined ? base.priceTiers : cleanTiers(incoming.priceTiers),

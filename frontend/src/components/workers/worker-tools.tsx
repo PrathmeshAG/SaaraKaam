@@ -12,7 +12,7 @@ import { WORKER_PLANS, type WorkerPlan } from "@/lib/payments";
 import { formatWorkerPlanOfferEnd, useWorkerPlanPricing } from "@/lib/worker-plan-pricing";
 import { formatINR } from "@/lib/sabkaam";
 import { supportReplyTargetLongLabel } from "@/lib/support-priority";
-import { availabilityText, formatDay, isoDate, isReachableNow, parseIsoDate } from "@/lib/schedule";
+import { availabilityText, formatDay, isoDate, isReachableNow, parseIsoDate, urgentBlock, NIGHT_TRADES, NIGHT_MIN_JOBS, NIGHT_MIN_RATING } from "@/lib/schedule";
 import { WEEKDAY_OPTIONS, type Worker, planTier } from "@/lib/workers";
 import { WorkingHoursPicker } from "@/components/workers/working-hours";
 
@@ -105,7 +105,7 @@ export function ScheduleTab({ me }: { me: Worker }) {
               <Zap size={14} /> Take “Abhi chahiye” jobs
             </strong>
             <small className="text-muted-foreground">
-              Urgent jobs need a quick reply. You get them while you are on duty, or whenever Free today is on.
+              Urgent jobs need a quick reply. You get them from 5 AM to 10 PM, only during your working hours.
             </small>
           </span>
           <Switch
@@ -114,6 +114,15 @@ export function ScheduleTab({ me }: { me: Worker }) {
             aria-label="Take urgent jobs"
           />
         </label>
+        {me.verified && NIGHT_TRADES.includes(me.trade) && (
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+            <span>
+              <strong>Raat 10 se 1 baje tak emergency kaam</strong>
+              <small className="block text-muted-foreground">ID verified, {NIGHT_MIN_JOBS}+ kaam, {NIGHT_MIN_RATING}+ rating aur koi no-show nahi. On karein tabhi raat ki request aayegi.</small>
+            </span>
+            <Switch checked={Boolean(me.acceptsNight)} onCheckedChange={(v) => set({ acceptsNight: v })} aria-label="Take late night jobs" />
+          </label>
+        )}
         <UrgentChecklist me={me} now={now} />
       </div>
 
@@ -327,20 +336,18 @@ export function ProTab({ me }: { me: Worker }) {
 
 /** Why a worker is or is not getting urgent requests, in the same terms the server uses to pick who to ask. */
 function UrgentChecklist({ me, now }: { me: Worker; now: Date | null }) {
-  const onDuty = Boolean(now && isReachableNow(me, now));
+  const block = now ? urgentBlock(me, now) : "closed";
+  const why: Record<string, string> = {
+    off: "Turn bookings on in your profile.",
+    closed: "Urgent booking is closed from 1 AM to 5 AM.",
+    night: "After 10 PM: electrician or plumber, ID verified, 10+ jobs, 4+ rating, no no-show and night switch on.",
+    busy: "You are marked busy right now.",
+    "urgent-off": "Turn on “Abhi chahiye” or Free today.",
+    "off-duty": "You are outside your working days or hours.",
+  };
   const checks: { ok: boolean; text: string; fix: string }[] = [
     { ok: me.status === "Live", text: "Your profile is Live", fix: "The team has to approve your profile first." },
-    { ok: me.accepting, text: "You are taking bookings", fix: "Turn bookings on in your profile." },
-    {
-      ok: me.acceptsUrgent || me.availableToday,
-      text: "“Abhi chahiye” is on, or Free today is on",
-      fix: "Turn on one of the two switches above.",
-    },
-    {
-      ok: me.availableToday || onDuty,
-      text: "You are Free today, or on duty right now",
-      fix: "Turn on Free today, or set working days and hours so you are on duty now.",
-    },
+    { ok: !block, text: "You can take an urgent job at this time", fix: block ? why[block] ?? "" : "" },
   ];
   const all = checks.every((c) => c.ok);
   return (
