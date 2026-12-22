@@ -70,8 +70,33 @@ export function WorkerDetailPage({
   const { categories } = useCategories();
   const navigate = useNavigate();
   const candidates = workerIdCandidates(workerId);
-  const worker = initialWorker ?? state.workers.find((w) => candidates.includes(w.id));
-  const mine = worker?.ownerId === "u-you";
+  const [remoteWorker, setRemoteWorker] = useState<Worker | undefined>(undefined);
+  const [remoteIsOwner, setRemoteIsOwner] = useState(false);
+  const [profileResolved, setProfileResolved] = useState(Boolean(initialWorker) || !apiEnabled);
+  useEffect(() => {
+    if (!apiEnabled) return;
+    const id = candidates[0];
+    if (!id) {
+      setProfileResolved(true);
+      return;
+    }
+    let cancelled = false;
+    api<{ worker: Worker; isOwner?: boolean }>(`/workers/${encodeURIComponent(id)}`)
+      .then((result) => {
+        if (cancelled) return;
+        setRemoteWorker(result.worker);
+        setRemoteIsOwner(result.isOwner === true);
+      })
+      .catch(() => {
+        // The server deliberately returns 404 for a non-Live profile viewed by anyone but its owner.
+      })
+      .finally(() => {
+        if (!cancelled) setProfileResolved(true);
+      });
+    return () => { cancelled = true; };
+  }, [workerId]);
+  const worker = initialWorker ?? remoteWorker ?? state.workers.find((w) => candidates.includes(w.id));
+  const mine = remoteIsOwner || worker?.ownerId === "u-you";
 
   const serviceCategory = worker ? categories.find((item) => item.slug === worker.trade) : undefined;
   const trade = worker ? (tradeOf(serviceCategory?.pricingLike ?? worker.trade) ?? { label: serviceCategory?.name ?? worker.trade, unit: "per visit", tone: "mint", art: "store", blurb: serviceCategory?.subtitle ?? "" }) : undefined;
@@ -105,6 +130,13 @@ export function WorkerDetailPage({
         )
         .slice(0, 2)
     : [];
+
+  if (!worker && apiEnabled && !profileResolved)
+    return (
+      <PageFrame title="Loading profile">
+        <p role="status" className="text-sm text-muted-foreground">Loading profile…</p>
+      </PageFrame>
+    );
 
   if (!worker || (worker.status !== "Live" && !mine))
     return (

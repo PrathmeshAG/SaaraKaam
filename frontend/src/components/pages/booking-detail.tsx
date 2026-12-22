@@ -840,7 +840,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                   <Button asChild size="sm">
                     <Link
                       to="/workers/$workerId"
-                      params={{ workerId: worker.id }}
+                      params={{ workerId: workerProfileParam(worker) }}
                       search={{ again: booking.id }}
                     >
                       <Repeat size={14} /> Book {first} again

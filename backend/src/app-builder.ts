@@ -403,9 +403,10 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { workers: await core.publicWorkersForSitemap() };
   });
   app.get("/workers/:id", async (req, reply) => {
-    const w = await core.workerFor(idParam(req), optionalUser(req));
+    const viewerId = optionalUser(req);
+    const w = await core.workerFor(idParam(req), viewerId);
     if (!w) return reply.code(404).send({ error: "Worker not found." });
-    return { worker: w };
+    return { worker: w, isOwner: Boolean(viewerId && w.ownerId === viewerId) };
   });
 
   // Real customer reviews of one worker: first name, stars and the words they wrote. Never a phone number or full name.

@@ -30,7 +30,8 @@ export const Route = createFileRoute("/workers/$workerId_")({
   validateSearch: validateWorkerProfileSearch,
   loader: async ({ params, search }) => {
     const worker = await loadPublicWorker({ data: params.workerId });
-    if (apiEnabled && !worker) throw notFound();
+    // A non-Live profile returns 404 to anonymous viewers. Defer that decision to the
+    // authenticated browser request so the owner can still open their own profile.
     if (worker) {
       const resolution = resolveWorkerProfileUrl(params.workerId, worker);
       if (!resolution) throw notFound();
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/workers/$workerId_")({
   },
   head: ({ loaderData }) => {
     const worker = loaderData?.worker;
-    if (!worker) return {};
+    if (!worker) return { meta: [{ name: "robots", content: "noindex, nofollow" }] };
     const seo = workerSeoMetadata(worker);
     return {
       meta: [
