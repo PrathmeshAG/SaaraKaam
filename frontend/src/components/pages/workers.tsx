@@ -15,7 +15,7 @@ import { useDemoState } from "@/lib/demo-state";
 import { api, apiEnabled } from "@/lib/api";
 import { BrandLoader } from "@/components/brand-loader";
 import { useT } from "@/lib/i18n";
-import { isReachableNow } from "@/lib/schedule";
+import { isReachableNow, urgentBlock, urgentPhase } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
@@ -209,18 +209,17 @@ export function WorkersPage({
     }
     navigate({ to: "/workers", search: {} });
   };
-  // Same rule the server uses for urgent requests: Live and accepting, and either takes urgent jobs or is Free Today.
-  const urgentCandidates = [...here, ...travelling].filter(
-    (w) =>
-      w.accepting &&
-      (w.acceptsUrgent || w.availableToday) &&
-      (w.availableToday || Boolean(clock && isReachableNow(w, clock))),
-  );
+  // Same rule the server uses for urgent requests (India time).
+  const urgentCandidates = clock ? [...here, ...travelling].filter((w) => !urgentBlock(w, clock)) : [];
+  const urgentNote = !clock || urgentCandidates.length ? ""
+    : urgentPhase(clock) === "closed" ? "Urgent booking subah 5 baje se. Abhi ke liye din aur time chunein."
+    : urgentPhase(clock) === "night" ? "Raat 10 ke baad sirf bijli aur plumbing emergency, bharosemand verified workers se. Abhi koi available nahi hai."
+    : "Abhi urgent ke liye koi available nahi hai. Din aur time chunkar book karein.";
   const startUrgentBooking = () => {
     if (!city) { window.dispatchEvent(new Event("saarakaam:open-location-picker")); return; }
     // The worker is only the booking form's starting point: the server asks everyone who can take it (Ustaad first, then
     // experienced, then new) and says "no one" itself if nobody can.
-    const worker = urgentCandidates[0] ?? here[0] ?? travelling[0];
+    const worker = urgentCandidates[0];
     if (!worker) {
       toast.error("No one is available right now.");
       return;
@@ -266,9 +265,10 @@ export function WorkersPage({
           <Button className="wl-all-categories" variant="outline" onClick={() => choose(null)}>
             All categories
           </Button>
-          <Button className="wl-urgent" onClick={startUrgentBooking}>
+          <Button className="wl-urgent" onClick={startUrgentBooking} disabled={!urgentCandidates.length} title={urgentNote}>
             <Zap size={15} /> Urgent Booking
           </Button>
+          {urgentNote && <small role="status" className="text-muted-foreground">{urgentNote}</small>}
         </div>
       }
     >
