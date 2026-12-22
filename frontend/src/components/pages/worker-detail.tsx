@@ -131,7 +131,7 @@ export function WorkerDetailPage({
         .slice(0, 2)
     : [];
 
-  if (!worker && apiEnabled && !profileResolved)
+  if (apiEnabled && !profileResolved && (!worker || worker.status !== "Live"))
     return (
       <PageFrame title="Loading profile">
         <p role="status" className="text-sm text-muted-foreground">Loading profile…</p>
