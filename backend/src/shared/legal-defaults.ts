@@ -132,13 +132,15 @@ When you choose a language other than English, SaaraKaam uses the GTranslate web
 Google (Firebase sign-in and database, Google Maps Platform Maps JavaScript and Geocoding services for maps and place search), Cloudflare (website hosting and storage of photos and voice introductions), Render (server hosting), Razorpay (payments), and message providers for SMS, WhatsApp and push alerts. They process data only to give us their service.
 
 ## 6. How long we keep it
-While your account is open. If you delete your account we remove your profile, photos and messages, and a worker’s ID number, ID photo and live selfie. You can also ask us in writing to remove your ID details earlier. Payment, refund and tax records are kept as long as the law requires.\n\n**Account deletion and data retention (draft):** When you request deletion, your account is deactivated and scheduled for removal of personal information. Your data is retained for up to 60 days from the deletion date, during which you may sign in and restore your account. After this period, personal information will be deleted or irreversibly anonymized. Payment, accounting, invoice, receipt and tax-related records are retained for the periods required by applicable law. Information already shared with payment providers or other third-party services may remain subject to their independent legal and retention obligations.
+We keep your data while your account is open. When you ask to delete your account, it is deactivated and you have up to 60 days to sign in and restore it. After that, your profile, photos, ID details and selfie are deleted, and other personal details are deleted or anonymised. Payment, refund and tax records, and SOS and safety records, may be kept as long as the law or a safety matter requires. Payment and other service providers may keep their own records under their legal duties. You can also ask us in writing to remove ID details earlier.
 
 ## 7. Your choices
 You can see and correct your details in Profile, change a saved location pin in the location picker, deny or revoke browser location permission in your browser settings, switch notifications and profile visibility in Settings, and delete your account from Settings. To ask for a copy of your data or for anything else, write to {{grievanceEmail}}.
 
+You may also ask us to correct or erase your data, withdraw consent, name a person to exercise your rights if you die or cannot act, and complain. Rights under the Digital Personal Data Protection Act, 2023 apply as they come into force; after using our grievance process you may approach the Data Protection Board of India where that law allows.
+
 ## 8. Security
-Data is sent over HTTPS. Our database is not open to the public. Uploaded files are checked before they are stored. No system is perfectly safe, so tell us at once if you suspect misuse.
+Data is sent over HTTPS. Our database is not open to the public. Uploaded files are checked before they are stored. No system is perfectly safe, so tell us at once if you suspect misuse. If a data breach affects you, we will inform you and the authorities as the law requires.
 
 ## 9. Children
 SaaraKaam is for people 18 and older. We do not knowingly collect data from children.
