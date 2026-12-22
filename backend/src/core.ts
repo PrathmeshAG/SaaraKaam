@@ -851,12 +851,12 @@ export class Core {
     const matchingCount = ranked.length;
     return { version: this.workers.version, items: ranked, matchingCount };
   }
-  /** One worker. Phone and social links only reach the owner, or a customer with a paid booking. */
   /** Minimal public fields for canonical worker URLs in the XML sitemap. */
   async publicWorkersForSitemap(): Promise<Pick<Worker, "id" | "name" | "trade" | "city">[]> {
     await this.workers.ready();
     return this.workers.all().map((worker) => ({ id: worker.id, name: worker.name, trade: worker.trade, city: worker.city }));
   }
+  /** One worker. Phone and social links only reach the owner, or a customer with a paid booking. */
   async workerFor(id: string, viewerId: string | null): Promise<Worker | undefined> {
     await this.workers.ready();
     const w = this.workers.get(id) ?? (await this.store.get<WorkerDoc>("workers", id));
