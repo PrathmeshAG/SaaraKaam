@@ -270,7 +270,7 @@ export function AdminBookings() {
         title="Cancel this booking?"
         description={
           cancelling?.mine
-            ? "The demo user is notified in the app."
+            ? "The user is notified in the app."
             : "This is a sample booking from another person."
         }
         confirmLabel="Cancel booking"
