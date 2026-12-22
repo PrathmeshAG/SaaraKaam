@@ -205,15 +205,29 @@ describe("worker registration, database and profile consistency", () => {
     await s.store.update("workers", workerId, { status: "Pending review" } as Partial<WorkerDoc>);
     const pendingWorker = await s.store.get<WorkerDoc>("workers", workerId);
     if (pendingWorker) s.core.workers.upsert(pendingWorker);
-    const ownerProfile = await s.call("GET", `/workers/${workerId}`, signedInAgain.token);
-    expect(ownerProfile.status).toBe(200);
+    const ownerProfileResponse = await s.app.inject({
+      method: "GET",
+      url: `/workers/${workerId}`,
+      headers: { authorization: `Bearer ${signedInAgain.token}` },
+    });
+    expect(ownerProfileResponse.statusCode).toBe(200);
+    expect(ownerProfileResponse.headers["cache-control"]).toContain("private");
+    expect(ownerProfileResponse.headers["cache-control"]).toContain("no-store");
+    const ownerProfile = { body: ownerProfileResponse.json() as Record<string, any> };
+    expect(ownerProfile.body["isOwner"]).toBe(true);
     expect(ownerProfile.body["isOwner"]).toBe(true);
     expect(ownerProfile.body["worker"]).toMatchObject({ id: workerId, status: "Pending review" });
     expect(ownerProfile.body["worker"]).toHaveProperty("dateOfBirth", profile.dateOfBirth);
 
-    const otherCustomerProfile = await s.call("GET", `/workers/${workerId}`, customer.token);
-    expect(otherCustomerProfile.status).toBe(404);
-    const anonymousProfile = await s.call("GET", `/workers/${workerId}`, null);
-    expect(anonymousProfile.status).toBe(404);
+    const otherCustomerResponse = await s.app.inject({
+      method: "GET",
+      url: `/workers/${workerId}`,
+      headers: { authorization: `Bearer ${customer.token}` },
+    });
+    expect(otherCustomerResponse.statusCode).toBe(404);
+    expect(otherCustomerResponse.headers["cache-control"]).toContain("no-store");
+    const anonymousResponse = await s.app.inject({ method: "GET", url: `/workers/${workerId}` });
+    expect(anonymousResponse.statusCode).toBe(404);
+    expect(anonymousResponse.headers["cache-control"]).toContain("no-store");
   });
 });
