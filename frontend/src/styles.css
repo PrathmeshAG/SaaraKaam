@@ -11513,3 +11513,10 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .v2-footer-install:hover {
   text-decoration: underline;
 }
+
+.about .about-story { padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 20px; background: #0b2b2b; color: #e8f3f1; }
+.about .about-story h2 { color: #fff; font-size: clamp(1.6rem, 4vw, 2.25rem); }
+.about-story p { max-width: 62ch; line-height: 1.75; }
+.about-story mark { background: none; color: #5eead4; font-weight: 700; }
+.about-story-date { display: grid; margin: 1.5rem 0; padding-left: 1rem; border-left: 4px solid #fbbf24; }
+.about-story-date time { color: #fbbf24; font-size: clamp(1.5rem, 5vw, 2.25rem); font-weight: 800; }
