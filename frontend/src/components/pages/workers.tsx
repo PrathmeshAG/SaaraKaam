@@ -269,7 +269,7 @@ export function WorkersPage({
           <Button className="wl-urgent" onClick={startUrgentBooking} disabled={!urgentCandidates.length} title={urgentNote}>
             <Zap size={15} /> Urgent Booking
           </Button>
-          {urgentNote && <small role="status" className="text-muted-foreground">{urgentNote}</small>}
+          {urgentNote && <small role="status" className="wl-urgent-note text-muted-foreground">{urgentNote}</small>}
         </div>
       }
     >
