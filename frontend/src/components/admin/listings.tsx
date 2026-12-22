@@ -142,7 +142,7 @@ export function AdminListings() {
                 <div className="moderation-title">
                   <strong>{l.title}</strong>
                   <StatusChip status={l.status} />
-                  {l.source === "user" && <span className="you-tag">demo user</span>}
+                  {l.source === "user" && <span className="you-tag">user post</span>}
                 </div>
                 <p>
                   {l.kind} · {l.owner} · {l.city} · {l.category} · {l.price} ·{" "}
@@ -193,7 +193,7 @@ export function AdminListings() {
             </DialogTitle>
             <DialogDescription>
               {reasonFor?.listing.source === "user"
-                ? "The demo user will see this reason in a notification."
+                ? "The user will see this reason in a notification."
                 : "The reason is saved to the admin log."}
             </DialogDescription>
           </DialogHeader>

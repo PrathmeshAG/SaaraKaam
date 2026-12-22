@@ -496,7 +496,7 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
   const apiValue = useMemo<DemoApi>(() => {
     const dispatch = dispatchSmart;
     const blockedToast = () =>
-      toast.error("Your demo account is suspended", {
+      toast.error("Your account is suspended", {
         description: "You can browse, but applying, posting and booking are paused.",
       });
     /** Posting, applying, booking and chatting need a signed-in account. Browsing never does. */

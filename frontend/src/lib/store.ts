@@ -2764,7 +2764,7 @@ export function reducer(state: AppState, action: Action): AppState {
         },
         "system",
         "Report received",
-        `Thanks. The demo team will review “${action.targetName}”.`,
+        `Thanks. Our team will review “${action.targetName}”.`,
         "/notifications",
         action.at,
       );
@@ -2815,8 +2815,8 @@ export function reducer(state: AppState, action: Action): AppState {
           next,
           "admin",
           action.status === "Suspended"
-            ? "Your demo account is suspended"
-            : "Your demo account is active",
+            ? "Your account is suspended"
+            : "Your account is active",
           action.status === "Suspended"
             ? "You can browse, but applying, posting and booking are paused."
             : "You can apply, post and book again.",
@@ -3066,7 +3066,7 @@ export function reducer(state: AppState, action: Action): AppState {
         },
         "system",
         "Support request saved",
-        `“${action.subject}” (demo: no real ticket is sent)`,
+        `“${action.subject}”`,
         "/support",
         action.at,
       );
