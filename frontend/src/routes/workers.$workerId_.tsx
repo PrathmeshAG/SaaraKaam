@@ -1,10 +1,13 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
+import { createIsomorphicFn, createServerFn } from "@tanstack/react-start";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { WorkerDetailPage } from "@/components/pages/worker-detail";
 import { API_BASE, apiEnabled } from "@/lib/api";
 import { resolveWorkerProfileUrl, workerSeoMetadata, workerIdCandidates, workerProfileRedirectHref } from "@/lib/worker-seo";
 import type { Worker } from "@/lib/workers";
+
+// Only the server build keeps this body; the browser gets a no-op.
+const markNotFound = createIsomorphicFn().server(() => setResponseStatus(404));
 
 const loadPublicWorker = createServerFn({ method: "GET" })
   .validator((value: string) => value.slice(0, 300))
@@ -29,20 +32,21 @@ export function validateWorkerProfileSearch(search: Record<string, unknown>): { 
 
 export const Route = createFileRoute("/workers/$workerId_")({
   validateSearch: validateWorkerProfileSearch,
-  loader: async ({ params, search }) => {
+  loaderDeps: ({ search }) => search,
+  loader: async ({ params, deps }) => {
     const worker = await loadPublicWorker({ data: params.workerId });
     // A non-Live profile returns 404 to anonymous viewers. Defer that decision to the
     // authenticated browser request so the owner can still open their own profile.
     if (!worker) {
       // Preserve a real HTTP 404 for unknown and anonymous non-Live profiles.
       // The client can still hydrate and retry with the owner's auth token.
-      setResponseStatus(404);
+      markNotFound();
     }
     if (worker) {
       const resolution = resolveWorkerProfileUrl(params.workerId, worker);
       if (!resolution) throw notFound();
       if (resolution.redirect) {
-        throw redirect({ href: workerProfileRedirectHref(resolution.canonicalPath, search), statusCode: 301 });
+        throw redirect({ href: workerProfileRedirectHref(resolution.canonicalPath, deps), statusCode: 301 });
       }
     }
     return { worker };
