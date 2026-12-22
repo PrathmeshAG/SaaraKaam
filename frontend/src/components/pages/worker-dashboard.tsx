@@ -1,3 +1,4 @@
+import { SosButton } from "@/components/safety/sos-button";
 import { apiEnabled } from "@/lib/api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -713,6 +714,7 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
           )}
         </div>
       )}
+      {["Accepted", "Quote sent", "In progress", "Awaiting confirmation", "Disputed"].includes(r.status) && paid && <SosButton bookingId={r.id} />}
       {["Accepted", "Quote sent", "In progress", "Awaiting confirmation"].includes(r.status) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {demo ? (
