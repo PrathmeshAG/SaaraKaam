@@ -125,6 +125,7 @@ When you choose a language other than English, SaaraKaam uses the GTranslate web
 - Your profile photo, work photos, voice introduction, name, trade, prices and reviews are public on the worker's page. Instagram and Facebook links show only for Pro and Premium plans.
 - Your account and verification details are used only as described in this policy and are not shown to other customers or workers.
 - The last 4 Aadhaar digits and masked Aadhaar photo, or other government ID details, are seen only by authorised verification staff, never by customers or other workers.
+- SOS alerts and location are seen by the SaaraKaam team, not by the other person on the booking. We may share them with police or emergency services where needed for someone’s safety or where the law requires.
 - We do not sell your personal data.
 
 ## 5. Who helps us run SaaraKaam
