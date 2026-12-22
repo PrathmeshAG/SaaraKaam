@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWorkerId, resolveWorkerProfileUrl, slugifySeoPart, workerIdCandidates, workerProfileParam, workerProfilePath } from "@/lib/worker-seo";
+import { isWorkerId, resolveWorkerProfileUrl, slugifySeoPart, workerIdCandidates, workerProfileParam, workerProfilePath, workerProfileRedirectHref } from "@/lib/worker-seo";
 const worker = { id: "w_Bzi7sOsaUcNd-abc_xyz", name: "Gopal", trade: "plumber", city: "Nagpur" };
 
 describe("worker SEO URL helpers", () => {
@@ -24,6 +24,11 @@ describe("worker SEO URL helpers", () => {
   });
   it("redirects an outdated or incorrect slug to the current canonical URL", () => {
     expect(resolveWorkerProfileUrl("old-name-electrician-pune-w_Bzi7sOsaUcNd-abc_xyz", worker)?.redirect).toBe(true);
+  });
+  it("keeps booking intent query parameters when a legacy profile URL redirects", () => {
+    const canonical = workerProfilePath(worker);
+    expect(workerProfileRedirectHref(canonical, { again: "booking-123", urgent: true }))
+      .toBe(`${canonical}?again=booking-123&urgent=true`);
   });
   it("does not redirect the correct canonical URL", () => {
     expect(resolveWorkerProfileUrl(workerProfileParam(worker), worker)?.redirect).toBe(false);
