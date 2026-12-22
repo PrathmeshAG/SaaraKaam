@@ -214,7 +214,7 @@ export function WorkersPage({
   const urgentCandidates = clock ? [...here, ...travelling].filter((w) => !urgentBlock(w, clock)) : [];
   const urgentNote = !clock || urgentCandidates.length ? ""
     : urgentPhase(clock) === "closed" ? "Urgent booking subah 5 baje se. Abhi ke liye din aur time chunein."
-    : urgentPhase(clock) === "night" ? "After 10 PM, urgent booking is only for electrical and plumbing emergencies, with trusted, verified workers. No one is available right now."
+    : urgentPhase(clock) === "night" ? "After 10 PM, urgent booking is only for electrical and plumbing emergencies, with trusted, verified workmen. No one is available right now."
     : "Abhi urgent ke liye koi available nahi hai. Din aur time chunkar book karein.";
   const startUrgentBooking = () => {
     if (!city) { window.dispatchEvent(new Event("saarakaam:open-location-picker")); return; }
