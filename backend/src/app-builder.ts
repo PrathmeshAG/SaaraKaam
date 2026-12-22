@@ -403,6 +403,9 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     return { workers: await core.publicWorkersForSitemap() };
   });
   app.get("/workers/:id", async (req, reply) => {
+    // This response can contain owner-only identity/profile fields. Never let a browser,
+    // CDN, or shared intermediary cache it across authenticated viewers.
+    void reply.header("cache-control", "private, no-store, max-age=0, must-revalidate");
     const viewerId = optionalUser(req);
     const w = await core.workerFor(idParam(req), viewerId);
     if (!w) return reply.code(404).send({ error: "Worker not found." });
