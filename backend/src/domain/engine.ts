@@ -24,8 +24,7 @@ import {
   addDays,
   notHomeOpensAt,
   timeProblem,
-  worksOn,
-} from "../shared/schedule.js";
+  worksOn, urgentBlock } from "../shared/schedule.js";
 import {
   type Worker,
   isFreeVisit,
@@ -155,12 +154,12 @@ export function scheduleProblem(
   const first = w.name.split(" ")[0];
   const now = new Date(i.at);
   if (i.urgent) {
-    // Urgent dispatch also includes workers marked Free Today, even if they have not
-    // separately enabled the urgent toggle or their current shift window has not begun.
-    if (!w.accepting) return `${first} is not taking bookings right now.`;
-    if (!w.acceptsUrgent && !w.availableToday) return `${first} does not take urgent jobs.`;
-    if (!w.availableToday && !isReachableNow(w, now))
-      return `${first} is not on duty right now. Choose a day and time instead.`;
+    const block = urgentBlock(w, now);
+    if (block === "off") return `${first} is not taking bookings right now.`;
+    if (block === "closed") return "Urgent booking is closed from 1 AM to 5 AM. Choose a day and time instead.";
+    if (block === "night") return `${first} does not take late night jobs.`;
+    if (block === "urgent-off") return `${first} does not take urgent jobs.`;
+    if (block) return `${first} is not on duty right now. Choose a day and time instead.`;
     return null;
   }
   const day = parseIsoDate(i.date);
