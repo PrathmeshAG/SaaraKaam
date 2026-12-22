@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseStatus } from "@tanstack/react-start/server";
 import { WorkerDetailPage } from "@/components/pages/worker-detail";
 import { API_BASE, apiEnabled } from "@/lib/api";
 import { resolveWorkerProfileUrl, workerSeoMetadata, workerIdCandidates, workerProfileRedirectHref } from "@/lib/worker-seo";
@@ -32,6 +33,11 @@ export const Route = createFileRoute("/workers/$workerId_")({
     const worker = await loadPublicWorker({ data: params.workerId });
     // A non-Live profile returns 404 to anonymous viewers. Defer that decision to the
     // authenticated browser request so the owner can still open their own profile.
+    if (!worker) {
+      // Preserve a real HTTP 404 for unknown and anonymous non-Live profiles.
+      // The client can still hydrate and retry with the owner's auth token.
+      setResponseStatus(404);
+    }
     if (worker) {
       const resolution = resolveWorkerProfileUrl(params.workerId, worker);
       if (!resolution) throw notFound();
