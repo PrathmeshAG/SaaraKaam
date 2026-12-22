@@ -108,17 +108,17 @@ export function AboutPage() {
 
         <section className="about-story" aria-labelledby="about-story-title">
           <h2 id="about-story-title">Built in Nagpur, for Nagpur</h2>
-          <p>
-            SaaraKaam was started by <mark>two engineers from Nagpur</mark>. We studied the local
-            market and saw the same problem on both sides: families struggle to find a worker they
-            can trust, and skilled workers wait for their next customer. So we built one simple place
-            where they can meet, with clear charges and <mark>no commission on the work price</mark>.
-          </p>
-          <p className="about-story-date">
-            <span>First launch: Nagpur</span>
-            <time dateTime="2026-12-13">13 December 2026</time>
-          </p>
-          <p>This is only the beginning. We want every good worker to get work, and every home to get help it can rely on.</p>
+          <blockquote className="about-story-quote">
+            <p>“We are <mark>two engineers from Nagpur</mark>, and SaaraKaam began with a problem we saw right here at home.</p>
+            <p>On one side, a family with a leaking tap or a broken switch, asking around for someone they can trust. On the other, a skilled worker with years of experience, waiting for the next customer. Both needed each other. They just had no simple way to meet.</p>
+            <p>So we built one. A place where charges are clear, and where <mark>we take no commission on the work price</mark>. What a worker earns through skill and hard work belongs to the worker.</p>
+            <p className="about-story-date">
+              <span>First launch: Nagpur</span>
+              <time dateTime="2026-12-13">13 December 2026</time>
+            </p>
+            <p>This is only the beginning. Our dream is simple: <mark>every good worker should have work, and every home should have help it can rely on</mark>.”</p>
+            <footer className="about-story-signature">The founders, SaaraKaam</footer>
+          </blockquote>
         </section>
 
         <section>
