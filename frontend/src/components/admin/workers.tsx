@@ -135,6 +135,7 @@ export function AdminWorkers() {
                     <StatusChip status={w.status} />
                   </td>
                   <td className="row-actions">
+                    <div className="worker-actions">
                     {w.source === "user" && w.ownerId !== "you" && <AdminEditWorkerProfile worker={w} />}
                     {w.source === "user" && w.ownerId !== "you" && (
                       <WorkerSupportButton workerId={w.id} name={w.name} />
@@ -145,6 +146,7 @@ export function AdminWorkers() {
                         <Button
                           size="sm"
                           variant="outline"
+                          className="act-success"
                           onClick={() => moderate(w.id, w.name, "Live")}
                         >
                           Approve
@@ -152,6 +154,7 @@ export function AdminWorkers() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="act-danger"
                           onClick={() =>
                             moderate(
                               w.id,
@@ -170,6 +173,7 @@ export function AdminWorkers() {
                         <Button
                           size="sm"
                           variant="outline"
+                          className={w.verified ? "act-neutral" : "act-success"}
                           onClick={() => {
                             dispatch({
                               type: "setWorkerVerified",
@@ -185,6 +189,7 @@ export function AdminWorkers() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="act-danger"
                           onClick={() =>
                             moderate(
                               w.id,
@@ -202,11 +207,13 @@ export function AdminWorkers() {
                       <Button
                         size="sm"
                         variant="outline"
+                        className="act-success"
                         onClick={() => moderate(w.id, w.name, "Live")}
                       >
                         Restore
                       </Button>
                     )}
+                    </div>
                   </td>
                 </tr>
               ))}
