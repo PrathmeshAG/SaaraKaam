@@ -26,6 +26,7 @@ export function WorkingHoursPicker({ value, onChange, className = "" }: { value:
         <input type="checkbox" checked={any} onChange={(e) => onChange(e.target.checked ? ANY_HOURS : formatHours(range.from, range.to))} />
         Any time of day (customers call first)
       </label>
+      <p className="text-xs text-muted-foreground">Night urgent jobs (10 PM – 1 AM) are only for electricians and plumbers. Your working time must include that hour. You also need a verified ID, 10+ jobs, 4+ rating, no missed bookings, and the night switch on.</p>
     </div>
   );
 }
