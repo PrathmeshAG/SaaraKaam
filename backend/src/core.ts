@@ -330,6 +330,14 @@ export class Core {
           updatedAt: this.clock(),
         });
       }
+      // Only a new worker's first customer is visit-charge free (was three). Applied once.
+      if (!this.visitsMigrated && !(await this.store.get<MetaDoc<boolean>>("meta", "newWorkerVisitsV4DefaultApplied"))?.value) {
+        if (value.newWorkerVisits === 3) {
+          value.newWorkerVisits = 1;
+          await this.store.set<MetaDoc<AdminSettings>>("meta", { id: "settings", value, updatedAt: this.clock() });
+        }
+        await this.store.set<MetaDoc<boolean>>("meta", { id: "newWorkerVisitsV4DefaultApplied", value: true, updatedAt: this.clock() });
+      }
       this.visitsMigrated = true;
       // Business plans became Basic, Pro and Premium (monthly, with an applicant limit per job). Applied once.
       const plansMig = this.plansMigrated

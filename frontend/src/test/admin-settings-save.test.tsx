@@ -40,15 +40,15 @@ describe("AdminSettingsPage save", () => {
     render(<AdminSettingsPage />);
 
     const visitsInput = screen.getByLabelText(/New worker = first/);
-    expect(visitsInput).toHaveValue("3");
+    expect(visitsInput).toHaveValue("1");
 
-    fireEvent.change(visitsInput, { target: { value: "1" } });
+    fireEvent.change(visitsInput, { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
 
     expect(mocks.dispatch).toHaveBeenCalledTimes(1);
     expect(mocks.dispatch).toHaveBeenCalledWith({
       type: "updateAdminSettings",
-      patch: { newWorkerVisits: 1 },
+      patch: { newWorkerVisits: 2 },
       at: "2026-12-18T00:00:00.000Z",
     });
   });

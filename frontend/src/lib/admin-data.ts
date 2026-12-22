@@ -628,7 +628,7 @@ export const defaultAdminSettings = (): AdminSettings => ({
   leadPackMrp: 149,
   leadPackCredits: 5,
   freeLeads: 1,
-  newWorkerVisits: 3,
+  newWorkerVisits: 1,
   payWindowMins: 10,
   freeCancelHours: 2,
   advancePct: DEFAULT_PRICING.advancePct,
