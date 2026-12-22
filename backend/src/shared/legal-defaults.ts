@@ -90,7 +90,7 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
     "Privacy Policy",
     `
 ## 1. What this covers
-**Last updated: 13 December 2026**
+**Last updated: 22 December 2026**
 
 {{companyName}} ("SaaraKaam", "we") respects your privacy. This policy explains what we collect, why, who sees it, and your choices. It follows Indian law, including the Digital Personal Data Protection Act, 2023.
 
