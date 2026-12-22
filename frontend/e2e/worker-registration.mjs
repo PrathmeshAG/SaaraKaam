@@ -29,11 +29,27 @@ for (const viewport of viewports) {
     }));
   });
   const page = await context.newPage();
+  // A test pattern has no face. Serve an empty detector so the app takes its "face check unavailable" path.
+  await page.route("**/vendor/face-api-*", route => route.fulfill({ contentType: "text/javascript", body: "" }));
+  // The default fake camera has no face and can fail the light/blur checks, so feed a steady test pattern.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement("canvas"); canvas.width = 640; canvas.height = 480;
+      const ctx = canvas.getContext("2d");
+      const draw = () => {
+        for (let y = 0; y < 480; y += 16) for (let x = 0; x < 640; x += 16) {
+          ctx.fillStyle = (x + y) % 32 ? "#505050" : "#c8c8c8"; ctx.fillRect(x, y, 16, 16);
+        }
+      };
+      draw(); setInterval(draw, 100);
+      return canvas.captureStream(10);
+    };
+  });
   page.setDefaultTimeout(12000);
   page.setDefaultNavigationTimeout(15000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => { if (message.type() === "error" && !message.text().includes("navigator.vibrate")) errors.push("console: " + message.text()); });
+  page.on("console", message => { if (message.type() === "error" && !message.text().includes("navigator.vibrate") && !message.text().startsWith("Estimating resolution as")) errors.push("console: " + message.text()); });
 
   await page.goto(base + "/welcome?next=%2Fworker%2Fsetup", { waitUntil: "networkidle" });
   const overlay = page.locator("vite-error-overlay");
@@ -132,12 +148,14 @@ for (const viewport of viewports) {
   });
   const image = Buffer.from(synthetic, "base64");
   await page.locator("#id-photo").setInputFiles({ name: "synthetic-test-id.png", mimeType: "image/png", buffer: image });
+  // The card is cropped first, then the auto mask is shown for review.
+  await page.getByRole("button", { name: "Card use karein" }).click();
   await page.waitForFunction(() => {
-    const value = document.querySelector('input[placeholder="1234"]')?.value;
+    const value = document.querySelector('input[aria-label="Last 4 Aadhaar digits"]')?.value;
     const problem = [...document.querySelectorAll('[role="alert"]')].map(node => node.textContent ?? "").join(" ");
-    return value === "4327" || problem.includes("Card seedha") || problem.includes("Support se contact") || problem.includes("Could not process");
+    return value === "4327" || problem.includes("Auto mask nahi hua") || problem.includes("Card seedha") || problem.includes("Support se contact") || problem.includes("Could not process");
   }, null, { timeout: 60000 });
-  const detectedLast4 = await page.locator('input[placeholder="1234"]').inputValue();
+  const detectedLast4 = await page.locator('input[aria-label="Last 4 Aadhaar digits"]').inputValue();
   if (detectedLast4 !== "4327") {
     const problem = await page.locator('[role="alert"]').allTextContents();
     throw new Error("Synthetic Aadhaar OCR did not detect the test number. Last4=" + detectedLast4 + "; messages=" + problem.join(" | "));
