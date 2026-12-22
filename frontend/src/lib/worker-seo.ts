@@ -73,3 +73,14 @@ export function workerSeoMetadata(worker: WorkerSeoFields) {
   };
   return { title, description, canonical, structuredData };
 }
+
+export function workerProfileRedirectHref(
+  canonicalPath: string,
+  search: { again?: string; urgent?: boolean },
+): string {
+  const query = new URLSearchParams();
+  if (search.again) query.set("again", search.again);
+  if (search.urgent) query.set("urgent", "true");
+  const queryString = query.toString();
+  return queryString ? `${canonicalPath}?${queryString}` : canonicalPath;
+}
