@@ -437,9 +437,10 @@ export const HOURS_OPTIONS = [
 
 /** Working hours can be any whole hours between these two, or any time of day. */
 export const ANY_HOURS = "Any time (call first)";
-const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h < 12 ? "AM" : "PM"}`;
+const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? "AM" : "PM"}`;
 export const FIRST_WORK_HOUR = 5;
-export const LAST_WORK_HOUR = 23;
+/** 25 is 1 AM of the next day, so that night workers can say so. */
+export const LAST_WORK_HOUR = 25;
 /** The hours a worker can pick, 5 AM to 11 PM, as { value: 9, label: "9 AM" }. */
 export const WORK_HOURS = Array.from({ length: LAST_WORK_HOUR - FIRST_WORK_HOUR + 1 }, (_, i) => ({
   value: FIRST_WORK_HOUR + i,
