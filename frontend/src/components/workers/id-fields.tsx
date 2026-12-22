@@ -2,7 +2,7 @@ import { Camera, RefreshCw, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
-import { compressIdPhoto, createAadhaarMaskDraft } from "@/lib/id-photo";
+import { compressIdPhoto, createAadhaarMaskDraft, hideAadhaarCodes } from "@/lib/id-photo";
 import "./id-fields.css";
 import { evaluateSelfieCanvas } from "@/lib/selfie-quality";
 import { IdPhotoEditor } from "@/components/shared-id-editor";
@@ -16,7 +16,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
   const [cameraOpen, setCameraOpen] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
   const [progress, setProgress] = useState(0);
   const [live, setLive] = useState<{ state: "checking" | "bad" | "good" | "unchecked"; message: string }>({ state: "checking", message: "Checking the camera..." });
-  const [editor, setEditor] = useState<null | { src: string; mode: "crop" | "mask" }>(null);
+  const [editor, setEditor] = useState<null | { src: string; mode: "crop" | "mask"; review?: boolean }>(null);
   useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); }, []);
   useEffect(() => { if (cameraOpen && videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current; }, [cameraOpen]);
   // While the camera is open, check the picture twice a second: red until it is good, green when a good selfie can be taken.
@@ -89,10 +89,11 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
     try {
       const blob = await (await fetch(dataUrl)).blob();
       const result = await createAadhaarMaskDraft(new File([blob], "card.jpg", { type: "image/jpeg" }), setProgress);
-      onImage(result.image); onIdNumber(result.last4);
+      // The user always checks the result: auto masking can miss small or blurred print.
+      onIdNumber(result.last4); setEditor({ src: result.image, mode: "mask", review: true });
     } catch {
       setProblem("Auto mask nahi hua. Khud black box lagayein aur aakhri 4 digits likhein.");
-      setEditor({ src: dataUrl, mode: "mask" });
+      setEditor({ src: await hideAadhaarCodes(dataUrl).catch(() => dataUrl), mode: "mask" });
     } finally { processing(false); }
   };
   return <>
@@ -124,7 +125,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
         {image && <img src={image} alt="Masked ID photo preview" className="h-24 w-auto rounded-md border border-border object-contain" />}
       </div>
       {busy && <div className="grid gap-1" role="status" aria-live="polite"><progress className="w-full" max={100} value={progress} /><span className="text-xs font-normal text-muted-foreground">Aadhaar chhupa rahe hain... {progress}%</span></div>}
-      {editor && <IdPhotoEditor src={editor.src} mode={editor.mode} onSave={(url) => void edited(url)} onCancel={() => { setEditor(null); setProblem(""); }} />}
+      {editor && <IdPhotoEditor src={editor.src} mode={editor.mode} review={editor.review} onSave={(url) => void edited(url)} onCancel={() => { setEditor(null); setProblem(""); }} />}
       {problem && <em className="form-error" role="alert">{problem}</em>}
       {image && idType === "Aadhaar" && <span className="text-xs font-normal text-muted-foreground">Only the masked photo is uploaded. The original stays on this device. For manual masking, enter the last 4 digits above.</span>}
       {idType !== "Aadhaar" && <span className="text-xs font-normal text-muted-foreground">Upload a clear front-side photo in good light. Only our verification team can see it.</span>}

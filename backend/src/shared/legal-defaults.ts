@@ -201,11 +201,11 @@ Write to {{grievanceEmail}} or call {{grievancePhone}}. Please send the booking 
     "disclaimer",
     "Disclaimer",
     `
-**Last updated: 13 December 2026**
+**Last updated: 22 December 2026**
 
 SaaraKaam is a platform that connects customers with independent workers. We do not employ workers, supervise their work, or guarantee the quality, price, safety, timing or result of any service.
 
-**Your safety.** Check the worker's profile, reviews and ID tick. Share the visit code only when the worker has arrived. Do not pay the worker anything beyond the agreed work price. For emergencies (fire, gas leak, injury) call the emergency services first.
+**Your safety.** Check the worker's profile, reviews and ID tick. Share the visit code only when the worker has arrived. Do not pay the worker anything beyond the agreed work price. For emergencies (fire, gas leak, injury, danger) call 112 first. The SOS button only alerts the SaaraKaam team and is not a replacement for police, ambulance or fire services.
 
 **Prices.** Visit and platform charges are shown before you pay. The work price is the worker's own and is paid to the worker directly.
 
@@ -221,10 +221,12 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
     "Rules & Regulations",
     `
 ## For everyone
-**Last updated: 13 December 2026**
+**Last updated: 22 December 2026**
 
 - Be polite. No abuse, threats, hate, harassment or sexual remarks.
 - Use your own account, your own photo and true details.
+- Press SOS only when you need help. A false alarm can lead to action on your account.
+- Never ask another person for their Aadhaar number, ID photo or OTP.
 - Keep bookings and payments on SaaraKaam. Do not share phone numbers, links or payment details in chat to avoid fees.
 - Before a booking, chat uses ready-made messages. Normal typing opens when a booking is made and closes again when it is completed, declined, cancelled or in dispute.
 - Reviews must be about a real booking and honest.
@@ -238,6 +240,7 @@ To the extent the law allows, SaaraKaam is not liable for loss or damage from th
 
 ## Workers
 - Do the work you listed, at the price you agreed.
+- Turn night jobs on only if you really can go. Night jobs are for electricians and plumbers who meet the conditions in the Terms.
 - The visit charge is separate compensation for your visit and initial assessment. Do not present it as part of, include it in, or deduct it from your final work/service price. Clearly agree the final service price separately with the customer.
 - Reach the customer on time. One hour after the booked time without the visit code, the booking is cancelled and fully refunded, you lose 1 customer and a missed booking is recorded. Three missed bookings pause your profile.
 - Give your own government ID when you register. It cannot be changed afterwards; for a correction contact support.
@@ -252,7 +255,7 @@ We may remove content, warn, limit features, pause or close the account, hold or
     "grievance",
     "Grievance Redressal",
     `
-**Last updated: 13 December 2026**
+**Last updated: 22 December 2026**
 
 If you have a complaint about a booking, a payment, a refund, a worker, content on SaaraKaam, or your data, write to our Grievance Officer.
 
@@ -263,7 +266,7 @@ If you have a complaint about a booking, a payment, a refund, a worker, content 
 
 **What to send:** your name, the phone or email on your account, the booking (if any), what happened, and screenshots if you have them.
 
-**What we do:** we acknowledge your complaint within 48 hours and aim to resolve it within 30 days. For bookings and refunds we aim to decide within 2 working days. If you are not satisfied, you may approach the consumer forum or other authority under Indian law.
+**What we do:** we acknowledge your complaint within 24 hours and send you a copy of the complaint as we recorded it. We aim to decide booking and refund matters within 2 working days, and to resolve complaints about content, your account or your data within 7 days. Every consumer complaint is resolved within one month. If you are not satisfied, you may call the National Consumer Helpline (1915) or approach the consumer commission or other authority under Indian law.
 
 You can also use "Report" on a worker or chat, or "Help & support" in the app.
 `,
