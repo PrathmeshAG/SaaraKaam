@@ -32,7 +32,7 @@ export function isWorkerId(value: unknown): value is string {
 export function workerIdCandidates(routeValue: unknown): string[] {
   if (isWorkerId(routeValue)) return [routeValue];
   if (typeof routeValue !== "string") return [];
-  const candidates = []; let from = 0;
+  const candidates: string[] = []; let from = 0;
   while (true) {
     const marker = routeValue.indexOf("-w_", from);
     if (marker < 0) break;
