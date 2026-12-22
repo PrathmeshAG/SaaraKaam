@@ -60,6 +60,9 @@ Visit Code Safety and the Service Guarantee are available only when you book thr
 ## 7. Chat and contact details
 Before a booking, you can talk to a worker only with ready-made messages. When a booking is made, normal typing opens. When the booking is completed, declined, cancelled or in dispute, typing closes again and only ready-made messages remain. Phone numbers and social links are shared only as the app allows. Do not try to take the booking or payment off SaaraKaam.
 
+## 7A. SOS
+During an active booking, the customer and the worker have an SOS button. It sends your name, phone, the booking details and, if you allow it, your location to the SaaraKaam team. It also shows the team the other person’s name and phone. Location is updated only while the page stays open and your phone allows it. **SOS is not an emergency service. We cannot promise that someone will see it at once. In danger, call 112 first.** Do not raise false alarms.
+
 ## 8. Payments
 Online payments are processed by our payment partner (Razorpay). We do not store card or UPI details. If a payment fails or is charged twice, the extra amount is returned.
 
