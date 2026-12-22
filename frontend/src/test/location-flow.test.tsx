@@ -287,6 +287,11 @@ describe("single location flow", () => {
     expect(resolveSeoLandingPage(slug)?.slug).toBe("cook-in-wardha");
   });
 
+  it("preserves booking intent in worker profile search during canonical redirects", () => {
+    expect(validateWorkerProfileSearch({ again: "booking-123", urgent: "true" }))
+      .toEqual({ again: "booking-123", urgent: true });
+  });
+
   it("uses the nearest known city for a pin and ignores legacy worker-link city queries", () => {
     expect(nearestCity({ lat: 20.9374, lng: 77.7796 }, CITIES, 35)?.name).toBe("Amravati");
     expect(nearestCity({ lat: 20.7453, lng: 78.6022 }, CITIES, 35)?.name).toBe("Wardha");
