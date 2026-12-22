@@ -454,10 +454,11 @@ export function splitHours(text: string): { from: number; to: number } | null {
   if (!m) return null;
   const at = (h: string, ap: string) => (Number(h) % 12) + (ap === "PM" ? 12 : 0);
   const from = at(m[1] ?? "0", m[2] ?? "AM");
-  const to = at(m[3] ?? "0", m[4] ?? "PM");
+  let to = at(m[3] ?? "0", m[4] ?? "PM");
+  if (to <= from) to += 24; // ends after midnight
   return { from, to };
 }
-/** True for "Any time (call first)" or a same-day range inside 5 AM to 11 PM, such as "7 AM – 9 PM". */
+/** True for "Any time (call first)" or a same-day range from 5 AM to 1 AM, such as "7 AM – 9 PM". */
 export function isValidHours(text: string): boolean {
   if (text === ANY_HOURS) return true;
   const r = splitHours(text);
