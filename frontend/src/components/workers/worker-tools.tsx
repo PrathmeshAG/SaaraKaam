@@ -117,8 +117,8 @@ export function ScheduleTab({ me }: { me: Worker }) {
         {me.verified && NIGHT_TRADES.includes(me.trade) && (
           <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
             <span>
-              <strong>Raat 10 se 1 baje tak emergency kaam</strong>
-              <small className="block text-muted-foreground">ID verified, {NIGHT_MIN_JOBS}+ kaam, {NIGHT_MIN_RATING}+ rating aur koi no-show nahi. On karein tabhi raat ki request aayegi.</small>
+              <strong>Night emergency jobs (10 PM – 1 AM)</strong>
+              <small className="block text-muted-foreground">You get them only if your working time includes that hour, with {NIGHT_MIN_JOBS}+ jobs, {NIGHT_MIN_RATING}+ rating and no missed bookings.</small>
             </span>
             <Switch checked={Boolean(me.acceptsNight)} onCheckedChange={(v) => set({ acceptsNight: v })} aria-label="Take late night jobs" />
           </label>
