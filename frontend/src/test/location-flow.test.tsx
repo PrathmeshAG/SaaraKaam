@@ -153,7 +153,8 @@ describe("single location flow", () => {
     });
     render(<HeaderLocationPicker />);
     const dialog = await screen.findByRole("dialog", { name: "Change location" });
-    expect(document.body.style.overflow).toBe("hidden");
+    // The scroll lock is set by an effect, which can run just after the dialog appears.
+    await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
     const first = dialog.querySelector<HTMLButtonElement>(".area-picker-close");
     const last = dialog.querySelector<HTMLInputElement>("#header-area-search");
     expect(first).toBeTruthy();
