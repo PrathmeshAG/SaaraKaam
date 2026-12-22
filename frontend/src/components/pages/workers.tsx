@@ -10,6 +10,7 @@ import "./worker-listing.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WorkerListingCard } from "@/components/workers/worker-listing-card";
+import { workerProfileParam } from "@/lib/worker-seo";
 import type { Pin } from "@/components/location-pin-picker";
 import { useDemoState } from "@/lib/demo-state";
 import { api, apiEnabled } from "@/lib/api";
@@ -224,7 +225,7 @@ export function WorkersPage({
       toast.error("No one is available right now.");
       return;
     }
-    navigate({ to: "/workers/$workerId", params: { workerId: worker.id }, search: { urgent: true } });
+    navigate({ to: "/workers/$workerId", params: { workerId: workerProfileParam(worker) }, search: { urgent: true } });
   };
 
 
