@@ -23,7 +23,7 @@ export function slugifySeoPart(value: unknown, fallback = "worker"): string {
   if (!raw) return fallback;
   const hasDevanagari = /[\u0900-\u097f]/.test(raw);
   let latin = transliterate(raw).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (hasDevanagari) latin = latin.replace(/a$/, "");
+  if (hasDevanagari && CONSONANTS.has([...raw].at(-1) ?? "")) latin = latin.replace(/a$/, "");
   return latin.replace(/[^a-z0-9]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || fallback;
 }
 export function isWorkerId(value: unknown): value is string {
