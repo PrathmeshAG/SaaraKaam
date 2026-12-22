@@ -166,7 +166,8 @@
 .admin-root .admin-table-pagination button:disabled { opacity:.4; cursor:not-allowed; }
 .admin-root .admin-sort-trigger { display:inline-flex; align-items:center; gap:6px; border:0; padding:0; background:transparent; color:inherit; font:inherit; cursor:pointer; text-align:left; white-space:nowrap; }
 .admin-root .admin-data-table .table-scroll { overflow:auto; }
-.admin-root .admin-data-table .table-scroll thead th { top: 0; }
+/* Any table inside an overflow wrapper (.table-scroll or Tailwind overflow-x-auto, as on Deleted accounts) must stick to that box, not the page, or the header covers the first row. */
+.admin-root .admin-body :is(.table-scroll, .overflow-x-auto, .overflow-auto, .overflow-y-auto) table thead th { top: 0; }
 .admin-root .admin-loading-state { display:grid; gap:16px; }
 .admin-root .admin-skeleton-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
 .admin-root .admin-skeleton-card, .admin-root .admin-skeleton-panel { display:grid; gap:12px; padding:20px; border:1px solid #e4eaf0; border-radius:14px; background:#fff; }
