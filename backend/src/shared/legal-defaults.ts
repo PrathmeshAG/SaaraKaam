@@ -14,7 +14,7 @@ const P = (id: string, title: string, body: string): Omit<PageDoc, "updatedAt" |
   id,
   title,
   body: body.trim(),
-  version: 2,
+  version: 3,
 });
 
 export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
