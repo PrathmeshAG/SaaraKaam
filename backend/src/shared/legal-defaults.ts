@@ -97,10 +97,22 @@ Indian law applies. Courts at {{jurisdiction}} have jurisdiction. Questions or c
 ## 2. What we collect
 - **Account:** name, email and profile picture from Google sign-in (or the email you register with); phone number if you add it.
 - **Location:** coordinates from your device GPS only after you grant the browser location permission or press “Use my live location”, or from a map pin you explicitly place or confirm; city and area text you type or confirm; and the exact booking address you enter. Google Geocoding search results are used only to move the Google map. We do not save Geocoding-returned formatted addresses, address components, area/city text or coordinates.
-- **Workers:** profile photo, work photos, voice introduction, trade, prices, working time, service areas, and government ID details for the green tick. For Aadhaar, we ask only for the last 4 digits and a front-side photo that is masked in your browser before upload so the first 8 digits are covered. The original Aadhaar photo and full Aadhaar number are not sent to or stored by SaaraKaam. For PAN, Voter ID, Driving Licence and Passport, the existing ID number and photo process remains in place. Verification details, masked Aadhaar photos and live selfies are stored encrypted and opened only by authorised verification staff; access is recorded. Live selfies are never shown on public worker profiles or to customers. We use them only to check your identity.
+- **Workers:** date of birth, profile photo, work photos, voice introduction, trade, prices, working time, service areas, night-job choice, and ID details (see 2A).
+- **SOS:** if you press SOS, your name, phone, booking details and the location your device gives while you share it.
 - **Bookings and payments:** bookings, amounts, payment and refund records, withdrawal requests and the UPI ID you give. We do not store full card or UPI credentials. Our payment partner does.
 - **Messages and reports:** chat, reports and support requests.
 - **Device and usage:** basic technical data, notification settings and security logs.
+
+## 2A. ID check: Aadhaar, other IDs and live selfie
+We use these only to check a worker’s identity, and only with the worker’s consent.
+- **Aadhaar is optional.** You may use PAN, Voter ID, Driving Licence or Passport instead. For those we keep the ID number and photo.
+- **What we take from Aadhaar:** only the **last 4 digits** and a **masked front-side photo**. We do not ask for, receive or store the full Aadhaar number.
+- **Masking happens on your own phone or computer, before upload.** The first 8 digits are covered. The app also tries to cover the QR code, barcode, VID and enrolment number. The original photo is not sent to our server.
+- **Check before you send.** Automatic masking can miss blurred, tilted or small items. You see the result first and must cover anything still visible. If you find that something was left uncovered, write to us and we will delete that photo.
+- **Live selfie:** taken with your front camera. Our team compares it with your ID. It is not shown to customers or on your profile.
+- Masked photos, ID details and selfies are stored encrypted, opened only by authorised verification staff, and access is recorded. We do not use them for advertising and do not sell them.
+- We do not connect to UIDAI, and our ID tick is not Aadhaar authentication.
+- You can withdraw consent by writing to us or deleting your account. Without an ID check you may not get the ID tick or features that need it.
 
 ## 3. Why we use it
 To run bookings, use approximate distance for nearby-worker matching and ranking (not visit-charge calculation), take payments and refunds, send alerts, keep the service safe (fraud checks, ID checks, reviews, reports), give support, meet legal duties, and improve the service.
