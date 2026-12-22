@@ -142,6 +142,7 @@ for (const viewport of viewports) {
     const problem = await page.locator('[role="alert"]').allTextContents();
     throw new Error("Synthetic Aadhaar OCR did not detect the test number. Last4=" + detectedLast4 + "; messages=" + problem.join(" | "));
   }
+  await page.getByRole("button", { name: "Sab chhupa hai, aage badhein" }).click();
   await page.getByAltText("Masked ID photo preview").waitFor({ state: "visible", timeout: 15000 });
   await page.locator("#photo-input").setInputFiles({ name: "test-profile.png", mimeType: "image/png", buffer: image });
   // Work photos are optional; continue without adding one.
