@@ -7,6 +7,7 @@ import { useCategories } from "@/lib/use-categories";
 import { availabilityText } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { formatINR } from "@/lib/sabkaam";
+import { workerProfileParam, workerProfilePath } from "@/lib/worker-seo";
 import { highlights, isFreeVisit, isPremium, startFrom, tradeOf, visitCharge, type RankContext, type Worker } from "@/lib/workers";
 
 export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankContext }) {
@@ -24,7 +25,7 @@ export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankCo
   return (
     <Link
       to="/workers/$workerId"
-      params={{ workerId: worker.id }}
+      params={{ workerId: workerProfileParam(worker) }}
       data-reveal
       className="wl-card"
     >
@@ -91,7 +92,7 @@ export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankCo
             if (canBook(state.signedIn)) return;
             event.preventDefault();
             event.stopPropagation();
-            void navigate({ to: "/welcome", search: { next: `/workers/${worker.id}` } });
+            void navigate({ to: "/welcome", search: { next: workerProfilePath(worker) } });
           }}
         >
           Book <ChevronRight size={15} />

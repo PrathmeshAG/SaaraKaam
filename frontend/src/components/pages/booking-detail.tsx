@@ -27,6 +27,7 @@ import { PageFrame } from "@/components/sabkaam-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Timeline } from "@/components/workers/lifecycle";
+import { workerProfileParam } from "@/lib/worker-seo";
 import {
   ContactActions,
   MapLinks,
@@ -656,7 +657,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
                 <div className="min-w-0 flex-1">
                   <Link
                     to="/workers/$workerId"
-                    params={{ workerId: worker.id }}
+                    params={{ workerId: workerProfileParam(worker) }}
                     className="font-semibold hover:underline"
                   >
                     {worker.name}

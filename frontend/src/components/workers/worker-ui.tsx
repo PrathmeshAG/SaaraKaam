@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { availabilityText } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { useDemoState } from "@/lib/demo-state";
+import { workerProfileParam } from "@/lib/worker-seo";
 import { useCategories } from "@/lib/use-categories";
 import { isFreeVisit, startFrom, visitCharge, workerDistanceKm } from "@/lib/workers";
 import { Button } from "@/components/ui/button";
@@ -161,7 +162,7 @@ export function WorkerCard({ worker, ctx }: { worker: Worker; ctx: RankContext }
   return (
     <Link
       to="/workers/$workerId"
-      params={{ workerId: worker.id }}
+      params={{ workerId: workerProfileParam(worker) }}
       data-reveal
       className={`wc ${isPremium(worker) ? "is-ustaad" : ""}`}
     >
