@@ -1,4 +1,5 @@
 import { verhoeffValid } from "@/lib/govid";
+import { findCodeBoxes, findExtraNumberBoxes } from "@/lib/id-extra-mask";
 export const MAX_ID_PHOTO_BYTES = 400_000;
 const MAX_PICKED_BYTES = 20_000_000;
 const FAILURE = "Card seedha rakho, achhi roshni mein dobara photo lo.";
@@ -236,8 +237,10 @@ async function collectOcrPasses(
 }
 export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWorker, onDiagnostic?: (event: Record<string, number | string | boolean>) => void, onProgress?: (progress: number) => void) {
   const votes = new Map<string, { passes: Set<string>; confidenceTotal: number; confidenceCount: number; masks: Box[] }>();
+  const extras: Box[] = [];
   let detected12DigitCandidates = 0, checksumMatches = 0;
   const collectCandidates = (scales: readonly number[], from: number, span: number) => collectOcrPasses(source, worker, (words, scaled, rotated, angle, scale, passKey) => {
+    for (const box of findExtraNumberBoxes(words)) extras.push(mapBoxToSource(box, scaled, rotated, angle, scale));
     const hits = findNumberHits(words, rotated.width, rotated.height); detected12DigitCandidates += hits.length;
     for (const hit of hits) {
       checksumMatches += 1;
@@ -262,6 +265,7 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   const uniqueMasks = [...new Map(masks.map(box => [[box.x, box.y, box.width, box.height].join(":"), box])).values()];
   const ctx = source.getContext("2d", { willReadFrequently: true }); if (!ctx) return null;
   uniqueMasks.forEach(box => black(ctx, box)); if (!verifyBlackPixels(source, uniqueMasks)) return null;
+  extras.forEach(box => black(ctx, box));
   let residualDigits = false;
   const verificationPasses = await collectOcrPasses(source, worker, (words, _scaled, rotated) => {
     // Ignore OCR hallucinations on black pixels; only a readable match of the protected digits fails.
@@ -271,6 +275,27 @@ export async function maskAadhaarCanvas(source: HTMLCanvasElement, worker: OcrWo
   onDiagnostic?.({ phase: "verification", residualEightDigitDetected: residualDigits, verificationPasses });
   if (residualDigits) return null;
   return { canvas: source, last4: selectedDigits.slice(-4) };
+}
+/** Blacks out QR codes and barcodes. Runs before OCR, so it also works when the number scan fails. */
+function maskCodes(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error(FAILURE);
+  // Codes are searched at several sizes: a large or close-up QR only looks dense once scaled down.
+  const boxes = [1, 0.5, 0.3].flatMap(scale => {
+    const small = scale === 1 ? canvas : scaleCanvas(canvas, scale);
+    const pixels = small.getContext("2d", { willReadFrequently: true })?.getImageData(0, 0, small.width, small.height).data;
+    if (!pixels) throw new Error(FAILURE);
+    return findCodeBoxes(pixels, small.width, small.height)
+      .map(box => ({ x: box.x / scale, y: box.y / scale, width: box.width / scale, height: box.height / scale }));
+  });
+  // Paint only after every size has been read.
+  boxes.forEach(box => black(ctx, box));
+}
+export async function hideAadhaarCodes(dataUrl: string) {
+  const image = await loadImage(new File([await (await fetch(dataUrl)).blob()], "card.jpg", { type: "image/jpeg" }));
+  const source = await makeSourceCanvas(image);
+  maskCodes(source);
+  return encode(source) || dataUrl;
 }
 async function makeSourceCanvas(image: HTMLImageElement) {
   const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
@@ -284,6 +309,7 @@ export async function createAadhaarMaskDraft(file: File, onProgress?: (progress:
   if (!file.type.startsWith("image/") || file.size > MAX_PICKED_BYTES) throw new Error(FAILURE);
   try {
     const image = await loadImage(file), source = await makeSourceCanvas(image), worker = await getWorker(onProgress);
+    maskCodes(source);
     const result = await maskAadhaarCanvas(source, worker, onDiagnostic, onProgress);
     if (!result) throw new Error(FAILURE);
     const previewUrl = encode(result.canvas);
