@@ -23,7 +23,7 @@ export const DEFAULT_PAGES: Omit<PageDoc, "updatedAt" | "updatedBy">[] = [
     "Terms & Conditions",
     `
 ## 1. Who we are
-**Last updated: 13 December 2026**
+**Last updated: 22 December 2026**
 
 {{companyName}} ("SaaraKaam", "we") runs a website and app where customers book local service workers (plumber, electrician, carpenter, painter, photographer, cleaner and similar). Our address: {{companyAddress}}. By using SaaraKaam you accept these terms, the Refund & Cancellation Policy, the Privacy Policy and the Rules & Regulations.
 
