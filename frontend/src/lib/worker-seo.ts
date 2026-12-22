@@ -5,7 +5,7 @@ const DEVANAGARI = new Map([
 ]);
 const CONSONANTS = new Set("कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसहळ");
 const MATRAS = new Set(["ा","ि","ी","ु","ू","ृ","े","ै","ो","ौ"]);
-function transliterate(value) {
+function transliterate(value: string) {
   const chars = [...value]; let out = "";
   for (let i = 0; i < chars.length; i += 1) {
     const ch = chars[i];
@@ -18,18 +18,18 @@ function transliterate(value) {
   }
   return out;
 }
-export function slugifySeoPart(value, fallback = "worker") {
+export function slugifySeoPart(value: unknown, fallback = "worker"): string {
   const raw = typeof value === "string" ? value.trim() : "";
   if (!raw) return fallback;
-  const hasDevanagari = /[\\u0900-\\u097f]/.test(raw);
-  let latin = transliterate(raw).normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  const hasDevanagari = /[\u0900-\u097f]/.test(raw);
+  let latin = transliterate(raw).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (hasDevanagari) latin = latin.replace(/a$/, "");
   return latin.replace(/[^a-z0-9]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || fallback;
 }
-export function isWorkerId(value) {
+export function isWorkerId(value: unknown): value is string {
   return typeof value === "string" && /^w_[A-Za-z0-9_-]{1,120}$/.test(value);
 }
-export function workerIdCandidates(routeValue) {
+export function workerIdCandidates(routeValue: unknown): string[] {
   if (isWorkerId(routeValue)) return [routeValue];
   if (typeof routeValue !== "string") return [];
   const candidates = []; let from = 0;
@@ -42,22 +42,22 @@ export function workerIdCandidates(routeValue) {
   }
   return candidates;
 }
-export function workerProfileParam(worker) {
+type WorkerSeoFields = { id: string; name?: string; trade?: string; city?: string; rating?: number; reviews?: number };\nexport function workerProfileParam(worker: WorkerSeoFields): string {
   return `${slugifySeoPart(worker?.name, "worker")}-${slugifySeoPart(worker?.trade, "service")}-${slugifySeoPart(worker?.city, "city")}-${worker.id}`;
 }
-export function workerProfilePath(worker) {
+export function workerProfilePath(worker: WorkerSeoFields): string {
   return `/workers/${workerProfileParam(worker)}`;
 }
-export function resolveWorkerProfileUrl(routeValue, worker) {
+export function resolveWorkerProfileUrl(routeValue: string, worker: WorkerSeoFields | null | undefined) {
   if (!worker || !workerIdCandidates(routeValue).includes(worker.id)) return null;
   const canonicalParam = workerProfileParam(worker);
   return { canonicalParam, canonicalPath: workerProfilePath(worker), redirect: routeValue !== canonicalParam };
 }
-export function workerSeoMetadata(worker) {
+export function workerSeoMetadata(worker: WorkerSeoFields) {
   const name = typeof worker.name === "string" && worker.name.trim() ? worker.name.trim() : "Local worker";
   const category = slugifySeoPart(worker.trade, "service").replace(/-/g, " ");
   const city = typeof worker.city === "string" && worker.city.trim() ? worker.city.trim() : "your area";
-  const label = category.replace(/\\b[a-z]/g, (letter) => letter.toUpperCase());
+  const label = category.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
   const title = `${name} - ${label} in ${city} | SaaraKaam`;
   const description = `View ${name}'s ${label.toLowerCase()} profile in ${city}. Check experience, services and availability, then book through SaaraKaam.`;
   const canonical = `https://saarakaam.in${workerProfilePath(worker)}`;
