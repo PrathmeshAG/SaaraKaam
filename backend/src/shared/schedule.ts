@@ -361,10 +361,10 @@ export function urgentBlock(w: UrgentWorker, now: Date): "off" | "closed" | "nig
   if (w.busyUntil && new Date(w.busyUntil).getTime() > now.getTime()) return "busy";
   // A Date whose local fields read as India time, whatever zone this machine is in.
   const ist = new Date(now.getTime() + (IST_MINS + now.getTimezoneOffset()) * 60_000);
-  // Night: day hours do not apply, but every trust check below must pass.
+  // Night: the working time must include this hour, and every trust check must pass.
   if (phase === "night") {
     const trusted = w.verified && w.jobsDone >= NIGHT_MIN_JOBS && w.rating >= NIGHT_MIN_RATING && !w.noShows;
-    return trusted && w.acceptsNight && NIGHT_TRADES.includes(w.trade) && !w.busyDates.includes(isoDate(ist)) ? null : "night";
+    return trusted && w.acceptsNight && NIGHT_TRADES.includes(w.trade) && shiftCovers(w, ist) ? null : "night";
   }
   if (!w.acceptsUrgent && !w.availableToday) return "urgent-off";
   // "Free today" left on no longer reaches a worker outside their working hours.
