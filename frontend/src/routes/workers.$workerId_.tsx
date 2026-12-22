@@ -2,11 +2,11 @@ import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { WorkerDetailPage } from "@/components/pages/worker-detail";
 import { API_BASE, apiEnabled } from "@/lib/api";
-import { resolveWorkerProfileUrl, workerSeoMetadata, workerIdCandidates } from "@/lib/worker-seo";
+import { resolveWorkerProfileUrl, workerSeoMetadata, workerIdCandidates, workerProfileRedirectHref } from "@/lib/worker-seo";
 import type { Worker } from "@/lib/workers";
 
 const loadPublicWorker = createServerFn({ method: "GET" })
-  .inputValidator((value: string) => value.slice(0, 300))
+  .validator((value: string) => value.slice(0, 300))
   .handler(async ({ data }): Promise<Worker | null> => {
     if (!API_BASE) return null;
     for (const id of workerIdCandidates(data)) {
@@ -35,12 +35,7 @@ export const Route = createFileRoute("/workers/$workerId_")({
       const resolution = resolveWorkerProfileUrl(params.workerId, worker);
       if (!resolution) throw notFound();
       if (resolution.redirect) {
-        const query = new URLSearchParams();
-        if (search.again) query.set("again", search.again);
-        if (search.urgent) query.set("urgent", "true");
-        const queryString = query.toString();
-        const suffix = queryString ? `?${queryString}` : "";
-        throw redirect({ href: `${resolution.canonicalPath}${suffix}`, statusCode: 301 });
+        throw redirect({ href: workerProfileRedirectHref(resolution.canonicalPath, search), statusCode: 301 });
       }
     }
     return { worker };
