@@ -34,6 +34,7 @@ import { canBook } from "@/lib/session";
 import { useCategories } from "@/lib/use-categories";
 import { bestMapsLink, areasOf, CITY_NAMES, isSafeMapsUrl, mapsPinUrl } from "@/lib/geo";
 import { readBrowseLocation } from "@/lib/browse-location";
+import { workerIdCandidates, workerProfilePath } from "@/lib/worker-seo";
 import { matchContext } from "@/lib/match-context";
 import { bookingQuote } from "@/lib/payments";
 import { formatINR, isValidBudget } from "@/lib/sabkaam";
@@ -58,15 +59,18 @@ export function WorkerDetailPage({
   workerId,
   again,
   urgent = false,
+  initialWorker,
 }: {
   workerId: string;
+  initialWorker?: Worker | undefined;
   again?: string | undefined;
   urgent?: boolean;
 }) {
   const { state, workers, openConversation } = useDemoState();
   const { categories } = useCategories();
   const navigate = useNavigate();
-  const worker = state.workers.find((w) => w.id === workerId);
+  const candidates = workerIdCandidates(workerId);
+  const worker = initialWorker ?? state.workers.find((w) => candidates.includes(w.id));
   const mine = worker?.ownerId === "u-you";
 
   const serviceCategory = worker ? categories.find((item) => item.slug === worker.trade) : undefined;
@@ -150,7 +154,7 @@ export function WorkerDetailPage({
             <strong>Sign in to book</strong>
             <p>We use your mobile number so the worker who accepts can reach you.</p>
             <Button asChild>
-              <Link to="/welcome" search={{ next: `/workers/${worker.id}?urgent=true` }}>
+              <Link to="/welcome" search={{ next: `${workerProfilePath(worker)}?urgent=true` }}>
                 Sign in with mobile <ArrowRight size={14} />
               </Link>
             </Button>
@@ -372,7 +376,7 @@ export function WorkerDetailPage({
                   <Link
                     key={w.id}
                     to="/workers/$workerId"
-                    params={{ workerId: w.id }}
+                    params={{ workerId: workerProfilePath(w).slice("/workers/".length) }}
                     className="flex items-center gap-3 rounded-lg border border-border p-2.5 hover:bg-muted/50"
                   >
                     <WorkerAvatar worker={w} size={38} />
@@ -404,7 +408,7 @@ export function WorkerDetailPage({
               <strong>Sign in to book</strong>
               <p>We use your mobile number so {first} can reach you after accepting.</p>
               <Button asChild>
-                <Link to="/welcome" search={{ next: `/workers/${worker.id}${urgent ? "?urgent=true" : ""}` }}>
+                <Link to="/welcome" search={{ next: `${workerProfilePath(worker)}${urgent ? "?urgent=true" : ""}` }}>
                   Sign in with mobile <ArrowRight size={14} />
                 </Link>
               </Button>

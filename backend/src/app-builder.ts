@@ -398,6 +398,10 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
     if (req.headers["if-none-match"] === etag) return reply.code(304).send();
     return { workers: items, matchingCount };
   });
+  app.get("/sitemap/workers", async (_req, reply) => {
+    void reply.header("cache-control", "public, max-age=300");
+    return { workers: await core.publicWorkersForSitemap() };
+  });
   app.get("/workers/:id", async (req, reply) => {
     const w = await core.workerFor(idParam(req), optionalUser(req));
     if (!w) return reply.code(404).send({ error: "Worker not found." });
