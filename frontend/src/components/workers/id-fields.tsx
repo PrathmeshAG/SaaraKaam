@@ -73,9 +73,20 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
         {ID_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
       </select>
     </label>
-    <label className="grid gap-1 text-sm font-medium">{idType === "Aadhaar" ? "Last 4 Aadhaar digits" : idType + " number"} <span className="text-destructive">*</span>
-      <Input value={idNumber} maxLength={idType === "Aadhaar" ? 4 : 24} inputMode={idType === "Aadhaar" ? "numeric" : undefined} autoComplete="off" autoCapitalize="characters" placeholder={idType === "Aadhaar" ? "1234" : idExample(idType)} onChange={e => onIdNumber(idType === "Aadhaar" ? e.target.value.replace(/\D/g, "").slice(0, 4) : e.target.value)} aria-invalid={Boolean(numberError)} />
-      <span className="text-xs font-normal text-muted-foreground">{idType === "Aadhaar" ? "Auto-filled after a successful scan. If you mask it yourself, enter the last four digits yourself." : idHint(idType)}</span>
+    <label className="grid gap-1 text-sm font-medium">
+      <span>{idType === "Aadhaar" ? "Aadhaar number" : idType + " number"} <span className="text-destructive">*</span></span>
+      {idType === "Aadhaar" ? (
+        <span className="grid grid-cols-[1fr_1fr_1.4fr] items-end gap-2">
+          {[0, 1].map(i => <span key={i} aria-hidden="true" className="grid h-9 place-items-center rounded-md border border-border bg-muted tracking-widest text-muted-foreground">****</span>)}
+          <span className="grid gap-1">
+            <span className="text-xs font-semibold">Aakhri 4 digit</span>
+            <Input aria-label={idType === "Aadhaar" ? "Last 4 Aadhaar digits" : idType + " number"} value={idNumber} maxLength={idType === "Aadhaar" ? 4 : 24} inputMode={idType === "Aadhaar" ? "numeric" : undefined} autoComplete="off" autoCapitalize="characters" className="border-2 border-emerald-700 text-center tracking-widest" placeholder={idType === "Aadhaar" ? "1234" : idExample(idType)} onChange={e => onIdNumber(idType === "Aadhaar" ? e.target.value.replace(/\D/g, "").slice(0, 4) : e.target.value)} aria-invalid={Boolean(numberError)} />
+          </span>
+        </span>
+      ) : (
+        <Input aria-label={idType + " number"} value={idNumber} maxLength={24} autoComplete="off" autoCapitalize="characters" placeholder={idExample(idType)} onChange={e => onIdNumber(e.target.value)} aria-invalid={Boolean(numberError)} />
+      )}
+      <span className="text-xs font-normal text-muted-foreground">{idType === "Aadhaar" ? "Sirf aakhri 4 digit likhein, pehle wale nahi. Jaise 2345 6789 1234 mein sirf 1234." : idHint(idType)}</span>
       {numberError && <em className="form-error" role="alert">{numberError}</em>}
     </label>
     <div className="grid gap-2 text-sm font-medium">{idType === "Aadhaar" ? "Masked front-side Aadhaar photo" : "Photo of the ID"} <span className="text-destructive">*</span>
