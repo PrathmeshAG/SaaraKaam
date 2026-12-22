@@ -110,13 +110,13 @@ export function AboutPage() {
           <h2 id="about-story-title">Built in Nagpur, for Nagpur</h2>
           <blockquote className="about-story-quote">
             <p>“We are <mark>two engineers from Nagpur</mark>, and SaaraKaam began with a problem we saw right here at home.</p>
-            <p>On one side, a family with a leaking tap or a broken switch, asking around for someone they can trust. On the other, a skilled worker with years of experience, waiting for the next customer. Both needed each other. They just had no simple way to meet.</p>
-            <p>So we built one. A place where charges are clear, and where <mark>we take no commission on the work price</mark>. What a worker earns through skill and hard work belongs to the worker.</p>
+            <p>On one side, a family with a leaking tap or a broken switch, asking around for someone they can trust. On the other, a skilled workman with years of experience, waiting for the next customer. Both needed each other. They just had no simple way to meet.</p>
+            <p>So we built one. A place where charges are clear, and where <mark>we take no commission on the work price</mark>. What a workman earns through skill and hard work belongs to the workman.</p>
             <p className="about-story-date">
               <span>First launch: Nagpur</span>
               <time dateTime="2026-12-13">13 December 2026</time>
             </p>
-            <p>This is only the beginning. Our dream is simple: <mark>every good worker should have work, and every home should have help it can rely on</mark>.”</p>
+            <p>This is only the beginning. Our dream is simple: <mark>every good workman should have work, and every home should have help it can rely on</mark>.”</p>
             <footer className="about-story-signature">The founders, SaaraKaam</footer>
           </blockquote>
         </section>
