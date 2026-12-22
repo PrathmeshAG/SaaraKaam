@@ -36,13 +36,12 @@ if (apiBase) {
     console.warn("Could not load active service categories for sitemap; using legacy sitemap slugs.", error);
   }
 }
-const slugify = (value) => value.trim().toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const seoSource = readFileSync(resolve("src/lib/worker-seo.ts"), "utf8");
 const seoModule = ts.transpileModule(seoSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { workerProfilePath } = await import(`data:text/javascript;base64,${Buffer.from(seoModule).toString("base64")}`);
 const origin = "https://saarakaam.in";
 const staticPaths = ["/", "/about", "/explore", "/workers", "/careers", "/locations"];
-const landingPaths = serviceSlugs.flatMap((trade) => cities.map((city) => `/${trade}-in-${slugify(city)}`));
+const landingPaths = serviceSlugs.flatMap((trade) => cities.map((city) => `/${trade}-in-${slugifySeoPart(city, "city")}`));
 let workerPaths = [];
 if (apiBase) {
   try {
