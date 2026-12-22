@@ -138,6 +138,7 @@ describe("worker registration, database and profile consistency", () => {
     // Public customers get relevant work details, never date of birth or verification material.
     const publicResponse = await s.call("GET", `/workers/${workerId}`, null);
     expect(publicResponse.status).toBe(200);
+    expect(publicResponse.body["isOwner"]).toBe(false);
     expect(publicResponse.body["worker"]).toMatchObject({
       trade: profile.trade,
       experienceYears: profile.experienceYears,
@@ -198,5 +199,35 @@ describe("worker registration, database and profile consistency", () => {
       bio: "Updated about text, still saved on the same worker record.",
     });
     expect(publicAfterEdit.body["worker"]).not.toHaveProperty("dateOfBirth");
+
+    // A worker whose profile is not Live can still open it when signed in as its owner.
+    // The same profile must remain unavailable to every other customer and anonymous visitor.
+    await s.store.update("workers", workerId, { status: "Pending review" } as Partial<WorkerDoc>);
+    const pendingWorker = await s.store.get<WorkerDoc>("workers", workerId);
+    if (pendingWorker) s.core.workers.upsert(pendingWorker);
+    const ownerProfileResponse = await s.app.inject({
+      method: "GET",
+      url: `/workers/${workerId}`,
+      headers: { authorization: `Bearer ${signedInAgain.token}` },
+    });
+    expect(ownerProfileResponse.statusCode).toBe(200);
+    expect(ownerProfileResponse.headers["cache-control"]).toContain("private");
+    expect(ownerProfileResponse.headers["cache-control"]).toContain("no-store");
+    const ownerProfile = { body: ownerProfileResponse.json() as Record<string, any> };
+    expect(ownerProfile.body["isOwner"]).toBe(true);
+    expect(ownerProfile.body["isOwner"]).toBe(true);
+    expect(ownerProfile.body["worker"]).toMatchObject({ id: workerId, status: "Pending review" });
+    expect(ownerProfile.body["worker"]).toHaveProperty("dateOfBirth", profile.dateOfBirth);
+
+    const otherCustomerResponse = await s.app.inject({
+      method: "GET",
+      url: `/workers/${workerId}`,
+      headers: { authorization: `Bearer ${customer.token}` },
+    });
+    expect(otherCustomerResponse.statusCode).toBe(404);
+    expect(otherCustomerResponse.headers["cache-control"]).toContain("no-store");
+    const anonymousResponse = await s.app.inject({ method: "GET", url: `/workers/${workerId}` });
+    expect(anonymousResponse.statusCode).toBe(404);
+    expect(anonymousResponse.headers["cache-control"]).toContain("no-store");
   });
 });

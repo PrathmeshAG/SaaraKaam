@@ -1,5 +1,6 @@
 import { SosButton } from "@/components/safety/sos-button";
 import { apiEnabled } from "@/lib/api";
+import { workerProfileParam } from "@/lib/worker-seo";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -188,7 +189,7 @@ export function WorkerDashboardPage({ tab: tabParam }: { tab: WorkerTab }) {
       action={
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" className={tabParam === "home" ? "worker-dash-home-public-profile" : undefined}>
-            <Link to="/workers/$workerId" params={{ workerId: me.id }}>View {tabParam === "home" ? "Public Profile" : "public profile"}</Link>
+            <Link to="/workers/$workerId" params={{ workerId: workerProfileParam(me) }}>View {tabParam === "home" ? "Public Profile" : "public profile"}</Link>
           </Button>
           <Button asChild className={tabParam === "home" ? "worker-dash-home-edit-profile" : undefined}>
             <Link to="/worker/setup">Edit {tabParam === "home" ? "Profile" : "profile"}</Link>
