@@ -125,7 +125,8 @@
   .admin-root .admin-sidebar.is-open { transform: translateX(0); }
   .admin-root .admin-mobile-close { display: inline-grid; place-items: center; margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 8px; background: #f4f7f9; color: #526779; }
   .admin-root .admin-mobile-scrim { display: block; position: fixed; inset: 0; z-index: 35; border: 0; background: rgba(14,31,45,.38); }
-  .admin-root .admin-topbar { height: 62px; padding: 0 16px; }.admin-root \n  .admin-body table thead th { top: 62px; }
+  .admin-root .admin-topbar { height: 62px; padding: 0 16px; }
+  .admin-root .admin-body table thead th { top: 62px; }
   .admin-root .admin-topbar-leading, .admin-root .admin-topbar-actions { gap: 10px; }
   .admin-root .admin-menu-trigger { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid #e3e9ee; border-radius: 8px; background: #fff; color: #526779; }
   .admin-root .admin-global-search { width: min(190px,32vw); }
@@ -165,6 +166,7 @@
 .admin-root .admin-table-pagination button:disabled { opacity:.4; cursor:not-allowed; }
 .admin-root .admin-sort-trigger { display:inline-flex; align-items:center; gap:6px; border:0; padding:0; background:transparent; color:inherit; font:inherit; cursor:pointer; text-align:left; white-space:nowrap; }
 .admin-root .admin-data-table .table-scroll { overflow:auto; }
+.admin-root .admin-data-table .table-scroll thead th { top: 0; }
 .admin-root .admin-loading-state { display:grid; gap:16px; }
 .admin-root .admin-skeleton-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
 .admin-root .admin-skeleton-card, .admin-root .admin-skeleton-panel { display:grid; gap:12px; padding:20px; border:1px solid #e4eaf0; border-radius:14px; background:#fff; }
