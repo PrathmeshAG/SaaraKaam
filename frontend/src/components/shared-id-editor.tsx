@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import * as Popup from "@radix-ui/react-dialog";
 
 type Rect = { x: number; y: number; w: number; h: number };
 const MAX_BYTES = 400_000;
@@ -9,14 +9,18 @@ type Props = { src: string; onSave: (dataUrl: string) => void; onCancel: () => v
 /** "crop" fits the photo inside a card shaped box, "mask" burns solid black boxes into the pixels. */
 export function IdPhotoEditor({ mode, ...props }: Props & { mode: "crop" | "mask" }) {
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) props.onCancel(); }}>
-      {/* Outside taps are ignored so a slipped finger does not throw away the work. */}
-      <DialogContent className="max-h-[95dvh] w-[calc(100%-1rem)] max-w-lg overflow-y-auto p-4" onInteractOutside={(e) => e.preventDefault()}>
-        <DialogTitle>{mode === "crop" ? "Aadhaar card box mein set karein" : "Aadhaar number chhupayein"}</DialogTitle>
-        <DialogDescription className="sr-only">Aadhaar photo ko upload se pehle theek karein.</DialogDescription>
-        {mode === "crop" ? <CardFrameEditor key={props.src} {...props} /> : <MaskEditor {...props} />}
-      </DialogContent>
-    </Dialog>
+    <Popup.Root open onOpenChange={(open) => { if (!open) props.onCancel(); }}>
+      <Popup.Portal>
+        {/* Must sit above the "Verify your ID" window, which uses z-[100]. */}
+        <Popup.Overlay className="fixed inset-0 z-[200] bg-black/80" />
+        {/* Outside taps are ignored so a slipped finger does not throw away the work. */}
+        <Popup.Content className="fixed left-1/2 top-1/2 z-[201] grid max-h-[95dvh] w-[calc(100%-1rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-3 overflow-y-auto rounded-lg border border-border bg-background p-4 shadow-xl" onInteractOutside={(e) => e.preventDefault()}>
+          <Popup.Title className="text-base font-semibold">{mode === "crop" ? "Aadhaar card box mein set karein" : "Aadhaar number chhupayein"}</Popup.Title>
+          <Popup.Description className="sr-only">Aadhaar photo ko upload se pehle theek karein.</Popup.Description>
+          {mode === "crop" ? <CardFrameEditor key={props.src} {...props} /> : <MaskEditor {...props} />}
+        </Popup.Content>
+      </Popup.Portal>
+    </Popup.Root>
   );
 }
 
