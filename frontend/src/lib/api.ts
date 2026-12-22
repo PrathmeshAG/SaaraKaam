@@ -83,8 +83,8 @@ export async function api<T>(
       const res = await fetch(`${BASE}${path}`, {
         method,
         signal: ctl.signal,
-        // Legal pages are edited by staff: always read the latest text, never a copy the browser kept.
-        ...(path.startsWith("/legal") ? { cache: "no-store" as RequestCache } : {}),
+        // Owner worker profiles contain private fields; always fetch them without browser caching.
+        ...(path.startsWith("/workers/") || path.startsWith("/legal") ? { cache: "no-store" as RequestCache } : {}),
         headers: {
           ...(init.body ? { "content-type": "application/json" } : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
