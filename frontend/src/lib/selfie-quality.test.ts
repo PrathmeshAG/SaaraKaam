@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessSelfiePixels } from "@/lib/selfie-quality";
+import { assessFaceBox, assessSelfiePixels } from "@/lib/selfie-quality";
 
 const W = 400, H = 400;
 function make(fn: (x: number, y: number) => number) {
@@ -29,4 +29,22 @@ describe("assessSelfiePixels", () => {
     expect(r).toMatchObject({ ok: false, reason: "backlit" });
   });
   it("rejects a flat, featureless frame", () => expect(assessSelfiePixels(make(() => 128)).ok).toBe(false));
+});
+
+describe("assessFaceBox", () => {
+  const pixels = make(detail);
+  const good = { x: 110, y: 90, width: 180, height: 200 };
+  it("accepts a big, centred, lit, sharp face", () => expect(assessFaceBox(pixels, good).ok).toBe(true));
+  it("rejects when no face is found", () => expect(assessFaceBox(pixels, null)).toMatchObject({ ok: false, reason: "no-face" }));
+  it("rejects a face that is too small (far away)", () => expect(assessFaceBox(pixels, { x: 170, y: 170, width: 50, height: 50 })).toMatchObject({ ok: false, reason: "far" }));
+  it("rejects a face that fills the whole frame", () => expect(assessFaceBox(pixels, { x: 20, y: 20, width: 380, height: 380 })).toMatchObject({ ok: false, reason: "close" }));
+  it("rejects a face at the edge of the frame", () => expect(assessFaceBox(pixels, { x: 0, y: 100, width: 140, height: 160 })).toMatchObject({ ok: false, reason: "off-centre" }));
+  it("rejects a dark face even when the rest of the frame is bright", () => {
+    const p = make((x, y) => (x >= 110 && x < 290 && y >= 90 && y < 290 ? detail(x, y) * 0.3 : detail(x, y)));
+    expect(assessFaceBox(p, good)).toMatchObject({ ok: false, reason: "dark" });
+  });
+  it("rejects a blurry face", () => {
+    const soft = make((x, y) => (x >= 110 && x < 290 && y >= 90 && y < 290 ? 120 + 15 * Math.sin(x / 40) : detail(x, y)));
+    expect(assessFaceBox(soft, good)).toMatchObject({ ok: false, reason: "blurry" });
+  });
 });

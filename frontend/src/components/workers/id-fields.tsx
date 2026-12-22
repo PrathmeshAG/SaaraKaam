@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
 import { compressIdPhoto, createAadhaarMaskDraft } from "@/lib/id-photo";
 import "./id-fields.css";
-import { assessSelfieCanvas } from "@/lib/selfie-quality";
+import { evaluateSelfieCanvas } from "@/lib/selfie-quality";
 import { IdPhotoEditor } from "@/components/shared-id-editor";
 export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError, selfie, onSelfie, selfieConsent, onSelfieConsent, selfieError, consentError, onProcessingChange }: {
   idType: GovIdType; onIdType: (t: GovIdType) => void; idNumber: string; onIdNumber: (n: string) => void;
@@ -15,14 +15,39 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
   const pick = useRef<HTMLInputElement>(null), videoRef = useRef<HTMLVideoElement>(null), streamRef = useRef<MediaStream | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
   const [progress, setProgress] = useState(0);
+  const [live, setLive] = useState<{ state: "checking" | "bad" | "good" | "unchecked"; message: string }>({ state: "checking", message: "Checking the camera..." });
   const [editor, setEditor] = useState<null | { src: string; mode: "crop" | "mask" }>(null);
   useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); }, []);
   useEffect(() => { if (cameraOpen && videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current; }, [cameraOpen]);
+  // While the camera is open, check the picture twice a second: red until it is good, green when a good selfie can be taken.
+  useEffect(() => {
+    if (!cameraOpen) return;
+    let stopped = false, timer = 0, goodFrames = 0;
+    const probe = document.createElement("canvas");
+    setLive({ state: "checking", message: "Checking the camera..." });
+    const tick = async () => {
+      const video = videoRef.current;
+      if (video?.videoWidth && video.videoHeight) {
+        const scale = Math.min(1, 480 / video.videoWidth);
+        probe.width = Math.round(video.videoWidth * scale); probe.height = Math.round(video.videoHeight * scale);
+        probe.getContext("2d")?.drawImage(video, 0, 0, probe.width, probe.height);
+        const result = await evaluateSelfieCanvas(probe);
+        if (stopped) return;
+        if (!result.ok) { goodFrames = 0; setLive({ state: "bad", message: result.message }); }
+        else if (++goodFrames >= 2) setLive({ state: result.unchecked ? "unchecked" : "good", message: result.unchecked ? "Looks fine. Face check is not available on this phone, so staff will review it." : "Looks good. Tap Capture selfie." });
+        else setLive({ state: "checking", message: "Hold still..." });
+      }
+      if (!stopped) timer = window.setTimeout(() => void tick(), 500);
+    };
+    void tick();
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [cameraOpen]);
   const processing = (value: boolean) => { setBusy(value); onProcessingChange?.(value); };
   const stopCamera = () => { streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null; setCameraOpen(false); };
   const startCamera = async () => {
     setProblem("");
     if (!navigator.mediaDevices?.getUserMedia) { setProblem("Camera is not available in this browser."); return; }
+    void import("@/lib/face-detector").then((m) => m.loadFaceDetector());
     try { streamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "user" }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false }); setCameraOpen(true); }
     catch { setProblem("Allow access to the front camera, then try again."); }
   };
@@ -33,7 +58,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale)); canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
     const ctx = canvas.getContext("2d"); if (!ctx) { setProblem("This browser could not prepare the selfie."); return; }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const quality = await assessSelfieCanvas(canvas);
+    const quality = await evaluateSelfieCanvas(canvas);
     if (!quality.ok) { setProblem(quality.message); return; }
     let result = "";
     for (const quality of [.82, .7, .58, .46]) { const data = canvas.toDataURL("image/jpeg", quality); if (Math.floor(((data.length - data.indexOf(",") - 1) * 3) / 4) <= 400000) { result = data; break; } }
@@ -108,7 +133,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
         <div className="flex items-center gap-2 text-sm font-semibold"><Video size={16} /> Live selfie <span className="text-destructive">*</span></div>
         <p className="text-xs font-normal text-muted-foreground">Take a live photo with your front camera. Gallery uploads are not allowed. Only verification admins can view it.</p>
         {selfie ? <div className="flex items-center gap-3"><img src={selfie} alt="Your captured live selfie" className="h-24 w-24 rounded-lg border border-border object-cover" /><button type="button" className="worker-id-camera" onClick={() => { onSelfie(""); void startCamera(); }}><RefreshCw size={14} /> Retake selfie</button></div>
-          : cameraOpen ? <div className="grid gap-2"><video ref={videoRef} autoPlay muted playsInline className="w-full max-w-sm rounded-lg bg-black" /><div className="grid grid-cols-2 gap-2"><button type="button" className="worker-id-camera" onClick={captureSelfie}><Camera size={14} /> Capture selfie</button><button type="button" className="worker-id-secondary" onClick={stopCamera}>Cancel</button></div></div>
+          : cameraOpen ? <div className="grid gap-2"><div className="worker-selfie-frame" data-state={live.state}><video ref={videoRef} autoPlay muted playsInline className="w-full rounded-md bg-black" /></div><p className="worker-selfie-status" data-state={live.state} role="status" aria-live="polite">{live.message}</p><div className="grid grid-cols-2 gap-2"><button type="button" className="worker-id-camera" disabled={live.state !== "good" && live.state !== "unchecked"} onClick={() => void captureSelfie()}><Camera size={14} /> Capture selfie</button><button type="button" className="worker-id-secondary" onClick={stopCamera}>Cancel</button></div></div>
           : <button type="button" className="worker-id-camera" onClick={() => void startCamera()}><Camera size={14} /> Open front camera</button>}
         {selfieError && <em className="form-error" role="alert">{selfieError}</em>}
         <label className="flex items-start gap-2 text-xs font-normal"><input type="checkbox" checked={selfieConsent} onChange={e => onSelfieConsent(e.target.checked)} className="mt-0.5" />I consent to SaaraKaam using this live selfie only to verify my identity. <span className="text-destructive">*</span></label>

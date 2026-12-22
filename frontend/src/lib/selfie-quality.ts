@@ -1,8 +1,8 @@
 /** Quick local checks on a live selfie, so a blurred, dark, backlit or covered-camera photo is retaken before upload. */
-export type SelfieQuality = { ok: true } | { ok: false; reason: "dark" | "bright" | "backlit" | "flat" | "blurry" | "no-face"; message: string };
+export type SelfieQuality = { ok: true } | { ok: false; reason: "dark" | "bright" | "backlit" | "flat" | "blurry" | "no-face" | "far" | "close" | "off-centre"; message: string };
 type Pixels = { data: ArrayLike<number>; width: number; height: number };
 
-export const SELFIE_LIMITS = { minBrightness: 55, maxBrightness: 215, minFaceBrightness: 60, minContrast: 20, minSharpness: 40, backlitGap: 70 } as const;
+export const SELFIE_LIMITS = { minBrightness: 70, maxBrightness: 215, minFaceBrightness: 60, minContrast: 20, minSharpness: 40, backlitGap: 70 } as const;
 
 const MESSAGES = {
   dark: "The photo is too dark. Move to a brighter place and try again.",
@@ -10,8 +10,16 @@ const MESSAGES = {
   backlit: "Light is coming from behind you and your face is dark. Face the light and try again.",
   flat: "Your face is not clearly visible. Clean the camera and try again.",
   blurry: "The photo is blurry. Hold the phone steady for a moment and try again.",
-  "no-face": "No face found. Look straight at the camera and try again.",
+  "no-face": "No face found. Show your full face to the camera.",
+  far: "Move closer to the camera.",
+  close: "Move a little back from the camera.",
+  "off-centre": "Keep your face in the middle of the frame.",
+  faceDark: "Your face is too dark. Face a light or move to a brighter place.",
+  faceBright: "Your face is too bright. Move away from strong direct light.",
+  faceBlurry: "Face is not sharp. Hold the phone steady and wait a moment.",
 } as const;
+
+export const FACE_LIMITS = { minWidthShare: 0.25, maxWidthShare: 0.85, minCentreX: 0.2, maxCentreX: 0.8, minCentreY: 0.15, maxCentreY: 0.85, minBrightness: 75, maxBrightness: 225, minSharpness: 55 } as const;
 
 /** Gray values (0-255) on a grid no wider than `maxWidth`. */
 function toGray({ data, width, height }: Pixels, maxWidth = 320) {
@@ -49,21 +57,67 @@ export function assessSelfiePixels(pixels: Pixels): SelfieQuality {
   return { ok: true };
 }
 
-type FaceDetectorCtor = new (options?: { fastMode?: boolean; maxDetectedFaces?: number }) => { detect(source: CanvasImageSource): Promise<unknown[]> };
+type Box = { x: number; y: number; width: number; height: number };
 
-/** Pixel checks first, then the browser's own face detector where it has one (Chrome on some devices). Browsers without it skip the face check. */
-export async function assessSelfieCanvas(canvas: HTMLCanvasElement): Promise<SelfieQuality> {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return { ok: true };
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const result = assessSelfiePixels(pixels);
-  if (!result.ok) return result;
-  const Detector = (globalThis as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
-  if (Detector) {
-    try {
-      const faces = await new Detector({ fastMode: true, maxDetectedFaces: 2 }).detect(canvas);
-      if (faces.length === 0) return { ok: false, reason: "no-face", message: MESSAGES["no-face"] };
-    } catch { /* detector not usable here: keep the pixel result */ }
+/** Mean brightness and sharpness (variance of the Laplacian) inside the face box, measured on a fixed 96x96 grid. */
+function faceStats({ data, width, height }: Pixels, box: Box) {
+  const N = 96, grid = new Float32Array(N * N);
+  const x0 = Math.max(0, box.x), y0 = Math.max(0, box.y), bw = Math.min(width - x0, box.width), bh = Math.min(height - y0, box.height);
+  let sum = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const xa = Math.floor(x0 + (x * bw) / N), xb = Math.max(xa + 1, Math.floor(x0 + ((x + 1) * bw) / N));
+    const ya = Math.floor(y0 + (y * bh) / N), yb = Math.max(ya + 1, Math.floor(y0 + ((y + 1) * bh) / N));
+    let s = 0, c = 0;
+    for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) { const i = (yy * width + xx) * 4; s += 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!; c++; }
+    grid[y * N + x] = c ? s / c : 0; sum += grid[y * N + x]!;
   }
-  return result;
+  let lSum = 0, lSq = 0, lN = 0;
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+    const i = y * N + x, lap = 4 * grid[i]! - grid[i - 1]! - grid[i + 1]! - grid[i - N]! - grid[i + N]!;
+    lSum += lap; lSq += lap * lap; lN++;
+  }
+  return { brightness: sum / (N * N), sharpness: lSq / lN - (lSum / lN) ** 2 };
+}
+
+/** Checks tied to the detected face. `box` null means no face was found. */
+export function assessFaceBox(pixels: Pixels, box: Box | null): SelfieQuality {
+  const fail = (reason: Exclude<SelfieQuality, { ok: true }>["reason"], key: keyof typeof MESSAGES = reason as keyof typeof MESSAGES): SelfieQuality => ({ ok: false, reason, message: MESSAGES[key] });
+  const F = FACE_LIMITS;
+  if (!box || box.width < 8 || box.height < 8) return fail("no-face");
+  const share = box.width / pixels.width, cx = (box.x + box.width / 2) / pixels.width, cy = (box.y + box.height / 2) / pixels.height;
+  if (share < F.minWidthShare) return fail("far");
+  if (share > F.maxWidthShare) return fail("close");
+  if (cx < F.minCentreX || cx > F.maxCentreX || cy < F.minCentreY || cy > F.maxCentreY) return fail("off-centre");
+  const { brightness, sharpness } = faceStats(pixels, box);
+  if (brightness < F.minBrightness) return fail("dark", "faceDark");
+  if (brightness > F.maxBrightness) return fail("bright", "faceBright");
+  if (sharpness < F.minSharpness) return fail("blurry", "faceBlurry");
+  return { ok: true };
+}
+
+type FaceDetectorCtor = new (options?: { fastMode?: boolean; maxDetectedFaces?: number }) => { detect(source: CanvasImageSource): Promise<{ boundingBox: Box }[]> };
+
+/**
+ * One check used both for the live red/green frame and for the final photo.
+ * Frame checks (dark, bright, backlit, flat, blurry) run first, then a face must be found and be big, centred, lit and sharp.
+ * If no face detector can run in this browser, the frame checks decide alone ("unchecked" is true).
+ */
+export async function evaluateSelfieCanvas(canvas: HTMLCanvasElement): Promise<SelfieQuality & { unchecked?: boolean }> {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx || !canvas.width || !canvas.height) return { ok: false, reason: "flat", message: MESSAGES.flat };
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const frame = assessSelfiePixels(pixels);
+  if (!frame.ok) return frame;
+  const { findFace } = await import("@/lib/face-detector");
+  const found = await findFace(canvas);
+  if (found !== undefined) return assessFaceBox(pixels, found);
+  const Native = (globalThis as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
+  if (Native) {
+    try {
+      const faces = await new Native({ fastMode: true, maxDetectedFaces: 2 }).detect(canvas);
+      const best = faces.map((f) => f.boundingBox).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      return assessFaceBox(pixels, best ?? null);
+    } catch { /* fall through */ }
+  }
+  return { ...frame, unchecked: true };
 }
