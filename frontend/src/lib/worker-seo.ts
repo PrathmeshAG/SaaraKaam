@@ -42,7 +42,8 @@ export function workerIdCandidates(routeValue: unknown): string[] {
   }
   return candidates;
 }
-type WorkerSeoFields = { id: string; name?: string; trade?: string; city?: string; rating?: number; reviews?: number };\nexport function workerProfileParam(worker: WorkerSeoFields): string {
+type WorkerSeoFields = { id: string; name?: string; trade?: string; city?: string; rating?: number; reviews?: number };
+export function workerProfileParam(worker: WorkerSeoFields): string {
   return `${slugifySeoPart(worker?.name, "worker")}-${slugifySeoPart(worker?.trade, "service")}-${slugifySeoPart(worker?.city, "city")}-${worker.id}`;
 }
 export function workerProfilePath(worker: WorkerSeoFields): string {
