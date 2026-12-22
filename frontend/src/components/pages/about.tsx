@@ -38,7 +38,7 @@ const STEPS = [
   },
   {
     t: "Rate the work",
-    d: "When the work is done, your rating finishes the booking and the visit charge reaches the worker.",
+    d: "Confirm the finished job, then rate it if you like. Good ratings help good workers grow.",
   },
 ];
 
@@ -46,7 +46,7 @@ const TRUST = [
   {
     icon: BadgeCheck,
     t: "ID-checked workers",
-    d: "A green tick means our team saw the worker's original ID. A clear profile photo is compulsory for every worker.",
+    d: "A green tick means our team checked the ID details and photo the worker sent. A clear profile photo is compulsory for every worker.",
   },
   {
     icon: KeyRound,
@@ -104,6 +104,21 @@ export function AboutPage() {
               </Button>
             )}
           </div>
+        </section>
+
+        <section className="about-story" aria-labelledby="about-story-title">
+          <h2 id="about-story-title">Built in Nagpur, for Nagpur</h2>
+          <p>
+            SaaraKaam was started by <mark>two engineers from Nagpur</mark>. We studied the local
+            market and saw the same problem on both sides: families struggle to find a worker they
+            can trust, and skilled workers wait for their next customer. So we built one simple place
+            where they can meet, with clear charges and <mark>no commission on the work price</mark>.
+          </p>
+          <p className="about-story-date">
+            <span>First launch: Nagpur</span>
+            <time dateTime="2026-12-13">13 December 2026</time>
+          </p>
+          <p>This is only the beginning. We want every good worker to get work, and every home to get help it can rely on.</p>
         </section>
 
         <section>
