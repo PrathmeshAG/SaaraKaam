@@ -553,7 +553,7 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   app.post("/bookings", async (req) => {
     const a = await user(req);
     const { workerIds, pickAny, id, ...input } = parse(bookingInput, req.body);
-    if (input.urgent && urgentPhase(new Date(core.clock())) === "night" && !/^[6-9]\\d{9}$/.test(input.phone))
+    if (input.urgent && urgentPhase(new Date(core.clock())) === "night" && !/^[6-9]\d{9}$/.test(input.phone))
       throw new HttpError(400, "A 10-digit mobile number is needed for a night booking.");
     return core.createBookings(a.userId, { workerIds, pickAny, ...(id ? { id } : {}), input });
   });
