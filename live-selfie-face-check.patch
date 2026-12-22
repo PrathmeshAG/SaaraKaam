@@ -1,0 +1,297 @@
+diff --git a/frontend/public/_headers b/frontend/public/_headers
+index 420deee..df768ba 100644
+--- a/frontend/public/_headers
++++ b/frontend/public/_headers
+@@ -3,6 +3,10 @@
+   Cache-Control: public, max-age=31536000, immutable
+ /img/*
+   Cache-Control: public, max-age=2592000
++/vendor/*
++  Cache-Control: public, max-age=31536000, immutable
++/models/*
++  Cache-Control: public, max-age=2592000
+ /*.png
+   Cache-Control: public, max-age=604800
+ /manifest.webmanifest
+diff --git a/frontend/src/components/workers/id-fields.css b/frontend/src/components/workers/id-fields.css
+index d2f7877..5b30d27 100644
+--- a/frontend/src/components/workers/id-fields.css
++++ b/frontend/src/components/workers/id-fields.css
+@@ -1 +1,9 @@
+-.worker-id-camera,.worker-id-secondary{display:inline-flex;min-height:44px;width:100%;align-items:center;justify-content:center;gap:.55rem;border:1px solid var(--border);border-radius:10px;padding:.65rem .9rem;font-size:.875rem;font-weight:600;line-height:1.2}.worker-id-camera{background:var(--primary);color:var(--primary-foreground)}.worker-id-secondary{background:var(--background);color:var(--foreground)}.worker-id-camera:disabled,.worker-id-secondary:disabled{opacity:.55}.worker-id-camera svg,.worker-id-secondary svg{flex:none}
+\ No newline at end of file
++.worker-id-camera,.worker-id-secondary{display:inline-flex;min-height:44px;width:100%;align-items:center;justify-content:center;gap:.55rem;border:1px solid var(--border);border-radius:10px;padding:.65rem .9rem;font-size:.875rem;font-weight:600;line-height:1.2}.worker-id-camera{background:var(--primary);color:var(--primary-foreground)}.worker-id-secondary{background:var(--background);color:var(--foreground)}.worker-id-camera:disabled,.worker-id-secondary:disabled{opacity:.55}.worker-id-camera svg,.worker-id-secondary svg{flex:none}
++/* Live selfie camera: red border until the picture is good, green when it can be captured. */
++.worker-selfie-frame { width: 100%; max-width: 24rem; padding: 4px; border-radius: 14px; background: #dc2626; transition: background-color .2s; }
++.worker-selfie-frame[data-state="good"], .worker-selfie-frame[data-state="unchecked"] { background: #16a34a; }
++.worker-selfie-frame[data-state="checking"] { background: #d97706; }
++.worker-selfie-status { margin: 0; font-size: 13px; font-weight: 600; color: #b91c1c; }
++.worker-selfie-status[data-state="good"], .worker-selfie-status[data-state="unchecked"] { color: #15803d; }
++.worker-selfie-status[data-state="checking"] { color: #b45309; }
++.worker-id-camera:disabled { opacity: .5; cursor: not-allowed; }
+diff --git a/frontend/src/components/workers/id-fields.tsx b/frontend/src/components/workers/id-fields.tsx
+index 860774d..9190148 100644
+--- a/frontend/src/components/workers/id-fields.tsx
++++ b/frontend/src/components/workers/id-fields.tsx
+@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
+ import { ID_TYPES, type GovIdType, idExample, idHint } from "@/lib/govid";
+ import { compressIdPhoto, createAadhaarMaskDraft } from "@/lib/id-photo";
+ import "./id-fields.css";
+-import { assessSelfieCanvas } from "@/lib/selfie-quality";
++import { evaluateSelfieCanvas } from "@/lib/selfie-quality";
+ import { IdPhotoEditor } from "@/components/shared-id-editor";
+ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError, selfie, onSelfie, selfieConsent, onSelfieConsent, selfieError, consentError, onProcessingChange }: {
+   idType: GovIdType; onIdType: (t: GovIdType) => void; idNumber: string; onIdNumber: (n: string) => void;
+@@ -15,14 +15,39 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
+   const pick = useRef<HTMLInputElement>(null), videoRef = useRef<HTMLVideoElement>(null), streamRef = useRef<MediaStream | null>(null);
+   const [cameraOpen, setCameraOpen] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
+   const [progress, setProgress] = useState(0);
++  const [live, setLive] = useState<{ state: "checking" | "bad" | "good" | "unchecked"; message: string }>({ state: "checking", message: "Checking the camera..." });
+   const [editor, setEditor] = useState<null | { src: string; mode: "crop" | "mask" }>(null);
+   useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); }, []);
+   useEffect(() => { if (cameraOpen && videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current; }, [cameraOpen]);
++  // While the camera is open, check the picture twice a second: red until it is good, green when a good selfie can be taken.
++  useEffect(() => {
++    if (!cameraOpen) return;
++    let stopped = false, timer = 0, goodFrames = 0;
++    const probe = document.createElement("canvas");
++    setLive({ state: "checking", message: "Checking the camera..." });
++    const tick = async () => {
++      const video = videoRef.current;
++      if (video?.videoWidth && video.videoHeight) {
++        const scale = Math.min(1, 480 / video.videoWidth);
++        probe.width = Math.round(video.videoWidth * scale); probe.height = Math.round(video.videoHeight * scale);
++        probe.getContext("2d")?.drawImage(video, 0, 0, probe.width, probe.height);
++        const result = await evaluateSelfieCanvas(probe);
++        if (stopped) return;
++        if (!result.ok) { goodFrames = 0; setLive({ state: "bad", message: result.message }); }
++        else if (++goodFrames >= 2) setLive({ state: result.unchecked ? "unchecked" : "good", message: result.unchecked ? "Looks fine. Face check is not available on this phone, so staff will review it." : "Looks good. Tap Capture selfie." });
++        else setLive({ state: "checking", message: "Hold still..." });
++      }
++      if (!stopped) timer = window.setTimeout(() => void tick(), 500);
++    };
++    void tick();
++    return () => { stopped = true; window.clearTimeout(timer); };
++  }, [cameraOpen]);
+   const processing = (value: boolean) => { setBusy(value); onProcessingChange?.(value); };
+   const stopCamera = () => { streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null; setCameraOpen(false); };
+   const startCamera = async () => {
+     setProblem("");
+     if (!navigator.mediaDevices?.getUserMedia) { setProblem("Camera is not available in this browser."); return; }
++    void import("@/lib/face-detector").then((m) => m.loadFaceDetector());
+     try { streamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "user" }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false }); setCameraOpen(true); }
+     catch { setProblem("Allow access to the front camera, then try again."); }
+   };
+@@ -33,7 +58,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
+     canvas.width = Math.max(1, Math.round(video.videoWidth * scale)); canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+     const ctx = canvas.getContext("2d"); if (!ctx) { setProblem("This browser could not prepare the selfie."); return; }
+     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+-    const quality = await assessSelfieCanvas(canvas);
++    const quality = await evaluateSelfieCanvas(canvas);
+     if (!quality.ok) { setProblem(quality.message); return; }
+     let result = "";
+     for (const quality of [.82, .7, .58, .46]) { const data = canvas.toDataURL("image/jpeg", quality); if (Math.floor(((data.length - data.indexOf(",") - 1) * 3) / 4) <= 400000) { result = data; break; } }
+@@ -108,7 +133,7 @@ export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImag
+         <div className="flex items-center gap-2 text-sm font-semibold"><Video size={16} /> Live selfie <span className="text-destructive">*</span></div>
+         <p className="text-xs font-normal text-muted-foreground">Take a live photo with your front camera. Gallery uploads are not allowed. Only verification admins can view it.</p>
+         {selfie ? <div className="flex items-center gap-3"><img src={selfie} alt="Your captured live selfie" className="h-24 w-24 rounded-lg border border-border object-cover" /><button type="button" className="worker-id-camera" onClick={() => { onSelfie(""); void startCamera(); }}><RefreshCw size={14} /> Retake selfie</button></div>
+-          : cameraOpen ? <div className="grid gap-2"><video ref={videoRef} autoPlay muted playsInline className="w-full max-w-sm rounded-lg bg-black" /><div className="grid grid-cols-2 gap-2"><button type="button" className="worker-id-camera" onClick={captureSelfie}><Camera size={14} /> Capture selfie</button><button type="button" className="worker-id-secondary" onClick={stopCamera}>Cancel</button></div></div>
++          : cameraOpen ? <div className="grid gap-2"><div className="worker-selfie-frame" data-state={live.state}><video ref={videoRef} autoPlay muted playsInline className="w-full rounded-md bg-black" /></div><p className="worker-selfie-status" data-state={live.state} role="status" aria-live="polite">{live.message}</p><div className="grid grid-cols-2 gap-2"><button type="button" className="worker-id-camera" disabled={live.state !== "good" && live.state !== "unchecked"} onClick={() => void captureSelfie()}><Camera size={14} /> Capture selfie</button><button type="button" className="worker-id-secondary" onClick={stopCamera}>Cancel</button></div></div>
+           : <button type="button" className="worker-id-camera" onClick={() => void startCamera()}><Camera size={14} /> Open front camera</button>}
+         {selfieError && <em className="form-error" role="alert">{selfieError}</em>}
+         <label className="flex items-start gap-2 text-xs font-normal"><input type="checkbox" checked={selfieConsent} onChange={e => onSelfieConsent(e.target.checked)} className="mt-0.5" />I consent to SaaraKaam using this live selfie only to verify my identity. <span className="text-destructive">*</span></label>
+diff --git a/frontend/src/lib/face-detector.ts b/frontend/src/lib/face-detector.ts
+new file mode 100644
+index 0000000..92bafae
+--- /dev/null
++++ b/frontend/src/lib/face-detector.ts
+@@ -0,0 +1,41 @@
++/**
++ * Small face detector (face-api 1.7.15, MIT) served as a static file from /vendor, so it is not part of the app or server bundle.
++ * It is fetched only when the selfie camera opens and runs on the phone; no photo leaves the phone for this check.
++ */
++export type FaceBox = { x: number; y: number; width: number; height: number };
++type FaceApi = {
++  tf: { ready(): Promise<void> };
++  nets: { tinyFaceDetector: { loadFromUri(uri: string): Promise<void> } };
++  TinyFaceDetectorOptions: new (options: { inputSize: number; scoreThreshold: number }) => unknown;
++  detectAllFaces(source: HTMLCanvasElement | HTMLVideoElement, options: unknown): PromiseLike<{ box: FaceBox }[]>;
++};
++
++const LIBRARY_URL = "/vendor/face-api-1.7.15.esm.js";
++const MODEL_URL = "/models/face";
++let loading: Promise<FaceApi | null> | null = null;
++
++export function loadFaceDetector(): Promise<FaceApi | null> {
++  if (typeof window === "undefined") return Promise.resolve(null);
++  loading ??= (async () => {
++    try {
++      const faceapi = (await import(/* @vite-ignore */ LIBRARY_URL)) as FaceApi;
++      await faceapi.tf.ready();
++      await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
++      return faceapi;
++    } catch {
++      loading = null; // let a later attempt try again
++      return null;
++    }
++  })();
++  return loading;
++}
++
++/** The biggest face found, or null when there is none. `undefined` means the detector could not be loaded. */
++export async function findFace(source: HTMLCanvasElement | HTMLVideoElement): Promise<FaceBox | null | undefined> {
++  const faceapi = await loadFaceDetector();
++  if (!faceapi) return undefined;
++  const found = await faceapi.detectAllFaces(source, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }));
++  if (!found.length) return null;
++  const best = found.reduce((a, b) => (b.box.width * b.box.height > a.box.width * a.box.height ? b : a));
++  return { x: best.box.x, y: best.box.y, width: best.box.width, height: best.box.height };
++}
+diff --git a/frontend/src/lib/selfie-quality.test.ts b/frontend/src/lib/selfie-quality.test.ts
+index 4afb3f5..40f8e2b 100644
+--- a/frontend/src/lib/selfie-quality.test.ts
++++ b/frontend/src/lib/selfie-quality.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, it } from "vitest";
+-import { assessSelfiePixels } from "@/lib/selfie-quality";
++import { assessFaceBox, assessSelfiePixels } from "@/lib/selfie-quality";
+ 
+ const W = 400, H = 400;
+ function make(fn: (x: number, y: number) => number) {
+@@ -30,3 +30,21 @@ describe("assessSelfiePixels", () => {
+   });
+   it("rejects a flat, featureless frame", () => expect(assessSelfiePixels(make(() => 128)).ok).toBe(false));
+ });
++
++describe("assessFaceBox", () => {
++  const pixels = make(detail);
++  const good = { x: 110, y: 90, width: 180, height: 200 };
++  it("accepts a big, centred, lit, sharp face", () => expect(assessFaceBox(pixels, good).ok).toBe(true));
++  it("rejects when no face is found", () => expect(assessFaceBox(pixels, null)).toMatchObject({ ok: false, reason: "no-face" }));
++  it("rejects a face that is too small (far away)", () => expect(assessFaceBox(pixels, { x: 170, y: 170, width: 50, height: 50 })).toMatchObject({ ok: false, reason: "far" }));
++  it("rejects a face that fills the whole frame", () => expect(assessFaceBox(pixels, { x: 20, y: 20, width: 380, height: 380 })).toMatchObject({ ok: false, reason: "close" }));
++  it("rejects a face at the edge of the frame", () => expect(assessFaceBox(pixels, { x: 0, y: 100, width: 140, height: 160 })).toMatchObject({ ok: false, reason: "off-centre" }));
++  it("rejects a dark face even when the rest of the frame is bright", () => {
++    const p = make((x, y) => (x >= 110 && x < 290 && y >= 90 && y < 290 ? detail(x, y) * 0.3 : detail(x, y)));
++    expect(assessFaceBox(p, good)).toMatchObject({ ok: false, reason: "dark" });
++  });
++  it("rejects a blurry face", () => {
++    const soft = make((x, y) => (x >= 110 && x < 290 && y >= 90 && y < 290 ? 120 + 15 * Math.sin(x / 40) : detail(x, y)));
++    expect(assessFaceBox(soft, good)).toMatchObject({ ok: false, reason: "blurry" });
++  });
++});
+diff --git a/frontend/src/lib/selfie-quality.ts b/frontend/src/lib/selfie-quality.ts
+index 94adc02..584f250 100644
+--- a/frontend/src/lib/selfie-quality.ts
++++ b/frontend/src/lib/selfie-quality.ts
+@@ -1,8 +1,8 @@
+ /** Quick local checks on a live selfie, so a blurred, dark, backlit or covered-camera photo is retaken before upload. */
+-export type SelfieQuality = { ok: true } | { ok: false; reason: "dark" | "bright" | "backlit" | "flat" | "blurry" | "no-face"; message: string };
++export type SelfieQuality = { ok: true } | { ok: false; reason: "dark" | "bright" | "backlit" | "flat" | "blurry" | "no-face" | "far" | "close" | "off-centre"; message: string };
+ type Pixels = { data: ArrayLike<number>; width: number; height: number };
+ 
+-export const SELFIE_LIMITS = { minBrightness: 55, maxBrightness: 215, minFaceBrightness: 60, minContrast: 20, minSharpness: 40, backlitGap: 70 } as const;
++export const SELFIE_LIMITS = { minBrightness: 70, maxBrightness: 215, minFaceBrightness: 60, minContrast: 20, minSharpness: 40, backlitGap: 70 } as const;
+ 
+ const MESSAGES = {
+   dark: "The photo is too dark. Move to a brighter place and try again.",
+@@ -10,9 +10,17 @@ const MESSAGES = {
+   backlit: "Light is coming from behind you and your face is dark. Face the light and try again.",
+   flat: "Your face is not clearly visible. Clean the camera and try again.",
+   blurry: "The photo is blurry. Hold the phone steady for a moment and try again.",
+-  "no-face": "No face found. Look straight at the camera and try again.",
++  "no-face": "No face found. Show your full face to the camera.",
++  far: "Move closer to the camera.",
++  close: "Move a little back from the camera.",
++  "off-centre": "Keep your face in the middle of the frame.",
++  faceDark: "Your face is too dark. Face a light or move to a brighter place.",
++  faceBright: "Your face is too bright. Move away from strong direct light.",
++  faceBlurry: "Face is not sharp. Hold the phone steady and wait a moment.",
+ } as const;
+ 
++export const FACE_LIMITS = { minWidthShare: 0.25, maxWidthShare: 0.85, minCentreX: 0.2, maxCentreX: 0.8, minCentreY: 0.15, maxCentreY: 0.85, minBrightness: 75, maxBrightness: 225, minSharpness: 55 } as const;
++
+ /** Gray values (0-255) on a grid no wider than `maxWidth`. */
+ function toGray({ data, width, height }: Pixels, maxWidth = 320) {
+   const step = Math.max(1, Math.floor(width / maxWidth));
+@@ -49,21 +57,67 @@ export function assessSelfiePixels(pixels: Pixels): SelfieQuality {
+   return { ok: true };
+ }
+ 
+-type FaceDetectorCtor = new (options?: { fastMode?: boolean; maxDetectedFaces?: number }) => { detect(source: CanvasImageSource): Promise<unknown[]> };
++type Box = { x: number; y: number; width: number; height: number };
++
++/** Mean brightness and sharpness (variance of the Laplacian) inside the face box, measured on a fixed 96x96 grid. */
++function faceStats({ data, width, height }: Pixels, box: Box) {
++  const N = 96, grid = new Float32Array(N * N);
++  const x0 = Math.max(0, box.x), y0 = Math.max(0, box.y), bw = Math.min(width - x0, box.width), bh = Math.min(height - y0, box.height);
++  let sum = 0;
++  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
++    const xa = Math.floor(x0 + (x * bw) / N), xb = Math.max(xa + 1, Math.floor(x0 + ((x + 1) * bw) / N));
++    const ya = Math.floor(y0 + (y * bh) / N), yb = Math.max(ya + 1, Math.floor(y0 + ((y + 1) * bh) / N));
++    let s = 0, c = 0;
++    for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) { const i = (yy * width + xx) * 4; s += 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!; c++; }
++    grid[y * N + x] = c ? s / c : 0; sum += grid[y * N + x]!;
++  }
++  let lSum = 0, lSq = 0, lN = 0;
++  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
++    const i = y * N + x, lap = 4 * grid[i]! - grid[i - 1]! - grid[i + 1]! - grid[i - N]! - grid[i + N]!;
++    lSum += lap; lSq += lap * lap; lN++;
++  }
++  return { brightness: sum / (N * N), sharpness: lSq / lN - (lSum / lN) ** 2 };
++}
++
++/** Checks tied to the detected face. `box` null means no face was found. */
++export function assessFaceBox(pixels: Pixels, box: Box | null): SelfieQuality {
++  const fail = (reason: Exclude<SelfieQuality, { ok: true }>["reason"], key: keyof typeof MESSAGES = reason as keyof typeof MESSAGES): SelfieQuality => ({ ok: false, reason, message: MESSAGES[key] });
++  const F = FACE_LIMITS;
++  if (!box || box.width < 8 || box.height < 8) return fail("no-face");
++  const share = box.width / pixels.width, cx = (box.x + box.width / 2) / pixels.width, cy = (box.y + box.height / 2) / pixels.height;
++  if (share < F.minWidthShare) return fail("far");
++  if (share > F.maxWidthShare) return fail("close");
++  if (cx < F.minCentreX || cx > F.maxCentreX || cy < F.minCentreY || cy > F.maxCentreY) return fail("off-centre");
++  const { brightness, sharpness } = faceStats(pixels, box);
++  if (brightness < F.minBrightness) return fail("dark", "faceDark");
++  if (brightness > F.maxBrightness) return fail("bright", "faceBright");
++  if (sharpness < F.minSharpness) return fail("blurry", "faceBlurry");
++  return { ok: true };
++}
++
++type FaceDetectorCtor = new (options?: { fastMode?: boolean; maxDetectedFaces?: number }) => { detect(source: CanvasImageSource): Promise<{ boundingBox: Box }[]> };
+ 
+-/** Pixel checks first, then the browser's own face detector where it has one (Chrome on some devices). Browsers without it skip the face check. */
+-export async function assessSelfieCanvas(canvas: HTMLCanvasElement): Promise<SelfieQuality> {
+-  const ctx = canvas.getContext("2d");
+-  if (!ctx) return { ok: true };
++/**
++ * One check used both for the live red/green frame and for the final photo.
++ * Frame checks (dark, bright, backlit, flat, blurry) run first, then a face must be found and be big, centred, lit and sharp.
++ * If no face detector can run in this browser, the frame checks decide alone ("unchecked" is true).
++ */
++export async function evaluateSelfieCanvas(canvas: HTMLCanvasElement): Promise<SelfieQuality & { unchecked?: boolean }> {
++  const ctx = canvas.getContext("2d", { willReadFrequently: true });
++  if (!ctx || !canvas.width || !canvas.height) return { ok: false, reason: "flat", message: MESSAGES.flat };
+   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+-  const result = assessSelfiePixels(pixels);
+-  if (!result.ok) return result;
+-  const Detector = (globalThis as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
+-  if (Detector) {
++  const frame = assessSelfiePixels(pixels);
++  if (!frame.ok) return frame;
++  const { findFace } = await import("@/lib/face-detector");
++  const found = await findFace(canvas);
++  if (found !== undefined) return assessFaceBox(pixels, found);
++  const Native = (globalThis as unknown as { FaceDetector?: FaceDetectorCtor }).FaceDetector;
++  if (Native) {
+     try {
+-      const faces = await new Detector({ fastMode: true, maxDetectedFaces: 2 }).detect(canvas);
+-      if (faces.length === 0) return { ok: false, reason: "no-face", message: MESSAGES["no-face"] };
+-    } catch { /* detector not usable here: keep the pixel result */ }
++      const faces = await new Native({ fastMode: true, maxDetectedFaces: 2 }).detect(canvas);
++      const best = faces.map((f) => f.boundingBox).sort((a, b) => b.width * b.height - a.width * a.height)[0];
++      return assessFaceBox(pixels, best ?? null);
++    } catch { /* fall through */ }
+   }
+-  return result;
++  return { ...frame, unchecked: true };
+ }

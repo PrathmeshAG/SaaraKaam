@@ -1,1 +1,9 @@
 .worker-id-camera,.worker-id-secondary{display:inline-flex;min-height:44px;width:100%;align-items:center;justify-content:center;gap:.55rem;border:1px solid var(--border);border-radius:10px;padding:.65rem .9rem;font-size:.875rem;font-weight:600;line-height:1.2}.worker-id-camera{background:var(--primary);color:var(--primary-foreground)}.worker-id-secondary{background:var(--background);color:var(--foreground)}.worker-id-camera:disabled,.worker-id-secondary:disabled{opacity:.55}.worker-id-camera svg,.worker-id-secondary svg{flex:none}
+/* Live selfie camera: red border until the picture is good, green when it can be captured. */
+.worker-selfie-frame { width: 100%; max-width: 24rem; padding: 4px; border-radius: 14px; background: #dc2626; transition: background-color .2s; }
+.worker-selfie-frame[data-state="good"], .worker-selfie-frame[data-state="unchecked"] { background: #16a34a; }
+.worker-selfie-frame[data-state="checking"] { background: #d97706; }
+.worker-selfie-status { margin: 0; font-size: 13px; font-weight: 600; color: #b91c1c; }
+.worker-selfie-status[data-state="good"], .worker-selfie-status[data-state="unchecked"] { color: #15803d; }
+.worker-selfie-status[data-state="checking"] { color: #b45309; }
+.worker-id-camera:disabled { opacity: .5; cursor: not-allowed; }
