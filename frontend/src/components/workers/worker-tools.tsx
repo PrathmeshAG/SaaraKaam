@@ -340,7 +340,7 @@ function UrgentChecklist({ me, now }: { me: Worker; now: Date | null }) {
   const why: Record<string, string> = {
     off: "Turn bookings on in your profile.",
     closed: "Urgent booking is closed from 1 AM to 5 AM.",
-    night: "After 10 PM: electrician or plumber, ID verified, 10+ jobs, 4+ rating, no no-show and night switch on.",
+    night: "After 10 PM: electrician or plumber, working time includes this hour, ID verified, 10+ jobs, 4+ rating, no missed bookings and night switch on.",
     busy: "You are marked busy right now.",
     "urgent-off": "Turn on “Abhi chahiye” or Free today.",
     "off-duty": "You are outside your working days or hours.",
