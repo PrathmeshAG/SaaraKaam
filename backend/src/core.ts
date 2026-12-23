@@ -860,9 +860,9 @@ export class Core {
     const settings = await this.settings();
     await this.workers.ready();
     const at = this.clock();
-    const missed = this.workers.all().filter((w) => {
+    // Everything a real request needs, apart from the customer count.
+    const fitting = this.workers.all().filter((w) => {
       if (req.workerId ? w.id !== req.workerId : w.trade !== req.trade) return false;
-      if (w.leadCredits >= 1) return false;
       if ([w.contact?.phone ?? "", w.contact?.whatsapp ?? ""].some((p) => normalizeIndianMobile(p) === user.phone)) return false;
       const pinned = req.lat !== undefined && req.lng !== undefined;
       if (!pinned && w.city.trim().toLowerCase() !== req.city.trim().toLowerCase()) return false;
@@ -871,7 +871,9 @@ export class Core {
       if (engine.scheduleProblem(w, { date: req.date, time: req.time, urgent: req.urgent, at })) return false;
       return [{ city: req.city, area: req.area }, { city: w.city, area: w.area }].every((place) => zoneDecision(settings.zones ?? [], settings.openByDefault ?? true, place, w.trade).open);
     });
-    await this.notifyMissed(missed, userId);
+    // An urgent report says nobody can take the job. If someone with customers left fits, that is not so: tell no one.
+    if (!req.workerId && fitting.some((w) => w.leadCredits >= 1)) return;
+    await this.notifyMissed(fitting.filter((w) => w.leadCredits < 1), userId);
   }
 
   async notify(userId: string, n: Notice) {
