@@ -397,7 +397,11 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");
     const seededPlumbers = await s.store.query<any>("workers", { where: [["trade", "==", "plumber"]] });
-    for (const worker of seededPlumbers) await s.store.update("workers", worker.id, { accepting: false });
+    await s.core.workers.ready();
+    for (const worker of seededPlumbers) {
+      await s.store.update("workers", worker.id, { accepting: false });
+      s.core.workers.upsert((await s.store.get<any>("workers", worker.id))!);
+    }
     const ids: string[] = [];
     const accounts: Awaited<ReturnType<typeof s.login>>[] = [];
     for (let i = 0; i < 3; i++) {
@@ -492,6 +496,17 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     const users = (await s.store.query<any>("users", {})).map((u) => u.id as string);
     const missedRows = () => s.store.query<any>("notifications", { where: [["title", "==", "You missed 1 job"]] });
     for (const n of await missedRows()) expect(users.some((id) => JSON.stringify([n.id, n.from]).includes(id))).toBe(false);
+    // While someone with customers left can take the job, a report tells no one.
+    const setCredits = async (id: string, leadCredits: number) => {
+      await s.store.update("workers", id, { leadCredits });
+      s.core.workers.upsert((await s.store.get<any>("workers", id))!);
+    };
+    await setCredits(ids[1]!, 5);
+    const quiet = (await missedRows()).length;
+    const fifth = await s.login("9410000079");
+    expect((await s.call("POST", "/bookings/missed", fifth.token, body)).status).toBe(200);
+    expect(await missedRows()).toHaveLength(quiet);
+    await setCredits(ids[1]!, 0);
     // Many accounts, even at the same moment, cannot push a worker past 3 in a day.
     const many = await Promise.all([1, 2, 3, 4, 5].map((i) => s.login(`941000008${i}`)));
     await Promise.all(many.map((m) => s.call("POST", "/bookings/missed", m.token, body)));
