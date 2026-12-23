@@ -1,4 +1,5 @@
 // Everything the server does with data. Routes stay thin and call this.
+import { createHash } from "node:crypto";
 import { zoneDecision } from "./shared/zones.js";
 import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js";
 import { cleanText } from "./shared/contact.js";
@@ -816,16 +817,32 @@ export class Core {
   private notice(n: Notice, at: string): NotificationDoc {
     return { id: newId("n"), at, read: false, ...n };
   }
-  /** One "missed job" message per worker, per customer, per day, so retries do not flood the worker. */
+  /**
+   * "Missed job" messages: one per worker per customer per day, and at most MISSED_PER_DAY for a worker in a day, so
+   * many accounts cannot flood someone. Read and write share one transaction, so two requests cannot both send.
+   */
   private async notifyMissed(workers: WorkerDoc[], customerId: string) {
+    const MISSED_PER_DAY = 3;
     const at = this.clock();
+    const day = new Date(Date.parse(at) + 19_800_000).toISOString().slice(0, 10); // India date
+    // Hashed: the worker receives these values, and they must not show who the customer is.
+    const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 32);
     for (const w of workers) {
       try {
-        const day = new Date(Date.parse(at) + 19_800_000).toISOString().slice(0, 10); // India date
-        const id = `n_missed_${w.id}_${customerId}_${day}`;
-        if (!w.ownerId || (await this.store.get("notifications", id))) continue;
+        if (!w.ownerId) continue;
         const n: Notice = { userId: w.ownerId, kind: "worker", title: "You missed 1 job", text: "You missed 1 job because you have 0 customers left. Upgrade now.", to: "/worker?tab=pro" };
-        await this.store.set("notifications", { ...this.notice(n, at), id });
+        const from = hash(`${w.id}|${customerId}|${day}`);
+        const sent = await this.store.tx(async (tx) => {
+          const fresh = await tx.get<WorkerDoc>("workers", w.id);
+          if (!fresh || fresh.leadCredits >= 1) return false;
+          const ids = Array.from({ length: MISSED_PER_DAY }, (_, i) => `n_missed_${hash(`${w.id}|${day}|${i}`)}`);
+          const slots = await Promise.all(ids.map((id) => tx.get<NotificationDoc & { from?: string }>("notifications", id)));
+          const free = slots.findIndex((slot) => !slot);
+          if (free < 0 || slots.some((slot) => slot?.from === from)) return false;
+          await tx.set("notifications", { ...this.notice(n, at), id: ids[free]!, from });
+          return true;
+        });
+        if (!sent) continue;
         await this.bump([w.ownerId]);
         this.channels.deliver(n);
       } catch (e) {

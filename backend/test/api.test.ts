@@ -489,6 +489,14 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     await s.call("POST", "/bookings/missed", fourth.token, { workerId: ids[0], city: "Nagpur", area: "Dharampeth", urgent: false, date: new Date(s.core.clock() ? Date.parse(s.core.clock()) + 2 * 86_400_000 : Date.now()).toISOString().slice(0, 10), time: "11:00 AM" });
     expect(await count("You missed 1 job")).toBe(told1 + 1);
     expect(await bookings()).toBe(before);
+    const users = (await s.store.query<any>("users", {})).map((u) => u.id as string);
+    const missedRows = () => s.store.query<any>("notifications", { where: [["title", "==", "You missed 1 job"]] });
+    for (const n of await missedRows()) expect(users.some((id) => JSON.stringify([n.id, n.from]).includes(id))).toBe(false);
+    // Many accounts, even at the same moment, cannot push a worker past 3 in a day.
+    const many = await Promise.all([1, 2, 3, 4, 5].map((i) => s.login(`941000008${i}`)));
+    await Promise.all(many.map((m) => s.call("POST", "/bookings/missed", m.token, body)));
+    const owner0 = (await s.store.get<any>("workers", ids[0]!))!.ownerId;
+    expect((await missedRows()).filter((n) => n.userId === owner0)).toHaveLength(3);
     let last = 200;
     for (let i = 0; i < 6; i += 1) last = (await s.call("POST", "/bookings/missed", third.token, body)).status;
     expect(last).toBe(429);
