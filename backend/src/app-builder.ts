@@ -558,6 +558,19 @@ export function buildApp(core: Core, verifier: IdentityVerifier = defaultVerifie
   });
 
   // ---------- bookings ----------
+  const missedLimit = new RateLimit(5, 60_000);
+  app.post("/bookings/missed", async (req) => {
+    const a = await user(req);
+    if (!missedLimit.allow(a.userId)) throw new HttpError(429, "Too many requests. Please slow down.");
+    const b = parse(z.object({
+      workerId: z.string().max(80).optional(), trade: z.string().max(60).optional(),
+      city: z.string().min(1).max(40), area: z.string().max(60).default(""),
+      lat: z.number().min(6).max(38).optional(), lng: z.number().min(68).max(98).optional(),
+      date: z.string().max(20).default(""), time: z.string().max(40).default(""), urgent: z.boolean().default(false),
+    }).refine((v) => Boolean(v.workerId || v.trade), "Choose a worker or a service."), req.body);
+    await core.reportMissed(a.userId, b);
+    return { ok: true };
+  });
   app.post("/bookings", async (req) => {
     const a = await user(req);
     const { workerIds, pickAny, id, ...input } = parse(bookingInput, req.body);

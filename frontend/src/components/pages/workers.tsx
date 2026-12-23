@@ -18,6 +18,7 @@ import { BrandLoader } from "@/components/brand-loader";
 import { useT } from "@/lib/i18n";
 import { isReachableNow, urgentBlock, urgentPhase } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
+import { reportMissed } from "@/lib/missed";
 import { isValidBudget, type ArtKey } from "@/lib/sabkaam";
 import { useCategories, type ServiceCategory } from "@/lib/use-categories";
 import { getServiceUrl, useBrowseLocation } from "@/lib/browse-location";
@@ -222,6 +223,7 @@ export function WorkersPage({
     // experienced, then new) and says "no one" itself if nobody can.
     const worker = urgentCandidates[0];
     if (!worker) {
+      if (activeTrade) reportMissed({ trade: activeTrade.key, city, area, urgent: true, ...(customerPin ? { lat: customerPin.lat, lng: customerPin.lng } : {}) });
       toast.error("No one is available right now.");
       return;
     }
@@ -266,7 +268,7 @@ export function WorkersPage({
           <Button className="wl-all-categories" variant="outline" onClick={() => choose(null)}>
             All categories
           </Button>
-          <Button className="wl-urgent" onClick={startUrgentBooking} disabled={!urgentCandidates.length} title={urgentNote}>
+          <Button className="wl-urgent" onClick={startUrgentBooking} disabled={!clock || urgentPhase(clock) === "closed"} title={urgentNote}>
             <Zap size={15} /> Urgent Booking
           </Button>
           {urgentNote && <small role="status" className="wl-urgent-note text-muted-foreground">{urgentNote}</small>}
