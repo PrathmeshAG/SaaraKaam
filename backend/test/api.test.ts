@@ -439,12 +439,59 @@ describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store"
     expect(firstWave).toHaveLength(3);
     expect(new Set(firstWave.map((b) => b.workerId))).toEqual(new Set(ids));
 
-    // A worker with no customers left may still take an urgent request, and the count stays at zero.
+    // A worker with no customers left cannot accept, even an urgent request.
     await s.store.update("workers", ids[0]!, { leadCredits: 0 });
     const mine = firstWave.find((b) => b.workerId === ids[0])!;
     const taken = await s.call("POST", `/bookings/${mine.id}/accept`, accounts[0]!.token, {});
-    expect(taken.status).toBe(200);
-    expect((await s.store.get<any>("workers", ids[0]!))?.leadCredits).toBe(0);
+    expect(taken.status).not.toBe(200);
+
+    // The next urgent request skips that worker and tells him once that he missed it.
+    const other = await s.login("9410000098");
+    const again = await s.call("POST", "/bookings", other.token, {
+      workerIds: [ids[0]],
+      city: "Nagpur",
+      area: "Dharampeth",
+      address: "12 Ring Road, Nagpur",
+      lat: 21.1458,
+      lng: 79.0882,
+      date: "",
+      time: "",
+      estimate: 300,
+      kind: "fixed",
+      urgent: true,
+      problem: "Urgent plumbing repair",
+    });
+    expect(again.status).toBe(200);
+    const sent = await s.store.query<BookingDoc>("bookings", { where: [["groupId", "==", again.body["bookings"][0].groupId]] });
+    expect(sent.map((b) => b.workerId)).not.toContain(ids[0]);
+    const owner = (await s.store.get<any>("workers", ids[0]!))!.ownerId;
+    const told = await s.store.query<any>("notifications", { where: [["userId", "==", owner]] });
+    expect(told.filter((n) => n.title === "You missed 1 job")).toHaveLength(1);
+
+    // All at 0: the customer's screen reports the try. Workers are told; nothing is booked; login is needed.
+    for (const id of ids) {
+      await s.store.update("workers", id, { leadCredits: 0 });
+      s.core.workers.upsert((await s.store.get<any>("workers", id))!);
+    }
+    const count = async (title: string) => (await s.store.query<any>("notifications", { where: [["title", "==", title]] })).length;
+    const bookings = async () => (await s.store.query<BookingDoc>("bookings", {})).length;
+    const before = await bookings();
+    const body = { trade: "plumber", city: "Nagpur", area: "Dharampeth", lat: 21.1458, lng: 79.0882, urgent: true };
+    const third = await s.login("9410000097");
+    expect((await s.call("POST", "/bookings/missed", "", body)).status).toBe(401);
+    const told0 = await count("You missed 1 job");
+    expect((await s.call("POST", "/bookings/missed", third.token, body)).status).toBe(200);
+    const told1 = await count("You missed 1 job");
+    expect(told1).toBeGreaterThanOrEqual(told0 + 3);
+    await s.call("POST", "/bookings/missed", third.token, body);
+    expect(await count("You missed 1 job")).toBe(told1);
+    const fourth = await s.login("9410000096");
+    await s.call("POST", "/bookings/missed", fourth.token, { workerId: ids[0], city: "Nagpur", area: "Dharampeth", urgent: false, date: new Date(s.core.clock() ? Date.parse(s.core.clock()) + 2 * 86_400_000 : Date.now()).toISOString().slice(0, 10), time: "11:00 AM" });
+    expect(await count("You missed 1 job")).toBe(told1 + 1);
+    expect(await bookings()).toBe(before);
+    let last = 200;
+    for (let i = 0; i < 6; i += 1) last = (await s.call("POST", "/bookings/missed", third.token, body)).status;
+    expect(last).toBe(429);
   });
 
   it("dispatches urgent jobs to two Ustaad and one experienced worker, then a fresh-inclusive second wave", async () => {

@@ -1,4 +1,5 @@
 // Everything the server does with data. Routes stay thin and call this.
+import { zoneDecision } from "./shared/zones.js";
 import { type AdminSettings, defaultAdminSettings } from "./shared/admin-data.js";
 import { cleanText } from "./shared/contact.js";
 import { jobPostCreditsId, type JobPostCredits, withGst, DEFAULT_WORKER_PLAN_PRICING, gstIncludedBreakdown, GST_ENABLED, type WorkerPlanPricingConfig, type WorkerPlanPricingEntry } from "./shared/payments.js";
@@ -815,6 +816,47 @@ export class Core {
   private notice(n: Notice, at: string): NotificationDoc {
     return { id: newId("n"), at, read: false, ...n };
   }
+  /** One "missed job" message per worker, per customer, per day, so retries do not flood the worker. */
+  private async notifyMissed(workers: WorkerDoc[], customerId: string) {
+    const at = this.clock();
+    for (const w of workers) {
+      try {
+        const day = new Date(Date.parse(at) + 19_800_000).toISOString().slice(0, 10); // India date
+        const id = `n_missed_${w.id}_${customerId}_${day}`;
+        if (!w.ownerId || (await this.store.get("notifications", id))) continue;
+        const n: Notice = { userId: w.ownerId, kind: "worker", title: "You missed 1 job", text: "You missed 1 job because you have 0 customers left. Upgrade now.", to: "/worker?tab=pro" };
+        await this.store.set("notifications", { ...this.notice(n, at), id });
+        await this.bump([w.ownerId]);
+        this.channels.deliver(n);
+      } catch (e) {
+        reportError(e, { where: "notifyMissed", workerId: w.id });
+      }
+    }
+  }
+  /**
+   * The customer's screen hides workers with 0 customers, so when nobody is left to show it reports the try here.
+   * Nothing is booked or charged, and the answer never says who (if anyone) was told.
+   */
+  async reportMissed(userId: string, req: { workerId?: string | undefined; trade?: string | undefined; city: string; area: string; lat?: number | undefined; lng?: number | undefined; date: string; time: string; urgent: boolean }) {
+    const user = await this.user(userId);
+    if (!user || user.status !== "Active") return;
+    const settings = await this.settings();
+    await this.workers.ready();
+    const at = this.clock();
+    const missed = this.workers.all().filter((w) => {
+      if (req.workerId ? w.id !== req.workerId : w.trade !== req.trade) return false;
+      if (w.leadCredits >= 1) return false;
+      if ([w.contact?.phone ?? "", w.contact?.whatsapp ?? ""].some((p) => normalizeIndianMobile(p) === user.phone)) return false;
+      const pinned = req.lat !== undefined && req.lng !== undefined;
+      if (!pinned && w.city.trim().toLowerCase() !== req.city.trim().toLowerCase()) return false;
+      const input = { city: req.city, area: req.area, address: "Not given yet", lat: req.lat ?? w.lat ?? 0, lng: req.lng ?? w.lng ?? 0, estimate: 0 };
+      if (engine.bookingProblem({ ...w, leadCredits: 1 }, userId, input, settings, false)) return false;
+      if (engine.scheduleProblem(w, { date: req.date, time: req.time, urgent: req.urgent, at })) return false;
+      return [{ city: req.city, area: req.area }, { city: w.city, area: w.area }].every((place) => zoneDecision(settings.zones ?? [], settings.openByDefault ?? true, place, w.trade).open);
+    });
+    await this.notifyMissed(missed, userId);
+  }
+
   async notify(userId: string, n: Notice) {
     const account = await this.user(userId);
     if (account?.deletionStatus === "pending deletion") return;
@@ -1600,7 +1642,10 @@ export class Core {
     const base = req.id && /^[A-Za-z0-9_-]{6,40}$/.test(req.id) ? req.id : newId("b");
     const dispatch = Boolean(req.pickAny || req.input.urgent);
     const groupId = dispatch || ids.length > 1 ? `g_${base}` : "";
+    // Workers who would have got this request but have 0 customers left. Told after the request, even if nobody could take it.
+    let missed: WorkerDoc[] = [];
     const made = await this.store.tx(async (tx) => {
+      missed = [];
       const first = await tx.get<BookingDoc>("bookings", base);
       if (first) {
         if (first.customerId !== userId) bad("That booking id is taken.", 409);
@@ -1618,8 +1663,16 @@ export class Core {
       const pool = dispatch && primary
         ? await tx.query<WorkerDoc>("workers", { where: [["trade", "==", primary.trade], ["status", "==", "Live"]], limit: 500 })
         : requestedWorkers.filter((w): w is WorkerDoc => Boolean(w));
+      // Same checks as a real request, with only the customer count ignored.
+      missed = pool.filter((w) => {
+        if (w.leadCredits >= 1) return false;
+        const withCredit = { ...w, leadCredits: 1 };
+        if ([w.contact?.phone ?? "", w.contact?.whatsapp ?? ""].some((p) => normalizeIndianMobile(p) === user.phone)) return false;
+        return !engine.bookingProblem(withCredit, userId, req.input, settings, freeUsed) &&
+          !("error" in engine.buildBooking(withCredit, { id: userId, name: user.name, phone: user.phone }, { ...req.input, id: base, at }, settings, base, groupId));
+      });
       const eligible = (dispatch ? pool.filter((w) =>
-        !engine.bookingProblem(w, userId, req.input, settings, freeUsed, req.input.urgent) &&
+        !engine.bookingProblem(w, userId, req.input, settings, freeUsed) &&
         !engine.scheduleProblem(w, { date: req.input.date, time: req.input.time, urgent: req.input.urgent, at }),
       ) : pool)
         .sort((a, b) => adjustedRating(b) - adjustedRating(a) || b.jobsDone - a.jobsDone || b.experienceYears - a.experienceYears || b.reviews - a.reviews);
@@ -1650,7 +1703,7 @@ export class Core {
         for (const w of pool)
           if (!eligible.includes(w))
             skipReasons.push(
-              `${w.name}: ${engine.bookingProblem(w, userId, req.input, settings, freeUsed, req.input.urgent) ?? engine.scheduleProblem(w, { date: req.input.date, time: req.input.time, urgent: req.input.urgent, at }) ?? "not eligible"}`,
+              `${w.name}: ${engine.bookingProblem(w, userId, req.input, settings, freeUsed) ?? engine.scheduleProblem(w, { date: req.input.date, time: req.input.time, urgent: req.input.urgent, at }) ?? "not eligible"}`,
             );
       // Fraud check inputs: other accounts that used this number lately, and the customer's own recent bookings.
       const phoneRows = await tx.query<BookingDoc>("bookings", { where: [["customerPhone", "==", user.phone]], limit: 40 });
@@ -1680,7 +1733,7 @@ export class Core {
           bad("You cannot book your own profile.");
         }
         const input: CreateInput = { ...req.input, id: base, at, ...(risk ? { risk } : {}) };
-        const problem = engine.bookingProblem(w, userId, input, settings, freeUsed, req.input.urgent);
+        const problem = engine.bookingProblem(w, userId, input, settings, freeUsed);
         if (problem) {
           if (i === 0 && !dispatch) bad(problem);
           skipped += 1;
@@ -1720,7 +1773,7 @@ export class Core {
       for (const b of out) await tx.set("bookings", b);
       for (const n of notices) await tx.set("notifications", n);
       return { bookings: out, notices, skipped, skipReasons, again: false };
-    });
+    }).finally(() => this.notifyMissed(missed, userId));
     if (!made.again) {
       if (made.skipReasons?.length)
         await this.audit("system", `Urgent request ${base}: asked ${made.bookings.length} worker(s). Not asked: ${made.skipReasons.join("; ")}`.slice(0, 480)).catch(() => undefined);
@@ -2576,7 +2629,7 @@ export class Core {
           const eligible = workers.filter((w) =>
             !alreadyAsked.has(w.id) &&
             ![(w.contact?.phone ?? ""), (w.contact?.whatsapp ?? "")].some((phone) => normalizeIndianMobile(phone) === parent.customerPhone) &&
-            !engine.bookingProblem(w, parent.customerId, input, settings, false, input.urgent) &&
+            !engine.bookingProblem(w, parent.customerId, input, settings, false) &&
             !engine.scheduleProblem(w, { date: input.date, time: input.time, urgent: input.urgent, at }),
           );
           const rank = (a: WorkerDoc, b: WorkerDoc) =>

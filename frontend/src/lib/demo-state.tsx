@@ -52,6 +52,7 @@ import { installErrorReporter } from "@/lib/report-errors";
 import { conversationId } from "@/lib/sync-social";
 import { errorText, sendToServer, serverMode, type ServerSnapshot } from "@/lib/server-sync";
 import { isNetworkError } from "@/lib/api";
+import { reportMissed } from "@/lib/missed";
 import { shouldHydrateFromStorage } from "@/lib/store";
 
 const STORAGE_KEY = "sab-kaam-prototype-v3";
@@ -559,9 +560,15 @@ export function DemoStateProvider({ children }: { children: ReactNode }) {
       const problem = full.urgent
         ? full.address.trim().length < 5
           ? "Add the address where the work is needed."
-          : null
+          : !apiEnabled && worker && worker.leadCredits < 1
+            ? "No one is available right now."
+            : null
         : (bookingProblem(stateRef.current, { ...full, at }) ??
           (worker ? scheduleProblem(worker, { ...full, at }) : null));
+      // The server only tells a worker who has 0 customers and could otherwise have taken this.
+      if (problem && !full.urgent)
+        reportMissed({ workerId: full.workerId, city: full.city, area: full.area, date: full.date, time: full.time, urgent: false,
+          ...(full.lat && full.lng ? { lat: full.lat, lng: full.lng } : {}) });
       if (problem)
         return (toast.error("This booking cannot be made", { description: problem }), null);
       const id = uid("booking");

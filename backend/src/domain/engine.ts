@@ -216,11 +216,10 @@ export function bookingProblem(
   input: Pick<CreateInput, "city" | "estimate" | "address" | "area" | "lat" | "lng">,
   settings: AdminSettings,
   freeVisitUsed: boolean,
-  allowUrgentWithoutLeadCredit = false,
 ): string | null {
   if (!worker || worker.status !== "Live") return "This worker is not available right now.";
   if (worker.ownerId === customerId) return "You cannot book your own profile.";
-  if (worker.leadCredits < 1 && !allowUrgentWithoutLeadCredit) return "This worker is not taking new customers right now.";
+  if (worker.leadCredits < 1) return "This worker is not taking new customers right now.";
   if (!worker.accepting) return `${worker.name.split(" ")[0]} is not taking bookings right now.`;
   if (input.address.trim().length < 5) return "Add the address where the work is needed.";
   const fit = serveabilityAtPoint(worker, { lat: input.lat, lng: input.lng }, 0, input.city, input.area);
@@ -385,8 +384,7 @@ export function respond(
       );
     return { ok: true, booking: settled(withEvent(b, at, "Worker declined", { status: "Declined" })), effects: fx };
   }
-  // Urgent requests may reach workers with no customers left, so they can accept too. The count never goes below zero.
-  if (!b.urgent && Math.max(0, worker.leadCredits - openLeads) < 1)
+  if (Math.max(0, worker.leadCredits - openLeads) < 1)
     return fail("You have no customers left. Add a pack to accept new requests.");
   const payBy = addMinutes(at, settings.payWindowMins);
   const creditUsed = Math.min(customerCredit, b.fee, Math.max(0, b.fee + b.advance - 1));
