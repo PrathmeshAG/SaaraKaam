@@ -318,6 +318,7 @@ export function buildBooking(
     outstation: fit.kind === "outstation",
     outstationMinimumAccepted: fit.kind === "outstation" && fit.minOrder > 0 && input.outstationMinimumAccepted === true,
     outstationMinimumOrder: fit.kind === "outstation" ? fit.minOrder : 0,
+    ...(typeof fit.distanceKm === "number" ? { approxKm: Math.max(1, fit.distanceKm) } : {}),
     expiresAt: plan.deadline.toISOString(),
     creditUsed: 0,
     proofBeforeCount: 0,
@@ -333,6 +334,7 @@ export function buildBooking(
         [
           booking.service,
           booking.area || booking.city,
+          booking.approxKm ? `approx ${booking.approxKm} km away` : "",
           booking.time === "ASAP" ? "as soon as possible" : `${booking.date} ${booking.time}`,
           booking.servicePrice > 0 ? `about ₹${booking.servicePrice}` : "",
           booking.outstation ? "Outstation order" : "",

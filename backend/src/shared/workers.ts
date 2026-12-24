@@ -1413,6 +1413,8 @@ export type WorkRequest = {
   outstationMinimumAccepted?: boolean;
   /** Minimum order amount the worker requires for this outstation city. */
   outstationMinimumOrder?: number;
+  /** Approx straight-line km from the worker's pin to the job pin. Safe to show before accept. */
+  approxKm?: number;
   /** If the worker does not answer by this time the request expires and the customer is refunded. */
   expiresAt: string;
   /** What the worker earns after the platform commission, once completed. */

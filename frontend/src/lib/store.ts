@@ -284,6 +284,7 @@ export type Booking = {
   outstation: boolean;
   outstationMinimumAccepted?: boolean;
   outstationMinimumOrder?: number;
+  approxKm?: number;
   /** When an unanswered request expires and is refunded. */
   expiresAt: string;
   method: PaymentMethod | "";
