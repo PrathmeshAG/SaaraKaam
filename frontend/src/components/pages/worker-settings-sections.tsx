@@ -1,6 +1,7 @@
 // Workman settings: contact preferences, social links and booking alerts.
 // These used to sit inside worker registration. They live here so registration stays short.
 import { Download, Lock } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { parseFacebook, parseInstagram } from "@/lib/contact";
 import { useDemoState } from "@/lib/demo-state";
 import { installApp, useInstallApp } from "@/lib/install";
 import { registerWorker } from "@/lib/push";
-import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, workerSizes, type Worker } from "@/lib/workers";
+import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, LEVEL_COLOURS, sizesOf, WORK_LEVELS, workerSizes, type Worker } from "@/lib/workers";
 import { useCategories } from "@/lib/use-categories";
 import { NIGHT_MIN_JOBS, NIGHT_MIN_RATING, NIGHT_TRADES } from "@/lib/schedule";
 import { serverMode } from "@/lib/server-sync";
@@ -223,12 +224,22 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
 
       <section className={card}>
         <h3 className="font-semibold">Starting prices (optional)</h3>
-        <p className="text-xs text-muted-foreground">Add a starting price only for the work you want to quote. Leave any field empty to hide that price.</p>
+        <p className="text-xs text-muted-foreground">These cards come from the work types you selected. Add a starting price only where you want to quote one; an empty field hides that price.</p>
+        <p className="rounded-md bg-sky-50 px-2.5 py-2 text-xs text-sky-900">
+          To add or remove work, change your work types in{" "}
+          <Link to="/worker/setup" className="font-semibold underline">your worker profile</Link>.
+        </p>
         {priceSizes.map((size) => {
           const key = jobPriceKey(size);
+          const level = sizesOf(pricingSlug).findIndex((item) => item.label === size.label);
           return (
             <label key={key} className="grid gap-1 text-sm font-medium">
-              {size.label}
+              <span className="flex flex-wrap items-center gap-2">
+                {size.label}
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${LEVEL_COLOURS[level]}`}>{WORK_LEVELS[level]}</span>
+              </span>
+              {/* The selected work on this card (the usual examples for a profile with none selected yet). */}
+              <span className="text-xs font-normal text-muted-foreground">{size.hint}</span>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">₹</span>
                 <Input type="number" inputMode="numeric" min={1} max={100000} step={1} value={priceValues[key] ?? ""} placeholder="Optional" disabled={saving} className="pl-7" onChange={(event) => setPriceValues((current) => ({ ...current, [key]: event.target.value }))} aria-label={`${size.label} starting price in rupees`} />
