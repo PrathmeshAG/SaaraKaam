@@ -18,7 +18,7 @@ async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin)
     center: { lat: start.lat, lng: start.lng },
     zoom,
     // Cooperative: one finger scrolls the page, two fingers move the map.
-    gestureHandling: onMove && !pageScroll ? "greedy" : "cooperative"
+    gestureHandling: onMove && !pageScroll ? "greedy" : "cooperative",
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
