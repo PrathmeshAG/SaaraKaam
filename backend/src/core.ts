@@ -1052,7 +1052,14 @@ export class Core {
         ...(workerLat !== undefined && workerLng !== undefined ? { lat: workerLat, lng: workerLng } : {}),
         experienceYears: clampInt(incoming.experienceYears, 0, 60, base.experienceYears),
         languages: (incoming.languages ?? base.languages).slice(0, 8),
-        skills: (incoming.skills ?? base.skills).map((s) => cleanText(s, 40)).slice(0, 12),
+        skills: (incoming.skills ?? base.skills).map((s) => cleanText(s, 40)).slice(0, 30),
+        // Kept only for work that is still on the list.
+        workLevels: Object.fromEntries(
+          Object.entries(incoming.workLevels ?? base.workLevels ?? {})
+            .map(([name, level]) => [cleanText(name, 40), level] as const)
+            .filter(([name]) => (incoming.skills ?? base.skills).some((s) => cleanText(s, 40) === name))
+            .slice(0, 30),
+        ),
         price: clampInt(incoming.price, 0, 100000, base.price),
         dayRate: clampInt(incoming.dayRate, 0, 100000, base.dayRate),
         responseMins: clampInt(incoming.responseMins, 1, 1440, base.responseMins),

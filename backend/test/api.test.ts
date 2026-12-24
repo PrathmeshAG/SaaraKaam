@@ -35,6 +35,18 @@ const profile = (over: Record<string, unknown> = {}) => ({
 });
 
 describe.each<Kind>(["memory", "firestore"])("booking lifecycle on the %s store", (kind) => {
+  it("saves many work types with the card of typed work, and shows them to customers", async () => {
+    const s = await setup(kind);
+    await s.core.saveSettings({ requireWorkerReview: false }, "test");
+    const worker = await s.login("9100000013");
+    const skills = [...Array.from({ length: 19 }, (_, i) => `Work ${i}`), "Borewell"];
+    const saved = await s.call("PUT", "/me/worker", worker.token, profile({ skills, workLevels: { Borewell: 2, "Not ticked": 1 } }));
+    expect(saved.status).toBe(200);
+    const shown = (await s.call("GET", `/workers/${saved.body["worker"].id}`, null)).body["worker"];
+    expect(shown.skills).toEqual(skills);
+    expect(shown.workLevels).toEqual({ Borewell: 2 });
+  });
+
   it("requires outstation minimum consent at the API boundary and exposes acceptance to the worker", async () => {
     const s = await setup(kind);
     await s.core.saveSettings({ requireWorkerReview: false }, "test");

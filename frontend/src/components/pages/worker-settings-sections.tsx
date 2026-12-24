@@ -10,7 +10,7 @@ import { parseFacebook, parseInstagram } from "@/lib/contact";
 import { useDemoState } from "@/lib/demo-state";
 import { installApp, useInstallApp } from "@/lib/install";
 import { registerWorker } from "@/lib/push";
-import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, sizesOf, type Worker } from "@/lib/workers";
+import { canShowSocial, DEFAULT_NOTIFY, jobPriceKey, workerSizes, type Worker } from "@/lib/workers";
 import { useCategories } from "@/lib/use-categories";
 import { NIGHT_MIN_JOBS, NIGHT_MIN_RATING, NIGHT_TRADES } from "@/lib/schedule";
 import { serverMode } from "@/lib/server-sync";
@@ -50,7 +50,7 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
   const { categories } = useCategories();
   const category = categories.find((item) => item.slug === me.trade);
   const pricingSlug = category?.pricingLike ?? me.trade;
-  const priceSizes = useMemo(() => sizesOf(pricingSlug).slice(0, 4), [pricingSlug]);
+  const priceSizes = useMemo(() => workerSizes(pricingSlug, me).slice(0, 4), [pricingSlug, me.skills, me.workLevels]);
   const pro = canShowSocial({ proUntil: me.proUntil ?? "", plan: me.plan ?? "", planLeft: me.planLeft ?? 0 });
   const [instagram, setInstagram] = useState(me.contact.instagram ?? "");
   const [facebook, setFacebook] = useState(me.contact.facebook ?? "");
