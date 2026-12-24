@@ -720,6 +720,8 @@ const OLD_WORK_NAMES: Record<string, Record<string, string[]>> = {
 
 export const WORK_LEVELS = ["Small", "Medium", "Large", "Major"] as const;
 export const MAX_WORK_TYPES = 30;
+/** Tag colours for the four levels, in order. */
+export const LEVEL_COLOURS = ["bg-emerald-100 text-emerald-800", "bg-sky-100 text-sky-800", "bg-amber-100 text-amber-900", "bg-violet-100 text-violet-800"];
 
 export const upgradeWorkTypes = (trade: string, skills: string[]): string[] =>
   [...new Set(skills.flatMap((s) => OLD_WORK_NAMES[trade]?.[s] ?? [s]))].slice(0, MAX_WORK_TYPES);
