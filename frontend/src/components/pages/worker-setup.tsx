@@ -791,7 +791,6 @@ export function WorkerSetupPage() {
                     value={typeof form.lat === "number" && typeof form.lng === "number" ? { lat: form.lat, lng: form.lng } : null}
                     city={form.city}
                     showPinAddress={false}
-                    pageScroll
                     onPick={(point) => { setLocationPinConfirmed(true); patch({ lat: point.lat, lng: point.lng }); }}
                     onOutside={(point) => {
                       const hit = cityForPoint(point);

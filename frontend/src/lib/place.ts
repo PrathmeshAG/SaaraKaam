@@ -55,6 +55,68 @@ export async function searchPlaces(
   }
 }
 
+/** One row of the address list. Shown on screen only; neither the text nor the spot is saved. */
+export type PlaceSuggestion = { id: string; label: string; point: () => Promise<PlaceHit | null> };
+
+let session: google.maps.places.AutocompleteSessionToken | undefined;
+
+/** Address choices while typing. Uses Places autocomplete, or the geocoder if Places is not enabled on the key. */
+export async function suggestPlaces(
+  query: string,
+  bias?: { south: number; west: number; north: number; east: number },
+): Promise<PlaceSuggestion[]> {
+  const q = query.trim();
+  if (q.length < 3) return [];
+  try {
+    const maps = await loadGoogleMaps();
+    const { AutocompleteSuggestion, AutocompleteSessionToken } = (await maps.importLibrary(
+      "places",
+    )) as google.maps.PlacesLibrary;
+    session ??= new AutocompleteSessionToken();
+    const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+      input: q,
+      includedRegionCodes: ["in"],
+      sessionToken: session,
+      ...(bias ? { locationRestriction: bias } : {}),
+    });
+    const rows = suggestions.flatMap(({ placePrediction: p }) =>
+      p
+        ? [{
+            id: p.placeId,
+            label: p.text.toString(),
+            point: async () => {
+              try {
+                const place = p.toPlace();
+                await place.fetchFields({ fields: ["location"] });
+                session = undefined;
+                return place.location ? { lat: place.location.lat(), lng: place.location.lng() } : null;
+              } catch {
+                return null;
+              }
+            },
+          }]
+        : [],
+    );
+    if (rows.length) return rows;
+  } catch {
+    // Places is unavailable: fall through to the geocoder.
+  }
+  try {
+    const request: google.maps.GeocoderRequest = { address: q, componentRestrictions: { country: "IN" } };
+    if (bias) {
+      const maps = await loadGoogleMaps();
+      request.bounds = new maps.LatLngBounds({ lat: bias.south, lng: bias.west }, { lat: bias.north, lng: bias.east });
+    }
+    return (await geocode(request)).slice(0, 5).map((r) => ({
+      id: r.place_id,
+      label: r.formatted_address,
+      point: async () => ({ lat: r.geometry.location.lat(), lng: r.geometry.location.lng() }),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 /** The pin must be a real spot in India. Keeps (0,0) and mistakes out; the server checks the same rule. */
 export const validPin = (
   p: { lat: number; lng: number } | null | undefined,
