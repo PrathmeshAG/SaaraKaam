@@ -272,3 +272,9 @@
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+.wl-card.is-premium,
+.wl-card.is-premium:hover {
+  border: 2px solid #d5a32d;
+  box-shadow: 0 0 0 2px rgb(213 163 45 / 12%), 0 10px 26px rgb(1 52 94 / 8%);
+  background: linear-gradient(135deg, #fff6dc 0%, #ffffff 45%, #e9f8f5 100%);
+}

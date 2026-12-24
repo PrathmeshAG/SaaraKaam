@@ -27,7 +27,7 @@ export function WorkerListingCard({ worker, ctx }: { worker: Worker; ctx: RankCo
       to="/workers/$workerId"
       params={{ workerId: workerProfileParam(worker) }}
       data-reveal
-      className="wl-card"
+      className={isPremium(worker) ? "wl-card is-premium" : "wl-card"}
     >
       <div className="wl-card-top">
         <WorkerAvatar worker={worker} size={56} />
