@@ -82,7 +82,8 @@ const workerBody = z
     lng: z.number().min(68).max(98).optional(),
     experienceYears: z.number(),
     languages: z.array(z.string().max(30)).max(8).optional(),
-    skills: z.array(z.string().max(40)).max(12).optional(),
+    skills: z.array(z.string().max(40)).max(30).optional(),
+    workLevels: z.record(z.string().max(40), z.number().int().min(0).max(3)).optional(),
     price: money,
     dayRate: money,
     visitFee: z.number().int().min(0).max(500),
@@ -121,7 +122,7 @@ const adminWorkerProfilePatch = z.object({
   city: z.string().trim().min(1).max(40).optional(), area: z.string().trim().max(60).optional(),
   trade: z.string().trim().min(1).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
   headline: z.string().trim().max(100).optional(), bio: z.string().trim().max(600).optional(),
-  skills: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
+  skills: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
   languages: z.array(z.string().trim().min(1).max(30)).max(8).optional(),
   reason: z.string().trim().min(10, "Enter a reason of at least 10 characters.").max(500),
 }).strict().superRefine((value, ctx) => {

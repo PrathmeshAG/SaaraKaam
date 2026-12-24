@@ -292,6 +292,465 @@ export const JOB_SIZES: Record<string, readonly JobSize[]> = {
   ],
 };
 export const sizesOf = (key: string): readonly JobSize[] => JOB_SIZES[key] ?? [];
+/** Work a worker can tick, one list per size card of the trade (same order as JOB_SIZES). */
+export const WORK_TYPES: Record<string, string[][]> = {
+  "plumber": [
+    [
+      "Tap repair",
+      "Tap washer change",
+      "Small pipe leak",
+      "Shower repair"
+    ],
+    [
+      "New tap fitting",
+      "Flush tank repair",
+      "Geyser fitting",
+      "Wash basin or sink fitting",
+      "Water motor fitting"
+    ],
+    [
+      "Blocked drain",
+      "Pipe replacement",
+      "Water tank work",
+      "Underground leak"
+    ],
+    [
+      "New bathroom plumbing",
+      "Bathroom renovation",
+      "New flat plumbing"
+    ]
+  ],
+  "electrician": [
+    [
+      "Switch or socket repair",
+      "Bulb or tube light",
+      "MCB or fuse repair",
+      "Doorbell"
+    ],
+    [
+      "Ceiling fan fitting",
+      "Light fitting",
+      "Inverter fitting",
+      "Geyser wiring"
+    ],
+    [
+      "New electric points",
+      "Room rewiring",
+      "Fault finding"
+    ],
+    [
+      "Full house wiring",
+      "New home wiring",
+      "Meter board work"
+    ]
+  ],
+  "carpenter": [
+    [
+      "Door repair",
+      "Window repair",
+      "Hinge or handle",
+      "Lock fitting"
+    ],
+    [
+      "New table",
+      "New chair",
+      "Shelf fitting",
+      "Furniture polish"
+    ],
+    [
+      "New bed",
+      "New wardrobe",
+      "Bed or sofa repair"
+    ],
+    [
+      "Modular kitchen",
+      "Full home furniture",
+      "Office furniture"
+    ]
+  ],
+  "painter": [
+    [
+      "Wall touch-up",
+      "Single wall",
+      "Door or grill paint"
+    ],
+    [
+      "Single room painting",
+      "Putty and wall repair",
+      "Texture or design wall"
+    ],
+    [
+      "2 to 3 BHK painting",
+      "Interior painting"
+    ],
+    [
+      "Exterior painting",
+      "Full house painting",
+      "Waterproofing"
+    ]
+  ],
+  "photographer": [
+    [
+      "Portrait shoot",
+      "Product shoot",
+      "Shop photos"
+    ],
+    [
+      "Birthday shoot",
+      "Baby shoot",
+      "Small event"
+    ],
+    [
+      "Wedding photography",
+      "Pre-wedding shoot",
+      "Wedding video",
+      "Drone shoot"
+    ]
+  ],
+  "ac-repair": [
+    [
+      "AC check",
+      "AC not cooling",
+      "Gas top-up",
+      "Fridge repair",
+      "Washing machine repair"
+    ],
+    [
+      "AC service",
+      "AC deep cleaning"
+    ],
+    [
+      "AC installation",
+      "AC uninstallation"
+    ],
+    [
+      "Several ACs",
+      "Office AC maintenance"
+    ]
+  ],
+  "cleaner": [
+    [
+      "1 BHK cleaning",
+      "Bathroom cleaning",
+      "Kitchen cleaning"
+    ],
+    [
+      "2 BHK cleaning",
+      "Sofa or carpet cleaning"
+    ],
+    [
+      "3 BHK cleaning",
+      "Bungalow cleaning"
+    ],
+    [
+      "Shop or office cleaning",
+      "After-construction cleaning"
+    ]
+  ],
+  "mover": [
+    [
+      "Few items",
+      "Furniture only",
+      "Loading and unloading"
+    ],
+    [
+      "1 BHK shifting",
+      "Packing service"
+    ],
+    [
+      "2 to 3 BHK shifting",
+      "Within-city shifting"
+    ],
+    [
+      "Another city shifting",
+      "Office or shop shifting"
+    ]
+  ],
+  "tutor": [
+    [
+      "Trial class",
+      "Doubt solving"
+    ],
+    [
+      "Classes 1 to 5",
+      "Classes 6 to 10",
+      "Spoken English",
+      "Monthly classes"
+    ],
+    [
+      "Classes 11 and 12",
+      "Exam crash course"
+    ]
+  ],
+  "cook": [
+    [
+      "Daily home cook",
+      "Tiffin service",
+      "Small party"
+    ],
+    [
+      "Birthday food",
+      "Party for 20 to 50"
+    ],
+    [
+      "Wedding catering",
+      "Large event food"
+    ]
+  ],
+  "gardener": [
+    [
+      "Plant trimming",
+      "Lawn cutting",
+      "One-time cleanup"
+    ],
+    [
+      "Lawn care",
+      "Plant care",
+      "Monthly maintenance",
+      "Tree trimming"
+    ],
+    [
+      "Terrace garden setup",
+      "New garden setup"
+    ]
+  ],
+  "event-helper": [
+    [
+      "Serving staff",
+      "Small event helpers",
+      "Loading help"
+    ],
+    [
+      "Wedding crew",
+      "Decoration setup"
+    ],
+    [
+      "Stage and sound",
+      "Tent setup",
+      "Crowd management"
+    ]
+  ]
+};
+
+/** Choices saved before work types existed, mapped to the new names. */
+const OLD_WORK_NAMES: Record<string, Record<string, string[]>> = {
+  "plumber": {
+    "Tap or pipe leak": [
+      "Tap repair",
+      "Small pipe leak"
+    ],
+    "Blocked drain": [
+      "Blocked drain"
+    ],
+    "Toilet or flush repair": [
+      "Flush tank repair"
+    ],
+    "Water tank / motor": [
+      "Water tank work",
+      "Water motor fitting"
+    ]
+  },
+  "electrician": {
+    "Switch / socket repair": [
+      "Switch or socket repair"
+    ],
+    "Fan or light fitting": [
+      "Ceiling fan fitting",
+      "Light fitting"
+    ],
+    "Wiring fault": [
+      "Fault finding"
+    ],
+    "Inverter / MCB": [
+      "Inverter fitting",
+      "MCB or fuse repair"
+    ]
+  },
+  "carpenter": {
+    "Door or window repair": [
+      "Door repair",
+      "Window repair"
+    ],
+    "New furniture": [
+      "New table",
+      "New chair"
+    ],
+    "Wardrobe / modular": [
+      "New wardrobe",
+      "Modular kitchen"
+    ],
+    "Bed or sofa repair": [
+      "Bed or sofa repair"
+    ]
+  },
+  "painter": {
+    "Full home painting": [
+      "Full house painting"
+    ],
+    "Single room": [
+      "Single room painting"
+    ],
+    "Putty / wall repair": [
+      "Putty and wall repair"
+    ],
+    "Waterproofing": [
+      "Waterproofing"
+    ]
+  },
+  "photographer": {
+    "Wedding": [
+      "Wedding photography"
+    ],
+    "Birthday / small event": [
+      "Birthday shoot",
+      "Small event"
+    ],
+    "Product or shop shoot": [
+      "Product shoot",
+      "Shop photos"
+    ],
+    "Pre-wedding / portrait": [
+      "Pre-wedding shoot",
+      "Portrait shoot"
+    ]
+  },
+  "ac-repair": {
+    "AC service": [
+      "AC service"
+    ],
+    "AC not cooling": [
+      "AC not cooling"
+    ],
+    "Fridge repair": [
+      "Fridge repair"
+    ],
+    "Washing machine": [
+      "Washing machine repair"
+    ]
+  },
+  "cleaner": {
+    "Deep home clean": [
+      "1 BHK cleaning",
+      "2 BHK cleaning",
+      "3 BHK cleaning"
+    ],
+    "Kitchen clean": [
+      "Kitchen cleaning"
+    ],
+    "Bathroom clean": [
+      "Bathroom cleaning"
+    ],
+    "Sofa / carpet clean": [
+      "Sofa or carpet cleaning"
+    ]
+  },
+  "mover": {
+    "Within the city": [
+      "Within-city shifting"
+    ],
+    "Furniture only": [
+      "Furniture only"
+    ],
+    "Full house shifting": [
+      "1 BHK shifting",
+      "2 to 3 BHK shifting"
+    ],
+    "Loading / unloading": [
+      "Loading and unloading"
+    ]
+  },
+  "tutor": {
+    "Classes 1–5": [
+      "Classes 1 to 5"
+    ],
+    "Classes 6–10": [
+      "Classes 6 to 10"
+    ],
+    "Class 11–12": [
+      "Classes 11 and 12"
+    ],
+    "Spoken English": [
+      "Spoken English"
+    ]
+  },
+  "cook": {
+    "Daily home cook": [
+      "Daily home cook"
+    ],
+    "Party for 20–50": [
+      "Party for 20 to 50"
+    ],
+    "Wedding catering": [
+      "Wedding catering"
+    ],
+    "Tiffin service": [
+      "Tiffin service"
+    ]
+  },
+  "gardener": {
+    "Lawn and plant care": [
+      "Lawn care",
+      "Plant care"
+    ],
+    "Terrace garden setup": [
+      "Terrace garden setup"
+    ],
+    "Tree trimming": [
+      "Tree trimming"
+    ],
+    "Monthly maintenance": [
+      "Monthly maintenance"
+    ]
+  },
+  "event-helper": {
+    "Wedding crew": [
+      "Wedding crew"
+    ],
+    "Decoration setup": [
+      "Decoration setup"
+    ],
+    "Serving staff": [
+      "Serving staff"
+    ],
+    "Stage and sound": [
+      "Stage and sound"
+    ]
+  }
+};
+
+export const WORK_LEVELS = ["Small", "Medium", "Large", "Major"] as const;
+export const MAX_WORK_TYPES = 30;
+
+export const upgradeWorkTypes = (trade: string, skills: string[]): string[] =>
+  [...new Set(skills.flatMap((s) => OLD_WORK_NAMES[trade]?.[s] ?? [s]))].slice(0, MAX_WORK_TYPES);
+
+/** The size card a piece of work belongs to. Work typed by the worker uses the level they picked. */
+export const workLevel = (trade: string, name: string, custom?: Record<string, number>): number => {
+  const known = WORK_TYPES[trade]?.findIndex((list) => list.includes(name)) ?? -1;
+  return known >= 0 ? known : (custom?.[name] ?? 0);
+};
+
+/**
+ * The cards a customer sees for one worker: only those with work the worker ticked, listing that work.
+ * A profile with nothing we recognise (not updated yet) keeps every card, so it can still be booked.
+ */
+export function workerSizes(trade: string, w: { skills?: string[] | undefined; workLevels?: Record<string, number> | undefined }): readonly JobSize[] {
+  const all = sizesOf(trade);
+  const chosen = upgradeWorkTypes(trade, w.skills ?? []);
+  const recognised = chosen.some((s) => WORK_TYPES[trade]?.some((list) => list.includes(s)) || w.workLevels?.[s] !== undefined);
+  if (!recognised) return all;
+  return all.flatMap((size, i) => {
+    const mine = chosen.filter((s) => Math.min(workLevel(trade, s, w.workLevels), all.length - 1) === i);
+    return mine.length ? [{ ...size, hint: mine.join(", ") }] : [];
+  });
+}
+
+/** How many words of a search match the work a worker ticked. Used to list that worker first. */
+export function workScore(w: { trade: string; skills: string[] }, query: string): number {
+  const text = upgradeWorkTypes(w.trade, w.skills).join(" ").toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter((word) => word.length > 2 && text.includes(word)).length;
+}
+
 /** Stable key shared by Settings inputs and customer-facing work cards. */
 export const jobPriceKey = (size: Pick<JobSize, "label">): string =>
   size.label.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -357,6 +816,8 @@ export type Worker = {
   experienceYears: number;
   languages: string[];
   skills: string[];
+  /** Size card (0 to 3) for work the worker typed in themselves. */
+  workLevels?: Record<string, number> | undefined;
   /** Legacy compatibility field; not used as a customer-facing starting price. */
   price: number;
   /** Worker-entered starting prices keyed by stable work-card slug. */

@@ -82,7 +82,12 @@ for (const viewport of viewports) {
   }
   await page.locator('input[autocomplete="name"]').fill("Playwright Test Worker");
   await page.locator('input[type="date"]').fill("1990-01-01");
-  await page.getByRole("button", { name: "Leak repair" }).click();
+  // Work types live in a drop-down: tick one, check its chip, then close the list.
+  const workTypes = page.locator("summary", { hasText: "Select work types" });
+  await workTypes.click();
+  await page.getByRole("checkbox", { name: /Leak repair/ }).check();
+  await page.getByRole("button", { name: "Remove Leak repair" }).waitFor({ state: "visible" });
+  await workTypes.click();
   await page.locator("textarea").fill("I repair taps, pipes and household leaks.");
   const phoneInputs = page.locator(".phone-input input");
   await phoneInputs.first().fill("9876543210");

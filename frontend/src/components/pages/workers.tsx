@@ -39,6 +39,7 @@ import {
   serveabilityAtPoint,
   workerDistanceKm,
   sortWorkers,
+  workScore,
   tradeOf,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
@@ -193,12 +194,14 @@ export function WorkersPage({
       if (w.matchKind === "local" || (!w.matchKind && s.kind === "local")) here.push(w);
       else if (w.matchKind === "outstation" || s.ok) travelling.push(w);
     }
+    // Workers who ticked the searched work come first; the order within each group stays.
+    const byWork = (a: Worker, b: Worker) => workScore(b, query) - workScore(a, query);
     return {
-      here: sortWorkers(here, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? workerDistanceKm(a, ctx) ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? workerDistanceKm(b, ctx) ?? Number.POSITIVE_INFINITY)),
-      travelling: sortWorkers(travelling, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? workerDistanceKm(a, ctx) ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? workerDistanceKm(b, ctx) ?? Number.POSITIVE_INFINITY)),
+      here: sortWorkers(here, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? workerDistanceKm(a, ctx) ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? workerDistanceKm(b, ctx) ?? Number.POSITIVE_INFINITY)).sort(byWork),
+      travelling: sortWorkers(travelling, sort, ctx).sort((a, b) => (a.matchDistanceKm ?? workerDistanceKm(a, ctx) ?? Number.POSITIVE_INFINITY) - (b.matchDistanceKm ?? workerDistanceKm(b, ctx) ?? Number.POSITIVE_INFINITY)).sort(byWork),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, city, area, budget, sort]);
+  }, [base, city, area, budget, sort, query]);
 
   const featured = useMemo(() => customerPin ? [] : here.filter((w) => isPremium(w)), [here, customerPin]);
   const choose = (key: string | null) => {

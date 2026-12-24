@@ -36,6 +36,7 @@ import {
   type Worker,
   serveabilityAtPoint,
   sizesOf,
+  workerSizes,
   workerJobPrice,
   startFrom,
   tradeOf,
@@ -65,7 +66,8 @@ export function BookingForm({
   const serviceCategory = categories.find((item) => item.slug === worker.trade);
   const pricingSlug = serviceCategory?.pricingLike ?? worker.trade;
   const trade = tradeOf(pricingSlug);
-  const sizes = sizesOf(pricingSlug);
+  // An urgent request has no chosen worker yet, so it offers every kind of work.
+  const sizes = anonymous ? sizesOf(pricingSlug) : workerSizes(pricingSlug, worker);
   const previous = again ? state.bookings.find((b) => b.id === again) : undefined;
 
   // Time depends on the viewer's clock: filled in after mount so server and browser HTML match.

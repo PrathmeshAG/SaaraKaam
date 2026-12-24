@@ -40,6 +40,12 @@ import {
   profilePercent,
   visitCharge,
   tradeOf,
+  upgradeWorkTypes,
+  workLevel,
+  sizesOf,
+  WORK_TYPES,
+  WORK_LEVELS,
+  MAX_WORK_TYPES,
   workPhotoLimit,
 } from "@/lib/workers";
 import { EmptyState } from "./shared";
@@ -98,6 +104,8 @@ export function workerDobBounds(now = new Date()) {
   return { min: date(80), max: date(18) };
 }
 
+const LEVEL_COLOURS = ["bg-emerald-100 text-emerald-800", "bg-sky-100 text-sky-800", "bg-amber-100 text-amber-900", "bg-violet-100 text-violet-800"];
+
 export function workerDobError(value: string, now = new Date()): string {
   if (!value) return "Enter your date of birth.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Enter a valid date of birth.";
@@ -135,7 +143,9 @@ export function formFrom(
     lng: worker?.lng,
     experienceYears: worker?.experienceYears ?? 1,
     languages: worker?.languages ?? [],
-    skills: worker?.skills ?? [],
+    // Choices already on the profile arrive selected, under their new names.
+    skills: upgradeWorkTypes(worker?.trade ?? "", worker?.skills ?? []),
+    workLevels: worker?.workLevels ?? {},
     price: worker?.price ?? tradeOf(trade)?.from ?? 300,
     priceText: String(worker?.price ?? tradeOf(trade)?.from ?? 300),
     accepting: worker?.accepting ?? true,
@@ -222,13 +232,22 @@ export function WorkerSetupPage() {
   };
   const selectedCategory = categories.find((item) => item.slug === form.trade);
   const trade = tradeOf((selectedCategory?.pricingLike ?? form.trade) as TradeKey);
-  const predefinedJobs = selectedCategory ? categoryJobTypes(selectedCategory) : [];
+  const pricingSlug = selectedCategory?.pricingLike ?? form.trade;
+  const builtInJobs = (WORK_TYPES[pricingSlug] ?? []).flat();
+  // Work types added by the team in Admin come after the built-in ones.
+  const adminJobs = selectedCategory ? categoryJobTypes(selectedCategory).filter((job) => !builtInJobs.includes(job) && (selectedCategory.jobTypes?.length || !builtInJobs.length)) : [];
+  const predefinedJobs = [...builtInJobs, ...adminJobs];
+  const levelTag = (job: string) => {
+    if (!builtInJobs.length) return null;
+    const level = workLevel(pricingSlug, job, form.workLevels);
+    return <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${LEVEL_COLOURS[level]}`}>{WORK_LEVELS[level]}</span>;
+  };
   const matchingCategories = searchServiceCategories(categories, workTypeSearch);
-  const hasCustomJob = form.skills.some((job) => !predefinedJobs.includes(job));
+  const [customLevel, setCustomLevel] = useState(0);
   const addCustomJob = () => {
     const value = customJobText.trim().replace(/\s+/g, " ").slice(0, 40);
-    if (!value || form.skills.length >= 12 || form.skills.some((job) => job.toLowerCase() === value.toLowerCase())) return;
-    patch({ skills: [...form.skills, value] });
+    if (!value || form.skills.length >= MAX_WORK_TYPES || form.skills.some((job) => job.toLowerCase() === value.toLowerCase())) return;
+    patch({ skills: [...form.skills, value], workLevels: { ...form.workLevels, [value]: customLevel } });
     setCustomJobText("");
     setOtherOpen(true);
   };
@@ -395,6 +414,7 @@ export function WorkerSetupPage() {
     experienceYears: Math.max(0, Math.min(60, Math.round(form.experienceYears))),
     languages: form.languages,
     skills: form.skills,
+    workLevels: Object.fromEntries(Object.entries(form.workLevels ?? {}).filter(([name]) => form.skills.includes(name))),
     price: Math.round(Number(form.priceText)),
     // Preserve legacy full-day pricing on edits without exposing it in the form.
     dayRate: me?.dayRate ?? 0,
@@ -627,7 +647,7 @@ export function WorkerSetupPage() {
                                 const pricingKey = item.pricingLike ?? item.slug;
                                 setWorkTypeSearch("");
                                 setWorkTypeOpen(false);
-                                patch({ trade: item.slug, skills: [], priceText: String(tradeOf(pricingKey)?.from ?? 300) });
+                                patch({ trade: item.slug, skills: [], workLevels: {}, priceText: String(tradeOf(pricingKey)?.from ?? 300) });
                               }}
                             >{item.name}</button>
                           ))}
@@ -646,30 +666,43 @@ export function WorkerSetupPage() {
                     {err("trade")}
                   </label>
                   <fieldset tabIndex={-1} aria-invalid={Boolean(errors["skills"])}>
-                    <legend className="mb-1.5 text-sm font-medium">What jobs do you take? <span className="text-destructive">*</span></legend>
-                    <div className="flex flex-wrap gap-1.5">
-                      {predefinedJobs.map((job) => (
-                        <button key={job} type="button" aria-pressed={form.skills.includes(job)}
-                          onClick={() => patch({ skills: toggle(form.skills, job) })}
-                          className={`rounded-full border px-3 py-1 text-xs ${form.skills.includes(job) ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{job}</button>
-                      ))}
-                      <button type="button" aria-pressed={otherOpen || hasCustomJob}
-                        onClick={() => setOtherOpen((open) => !open)}
-                        className={`rounded-full border px-3 py-1 text-xs ${otherOpen || hasCustomJob ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>Other</button>
+                    <legend className="mb-1.5 text-sm font-medium">What work do you do? <span className="text-destructive">*</span></legend>
+                    <div className="flex flex-wrap items-start gap-2">
+                      <details className="worker-language-picker min-w-0 flex-1">
+                        <summary className="full-select">Select work types ({form.skills.length} selected)</summary>
+                        <div className="worker-language-options">
+                          {predefinedJobs.length === 0 && <p className="py-1.5 text-sm text-muted-foreground">Choose your work category first, or use Other.</p>}
+                          {predefinedJobs.map((job) => (
+                            <label key={job} className="flex items-center gap-2 py-1.5 text-sm">
+                              <input type="checkbox" checked={form.skills.includes(job)}
+                                disabled={!form.skills.includes(job) && form.skills.length >= MAX_WORK_TYPES}
+                                onChange={() => patch({ skills: toggle(form.skills, job) })} />
+                              <span>{job}</span>{levelTag(job)}
+                            </label>
+                          ))}
+                        </div>
+                      </details>
+                      <Button type="button" variant="outline" aria-expanded={otherOpen} onClick={() => setOtherOpen((open) => !open)}>Other (optional)</Button>
                     </div>
-                    {(otherOpen || hasCustomJob) && (
+                    {otherOpen && (
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <Input value={customJobText} maxLength={40} placeholder="Type your job and add it"
+                        <Input value={customJobText} maxLength={40} placeholder="Type work that is not in the list"
                           onChange={(e) => setCustomJobText(e.target.value)}
                           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomJob(); } }} />
-                        <Button type="button" variant="outline" onClick={addCustomJob} disabled={!customJobText.trim() || form.skills.length >= 12}>Add job</Button>
+                        {builtInJobs.length > 0 && (
+                          <select aria-label="Size of this work" className="rounded-md border border-border bg-background px-2 text-sm"
+                            value={customLevel} onChange={(e) => setCustomLevel(Number(e.target.value))}>
+                            {sizesOf(pricingSlug).map((size, i) => <option key={size.label} value={i}>{WORK_LEVELS[i]}: {size.label}</option>)}
+                          </select>
+                        )}
+                        <Button type="button" variant="outline" onClick={addCustomJob} disabled={!customJobText.trim() || form.skills.length >= MAX_WORK_TYPES}>Add work</Button>
                       </div>
                     )}
-                    {form.skills.filter((job) => !predefinedJobs.includes(job)).length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Your added job types">
-                        {form.skills.filter((job) => !predefinedJobs.includes(job)).map((job) => (
-                          <button key={job} type="button" className="rounded-full border border-primary bg-primary px-3 py-1 text-xs text-primary-foreground"
-                            onClick={() => patch({ skills: form.skills.filter((item) => item !== job) })}>{job} ×</button>
+                    {form.skills.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Your selected work">
+                        {form.skills.map((job) => (
+                          <button key={job} type="button" aria-label={`Remove ${job}`} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs"
+                            onClick={() => patch({ skills: form.skills.filter((item) => item !== job) })}>{job} {levelTag(job)} <X size={12} /></button>
                         ))}
                       </div>
                     )}
