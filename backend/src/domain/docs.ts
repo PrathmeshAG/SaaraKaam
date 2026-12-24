@@ -117,6 +117,8 @@ export type BookingDoc = Flow & {
   outstationMinimumAccepted?: boolean;
   /** The worker's minimum order, snapshotted when the request was created. */
   outstationMinimumOrder?: number;
+  /** Approx straight-line km from the worker's pin to the job pin. */
+  approxKm?: number;
   expiresAt: string;
   creditUsed: number;
   /** How many proof photos the worker took. The photos themselves are not stored yet. */

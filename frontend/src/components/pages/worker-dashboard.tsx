@@ -533,7 +533,7 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
         <p className="worker-finished-meta">
           <span><CalendarDays size={12} /> {formatDay(r.date)}, {r.time === "ASAP" ? "ASAP" : r.time}</span>
           <span>{tradeOf(me?.trade ?? "")?.label ?? "Service"}</span>
-          <span><MapPin size={12} /> {paid || r.status === "Completed" ? r.address : `${r.area}, ${r.city}`}</span>
+          <span><MapPin size={12} /> {paid || r.status === "Completed" ? r.address : [r.area, r.city, r.approxKm ? `approx ${r.approxKm} km away` : ""].filter(Boolean).join(", ")}</span>
         </p>
       ) : (
         <p className="mt-2 flex flex-wrap items-start gap-1.5 text-sm">
@@ -541,7 +541,7 @@ function RequestCard({ r, compact = false }: { r: WorkRequest; compact?: boolean
           <>
             {paid || r.status === "Completed"
               ? r.address
-              : `${r.area}, ${r.city} (full address after the customer pays)`}
+              : `${[r.area, r.city, r.approxKm ? `approx ${r.approxKm} km away` : ""].filter(Boolean).join(", ")} (full address after the customer pays)`}
             {r.addressLabel && <span className="ml-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{r.addressLabel === "home" ? "Home" : r.addressLabel === "office" ? "Office" : "Other"}</span>}
             {(paid || r.status === "Completed") && r.addressLabel === "other" && r.addressLabelNote && <span className="ml-2 text-muted-foreground">{r.addressLabelNote}</span>}
           </>

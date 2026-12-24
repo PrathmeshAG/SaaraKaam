@@ -99,7 +99,7 @@ export function IncomingRequests() {
         </span>
       </header>
       <p className="text-sm">
-        {[first.area || first.city, first.time === "ASAP" ? "as soon as possible" : `${first.date} ${first.time}`, first.budget > 0 ? `about ${formatINR(first.budget)}` : ""]
+        {[first.area || first.city, first.approxKm ? `approx ${first.approxKm} km away` : "", first.time === "ASAP" ? "as soon as possible" : `${first.date} ${first.time}`, first.budget > 0 ? `about ${formatINR(first.budget)}` : ""]
           .filter(Boolean)
           .join(" · ")}
       </p>

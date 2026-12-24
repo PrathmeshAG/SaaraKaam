@@ -12,12 +12,13 @@ export type Pin = { lat: number; lng: number };
 type Handles = { map: google.maps.Map; marker?: google.maps.Marker };
 
 /** Draws a Google map. A drag or map tap is an explicit user placement of the fixed centre pin. */
-async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin) => void, bounds?: ReturnType<typeof cityBounds>): Promise<Handles> {
+async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin) => void, bounds?: ReturnType<typeof cityBounds>, pageScroll = false): Promise<Handles> {
   const maps = await loadGoogleMaps();
   const map = new maps.Map(el, {
     center: { lat: start.lat, lng: start.lng },
     zoom,
-    gestureHandling: onMove ? "greedy" : "cooperative",
+    // Cooperative: one finger scrolls the page, two fingers move the map.
+    gestureHandling: onMove && !pageScroll ? "greedy" : "cooperative"
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
@@ -63,6 +64,7 @@ export function LocationPinPicker({
   showCurrentLocation = true,
   showPinAddress = true,
   onOutside,
+  pageScroll = false,
 }: {
   value: Pin | null;
   city: string;
@@ -71,6 +73,8 @@ export function LocationPinPicker({
   showPinAddress?: boolean;
   /** Called instead of onPick when the spot is outside the chosen live city (for example GPS in another city). */
   onOutside?: (p: Pin) => void;
+  /** For long forms: a one-finger swipe over the map scrolls the page. */
+  pageScroll?: boolean;
 }) {
   // The map stays inside the chosen live city, like the delivery apps do.
   const serviceCity: ServiceCity | undefined = findServiceCity(city);
@@ -117,7 +121,7 @@ export function LocationPinPicker({
         ? { lat: cityPoint.lat, lng: cityPoint.lng }
         : { lat: 22.5, lng: 79 };
     let gone = false;
-    void draw(el, start, value ? 17 : cityPoint ? 12 : 5, (point) => settleRef.current(point, false), serviceCity ? cityBounds(serviceCity) : undefined)
+    void draw(el, start, value ? 17 : cityPoint ? 12 : 5, (point) => settleRef.current(point, false), serviceCity ? cityBounds(serviceCity) : undefined, pageScroll)
       .then((result) => {
         if (gone) return;
         handles.current = result;
