@@ -6,19 +6,18 @@ import { Input } from "@/components/ui/input";
 import { findCity, haversineKm } from "@/lib/geo";
 import { cityBounds, findServiceCity, type ServiceCity } from "@/lib/service-cities";
 import { loadGoogleMaps, mapsConfigured } from "@/lib/google-maps";
-import { locate, searchPlaces, validPin } from "@/lib/place";
+import { locate, suggestPlaces, validPin, type PlaceSuggestion } from "@/lib/place";
 
 export type Pin = { lat: number; lng: number };
 type Handles = { map: google.maps.Map; marker?: google.maps.Marker };
 
 /** Draws a Google map. A drag or map tap is an explicit user placement of the fixed centre pin. */
-async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin) => void, bounds?: ReturnType<typeof cityBounds>, pageScroll = false): Promise<Handles> {
+async function draw(el: HTMLElement, start: Pin, zoom: number, onMove?: (p: Pin) => void, bounds?: ReturnType<typeof cityBounds>): Promise<Handles> {
   const maps = await loadGoogleMaps();
   const map = new maps.Map(el, {
     center: { lat: start.lat, lng: start.lng },
     zoom,
-    // Cooperative: one finger scrolls the page, two fingers move the map.
-    gestureHandling: onMove && !pageScroll ? "greedy" : "cooperative",
+    gestureHandling: onMove ? "greedy" : "cooperative",
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
@@ -64,7 +63,6 @@ export function LocationPinPicker({
   showCurrentLocation = true,
   showPinAddress = true,
   onOutside,
-  pageScroll = false,
 }: {
   value: Pin | null;
   city: string;
@@ -73,8 +71,6 @@ export function LocationPinPicker({
   showPinAddress?: boolean;
   /** Called instead of onPick when the spot is outside the chosen live city (for example GPS in another city). */
   onOutside?: (p: Pin) => void;
-  /** For long forms: a one-finger swipe over the map scrolls the page. */
-  pageScroll?: boolean;
 }) {
   // The map stays inside the chosen live city, like the delivery apps do.
   const serviceCity: ServiceCity | undefined = findServiceCity(city);
@@ -87,7 +83,9 @@ export function LocationPinPicker({
   const [busy, setBusy] = useState<"" | "gps" | "search">("");
   const [gpsError, setGpsError] = useState("");
   const [searchNotice, setSearchNotice] = useState("");
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const searchSeq = useRef(0);
+  const pickedLabel = useRef("");
 
   const settle = (point: Pin, center = true) => {
     if (!validPin(point)) {
@@ -121,7 +119,7 @@ export function LocationPinPicker({
         ? { lat: cityPoint.lat, lng: cityPoint.lng }
         : { lat: 22.5, lng: 79 };
     let gone = false;
-    void draw(el, start, value ? 17 : cityPoint ? 12 : 5, (point) => settleRef.current(point, false), serviceCity ? cityBounds(serviceCity) : undefined, pageScroll)
+    void draw(el, start, value ? 17 : cityPoint ? 12 : 5, (point) => settleRef.current(point, false), serviceCity ? cityBounds(serviceCity) : undefined)
       .then((result) => {
         if (gone) return;
         handles.current = result;
@@ -159,27 +157,39 @@ export function LocationPinPicker({
     if (text.length < 3) return;
     const seq = ++searchSeq.current;
     setBusy("search");
-    const results = await searchPlaces(text, serviceCity ? cityBounds(serviceCity) : undefined);
-    if (seq === searchSeq.current) {
-      const result = results[0];
-      if (result && handles.current) {
-        // Do not call onPick: geocoder coordinates are transient map-navigation inputs only.
-        handles.current.map.setCenter({ lat: result.lat, lng: result.lng });
-        handles.current.map.setZoom(14);
-        setSearchNotice("Map moved near the search result. Drag the map or tap the exact spot to place and save your pin.");
-      } else {
-        setSearchNotice("No map result found. Try another village, town or area.");
-      }
-    }
+    const results = await suggestPlaces(text, serviceCity ? cityBounds(serviceCity) : undefined);
+    if (seq !== searchSeq.current) return;
+    setSuggestions(results);
+    setSearchNotice(results.length ? "" : "No address found. Try another village, town or area.");
     setBusy("");
+  };
+
+  const choose = async (item: PlaceSuggestion) => {
+    searchSeq.current++;
+    setBusy("search");
+    const point = await item.point();
+    setBusy("");
+    if (!point || !handles.current) {
+      setSearchNotice("Could not open that address. Try another one.");
+      return;
+    }
+    pickedLabel.current = item.label;
+    setQuery(item.label);
+    setSuggestions([]);
+    // Do not call onPick: search coordinates are transient map-navigation inputs only.
+    handles.current.map.setCenter({ lat: point.lat, lng: point.lng });
+    handles.current.map.setZoom(17);
+    setSearchNotice("Now tap the exact spot on the map to save your pin.");
   };
 
   useEffect(() => {
     const text = query.trim();
-    if (text.length < 3) {
-      setSearchNotice("");
-      return;
-    }
+    if (query === pickedLabel.current && text) return;
+    searchSeq.current++;
+    setSuggestions([]);
+    setSearchNotice("");
+    setBusy("");
+    if (text.length < 3) return;
     const timer = window.setTimeout(() => void find(), 350);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,7 +212,7 @@ export function LocationPinPicker({
 
   return (
     <div className="grid gap-2">
-      <p className="text-xs text-muted-foreground">Your GPS or manually placed pin is compared with worker pins and service areas to show nearby workers. Google search results only move this map; returned addresses and coordinates are not saved.</p>
+      <p className="text-xs text-muted-foreground">Your GPS or manually placed pin is compared with worker pins and service areas to show nearby workers. Google search results only move this map; searched addresses and coordinates are not saved.</p>
       <div className="flex gap-2">
         <Input
           aria-label={showPinAddress ? "Search the address on the map" : "Search village, town or area"}
@@ -221,6 +231,17 @@ export function LocationPinPicker({
           {busy === "search" ? <span className="spinner" /> : <Search size={14} />} Search
         </Button>
       </div>
+      {suggestions.length > 0 && (
+        <ul className="max-h-60 overflow-y-auto rounded-md border border-border bg-background" aria-label="Address suggestions">
+          {suggestions.map((item) => (
+            <li key={item.id} className="border-b border-border last:border-b-0">
+              <button type="button" className="w-full px-3 py-2.5 text-left text-sm hover:bg-muted" onClick={() => void choose(item)}>
+                {item.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {searchNotice && <p className="text-xs text-muted-foreground" role="status">{searchNotice}</p>}
       {mapFailed ? (
         <MapUnavailable showCurrentLocation={showCurrentLocation} />
