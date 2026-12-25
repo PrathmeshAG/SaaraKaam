@@ -1,3 +1,4 @@
+import { afterSplash } from "@/components/splash-screen";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LocateFixed, MapPin, Search, X } from "lucide-react";
@@ -112,23 +113,26 @@ export function HeaderLocationPicker({ autoPrompt = true }: { autoPrompt?: boole
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
       );
     };
-    if (!navigator.geolocation) {
-      showChangeDialog();
-      return;
-    }
-    if (!navigator.permissions?.query) {
-      requestNativeLocation();
-      return;
-    }
-    void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
-      if (readSavedBrowseLocation()?.source === "manual") {
-        finishLocationStep();
-      } else if (permission.state === "granted" || permission.state === "prompt") {
-        requestNativeLocation();
-      } else {
-        showChangeDialog(LOCATION_GUIDANCE);
+    // Ask for location only after the first-open splash has finished.
+    afterSplash(() => {
+      if (!navigator.geolocation) {
+        showChangeDialog();
+        return;
       }
-    }).catch(() => requestNativeLocation());
+      if (!navigator.permissions?.query) {
+        requestNativeLocation();
+        return;
+      }
+      void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
+        if (readSavedBrowseLocation()?.source === "manual") {
+          finishLocationStep();
+        } else if (permission.state === "granted" || permission.state === "prompt") {
+          requestNativeLocation();
+        } else {
+          showChangeDialog(LOCATION_GUIDANCE);
+        }
+      }).catch(() => requestNativeLocation());
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPrompt]);
 
