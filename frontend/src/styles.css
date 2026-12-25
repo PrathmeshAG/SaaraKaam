@@ -11525,22 +11525,25 @@ html, body, #root { max-width: 100%; overflow-x: clip; }
 .about-story-signature { margin-top: 1.25rem; color: #fff; font-weight: 700; }
 
 
-/* First-open splash screen */
+/* App-open splash screen. The logo sits dead centre so it lines up with the system splash. */
 .splash { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; animation: splash-failsafe 0s 5s forwards; }
 .splash-bg { position: absolute; inset: 0; background: #fff; }
 .splash-logo { position: relative; display: grid; place-items: center; }
-.splash-pop { display: flex; animation: splash-pop 1.1s both; }
+.splash-pop { display: flex; animation: splash-pop 1.25s both; }
 .splash-pop img { display: block; }
-.splash-ring { position: absolute; inset: -14px; border: 3px solid #14b8a6; border-radius: 50%; opacity: 0; animation: splash-ring 1s .65s ease-out both; }
-.splash-ring.is-two { border-color: #102c4e; animation-delay: .85s; }
+.splash-arcs { position: absolute; width: 168px; height: 168px; fill: none; stroke-width: 2.5; stroke-linecap: round; animation: splash-arcs 1s .15s cubic-bezier(.6,0,.2,1) both; }
+.splash-arcs circle { stroke: #14b8a6; stroke-dasharray: 0 100; animation: splash-draw 1s .15s ease-in-out both; }
+.splash-arcs circle + circle { stroke: #102c4e; transform: rotate(180deg); transform-origin: center; }
+.splash-word-slot { position: absolute; top: calc(50% + 100px); left: 0; right: 0; display: flex; justify-content: center; }
+.splash-word.brand-word { display: flex; font-size: 34px; line-height: 1.25; overflow: hidden; }
+.splash-word i { font-style: normal; color: #102c4e; animation: splash-letter .45s cubic-bezier(.2,1.4,.4,1) both; }
+.splash-word i.is-teal { color: #14b8a6; }
 .no-splash .splash { display: none; }
-/* Drop in with a spin, squash on landing, then settle. */
-@keyframes splash-pop {
-  0% { opacity: 0; transform: translateY(-90px) rotate(-200deg) scale(.3); animation-timing-function: cubic-bezier(.4,0,1,1); }
-  55% { opacity: 1; transform: translateY(0) rotate(0) scale(1.18, .86); }
-  72% { transform: translateY(-16px) scale(.94, 1.08); }
-  87% { transform: translateY(0) scale(1.04, .97); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes splash-ring { 0% { opacity: .8; transform: scale(.6); } 100% { opacity: 0; transform: scale(2.1); } }
+/* Keep the header logo hidden until ours lands on it (never longer than 5s). */
+html:not(.no-splash):has(.splash) .v2-logo { animation: splash-hold 5s; }
+@keyframes splash-pop { 0%, 8% { transform: none; } 20% { transform: scale(.82); } 36% { transform: scale(1.12); } 48% { transform: scale(.97); } 58%, 100% { transform: none; } }
+@keyframes splash-draw { 60% { stroke-dasharray: 46 100; } 100% { stroke-dasharray: 46 100; stroke-dashoffset: -30; } }
+@keyframes splash-arcs { 0% { transform: rotate(-120deg) scale(.75); } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(150deg) scale(1.3); } }
+@keyframes splash-letter { from { opacity: 0; transform: translateY(105%); } }
+@keyframes splash-hold { from, to { visibility: hidden; } }
 @keyframes splash-failsafe { to { visibility: hidden; } }
