@@ -1,10 +1,10 @@
 // First-open splash: the logo appears on a white screen, then flies to its place in the header.
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { BrandLogo } from "@/components/brand";
+import { BrandSymbol } from "@/components/brand";
 
-/** Runs in <head> before the first paint: skips the splash on repeat loads, inner pages and test browsers. */
-export const splashBootScript = `try{if(location.pathname!=="/"||navigator.webdriver||sessionStorage.getItem("sk-splash")||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("no-splash");else sessionStorage.setItem("sk-splash","1")}catch(e){document.documentElement.classList.add("no-splash")}`;
+/** Runs in <head> before the first paint: installed apps already have their own splash; also skips repeat loads, inner pages and test browsers. */
+export const splashBootScript = `try{if(location.pathname!=="/"||navigator.webdriver||matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches||document.referrer.startsWith("android-app:")||sessionStorage.getItem("sk-splash")||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("no-splash");else sessionStorage.setItem("sk-splash","1")}catch(e){document.documentElement.classList.add("no-splash")}`;
 
 const SPLASH_DONE = "saarakaam:splash-done";
 
@@ -47,9 +47,10 @@ export function SplashScreen() {
     }
     // Hold the logo in the middle for a moment, then move it onto the header logo.
     const timer = window.setTimeout(() => {
-      const to = document.querySelector(".v2-logo .brand-lockup")?.getBoundingClientRect();
+      const to = document.querySelector(".v2-logo .brand-svg")?.getBoundingClientRect();
       const from = mark.getBoundingClientRect();
       const timing: KeyframeAnimationOptions = { duration: 650, easing: "cubic-bezier(.7,0,.2,1)", fill: "forwards" };
+      root.querySelectorAll(".splash-ring").forEach((ring) => ring.remove());
       root.querySelector(".splash-bg")?.animate([{ opacity: 1 }, { opacity: 0 }], timing);
       const move = to?.width
         ? [
@@ -60,7 +61,7 @@ export function SplashScreen() {
           ]
         : [{ opacity: 1 }, { opacity: 0 }];
       mark.animate(move, timing).onfinish = () => setShow(false);
-    }, 1300);
+    }, 1700);
     return () => window.clearTimeout(timer);
   }, [show]);
 
@@ -69,8 +70,10 @@ export function SplashScreen() {
     <div ref={box} className="splash" aria-hidden="true">
       <div className="splash-bg" />
       <div ref={logo} className="splash-logo">
+        <span className="splash-ring" />
+        <span className="splash-ring is-two" />
         <div className="splash-pop">
-          <BrandLogo size={34} />
+          <BrandSymbol size={104} />
         </div>
       </div>
     </div>
