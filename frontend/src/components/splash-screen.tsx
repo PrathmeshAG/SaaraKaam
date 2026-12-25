@@ -1,5 +1,5 @@
 // App-open splash. The first frame matches the installed app's system splash (white, logo centred),
-// then the logo animates and flies into the header.
+// then the logo travels to a home as a pin (a worker arriving) and flies into the header.
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { BrandSymbol } from "@/components/brand";
@@ -58,7 +58,7 @@ export function SplashScreen() {
     const fly = () => {
       if (cancelled) return;
       const timing: KeyframeAnimationOptions = {
-        duration: 650,
+        duration: 600,
         easing: "cubic-bezier(.76,0,.18,1)",
         fill: "forwards",
       };
@@ -79,8 +79,6 @@ export function SplashScreen() {
           timing,
         );
       };
-      const word = root.querySelector<HTMLElement>(".splash-word");
-      if (word) land(word, ".v2-logo .brand-word");
       land(mark, ".v2-logo .brand-svg").onfinish = () => setShow(false);
     };
     // Fly once the opening animation is over, even if the app loaded late.
@@ -96,27 +94,20 @@ export function SplashScreen() {
   return (
     <div ref={box} className="splash" aria-hidden="true">
       <div className="splash-bg" />
+      <svg className="splash-road" viewBox="0 0 240 100">
+        <path className="splash-way" d="M30 80H190" pathLength="100" />
+        <g transform="translate(192 56)">
+          <path d="M3 11 12 3l9 8v10H3z M9 21v-7h6v7" />
+        </g>
+        <g className="splash-tick">
+          <circle cx="220" cy="54" r="10" />
+          <path d="m215 54 4 4 7-8" />
+        </g>
+      </svg>
       <div ref={logo} className="splash-logo">
-        <svg className="splash-arcs" viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="47" pathLength="100" />
-          <circle cx="50" cy="50" r="47" pathLength="100" />
-        </svg>
         <div className="splash-pop">
           <BrandSymbol size={112} />
         </div>
-      </div>
-      <div className="splash-word-slot notranslate" translate="no">
-        <span className="splash-word brand-word">
-          {[..."SaaraKaam"].map((letter, i) => (
-            <i
-              key={i}
-              className={i > 4 ? "is-teal" : undefined}
-              style={{ animationDelay: `${0.25 + i * 0.04}s` }}
-            >
-              {letter}
-            </i>
-          ))}
-        </span>
       </div>
     </div>
   );
