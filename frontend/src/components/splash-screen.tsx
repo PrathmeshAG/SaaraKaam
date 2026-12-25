@@ -6,6 +6,28 @@ import { BrandLogo } from "@/components/brand";
 /** Runs in <head> before the first paint: skips the splash on repeat loads, inner pages and test browsers. */
 export const splashBootScript = `try{if(location.pathname!=="/"||navigator.webdriver||sessionStorage.getItem("sk-splash")||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("no-splash");else sessionStorage.setItem("sk-splash","1")}catch(e){document.documentElement.classList.add("no-splash")}`;
 
+const SPLASH_DONE = "saarakaam:splash-done";
+
+/** Runs `next` now, or once the splash has finished, so permission popups never cover it. Returns a cancel. */
+export function afterSplash(next: () => void) {
+  if (!document.querySelector(".splash") || document.documentElement.classList.contains("no-splash")) {
+    next();
+    return () => {};
+  }
+  let timer = 0;
+  const cancel = () => {
+    window.clearTimeout(timer);
+    window.removeEventListener(SPLASH_DONE, run);
+  };
+  const run = () => {
+    cancel();
+    next();
+  };
+  window.addEventListener(SPLASH_DONE, run);
+  timer = window.setTimeout(run, 5000);
+  return cancel;
+}
+
 export function SplashScreen() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [show, setShow] = useState(pathname === "/");
@@ -13,7 +35,10 @@ export function SplashScreen() {
   const logo = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!show) return;
+    if (!show) {
+      window.dispatchEvent(new Event(SPLASH_DONE));
+      return;
+    }
     const root = box.current;
     const mark = logo.current;
     if (!root || !mark || document.documentElement.classList.contains("no-splash") || !mark.animate) {
