@@ -1,3 +1,4 @@
+import { SplashScreen, splashBootScript } from "@/components/splash-screen";
 import { CITIES, CITY_NAMES } from "@/lib/geo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -160,8 +161,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: splashBootScript }} />
         <HeadContent />
       </head>
       <body>
@@ -221,6 +223,7 @@ function RootComponent() {
           <PendingDeletionGate><Outlet /></PendingDeletionGate>
         </SaaraKaamShell>
         <NotificationPopups />
+        <SplashScreen />
         <AlertsPrompt />
         <Toaster position="top-center" richColors closeButton />
         </GTranslateProvider>
