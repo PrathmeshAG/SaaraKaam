@@ -92,7 +92,9 @@ type Form = Omit<
   | "responseMins"
   | "dayRate"
   | "voiceIntro"
+  | "trade"
 > & {
+  trade: TradeKey | "";
   priceText: string;
   minOrderText: string;
 };
@@ -108,7 +110,7 @@ export function workerDobBounds(now = new Date()) {
 export function workerDobError(value: string, now = new Date()): string {
   if (!value) return "Enter your date of birth.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Enter a valid date of birth.";
-  const [year, month, day] = value.split("-").map(Number);
+  const [year = 0, month = 0, day = 0] = value.split("-").map(Number);
   const birth = new Date(year, month - 1, day);
   if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day)
     return "Enter a valid date of birth.";
@@ -145,8 +147,8 @@ export function formFrom(
     // Choices already on the profile arrive selected, under their new names.
     skills: upgradeWorkTypes(worker?.trade ?? "", worker?.skills ?? []),
     workLevels: worker?.workLevels ?? {},
-    price: worker?.price ?? tradeOf(trade)?.from ?? 300,
-    priceText: String(worker?.price ?? tradeOf(trade)?.from ?? 300),
+    price: worker?.price ?? 0,
+    priceText: worker ? String(worker.price) : "",
     accepting: worker?.accepting ?? true,
     availableToday: worker?.availableToday ?? true,
     workingDays: worker?.workingDays ?? "Mon – Sat",
@@ -277,8 +279,8 @@ export function WorkerSetupPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [step, errors, optionalOpen]);
-  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
-  useEffect(() => { setOptionalOpen((current) => ({ ...current, social: current.social || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current.travelNote || Boolean(me?.travel?.outstationNote) })); }, [me]);
+  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, social: current["social"] || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
+  useEffect(() => { setOptionalOpen((current) => ({ ...current, social: current["social"] || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current["travelNote"] || Boolean(me?.travel?.outstationNote) })); }, [me]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -646,7 +648,7 @@ export function WorkerSetupPage() {
                                 const pricingKey = item.pricingLike ?? item.slug;
                                 setWorkTypeSearch("");
                                 setWorkTypeOpen(false);
-                                patch({ trade: item.slug, skills: [], workLevels: {}, priceText: String(tradeOf(pricingKey)?.from ?? 300) });
+                                patch({ trade: item.slug as TradeKey, skills: [], workLevels: {}, priceText: "" });
                               }}
                             >{item.name}</button>
                           ))}
@@ -1186,7 +1188,7 @@ export function WorkerSetupPage() {
                 </div>
                 <div className="worker-review-tags">{form.skills.slice(0,6).map((s)=><span key={s}>{s}</span>)}</div>
                 <div className="worker-review-summary-grid">
-                  <div className="worker-review-price-item"><span>Starting price</span><strong>{formatINR(Number(form.priceText) || 0)}</strong></div>
+                  <div className="worker-review-price-item"><span>Starting price</span><strong>{form.priceText ? formatINR(Number(form.priceText)) : "Not set"}</strong></div>
                   <div className="worker-review-price-item"><span>Visit charge</span><strong>{formatINR(visitCharge({ rating: me?.rating ?? 0, reviews: me?.reviews ?? 0, jobsDone: me?.jobsDone ?? 0, failedJobs: me?.failedJobs ?? 0, visitFee: undefined }))}</strong><small>{freeVisits > 0 ? `First ${freeVisits === 1 ? "customer" : `${freeVisits} customers`} free (₹0)` : "Set automatically"}</small></div>
                   <div><span>Availability</span><strong>{form.workingDays} · {form.hours}</strong></div>
                   <div><span>Travel</span><strong>{form.travel.mode === "local" ? "Your city" : form.travel.mode === "nearby" ? "Nearby cities" : "All India (big jobs)"}</strong></div>

@@ -58,7 +58,7 @@ function makeCard(boxes: TestBox[]) {
 }
 function ocrWords(boxes: TestBox[], confidence = 96) {
   return boxes.map((bbox, index) => ({
-    text: ["2369", "8765", "4327"][index % 3],
+    text: ["2369", "8765", "4327"][index % 3]!,
     confidence,
     bbox: { x0: bbox.x, y0: bbox.y, x1: bbox.x + bbox.width, y1: bbox.y + bbox.height },
     block: 1, paragraph: 1, line: 1, word: index + 1,

@@ -97,7 +97,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!GTRANSLATE_ENABLED) return;
 
-    window.gtranslateSettings = {
+    window["gtranslateSettings"] = {
       default_language: "en",
       languages: ["en", ...GTRANSLATE_LANGUAGES.map((language) => language.code)],
       wrapper_selector: ".saara-gtranslate-wrapper",
@@ -113,7 +113,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
       if (disposed) return;
       const existing = document.querySelector<HTMLScriptElement>('script[data-saara-gtranslate="true"]');
       if (existing) {
-        if (existing.dataset.loaded === "true" && activeWrapper?.querySelector("select.gt_selector")) {
+        if (existing.dataset["loaded"] === "true" && activeWrapper?.querySelector("select.gt_selector")) {
           setLoaded(true);
           return;
         }
@@ -125,11 +125,11 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
       const script = document.createElement("script");
       script.src = "https://cdn.gtranslate.net/widgets/latest/dropdown.js";
       script.defer = true;
-      script.dataset.saaraGtranslate = "true";
+      script.dataset["saaraGtranslate"] = "true";
       script.addEventListener(
         "load",
         () => {
-          script.dataset.loaded = "true";
+          script.dataset["loaded"] = "true";
           setLoaded(true);
         },
         { once: true },
@@ -137,7 +137,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
       script.addEventListener(
         "error",
         () => {
-          script.dataset.failed = "true";
+          script.dataset["failed"] = "true";
           setFailed(true);
           script.remove();
         },
@@ -163,9 +163,9 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
       wrapper.addEventListener("focusin", stopBrokenLazyLoad, true);
       wrapper.addEventListener("pointerenter", stopBrokenLazyLoad, true);
 
-      const existingLibrary = window.gt_translate_script;
+      const existingLibrary = window["gt_translate_script"];
       if (existingLibrary) {
-        if (existingLibrary.dataset.saaraLoaded === "true") {
+        if (existingLibrary.dataset["saaraLoaded"] === "true") {
           loadDropdown();
         } else {
           existingLibrary.addEventListener("load", loadDropdown, { once: true });
@@ -175,12 +175,12 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
 
       const libraryScript = document.createElement("script");
       libraryScript.src = "https://cdn.gtranslate.net/widgets/latest/lib.min.js";
-      libraryScript.dataset.saaraGtranslateLibrary = "true";
-      window.gt_translate_script = libraryScript;
+      libraryScript.dataset["saaraGtranslateLibrary"] = "true";
+      window["gt_translate_script"] = libraryScript;
       libraryScript.addEventListener(
         "load",
         () => {
-          libraryScript.dataset.saaraLoaded = "true";
+          libraryScript.dataset["saaraLoaded"] = "true";
           loadDropdown();
         },
         { once: true },
@@ -190,7 +190,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
         () => {
           setFailed(true);
           libraryScript.remove();
-          if (window.gt_translate_script === libraryScript) delete window.gt_translate_script;
+          if (window["gt_translate_script"] === libraryScript) delete window["gt_translate_script"];
         },
         { once: true },
       );

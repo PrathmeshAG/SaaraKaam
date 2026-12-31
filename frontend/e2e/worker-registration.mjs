@@ -135,6 +135,7 @@ for (const viewport of viewports) {
   await page.getByRole("heading", { name: "Pricing" }).waitFor({ state: "visible" });
 
   // Step 3: only the starting price is editable; legacy full-day/extra prices are hidden.
+  await page.getByLabel(/Starting price/).fill("450");
   if (await page.getByRole("button", { name: /Add full-day rate|Add another price/ }).count())
     throw new Error("Legacy full-day or extra-price controls are still visible.");
   if (await page.getByText("Mohallas you go to in").count() || await page.getByLabel("Add your own mohalla or area").count())

@@ -62,7 +62,7 @@ describe("App routing", () => {
 
     expect(seoMatch?.routeId).toBe("/$seoSlug");
 
-    const loader = router.routesById["/$seoSlug"].options.loader;
+    const loader = router.routesById["/$seoSlug"].options.loader as ((context: never) => Promise<unknown>) | undefined;
     expect(loader).toBeTypeOf("function");
     await expect(loader?.({ params: { seoSlug: "not-a-page" } } as never))
       .rejects.toMatchObject({ isNotFound: true });

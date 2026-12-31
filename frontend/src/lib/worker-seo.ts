@@ -8,12 +8,12 @@ const MATRAS = new Set(["ा","ि","ी","ु","ू","ृ","े","ै","ो","�
 function transliterate(value: string) {
   const chars = [...value]; let out = "";
   for (let i = 0; i < chars.length; i += 1) {
-    const ch = chars[i];
+    const ch = chars[i]!;
     if (CONSONANTS.has(ch)) {
       out += DEVANAGARI.get(ch) ?? "";
       const next = chars[i + 1];
       if (next === "्") i += 1;
-      else if (!MATRAS.has(next)) out += "a";
+      else if (!MATRAS.has(next ?? "")) out += "a";
     } else out += DEVANAGARI.get(ch) ?? ch;
   }
   return out;
