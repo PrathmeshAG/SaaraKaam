@@ -64,7 +64,7 @@ export function WorkerDetailPage({
   workerId: string;
   initialWorker?: Worker | undefined;
   again?: string | undefined;
-  urgent?: boolean;
+  urgent?: boolean | undefined;
 }) {
   const { state, workers, openConversation } = useDemoState();
   const { categories } = useCategories();

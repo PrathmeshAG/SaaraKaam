@@ -66,7 +66,7 @@ export function CityCombobox({
               setActive((current) => Math.max(0, current - 1));
             } else if (event.key === "Enter" && open) {
               event.preventDefault();
-              if (active < options.length) choose(options[active]);
+              if (active < options.length) choose(options[active]!);
             } else if (event.key === "Escape") {
               setOpen(false);
             }

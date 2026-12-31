@@ -47,7 +47,7 @@ export function ServiceCategoriesAdmin() {
 
   const reset = () => { setDraft({ ...blank, order: items.length * 10 + 10 }); setEditing(null); setKeywordText(""); setJobTypeText(""); };
   const save = async () => {
-    if (!draft.name.trim() || !draft.group.trim()) return toast.error("Name and group are required.");
+    if (!draft.name.trim() || !draft.group.trim()) { toast.error("Name and group are required."); return; }
     setBusy(true);
     try {
       const body = {

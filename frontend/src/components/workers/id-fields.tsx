@@ -8,9 +8,9 @@ import { evaluateSelfieCanvas } from "@/lib/selfie-quality";
 import { IdPhotoEditor } from "@/components/shared-id-editor";
 export function IdFields({ idType, onIdType, idNumber, onIdNumber, image, onImage, numberError, imageError, selfie, onSelfie, selfieConsent, onSelfieConsent, selfieError, consentError, onProcessingChange }: {
   idType: GovIdType; onIdType: (t: GovIdType) => void; idNumber: string; onIdNumber: (n: string) => void;
-  image: string; onImage: (dataUrl: string) => void; numberError?: string; imageError?: string;
+  image: string; onImage: (dataUrl: string) => void; numberError?: string | undefined; imageError?: string | undefined;
   selfie: string; onSelfie: (dataUrl: string) => void; selfieConsent: boolean; onSelfieConsent: (value: boolean) => void;
-  selfieError?: string; consentError?: string; onProcessingChange?: (value: boolean) => void;
+  selfieError?: string | undefined; consentError?: string | undefined; onProcessingChange?: (value: boolean) => void;
 }) {
   const pick = useRef<HTMLInputElement>(null), videoRef = useRef<HTMLVideoElement>(null), streamRef = useRef<MediaStream | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");

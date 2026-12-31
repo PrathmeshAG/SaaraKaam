@@ -24,7 +24,7 @@ describe("worker profile save payload", () => {
       dateOfBirth: "1992-04-18",
       lat: 18.5204,
       lng: 73.8567,
-      trade: "plumber",
+      trade: "plumber" as const,
       experienceYears: 7,
       skills: ["Pipe fitting", "Custom job: solar pump repair"],
       bio: "I repair taps, pipes and water pumps.",

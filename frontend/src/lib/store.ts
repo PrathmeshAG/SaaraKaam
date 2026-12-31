@@ -1464,14 +1464,8 @@ export function reducer(state: AppState, action: Action): AppState {
         }
         if (containsPhoneNumber(`${action.problem} ${action.note}`)) return state;
         const visit = action.kind === "visit";
-        const km = workerDistanceKm(worker, {
-          city: action.city,
-          area: action.area,
-          lat: action.lat,
-          lng: action.lng,
-        });
         const estimate = visit
-          ? visitCharge(worker, km)
+          ? visitCharge(worker)
           : Math.max(Math.round(action.estimate), 0);
         const fit = serveability(worker, action.city, 0, action.area);
         if (!fit.ok || (visit && fit.kind === "outstation") ||
@@ -1481,7 +1475,7 @@ export function reducer(state: AppState, action: Action): AppState {
           continue;
         }
         const quote = visitQuote(
-          visitFor(worker, state.adminSettings.newWorkerVisits, km),
+          visitFor(worker, state.adminSettings.newWorkerVisits),
           state.adminSettings.platformCharge,
         );
         const plan = replyPlan(worker, new Date(action.at), {

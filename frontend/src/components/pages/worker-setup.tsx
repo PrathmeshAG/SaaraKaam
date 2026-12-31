@@ -92,7 +92,9 @@ type Form = Omit<
   | "responseMins"
   | "dayRate"
   | "voiceIntro"
+  | "trade"
 > & {
+  trade: TradeKey | "";
   priceText: string;
   minOrderText: string;
 };
@@ -108,7 +110,7 @@ export function workerDobBounds(now = new Date()) {
 export function workerDobError(value: string, now = new Date()): string {
   if (!value) return "Enter your date of birth.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Enter a valid date of birth.";
-  const [year, month, day] = value.split("-").map(Number);
+  const [year = 0, month = 0, day = 0] = value.split("-").map(Number);
   const birth = new Date(year, month - 1, day);
   if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day)
     return "Enter a valid date of birth.";
@@ -277,8 +279,8 @@ export function WorkerSetupPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [step, errors, optionalOpen]);
-  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, social: current.social || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
-  useEffect(() => { setOptionalOpen((current) => ({ ...current, social: current.social || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current.travelNote || Boolean(me?.travel?.outstationNote) })); }, [me]);
+  useEffect(() => { if (!Object.keys(errors).length) return; setOptionalOpen((current) => ({ ...current, social: current["social"] || Boolean(errors["instagram"] || errors["facebook"]) })); }, [errors]);
+  useEffect(() => { setOptionalOpen((current) => ({ ...current, social: current["social"] || Boolean(me?.contact?.instagram || me?.contact?.facebook), travelNote: current["travelNote"] || Boolean(me?.travel?.outstationNote) })); }, [me]);
   if (!state.signedIn)
     return (
       <PageFrame
@@ -646,7 +648,7 @@ export function WorkerSetupPage() {
                                 const pricingKey = item.pricingLike ?? item.slug;
                                 setWorkTypeSearch("");
                                 setWorkTypeOpen(false);
-                                patch({ trade: item.slug, skills: [], workLevels: {}, priceText: "" });
+                                patch({ trade: item.slug as TradeKey, skills: [], workLevels: {}, priceText: "" });
                               }}
                             >{item.name}</button>
                           ))}

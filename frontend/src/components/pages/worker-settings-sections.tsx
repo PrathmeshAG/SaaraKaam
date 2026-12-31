@@ -63,7 +63,7 @@ export function WorkerSettingsSections({ me }: { me: Worker }) {
     setPriceValues(Object.fromEntries(priceSizes.map((size) => {
       const key = jobPriceKey(size);
       const value = me.jobPrices?.[key];
-      return [key, Number.isSafeInteger(value) && value > 0 ? String(value) : ""];
+      return [key, value !== undefined && Number.isSafeInteger(value) && value > 0 ? String(value) : ""];
     })));
     setPriceError("");
   }, [me.trade, me.jobPrices, pricingSlug, priceSizes]);
