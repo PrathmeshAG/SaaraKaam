@@ -175,7 +175,7 @@ export function GTranslateProvider({ children }: { children: ReactNode }) {
 
       const libraryScript = document.createElement("script");
       libraryScript.src = "https://cdn.gtranslate.net/widgets/latest/lib.min.js";
-      libraryScript.dataset["saaraGtranslate"]Library = "true";
+      libraryScript.dataset["saaraGtranslateLibrary"] = "true";
       window["gt_translate_script"] = libraryScript;
       libraryScript.addEventListener(
         "load",
